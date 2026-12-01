@@ -5,14 +5,14 @@ render_mode unshaded;
 // 世界空间"原地滚动"视差：节点本身不动，只滚动贴图的采样坐标。
 // 由 ParallaxTextureScroll2D.cs 每帧写入：
 //   · tile_scale   = 节点世界尺寸 / 一个平铺块的世界尺寸（UV 重复次数）
-//   · scroll_offset = -累计滚动世界位移 / 平铺块世界尺寸（UV 单位）
+//   · scroll_offset = 世界滚动位移换算到精灵局部纹理轴后的 UV 偏移
 // 采样前把 UV 回卷到有效区域，再处理背景首尾的接缝。
 // ============================================================
 
 uniform sampler2D pattern_texture : source_color, filter_linear_mipmap;
 uniform vec2 tile_scale = vec2(1.0);
 uniform vec2 scroll_offset = vec2(0.0);
-// 水平自动滚动速度，单位为贴图像素/秒。正数向右，负数向左，0 停用。
+// 沿贴图 U 轴自动滚动，单位为贴图像素/秒。0 停用。
 uniform float scroll_speed : hint_range(-300.0, 300.0, 1.0) = 0.0;
 // Sprite2D 开启 region_enabled 时：图案在整张贴图中的 UV 起点/大小（未开启时 = (0,0)/(1,1)）。
 uniform vec2 region_offset = vec2(0.0);

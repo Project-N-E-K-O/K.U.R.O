@@ -1319,6 +1319,7 @@ namespace Kuros.Actors.Heroes.Attacks
 
                     Player.GetParent()?.AddChild(node2D);
                     node2D.GlobalPosition = spawnPos;
+                    ApplySkillFxFollow(node2D, entry, usedMarker, spawnPos);
 
                     // 生命周期绑定：对应阶段结束时销毁（适配 Hold 挂起等时长不固定阶段）
                     if (entry.LifecycleBinding != EffectLifecycleBinding.None)
@@ -1340,6 +1341,31 @@ namespace Kuros.Actors.Heroes.Attacks
             {
                 GD.PushWarning($"[{AttackId}] 无法生成技能特效: {ex.Message}");
             }
+        }
+
+        /// <summary>技能条目 FollowTarget 的统一跟随接线：None 保持现状（IFollowAnchor 仍按旧规则注入 marker/玩家根）；
+        /// 选了跟随则已实现 IFollowAnchor 的特效优先用它自己的实现（只切换注入锚点），否则挂通用 EffectFollowAnchor 子节点。</summary>
+        private void ApplySkillFxFollow(Node2D effect, AttackEffectEntry entry, Node2D? usedMarker, Vector2 spawnPos)
+        {
+            if (entry.FollowTarget == EffectFollowTarget.None) return;
+
+            Node2D? anchor = entry.FollowTarget == EffectFollowTarget.SpawnMarker
+                ? usedMarker ?? Player
+                : Player;
+            if (anchor == null || !GodotObject.IsInstanceValid(anchor)) return;
+
+            if (effect is Kuros.Fx.IFollowAnchor follow)
+            {
+                follow.FollowAnchor = anchor;
+                return;
+            }
+
+            effect.AddChild(new Kuros.Fx.EffectFollowAnchor
+            {
+                Anchor = anchor,
+                Offset = spawnPos - anchor.GlobalPosition,
+                Name = "EffectFollowAnchor",
+            });
         }
 
         /// <summary>场上（全局）是否存在指定组的存活特效实例。</summary>

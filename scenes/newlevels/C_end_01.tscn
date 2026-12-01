@@ -57,7 +57,7 @@ outlines = Array[PackedVector2Array]([PackedVector2Array(-2769, -1183, 2486, -12
 source_geometry_mode = 2
 agent_radius = 80.0
 
-[node name="CEnd" type="Node2D"]
+[node name="C_end_01" type="Node2D"]
 y_sort_enabled = true
 
 [node name="GridConnection" type="Marker2D" parent="."]

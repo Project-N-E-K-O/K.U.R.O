@@ -1,0 +1,59 @@
+[gd_scene load_steps=6 format=3 uid="uid://bbilebf747nfs"]
+
+[ext_resource type="Script" uid="uid://4y8x3din6ti7" path="res://scripts/fx/LaserBeamBWarming.cs" id="1_charge"]
+[ext_resource type="Shader" uid="uid://llab3ruw1ykn" path="res://shaders/materials/laser_beamB.gdshader" id="3_spot"]
+[ext_resource type="PackedScene" uid="uid://honq0o6u8pmc" path="res://shaders/laser_beamB.tscn" id="4_palette"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_kcdct"]
+resource_local_to_scene = true
+shader = ExtResource("3_spot")
+shader_parameter/layer = 3
+shader_parameter/beam_size = Vector2(1500, 104)
+shader_parameter/age = 115.184525
+shader_parameter/fade = 0.47822475
+shader_parameter/core_color = Color(1, 0.36862746, 0.25882354, 1)
+shader_parameter/coil_color = Color(0.76, 1, 0.22, 1)
+shader_parameter/core_width = 24.0
+shader_parameter/coil_width = 6.0
+shader_parameter/coil_radius = 26.0
+shader_parameter/coil_pitch = 142.0
+shader_parameter/coil_speed = 6.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ul7g6"]
+resource_local_to_scene = true
+shader = ExtResource("3_spot")
+shader_parameter/layer = 3
+shader_parameter/beam_size = Vector2(1500, 104)
+shader_parameter/age = 115.184525
+shader_parameter/fade = 0.7441646
+shader_parameter/core_color = Color(1, 0.39215687, 0.25882354, 1)
+shader_parameter/coil_color = Color(0.76, 1, 0.22, 1)
+shader_parameter/core_width = 24.0
+shader_parameter/coil_width = 6.0
+shader_parameter/coil_radius = 26.0
+shader_parameter/coil_pitch = 142.0
+shader_parameter/coil_speed = 6.0
+
+[node name="LaserBeamBWarming" type="Node2D"]
+process_priority = 10
+z_index = 3
+z_as_relative = false
+script = ExtResource("1_charge")
+BeamScene = ExtResource("4_palette")
+Duration = 0.0
+
+[node name="SpotGlow" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_kcdct")
+offset_left = -148.66783
+offset_top = -148.66783
+offset_right = 148.66783
+offset_bottom = 148.66783
+mouse_filter = 2
+
+[node name="Spotlight" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_ul7g6")
+offset_left = -85.400024
+offset_top = -85.400024
+offset_right = 85.400024
+offset_bottom = 85.400024
+mouse_filter = 2

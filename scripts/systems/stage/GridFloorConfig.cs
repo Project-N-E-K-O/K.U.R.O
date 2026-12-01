@@ -8,14 +8,8 @@ public partial class GridFloorConfig : Resource
 {
     [Export(PropertyHint.Range, "3,31,2,or_greater")] public int Columns { get; set; } = 5;
     [Export(PropertyHint.Range, "1,31,1,or_greater")] public int Rows { get; set; } = 5;
-    [Export] public PackedScene? RoomScene { get; set; }
-    [Export] public Godot.Collections.Array<PackedScene> LargeRoomScenes { get; set; } = new();
-    [Export] public RoomCatalog? RoomCatalog { get; set; }
-    [Export] public RoomDefinition? BeginRoomDefinition { get; set; }
-    [Export] public RoomDefinition? EndRoomDefinition { get; set; }
-    [Export] public Godot.Collections.Array<PackedScene> RoomContentScenes { get; set; } = new();
-    [Export] public PackedScene? BeginRoomScene { get; set; }
-    [Export] public PackedScene? EndRoomScene { get; set; }
+    /// <summary>所有占格模板，其中一个模板的 IsBaseTemplate 决定单格尺寸。</summary>
+    [Export] public Godot.Collections.Array<PackedScene> RoomTemplates { get; set; } = new();
     [Export] public GridFloorWallSet? FloorWallSet { get; set; }
     [Export(PropertyHint.Range, "0,100,1,or_greater")] public int RandomBlockedMin { get; set; }
     [Export(PropertyHint.Range, "0,100,1,or_greater")] public int RandomBlockedMax { get; set; }

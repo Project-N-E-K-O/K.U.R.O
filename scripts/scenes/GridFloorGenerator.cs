@@ -18,6 +18,7 @@ internal sealed class GridFloorGenerator
     private const float ExtraPassageChance = 0.25f;
     private const int BlockLayoutAttempts = 8;
     private const int PassageLayoutAttempts = 24;
+    private const int RoomTypeLayoutAttempts = 4;
     private static readonly Color WallColor = new("#627460");
     private static readonly Vector2I[] Directions = { Vector2I.Left, Vector2I.Right, Vector2I.Up, Vector2I.Down };
 
@@ -33,6 +34,8 @@ internal sealed class GridFloorGenerator
 
     private readonly GridFloorConfig _config;
     private readonly long _seed;
+    private readonly RoomSources _roomSources;
+    private readonly PackedScene? _baseTemplateOverride;
     private readonly List<RoomPlacement> _placements = new();
     private readonly Dictionary<Vector2I, RoomContentSelection> _plannedContents = new();
     private readonly List<Node> _mountedRoots = new();
@@ -40,6 +43,7 @@ internal sealed class GridFloorGenerator
     private ulong _wallRandomState;
     private int _placedBlocked;
     private int _requestedBlocked;
+    private bool _requireUniqueMainRoute;
     private Node2D _world = null!;
     private Node2D _roomContainer = null!;
     private CharacterBody2D _player = null!;
@@ -58,8 +62,8 @@ internal sealed class GridFloorGenerator
     private readonly Dictionary<Vector2I, LargeRoomPlacement> _largeRoomsByCell = new();
     private Vector2 _beginDoorSpan;
     private Vector2 _endDoorSpan;
-    private PackedScene? _beginRoomScene;
-    private PackedScene? _endRoomScene;
+    private RoomContentSelection? _beginRoom;
+    private RoomContentSelection? _endRoom;
     private FixedRoomGeometry? _beginRoomGeometry;
     private FixedRoomGeometry? _endRoomGeometry;
     private Rect2 _playerFootprint;
@@ -69,12 +73,30 @@ internal sealed class GridFloorGenerator
     private Vector2I EndCell => new(_config.Columns - 1, _config.Rows / 2);
 
     private readonly record struct RoomGeometry(Vector2 Size, Vector2 Center, Rect2 Floor,
-        Vector2 BeginEastDoorSpan, Vector2 EndWestDoorSpan);
+        Vector2 BeginEastDoorSpan, Vector2 EndWestDoorSpan, bool IsBaseTemplate);
     private readonly record struct FixedRoomGeometry(Vector2 Anchor, Vector2 DoorSpan, float JoinDepth);
     private readonly record struct LargeRoomTemplate(PackedScene Scene, RoomGeometry Geometry, Vector2I Footprint);
     private readonly record struct LargeRoomPlacement(LargeRoomTemplate Template, Rect2I Bounds);
     private readonly record struct RoomPlacement(PackedScene Scene, Rect2I Bounds, Vector2 Center);
     private readonly record struct RoomContentSelection(PackedScene Scene, RoomDefinition? Definition);
+
+    internal readonly record struct RoomSource(RoomDefinition? Definition, PackedScene? Scene = null)
+    {
+        internal string ScenePath => Definition?.ScenePath ?? Scene?.ResourcePath ?? "";
+
+        internal PackedScene? LoadScene()
+        {
+            if (Definition == null) return Scene;
+            string path = Definition.ScenePath;
+            return !string.IsNullOrWhiteSpace(path) && ResourceLoader.Exists(path, "PackedScene")
+                ? ResourceLoader.Load<PackedScene>(path)
+                : null;
+        }
+    }
+
+    internal sealed record RoomSources(IEnumerable<RoomSource> Contents, IReadOnlyList<RoomSource> Begins,
+        IReadOnlyList<RoomSource> Ends, bool RequireEndpoints = true);
+
     private enum RoomSeam { None, HorizontalWall, VerticalWall }
     private readonly record struct WallFace(Vector2 Inset, GridWallVisual? Visual, Vector2 ArtRange = default, bool Draw = true);
     private readonly record struct WallModules(float Start, float Length, int Count)
@@ -93,16 +115,22 @@ internal sealed class GridFloorGenerator
         WallModules? Modules);
 
     internal IReadOnlyList<string> RoomPaths { get; private set; } = System.Array.Empty<string>();
+    internal IReadOnlyList<Vector2I> MainRoute { get; private set; } = System.Array.Empty<Vector2I>();
+    internal IReadOnlyList<RoomDefinition> MainRouteDefinitions { get; private set; } = System.Array.Empty<RoomDefinition>();
 
-    internal GridFloorGenerator(GridFloorConfig config, long seed)
+    internal GridFloorGenerator(GridFloorConfig config, long seed, RoomSources roomSources,
+        PackedScene? baseTemplateOverride = null)
     {
         _config = config;
         _seed = seed;
+        _roomSources = roomSources;
+        _baseTemplateOverride = baseTemplateOverride;
     }
 
-    internal bool TryPlan(CharacterBody2D player, out string error)
+    internal bool TryPlan(CharacterBody2D player, out string error, StageConfig? stageConfig = null)
     {
         error = "";
+        _requireUniqueMainRoute = stageConfig != null;
         if (_config.Columns < 3 || _config.Columns % 2 == 0 || _config.Rows < 1)
         {
             error = "列数须为至少 3 的奇数，行数须大于 0。";
@@ -120,17 +148,26 @@ internal sealed class GridFloorGenerator
             return false;
         }
         _playerFootprint = playerShape.Transform * collision.GetRect();
-        string? roomError = ReadRoomTemplate(_config.RoomScene, out var roomGeometry);
+        string? roomError = ReadTemplates(out var baseTemplate, out var largeRooms);
         if (roomError != null)
         {
             error = roomError;
             return false;
         }
+        RoomGeometry roomGeometry = baseTemplate.Geometry;
         _cellSize = roomGeometry.Size;
-        roomError = ResolveFixedRoom(_config.BeginRoomDefinition, _config.BeginRoomScene, begin: true,
-                roomGeometry.Floor, out _beginRoomScene, out _beginRoomGeometry)
-            ?? ResolveFixedRoom(_config.EndRoomDefinition, _config.EndRoomScene, begin: false,
-                roomGeometry.Floor, out _endRoomScene, out _endRoomGeometry);
+        using var random = new RandomNumberGenerator();
+        if (_seed == 0)
+            random.Randomize();
+        else
+            random.Seed = unchecked((ulong)_seed);
+
+        // 首尾候选的抽取使用单独的随机状态，网格布局仍由原种子生成。
+        using var endpointRandom = new RandomNumberGenerator { Seed = random.Seed };
+        roomError = SelectEndpoint(_roomSources.Begins, begin: true, roomGeometry.Floor, endpointRandom,
+                out _beginRoom, out _beginRoomGeometry)
+            ?? SelectEndpoint(_roomSources.Ends, begin: false, roomGeometry.Floor, endpointRandom,
+                out _endRoom, out _endRoomGeometry);
         if (roomError != null)
         {
             error = roomError;
@@ -144,56 +181,15 @@ internal sealed class GridFloorGenerator
             error = "Begin 东门或 End 西门的门位超出可通行区域，或宽度不足，请检查样板的 Endpoint Doors。";
             return false;
         }
-        var largeRooms = new List<LargeRoomTemplate>();
-        foreach (var scene in _config.LargeRoomScenes)
-        {
-            if (scene == null) continue;
-            roomError = ReadRoomTemplate(scene, out var largeGeometry);
-            if (roomError != null)
-            {
-                error = $"大房间样板 {scene.ResourcePath} 配置有误。{roomError}";
-                return false;
-            }
-
-            Vector2 footprint = largeGeometry.Size / _cellSize;
-            var largeFootprint = (Vector2I)footprint.Round();
-            if (largeFootprint.X < 1 || largeFootprint.Y < 1 || largeFootprint == Vector2I.One ||
-                !footprint.IsEqualApprox((Vector2)largeFootprint))
-            {
-                error = "大房间的 AreaSize 须占用两个或更多完整基础格。";
-                return false;
-            }
-            largeRooms.Add(new LargeRoomTemplate(scene, largeGeometry, largeFootprint));
-        }
-
-        _blocked = new HashSet<Vector2I>(_config.BlockedCells);
         _closedEast = new HashSet<Vector2I>(_config.ClosedEastEdges);
         _closedSouth = new HashSet<Vector2I>(_config.ClosedSouthEdges);
-        Vector2I begin = BeginCell;
-        Vector2I end = EndCell;
-        using var random = new RandomNumberGenerator();
-        if (_seed == 0)
-            random.Randomize();
-        else
-            random.Seed = unchecked((ulong)_seed);
+        var contentPools = LoadContentPools();
+        if (!TryPlanLayoutAndContents(baseTemplate, largeRooms, contentPools, stageConfig, random, out error)) return false;
 
-        if (!TryGenerateLayout(begin, end, random, out _placedBlocked, out _requestedBlocked, out error)) return false;
-        foreach (var template in largeRooms)
-            PlaceLargeRoom(begin, end, template, roomGeometry.Floor, random);
-
-        foreach (var (cell, placement) in _largeRoomsByCell)
-            if (cell == placement.Bounds.Position)
-                _placements.Add(new RoomPlacement(placement.Template.Scene, placement.Bounds, placement.Template.Geometry.Center));
-
-        foreach (Vector2I cell in _rooms)
-            if (GetFixedRoomGeometry(cell) == null && !_largeRoomsByCell.ContainsKey(cell))
-                _placements.Add(new RoomPlacement(_config.RoomScene!, new Rect2I(cell, Vector2I.One), roomGeometry.Center));
-
-        SelectRoomContents();
         RoomPaths = _placements.Select(placement => placement.Scene)
             .Concat(_plannedContents.Values.Select(content => content.Scene))
-            .Append(_beginRoomScene)
-            .Append(_endRoomScene)
+            .Append(_beginRoom?.Scene)
+            .Append(_endRoom?.Scene)
             .Select(scene => scene?.ResourcePath)
             .OfType<string>()
             .Where(path => !string.IsNullOrEmpty(path))
@@ -203,6 +199,58 @@ internal sealed class GridFloorGenerator
         _wallRandomSeed = random.Seed;
         _wallRandomState = random.State;
         return true;
+    }
+
+    private bool TryPlanLayoutAndContents((PackedScene Scene, RoomGeometry Geometry) baseTemplate,
+        IReadOnlyList<LargeRoomTemplate> largeRooms, Dictionary<Vector2I, List<RoomContentSelection>> contentPools,
+        StageConfig? stageConfig, RandomNumberGenerator random, out string error)
+    {
+        error = "";
+        Vector2I begin = BeginCell;
+        Vector2I end = EndCell;
+        int attempts = stageConfig == null ? 1 : RoomTypeLayoutAttempts;
+        for (int attempt = 0; attempt < attempts; attempt++)
+        {
+            _blocked = new HashSet<Vector2I>(_config.BlockedCells);
+            _largeRoomsByCell.Clear();
+            _placements.Clear();
+            _plannedContents.Clear();
+            if (!TryGenerateLayout(begin, end, random, out _placedBlocked, out _requestedBlocked, out string layoutError))
+            {
+                if (attempt > 0) continue;
+                error = layoutError;
+                return false;
+            }
+
+            foreach (var template in largeRooms)
+                if (stageConfig == null || contentPools.ContainsKey(template.Footprint))
+                    PlaceLargeRoom(begin, end, template, baseTemplate.Geometry.Floor, random);
+
+            if (!TryFindMainRoute(begin, end, _config.MinimumRouteLength, out var mainRoute))
+            {
+                error = "当前布局未能确定符合最短路线长度的唯一主路。";
+                return false;
+            }
+            MainRoute = mainRoute;
+
+            foreach (var (cell, placement) in _largeRoomsByCell)
+                if (cell == placement.Bounds.Position)
+                    _placements.Add(new RoomPlacement(placement.Template.Scene, placement.Bounds, placement.Template.Geometry.Center));
+
+            foreach (Vector2I cell in _rooms)
+                if (GetFixedRoomGeometry(cell) == null && !_largeRoomsByCell.ContainsKey(cell))
+                    _placements.Add(new RoomPlacement(baseTemplate.Scene, new Rect2I(cell, Vector2I.One), baseTemplate.Geometry.Center));
+
+            if (stageConfig == null)
+            {
+                SelectStandaloneRoomContents(contentPools);
+                return true;
+            }
+
+            using var contentRandom = new RandomNumberGenerator { Seed = random.Seed, State = random.State };
+            if (TrySelectPlannedRoomContents(stageConfig, contentPools, contentRandom, out error)) return true;
+        }
+        return false;
     }
 
     internal void Mount(Node2D world, CharacterBody2D player, CameraZoneManager cameraZones,
@@ -217,7 +265,7 @@ internal sealed class GridFloorGenerator
 
         Vector2I begin = BeginCell;
         Vector2I end = EndCell;
-        ReportLayout(_placedBlocked, _requestedBlocked, begin, end);
+        ReportLayout(_placedBlocked, _requestedBlocked);
 
         using var random = new RandomNumberGenerator { Seed = _wallRandomSeed, State = _wallRandomState };
         var roomInstances = BuildRooms();
@@ -229,10 +277,10 @@ internal sealed class GridFloorGenerator
         }
         Node2D? beginRoom = null;
         Node2D? endRoom = null;
-        if (_beginRoomGeometry is { } beginGeometry)
-            beginRoom = MountFixedRoom(_beginRoomScene!, begin, beginGeometry, "CBegin", eastDoor: true);
-        if (_endRoomGeometry is { } endGeometry)
-            endRoom = MountFixedRoom(_endRoomScene!, end, endGeometry, "CEnd", eastDoor: false);
+        if (_beginRoom is { } start && _beginRoomGeometry is { } beginGeometry)
+            beginRoom = MountFixedRoom(start.Scene, begin, beginGeometry, "CBegin", eastDoor: true);
+        if (_endRoom is { } finish && _endRoomGeometry is { } endGeometry)
+            endRoom = MountFixedRoom(finish.Scene, end, endGeometry, "CEnd", eastDoor: false);
         ConfigureFixedWalls(roomInstances, beginRoom, endRoom);
         BuildWalls(roomInstances, random);
         BuildWallCornerAnchors(roomInstances);
@@ -358,10 +406,44 @@ internal sealed class GridFloorGenerator
         return node;
     }
 
-    private string? ReadRoomTemplate(PackedScene? scene, out RoomGeometry geometry)
+    private string? ReadTemplates(out (PackedScene Scene, RoomGeometry Geometry) baseTemplate,
+        out List<LargeRoomTemplate> largeRooms)
+    {
+        baseTemplate = default;
+        largeRooms = new List<LargeRoomTemplate>();
+        var templates = new List<(PackedScene Scene, RoomGeometry Geometry)>();
+        foreach (var scene in _config.RoomTemplates)
+        {
+            if (scene == null) continue;
+            if (ReadRoomTemplate(scene, out var geometry) is { } error)
+                return $"房间样板 {scene.ResourcePath} 配置有误。{error}";
+            templates.Add((scene, geometry));
+        }
+
+        var bases = templates.Where(template => _baseTemplateOverride == null
+            ? template.Geometry.IsBaseTemplate : template.Scene == _baseTemplateOverride).ToArray();
+        if (bases.Length != 1)
+            return "RoomTemplates 须包含一个 IsBaseTemplate 基础格样板。";
+
+        baseTemplate = bases[0];
+        foreach (var (scene, geometry) in templates)
+        {
+            if (scene == baseTemplate.Scene) continue;
+            Vector2 footprint = geometry.Size / baseTemplate.Geometry.Size;
+            var rounded = (Vector2I)footprint.Round();
+            if (rounded.X < 1 || rounded.Y < 1 || rounded == Vector2I.One ||
+                !footprint.IsEqualApprox((Vector2)rounded))
+                return $"房间样板 {scene.ResourcePath} 的 AreaSize 须占用两个或更多完整基础格。";
+            largeRooms.Add(new LargeRoomTemplate(scene, geometry, rounded));
+        }
+        return null;
+    }
+
+    private string? ReadRoomTemplate(PackedScene scene, out RoomGeometry geometry)
     {
         geometry = default;
-        var instance = scene?.Instantiate();
+        if (!scene.CanInstantiate()) return "房间样板场景无效。";
+        var instance = scene.Instantiate();
 
         try
         {
@@ -385,31 +467,56 @@ internal sealed class GridFloorGenerator
                 return "房间墙深过大，剩余地板无法容纳玩家碰撞体。";
 
             geometry = new RoomGeometry(rect.Size, area.Position + shape.Position, floor,
-                sample.BeginEastDoorSpan, sample.EndWestDoorSpan);
+                sample.BeginEastDoorSpan, sample.EndWestDoorSpan, sample.IsBaseTemplate);
             return null;
         }
         finally
         {
-            instance?.Free();
+            instance.Free();
         }
     }
 
     private Vector2 CellCenter(Vector2I cell) => ((Vector2)cell + Vector2.One * 0.5f) * _cellSize;
 
-    private string? ResolveFixedRoom(RoomDefinition? definition, PackedScene? fallback, bool begin, Rect2 floor,
-        out PackedScene? scene, out FixedRoomGeometry? geometry)
+    private string? SelectEndpoint(IReadOnlyList<RoomSource> candidates, bool begin, Rect2 floor,
+        RandomNumberGenerator random, out RoomContentSelection? selection, out FixedRoomGeometry? geometry)
     {
-        scene = definition == null ? fallback : LoadDefinitionScene(definition);
+        selection = null;
         geometry = null;
-        if (definition != null && scene == null)
-            return $"固定房 {(begin ? "Begin" : "End")} 的 RoomDefinition 场景无效：{definition.ScenePath}";
-        return ReadFixedRoom(scene, floor, begin, out geometry);
+        string role = begin ? "Begin" : "End";
+        if (candidates.Count == 0)
+            return _roomSources.RequireEndpoints ? $"房间目录缺少匹配的网格 {role} 候选。" : null;
+
+        var order = candidates.ToArray();
+        for (int i = order.Length - 1; i > 0; i--)
+        {
+            int other = random.RandiRange(0, i);
+            (order[i], order[other]) = (order[other], order[i]);
+        }
+
+        string? error = null;
+        foreach (var candidate in order)
+        {
+            if (candidate.LoadScene() is { } scene && scene.CanInstantiate())
+            {
+                error = ReadFixedRoom(scene, floor, begin, out geometry);
+                if (error == null)
+                {
+                    selection = new RoomContentSelection(scene, candidate.Definition);
+                    return null;
+                }
+            }
+            else
+                error = $"网格 {role} 的场景无效：{candidate.ScenePath}";
+
+            if (order.Length > 1) GD.PushWarning($"[GridFloorGenerator] {error}");
+        }
+        return error;
     }
 
-    private string? ReadFixedRoom(PackedScene? scene, Rect2 floor, bool begin, out FixedRoomGeometry? geometry)
+    private string? ReadFixedRoom(PackedScene scene, Rect2 floor, bool begin, out FixedRoomGeometry? geometry)
     {
         geometry = null;
-        if (scene == null) return null;
 
         Node instance = scene.Instantiate();
         try
@@ -468,8 +575,8 @@ internal sealed class GridFloorGenerator
             Vector2I cell = placement.Bounds.Position;
             rooms[cell] = (placement.Bounds, _plannedContents.GetValueOrDefault(cell).Definition);
         }
-        rooms[BeginCell] = (GetRoomBounds(BeginCell), _config.BeginRoomDefinition);
-        rooms[EndCell] = (GetRoomBounds(EndCell), _config.EndRoomDefinition);
+        rooms[BeginCell] = (GetRoomBounds(BeginCell), _beginRoom?.Definition);
+        rooms[EndCell] = (GetRoomBounds(EndCell), _endRoom?.Definition);
         return rooms;
     }
 
@@ -513,28 +620,39 @@ internal sealed class GridFloorGenerator
 
     private bool IsInsideGrid(Vector2I cell) => cell.X >= 0 && cell.X < _config.Columns && cell.Y >= 0 && cell.Y < _config.Rows;
 
-    private void SelectRoomContents()
+    private Dictionary<Vector2I, List<RoomContentSelection>> LoadContentPools()
     {
-        var contentPools = new Dictionary<Vector2I, Queue<RoomContentSelection>>();
-        foreach (var selection in GetContentCandidates())
+        var contentPools = new Dictionary<Vector2I, List<RoomContentSelection>>();
+        foreach (var candidate in _roomSources.Contents)
         {
-            var instance = selection.Scene.Instantiate();
+            if (candidate.LoadScene() is not { } scene || !scene.CanInstantiate())
+            {
+                GD.PushWarning($"[GridFloorGenerator] 房间内容的场景无效：{candidate.ScenePath}");
+                continue;
+            }
+
+            var instance = scene.Instantiate();
             if (instance is GridRoomContent content && content.Footprint.X > 0 && content.Footprint.Y > 0)
             {
                 if (!contentPools.TryGetValue(content.Footprint, out var pool))
-                    contentPools.Add(content.Footprint, pool = new Queue<RoomContentSelection>());
-                pool.Enqueue(selection);
+                    contentPools.Add(content.Footprint, pool = new List<RoomContentSelection>());
+                pool.Add(new RoomContentSelection(scene, candidate.Definition));
             }
             else
-                GD.PushWarning($"[GridFloorGenerator] 房间内容 {selection.Scene.ResourcePath} 须使用 GridRoomContent 并设置正数占格尺寸。");
+                GD.PushWarning($"[GridFloorGenerator] 房间内容 {scene.ResourcePath} 须使用 GridRoomContent 并设置正数占格尺寸。");
             instance.Free();
         }
+        return contentPools;
+    }
 
+    private void SelectStandaloneRoomContents(Dictionary<Vector2I, List<RoomContentSelection>> contentPools)
+    {
+        var rotations = contentPools.ToDictionary(pair => pair.Key, pair => new Queue<RoomContentSelection>(pair.Value));
         foreach (var placement in _placements)
         {
             Rect2I bounds = placement.Bounds;
             Vector2I cell = bounds.Position;
-            if (cell == BeginCell || cell == EndCell || !contentPools.TryGetValue(bounds.Size, out var pool))
+            if (cell == BeginCell || cell == EndCell || !rotations.TryGetValue(bounds.Size, out var pool))
                 continue;
 
             var selection = pool.Dequeue();
@@ -543,30 +661,74 @@ internal sealed class GridFloorGenerator
         }
     }
 
-    private IEnumerable<RoomContentSelection> GetContentCandidates()
+    private bool TrySelectPlannedRoomContents(StageConfig config,
+        Dictionary<Vector2I, List<RoomContentSelection>> contentPools, RandomNumberGenerator random, out string error)
     {
-        if (_config.RoomCatalog is { } catalog)
+        error = "";
+        if (_beginRoom?.Definition is not { } begin || _endRoom?.Definition is not { } end)
         {
-            foreach (var definition in catalog.Rooms)
-            {
-                if (definition == null) continue;
-                if (LoadDefinitionScene(definition) is { } scene)
-                    yield return new RoomContentSelection(scene, definition);
-                else
-                    GD.PushWarning($"[GridFloorGenerator] 房间定义的场景无效：{definition.ScenePath}");
-            }
-            yield break;
+            error = "主路线需要目录中的 Begin 和 End 房间定义。";
+            return false;
         }
 
-        foreach (var scene in _config.RoomContentScenes)
-            if (scene != null)
-                yield return new RoomContentSelection(scene, null);
-    }
+        var typedPools = contentPools.ToDictionary(pair => pair.Key, pair => pair.Value
+            .Where(selection => selection.Definition != null)
+            .GroupBy(selection => selection.Definition!.RoomType)
+            .ToDictionary(group => group.Key, group => group.DistinctBy(selection => selection.Scene).ToArray()));
+        foreach (var placement in _placements)
+        {
+            Rect2I room = placement.Bounds;
+            if (room.Position == BeginCell || room.Position == EndCell) continue;
+            if (!typedPools.TryGetValue(room.Size, out var pool) || pool.Count == 0)
+            {
+                error = $"网格房间缺少 {room.Size.X}×{room.Size.Y} 的房间内容。";
+                return false;
+            }
+        }
 
-    private static PackedScene? LoadDefinitionScene(RoomDefinition definition) =>
-        !string.IsNullOrWhiteSpace(definition.ScenePath) && ResourceLoader.Exists(definition.ScenePath, "PackedScene")
-            ? ResourceLoader.Load<PackedScene>(definition.ScenePath)
-            : null;
+        var typeCounts = typedPools.ToDictionary(pair => pair.Key,
+            pair => (IReadOnlyDictionary<RoomType, int>)pair.Value.ToDictionary(type => type.Key, type => type.Value.Length));
+        var middleRooms = MainRoute.Skip(1).SkipLast(1).ToArray();
+        var slotCandidates = middleRooms.Select(room => typeCounts[GetRoomBounds(room).Size]).ToArray();
+        var types = RoomRoutePlanner.PlanGrid(config, slotCandidates, random);
+        if (types == null)
+        {
+            error = "主路线的房型候选无法满足数量、权重或连续限制。";
+            return false;
+        }
+
+        var remaining = new Dictionary<(Vector2I Size, RoomType Type), List<RoomContentSelection>>();
+        var definitions = new List<RoomDefinition>(MainRoute.Count) { begin };
+        for (int i = 0; i < middleRooms.Length; i++)
+        {
+            Vector2I room = middleRooms[i];
+            Vector2I size = GetRoomBounds(room).Size;
+            RoomType type = types[i];
+            if (!remaining.TryGetValue((size, type), out var available))
+                remaining.Add((size, type), available = new List<RoomContentSelection>());
+            if (available.Count == 0) available.AddRange(typedPools[size][type]);
+
+            int pick = random.RandiRange(0, available.Count - 1);
+            RoomContentSelection selection = available[pick];
+            available.RemoveAt(pick);
+            _plannedContents.Add(room, selection);
+            definitions.Add(selection.Definition!);
+        }
+        definitions.Add(end);
+        MainRouteDefinitions = definitions.AsReadOnly();
+
+        foreach (var placement in _placements)
+        {
+            Rect2I bounds = placement.Bounds;
+            Vector2I room = bounds.Position;
+            if (room == BeginCell || room == EndCell || _plannedContents.ContainsKey(room)) continue;
+
+            var byType = typedPools[bounds.Size];
+            var variants = byType.Values.ElementAt(random.RandiRange(0, byType.Count - 1));
+            _plannedContents.Add(room, variants[random.RandiRange(0, variants.Length - 1)]);
+        }
+        return true;
+    }
 
     private void MountRoomContents(Dictionary<Vector2I, GridRoomTemplate> rooms)
     {
@@ -816,12 +978,6 @@ internal sealed class GridFloorGenerator
                 bool hasPassage = passagesOnly ? _passages.Contains(SharedEdge(cell, next)) : CanOpenEdge(cell, next);
                 if (!hasPassage || !distances.TryAdd(next, nextDistance)) continue;
                 pending.Enqueue(next);
-                if (passagesOnly && _largeRoomsByCell.TryGetValue(next, out var placement))
-                {
-                    // 大房间内部可自由移动，所有占用格都只计一次进门。
-                    foreach (var inside in CellsIn(placement.Bounds))
-                        if (distances.TryAdd(inside, nextDistance)) pending.Enqueue(inside);
-                }
             }
         }
 
@@ -867,14 +1023,19 @@ internal sealed class GridFloorGenerator
                 return;
 
             _passages.Add(edge);
-            if (minLength > end.X - begin.X && FindRoomDistances(begin, passagesOnly: true)[end] < minLength)
+            if ((_requireUniqueMainRoute || minLength > end.X - begin.X) &&
+                !TryFindMainRoute(begin, end, minLength, out _))
                 _passages.Remove(edge);
         }
     }
 
-    private void ReportLayout(int placed, int requestedBlocked, Vector2I begin, Vector2I end)
+    private bool TryFindMainRoute(Vector2I begin, Vector2I end, int minimumLength, out IReadOnlyList<Vector2I> route) =>
+        GridRoomRoute.TryFind(begin, end, _passages, cell => GetRoomBounds(cell).Position, out route, out bool unique) &&
+        (!_requireUniqueMainRoute || unique) && route.Count - 1 >= minimumLength;
+
+    private void ReportLayout(int placed, int requestedBlocked)
     {
-        int length = FindRoomDistances(begin, passagesOnly: true)[end];
+        int length = MainRoute.Count - 1;
         GD.Print($"[Stage_test] 入口到出口的最短路线经过 {length} 个门洞。随机留空目标 {requestedBlocked} 格，实际 {placed} 格。");
         if (placed < requestedBlocked)
             GD.PushWarning("[Stage_test] 受可用格、连通性和最短路线限制，实际随机留空少于目标。");
@@ -929,7 +1090,7 @@ internal sealed class GridFloorGenerator
 
             var candidate = new LargeRoomPlacement(template, bounds);
             RememberLargeRoom(candidate);
-            if (FindRoomDistances(begin, passagesOnly: true)[end] >= _config.MinimumRouteLength)
+            if (TryFindMainRoute(begin, end, _config.MinimumRouteLength, out _))
                 candidates.Add(bounds);
             foreach (var occupied in CellsIn(bounds))
                 _largeRoomsByCell.Remove(occupied);
@@ -937,7 +1098,7 @@ internal sealed class GridFloorGenerator
 
         if (candidates.Count == 0)
         {
-            GD.PushWarning($"[Stage_test] 当前布局无法为 {template.Scene.ResourcePath} 留出符合门洞宽度和最短路线要求的位置。");
+            GD.PushWarning($"[Stage_test] 当前布局无法为 {template.Scene.ResourcePath} 留出符合门洞宽度和最短路线约束的位置。");
             return;
         }
         RememberLargeRoom(new LargeRoomPlacement(template, candidates[random.RandiRange(0, candidates.Count - 1)]));

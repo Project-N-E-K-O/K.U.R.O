@@ -12,6 +12,7 @@ size = Vector2(5500, 3000)
 [node name="roomA_sample" type="Node2D"]
 y_sort_enabled = true
 script = ExtResource("2_template")
+IsBaseTemplate = true
 NorthWallDepth = 900.0
 SouthWallDepth = 150.0
 WestWallDepth = 450.0

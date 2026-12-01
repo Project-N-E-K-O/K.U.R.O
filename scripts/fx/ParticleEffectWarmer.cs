@@ -65,7 +65,7 @@ namespace Kuros.Fx
             instance.QueueFree();
         }
 
-        private static void DisableCollisions(Node node)
+        internal static void DisableCollisions(Node node)
         {
             // 同时禁用形状，避免场景的 _Ready 重设碰撞层后重新参与物理检测。
             switch (node)

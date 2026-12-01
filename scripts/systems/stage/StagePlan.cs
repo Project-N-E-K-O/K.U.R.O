@@ -17,13 +17,6 @@ namespace Kuros.Systems.Stage
                 yield return ("？？？", null);
                 yield break;
             }
-            if (GridLayout != null)
-            {
-                yield return ("入口", null);
-                yield return ("随机网格", null);
-                yield return ("终点", null);
-                yield break;
-            }
 
             int core = -1;
             for (int i = 0; i < RoomTypes.Count; i++)

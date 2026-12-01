@@ -75,7 +75,7 @@ for row in table.records:
 
 ## 酒店房间目录
 
-每个 `RoomDefinition` 导出一行。可以按楼层主题、类型和路线标签筛选。实际房间排列由 [StageConfig](scripts/systems/stage/StageConfig.cs) 和 [StageGeneratorManager](scripts/managers/StageGeneratorManager.cs) 决定。
+每个 `RoomDefinition` 导出一行。横向和网格房间使用同一份目录，可按布局、楼层主题、房间类型和路线标签筛选。实际房间排列由 [StageConfig](scripts/systems/stage/StageConfig.cs) 和 [StageGeneratorManager](scripts/managers/StageGeneratorManager.cs) 决定。
 
 | 列名 | 格式 |
 |---|---|
@@ -85,7 +85,8 @@ for row in table.records:
 | `RouteTags` | 多个标签用竖线分隔，可留空清除标签 |
 | `ElevatorPreviewName` | 电梯显示名，可留空清除自定义名称 |
 | `ElevatorPreviewIcon` | 贴图资源路径，可留空移除图标。`@embedded` 保留该房间已有的内嵌图标 |
+| `LayoutKind` | `Linear` 用于横向楼层，`Grid` 用于网格楼层。旧表缺少这一列时保留目录中的布局 |
 
 先保存 Inspector 里对目录的修改，再编辑 [房间 CSV](data/hotel_room_catalog.csv) 并在 Godot 脚本编辑器运行 `RunImportRoomCatalogCsv.gd`。可以调整 CSV 行顺序，也可以仅回写部分房间。新增、删除和替换场景通过 Inspector 完成。
 
-回写前会将 `uid://` 和 `res://` 统一为同一场景身份。检测到重复房间、未登记的场景、无效类型或无法读取的图标时，保留原目录。整表验证通过后才保存，资源 UID 和房间顺序保持原值。
+回写前会将 `uid://` 和 `res://` 统一为同一场景身份。检测到重复房间、未登记的场景、无效类型、无效布局或无法读取的图标时，保留原目录。整表验证通过后才保存，资源 UID 和房间顺序保持原值。

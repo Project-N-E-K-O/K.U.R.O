@@ -1,4 +1,4 @@
-[gd_scene load_steps=28 format=3 uid="uid://tgbgg687lml"]
+[gd_scene load_steps=28 format=3 uid="uid://8a1i86keweb3"]
 
 [ext_resource type="Script" uid="uid://dmqu7phxi8gbi" path="res://scripts/managers/BattleArena.cs" id="2_78pqo"]
 [ext_resource type="Script" uid="uid://cko7j0qjy4k82" path="res://scripts/scenes/GridWallVisual.cs" id="2_vtgge"]
@@ -39,7 +39,7 @@ outlines = Array[PackedVector2Array]([PackedVector2Array(-2619, -1235, 2420, -12
 source_geometry_mode = 2
 agent_radius = 80.0
 
-[node name="C4" type="Node2D"]
+[node name="C_combat_04" type="Node2D"]
 y_sort_enabled = true
 script = ExtResource("24_grid_room_content")
 WallVisuals = Array[ExtResource("2_vtgge")]([ExtResource("25_inside_north"), ExtResource("26_inside_east"), ExtResource("27_inside_south"), ExtResource("28_inside_west")])
@@ -160,7 +160,7 @@ position = Vector2(1188, -589)
 position = Vector2(1240, 1249)
 
 [node name="FurnitureFoodCartA" parent="." instance=ExtResource("20_h4l6i")]
-position = Vector2(-643, -244)
+position = Vector2(1167, 681)
 
 [node name="FurniturePlantA" parent="." instance=ExtResource("21_lr58b")]
 position = Vector2(254, -682)

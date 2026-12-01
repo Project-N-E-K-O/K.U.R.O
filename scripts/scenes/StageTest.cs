@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using Godot;
 using Kuros.Managers;
 using Kuros.Systems.Stage;
@@ -9,8 +11,7 @@ public partial class StageTest : Node2D
 {
     [Export(PropertyHint.Range, "3,31,2,or_greater")] public int Columns { get; set; } = 5;
     [Export(PropertyHint.Range, "1,31,1,or_greater")] public int Rows { get; set; } = 5;
-    [Export] public PackedScene? RoomScene { get; set; }
-    [Export] public Godot.Collections.Array<PackedScene> LargeRoomScenes { get; set; } = new();
+    [Export] public Godot.Collections.Array<PackedScene> RoomTemplates { get; set; } = new();
     [Export] public RoomCatalog? RoomCatalog { get; set; }
     [Export] public RoomDefinition? BeginRoomDefinition { get; set; }
     [Export] public RoomDefinition? EndRoomDefinition { get; set; }
@@ -46,23 +47,42 @@ public partial class StageTest : Node2D
     }
 
     private GridFloorGenerator? _grid;
+    private PackedScene? _legacyBaseTemplate;
+    private Godot.Collections.Array<PackedScene> _legacyLargeTemplates = new();
+
+    public override bool _Set(StringName property, Variant value)
+    {
+        // 读取已有测试场景保存的旧模板字段。
+        switch (property.ToString())
+        {
+            case "RoomScene":
+                _legacyBaseTemplate = value.As<PackedScene>();
+                return true;
+            case "LargeRoomScenes":
+                _legacyLargeTemplates = value.AsGodotArray<PackedScene>();
+                return true;
+            default:
+                return false;
+        }
+    }
 
     public override void _Ready()
     {
         var world = GetNode<Node2D>("World");
         var player = world.GetNode<CharacterBody2D>("MainCharacter");
+        var templates = RoomTemplates;
+        PackedScene? legacyBase = null;
+        if (templates.Count == 0 && _legacyBaseTemplate is { } oldBase)
+        {
+            legacyBase = oldBase;
+            templates = new Godot.Collections.Array<PackedScene> { oldBase };
+            foreach (var template in _legacyLargeTemplates) templates.Add(template);
+        }
         var settings = new GridFloorConfig
         {
             Columns = Columns,
             Rows = Rows,
-            RoomScene = RoomScene,
-            LargeRoomScenes = LargeRoomScenes,
-            RoomCatalog = RoomCatalog,
-            BeginRoomDefinition = BeginRoomDefinition,
-            EndRoomDefinition = EndRoomDefinition,
-            RoomContentScenes = RoomContentScenes,
-            BeginRoomScene = BeginRoomScene,
-            EndRoomScene = EndRoomScene,
+            RoomTemplates = templates,
             FloorWallSet = FloorWallSet,
             RandomBlockedMin = RandomBlockedMin,
             RandomBlockedMax = RandomBlockedMax,
@@ -73,7 +93,13 @@ public partial class StageTest : Node2D
             ClosedSouthEdges = ClosedSouthEdges
         };
 
-        var grid = new GridFloorGenerator(settings, LayoutSeed);
+        var contents = RoomCatalog is { } catalog
+            ? catalog.Rooms.Where(room => room != null).Select(room => new GridFloorGenerator.RoomSource(room))
+            : RoomContentScenes.Where(scene => scene != null).Select(scene => new GridFloorGenerator.RoomSource(null, scene));
+        var sources = new GridFloorGenerator.RoomSources(contents,
+            StandaloneEndpoint(BeginRoomDefinition, BeginRoomScene),
+            StandaloneEndpoint(EndRoomDefinition, EndRoomScene), RequireEndpoints: false);
+        var grid = new GridFloorGenerator(settings, LayoutSeed, sources, legacyBase);
         if (!grid.TryPlan(player, out string error))
         {
             GD.PushError($"[Stage_test] {error}");
@@ -90,4 +116,9 @@ public partial class StageTest : Node2D
     }
 
     public override void _PhysicsProcess(double delta) => _grid?.UpdatePlayerRoom();
+
+    private static GridFloorGenerator.RoomSource[] StandaloneEndpoint(RoomDefinition? definition, PackedScene? scene) =>
+        definition != null || scene != null
+            ? new[] { new GridFloorGenerator.RoomSource(definition, scene) }
+            : Array.Empty<GridFloorGenerator.RoomSource>();
 }

@@ -195,7 +195,11 @@ namespace Kuros.Effects
             if (laser is IAttackerProvider provider)
                 provider.Attacker = Attacker;
 
-            GetTree()?.CurrentScene?.AddChild(laser);
+            Node? effectParent = LaserEntry?.SpawnToWorld == true
+                ? GetTree()?.GetFirstNodeInGroup("player")?.GetParent()
+                : null;
+            effectParent ??= GetTree()?.CurrentScene;
+            effectParent?.AddChild(laser);
             laser.GlobalPosition = _laserSpawnPoint.GlobalPosition;
             // 注意：不设置根 GlobalRotation。
             // 候选激光场景（laser_beam_ultimate / laser_beamA）均为自瞄准模型：

@@ -18,19 +18,27 @@ namespace Kuros.Fx
 		private const float HitSpeedScale = 1.5f;
 
 		private RogueAIOverloadBeam? _beam;
+		private Node2D? _visual;
 
 		public override void _Ready()
 		{
-			_beam = GetParent() as RogueAIOverloadBeam;
+			for (Node? ancestor = GetParent(); ancestor != null; ancestor = ancestor.GetParent())
+			{
+				if (ancestor is not RogueAIOverloadBeam beam) continue;
+				_beam = beam;
+				_visual = beam.GetNodeOrNull<Node2D>(beam.VisualPath);
+				ProcessPriority = beam.ProcessPriority + 2; // 光束更新 → Ordering 补偿 → 末端定位。
+				break;
+			}
 			Emitting = false;
 			if (_beam == null)
-				GD.PushWarning($"{Name}: 父节点不是 RogueAIOverloadBeam，溅射不跟随末端");
+				GD.PushWarning($"{Name}: 未找到 RogueAIOverloadBeam 祖先，溅射不跟随末端");
 		}
 
 		public override void _Process(double delta)
 		{
 			// 父束销毁后本节点也会一起销毁，这里只兜住极端帧
-			if (_beam == null || !GodotObject.IsInstanceValid(_beam))
+			if (_beam == null || !GodotObject.IsInstanceValid(_beam) || _beam.IsQueuedForDeletion())
 			{
 				Emitting = false;
 				return;
@@ -43,11 +51,12 @@ namespace Kuros.Fx
 				return;
 			}
 
-			// 束根恒不旋转（旋转落在 Visual / 判定带上）→ 局部坐标即世界方向；
-			// 位置 = 视觉层原点偏移 + 朝向 × 当前长度（跟视觉层的尖端对齐——不加偏移会整条平移错位）
-			float rad = Mathf.DegToRad(_beam.AngleDegrees);
-			Position = _beam.VisualOriginOffset
-				+ new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * Mathf.Max(_beam.CurrentLength, 0f);
+			// 粒子与 Visual 同属 Ordering，但不放在会旋转的 Visual 下，保留场景中的喷射方向。
+			// 使用世界终点，排序锚点的平移不会改变溅射位置。
+			float length = Mathf.Max(_beam.CurrentLength, 0f);
+			GlobalPosition = _visual != null
+				? _visual.ToGlobal(new Vector2(length, 0f))
+				: _beam.ToGlobal(_beam.VisualOriginOffset + Vector2.FromAngle(Mathf.DegToRad(_beam.AngleDegrees)) * length);
 			// 朝向不写：保持场景里摆的朝向（本场景 90° = 朝正下方）——
 			// 扇束逐帧改 AngleDegrees 张开时溅射方向不跟着转
 

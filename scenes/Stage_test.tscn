@@ -9,25 +9,24 @@
 [ext_resource type="Script" uid="uid://del8hgcg3sr4i" path="res://scripts/managers/CameraFollow.cs" id="6_follow"]
 [ext_resource type="PackedScene" path="res://scenes/levels/roomB_sample.tscn" id="7_large_room"]
 [ext_resource type="PackedScene" path="res://scenes/levels/roomC_sample.tscn" id="8_tall_room"]
-[ext_resource type="PackedScene" uid="uid://wgs3wupdu2jh" path="res://scenes/newlevels/C1.tscn" id="9_content_c1"]
-[ext_resource type="PackedScene" uid="uid://c7psdi7xqqtvc" path="res://scenes/newlevels/C2.tscn" id="10_content_c2"]
+[ext_resource type="PackedScene" uid="uid://wgs3wupdu2jh" path="res://scenes/newlevels/C_combat_01.tscn" id="9_content_c1"]
+[ext_resource type="PackedScene" uid="uid://c7psdi7xqqtvc" path="res://scenes/newlevels/C_combat_02.tscn" id="10_content_c2"]
 [ext_resource type="Resource" uid="uid://bbte3dyvim6jk" path="res://resources/stages/floor_c_wall_set.tres" id="11_floor_walls"]
-[ext_resource type="PackedScene" uid="uid://c8vybjepi2mam" path="res://scenes/newlevels/C_begin.tscn" id="12_begin"]
-[ext_resource type="PackedScene" uid="uid://cu4cgr722li0e" path="res://scenes/newlevels/C_end.tscn" id="13_end"]
+[ext_resource type="PackedScene" uid="uid://c8vybjepi2mam" path="res://scenes/newlevels/C_begin_01.tscn" id="12_begin"]
+[ext_resource type="PackedScene" uid="uid://cu4cgr722li0e" path="res://scenes/newlevels/C_end_01.tscn" id="13_end"]
 [ext_resource type="Script" uid="uid://b0qiaumw3ige7" path="res://scripts/systems/cutscene/CutsceneManager.cs" id="14_cutscene"]
-[ext_resource type="PackedScene" uid="uid://ds10xe62cut56" path="res://scenes/newlevels/C3.tscn" id="15_content_c3"]
+[ext_resource type="PackedScene" uid="uid://ds10xe62cut56" path="res://scenes/newlevels/C_combat_03.tscn" id="15_content_c3"]
 
 [node name="Stage_test" type="Node2D"]
 script = ExtResource("1_stage")
-RoomScene = ExtResource("4_room")
-LargeRoomScenes = Array[PackedScene]([ExtResource("7_large_room"), ExtResource("8_tall_room")])
+RoomTemplates = Array[PackedScene]([ExtResource("4_room"), ExtResource("7_large_room"), ExtResource("8_tall_room")])
 RoomContentScenes = Array[PackedScene]([ExtResource("9_content_c1"), ExtResource("10_content_c2"), ExtResource("15_content_c3")])
 BeginRoomScene = ExtResource("12_begin")
 EndRoomScene = ExtResource("13_end")
 FloorWallSet = ExtResource("11_floor_walls")
 RandomBlockedMin = 12
 RandomBlockedMax = 15
-MinimumRouteLength = 10
+MinimumRouteLength = 8
 
 [node name="CameraZoneManager" type="Node" parent="." node_paths=PackedStringArray("TargetCamera", "Player")]
 script = ExtResource("5_zones")
@@ -87,6 +86,7 @@ grow_horizontal = 0
 scale = Vector2(0.75, 0.75)
 mouse_filter = 2
 script = ExtResource("3_minimap")
+DebugFullMap = true
 
 [node name="LayoutError" type="Label" parent="HUD"]
 offset_left = 24.0

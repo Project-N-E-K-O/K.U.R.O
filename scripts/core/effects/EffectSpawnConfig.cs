@@ -113,8 +113,28 @@ namespace Kuros.Core.Effects
             if (effect == null || PropertyOverrides.Count == 0) return;
             foreach (var pair in PropertyOverrides)
             {
-                if (pair.Key == null) continue;
-                try { effect.Set(pair.Key, pair.Value); }
+                if (pair.Key == null || pair.Key.Length == 0) continue;
+                try
+                {
+                    // "子节点路径/属性名"（如 "Ring/HoldDuration"）→ 覆盖特效内部节点；
+                    // 不含 "/" 时保持历史行为：只作用于特效根。
+                    int slash = pair.Key.IndexOf('/');
+                    if (slash > 0 && slash < pair.Key.Length - 1)
+                    {
+                        string path = pair.Key[..slash];
+                        var node = effect.GetNodeOrNull(path);
+                        if (node == null)
+                        {
+                            GD.PushWarning($"[EffectSpawnConfig] override '{pair.Key}' 失败：特效内未找到子节点 '{path}'");
+                            continue;
+                        }
+                        node.Set(pair.Key[(slash + 1)..], pair.Value);
+                    }
+                    else
+                    {
+                        effect.Set(pair.Key, pair.Value);
+                    }
+                }
                 catch (System.Exception ex) { GD.PushWarning($"[EffectSpawnConfig] override '{pair.Key}' failed: {ex.Message}"); }
             }
         }

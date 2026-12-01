@@ -269,16 +269,12 @@ namespace Kuros.Managers
                 types.Add(type);
                 candidates.Add(rooms.Where(path => !string.IsNullOrWhiteSpace(path)).Distinct().ToArray());
             }
-            var roomsForTheme = Catalog?.Rooms.Where(room => room != null
-                && room.FloorTheme == config.FloorTheme).ToArray() ?? System.Array.Empty<RoomDefinition>();
+            var roomsForTheme = GetRoomsForStage(config).ToArray();
             var middleTypes = new Dictionary<string, RoomType>();
             if (config.RouteMode == StageRouteMode.RandomMiddleRooms)
             {
                 foreach (var room in roomsForTheme)
-                    if (room.RoomType.IsRandomMiddle()
-                        && (string.IsNullOrWhiteSpace(config.MiddleRoomRouteTag)
-                            || room.RouteTags.Contains(config.MiddleRoomRouteTag))
-                        && !string.IsNullOrWhiteSpace(room.ScenePath))
+                    if (MatchesMiddleRoom(config, room))
                         middleTypes.TryAdd(room.ScenePath, room.RoomType);
 
                 AddSlot(RoomType.Begin, roomsForTheme.Where(room => room.RoomType == RoomType.Begin).Select(room => room.ScenePath));
@@ -334,6 +330,21 @@ namespace Kuros.Managers
                 selected.Select(path => roomsForTheme.FirstOrDefault(room => room.ScenePath == path)?.ElevatorPreviewName ?? "").ToArray());
         }
 
+        private IEnumerable<RoomDefinition> GetRoomsForStage(StageConfig config)
+        {
+            var layout = config.RouteMode == StageRouteMode.Grid ? RoomLayoutKind.Grid : RoomLayoutKind.Linear;
+            return Catalog?.Rooms.Where(room => room != null && room.LayoutKind == layout
+                && room.FloorTheme == config.FloorTheme && !string.IsNullOrWhiteSpace(room.ScenePath))
+                ?? Enumerable.Empty<RoomDefinition>();
+        }
+
+        private static bool MatchesMiddleRoom(StageConfig config, RoomDefinition room) =>
+            room.RoomType.IsRandomMiddle() && (string.IsNullOrWhiteSpace(config.MiddleRoomRouteTag)
+                || room.RouteTags.Contains(config.MiddleRoomRouteTag));
+
+        internal bool HasMiddleRoomCandidate(StageConfig config, RoomType type) =>
+            GetRoomsForStage(config).Any(room => room.RoomType == type && MatchesMiddleRoom(config, room));
+
         private StagePlan? CreateGridPlan(StageConfig config, long seed)
         {
             if (config.GridFloor is not { } gridConfig ||
@@ -344,15 +355,23 @@ namespace Kuros.Managers
                 return null;
             }
 
-            var grid = new GridFloorGenerator(gridConfig, seed);
-            if (!grid.TryPlan(player, out string error))
+            var rooms = GetRoomsForStage(config).ToArray();
+            var sources = new GridFloorGenerator.RoomSources(
+                rooms.Where(room => MatchesMiddleRoom(config, room)).Select(room => new GridFloorGenerator.RoomSource(room)).ToArray(),
+                rooms.Where(room => room.RoomType == RoomType.Begin).Select(room => new GridFloorGenerator.RoomSource(room)).ToArray(),
+                rooms.Where(room => room.RoomType == RoomType.End).Select(room => new GridFloorGenerator.RoomSource(room)).ToArray());
+            var grid = new GridFloorGenerator(gridConfig, seed, sources);
+            if (!grid.TryPlan(player, out string error, config))
             {
                 GD.PushWarning($"[StageGeneratorManager] {config.StageId}：{error}");
                 return null;
             }
 
-            return new StagePlan(config, System.Array.Empty<RoomType>(), grid.RoomPaths,
-                System.Array.Empty<Texture2D?>(), System.Array.Empty<string>()) { GridLayout = grid };
+            var mainRoute = grid.MainRouteDefinitions;
+            return new StagePlan(config, mainRoute.Select(room => room.RoomType).ToArray(), grid.RoomPaths,
+                mainRoute.Select(room => room.ElevatorPreviewIcon).ToArray(),
+                mainRoute.Select(room => room.RoomType is RoomType.Begin or RoomType.End ? room.ElevatorPreviewName : "").ToArray())
+                { GridLayout = grid };
         }
 
         /// <summary>

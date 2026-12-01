@@ -26,7 +26,7 @@ namespace Kuros.Fx
 		[ExportCategory("Targeting")]
 		/// <summary>自动瞄准：射出前物理查询前方可攻击对象，光束向目标微倾斜。false = 保持 FacingRight 水平方向。</summary>
 		[Export] public bool AutoAimAtPlayer = true;
-		/// <summary>垂直倾斜上限（度）：水平基础方向固定，仅在 ±此值内跟随目标高度微调（只影响视觉，判定带保持水平）。</summary>
+		/// <summary>垂直倾斜上限（度）：水平基础方向固定，视觉与判定带在 ±此值内同步微调。</summary>
 		[Export(PropertyHint.Range, "0,180,0.5")] public float MaxVerticalTiltDegrees = 5f;
 		/// <summary>水平基础朝向：true = 向右（0°），false = 向左（180°）。由生成方（EnemyAttackTemplate）按敌人朝向设置。</summary>
 		[Export] public bool FacingRight { get; set; } = true;
@@ -37,7 +37,12 @@ namespace Kuros.Fx
 		private readonly HashSet<ulong> _damaged = new();
 
 		/// <summary>单帧候选目标（阵营过滤后的真实接收者 + 沿光束轴的近边距离）。</summary>
-		private readonly List<(Node Receiver, float NearEdge)> _targets = new();
+		private readonly List<(Node Collider, Node Receiver, float NearEdge)> _targets = new();
+		private readonly PhysicsShapeQueryParameters2D _targetQuery = new()
+		{
+			CollideWithAreas = true,
+			CollideWithBodies = true
+		};
 		/// <summary>单帧截断距离 = 首个可命中目标的近边；无目标 = 不截断。视觉与伤害共用同一判据。</summary>
 		private float _stopDistance = float.MaxValue;
 		/// <summary>接触线容差（像素）：近边差在此范围内的目标视为"同一排"，一并命中。</summary>
@@ -95,39 +100,44 @@ namespace Kuros.Fx
 		/// <summary>
 		/// 单帧收集：命中带内、通过阵营过滤的真实接收者 + 各自沿光束轴的近边距离，
 		/// 并求出截断距离（最小近边）——本帧视觉截断与伤害筛选共用同一结果（所见即所伤）。
-		/// 判定带保持全长（基类 UpdateBeam），截断只作用于视觉与伤害筛选：
-		/// 若连带一起截断，下一帧带不再覆盖首个目标 → 截断消失 → 反复伸缩抖动。
+		/// 用当帧生长后的判定带同步查询，不等待 Area2D 的下一次物理帧重叠缓存。
+		/// 判定带保持未截断长度，截断只作用于视觉与伤害筛选，避免丢失首个目标后反复伸缩。
 		/// </summary>
 		private void RefreshTargets()
 		{
 			_targets.Clear();
 			_stopDistance = float.MaxValue;
-			if (_hitArea == null) return;
+			if (_hitArea == null || !_hitArea.Monitoring || _hitArea.CollisionMask == 0
+				|| _hitShape?.Shape == null || _hitShape.Disabled || _currentLength <= 0f) return;
 			if (Damage <= 0 && KnockbackDistance <= 0f) return;
 
 			Vector2 beamDir = ResolveBeamDir();
 			Vector2 origin = _hitArea.GlobalPosition;
 
-			// Area 目标：只接受受击判定区（HitArea/TriggerArea），玩家攻击/交互 Area 探入光束不触发
-			foreach (var area in _hitArea.GetOverlappingAreas())
-			{
-				if (area.Name != "HitArea" && area.Name != "TriggerArea") continue;
-				AddTarget(area, origin, beamDir);
-			}
-			// Body 目标（DestructibleObject 等 StaticBody2D）
-			foreach (var body in _hitArea.GetOverlappingBodies())
-				AddTarget(body, origin, beamDir);
+			_targetQuery.Shape = _hitShape.Shape;
+			_targetQuery.Transform = _hitShape.GlobalTransform;
+			_targetQuery.CollisionMask = _hitArea.CollisionMask;
+			foreach (var result in GetWorld2D().DirectSpaceState.IntersectShape(_targetQuery, 256))
+				if (result["collider"].As<Node>() is Node collider)
+					AddTarget(collider, origin, beamDir);
 		}
 
 		private void AddTarget(Node collider, Vector2 origin, Vector2 beamDir)
 		{
+			if (!GodotObject.IsInstanceValid(collider) || collider.IsQueuedForDeletion()) return;
+			// 只接受受击区，忽略攻击、拾取等交互区。
+			if (collider is Area2D && collider.Name != "HitArea" && collider.Name != "TriggerArea") return;
+			// 自伤保护也必须作用于遮挡；否则包含 Enemy 阵营的光束会被发射者自己截断。
+			if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(collider, _attacker)) return;
 			if (DamageDispatcher.ResolveDamageReceiver(collider, TargetableFactions) is not Node receiver) return;
+			if (receiver.IsQueuedForDeletion()) return;
+			if (receiver is GameActor actor && !actor.CanBeAffected(null)) return;
 			// 方向性目标（FireWallA 等屏障）拒收本方向时视为未命中 → 穿透：不伤害、也不构成遮挡
 			// （与 DealDamage 同判据；投掷物侧同语义——放行方向继续飞）
 			if (!DamageDispatcher.AcceptsAttackDirection(collider, beamDir, TargetableFactions, origin)) return;
-			float nearEdge = DistanceAlongAxisToNearEdge(collider, origin, beamDir);
+			float nearEdge = Mathf.Max(0f, DistanceAlongAxisToNearEdge(collider, origin, beamDir));
 			if (nearEdge < _stopDistance) _stopDistance = nearEdge;
-			_targets.Add((receiver, nearEdge));
+			_targets.Add((collider, receiver, nearEdge));
 		}
 
 		/// <summary>伤害结算：仅命中截断距离内的目标（首个目标及其同排）——其后的目标被遮挡，不穿透。</summary>
@@ -138,46 +148,40 @@ namespace Kuros.Fx
 
 			float stop = Mathf.Min(_stopDistance, MaxLength);
 			Vector2 beamDir = ResolveBeamDir();
-			foreach (var (receiver, nearEdge) in _targets)
+			foreach (var (collider, receiver, nearEdge) in _targets)
 			{
 				if (nearEdge > stop + StopEdgeTolerance) continue;
-				TryDamageReceiver(receiver, beamDir);
+				TryDamageReceiver(collider, receiver, beamDir);
 			}
 		}
 
-		/// <summary>光束轴向（俯视角取水平分量；判定带旋转 = 瞄准角度驱动）。</summary>
+		/// <summary>光束世界轴向：与判定带一致的单位向量，倾斜时也按真实轴向计算截断距离。</summary>
 		private Vector2 ResolveBeamDir()
 		{
-			float beamAngle = _hitArea?.Rotation ?? (FacingRight ? 0f : Mathf.Pi);
-			Vector2 beamDir = new(Mathf.Cos(beamAngle), 0f);
-			return beamDir == Vector2.Zero ? new Vector2(FacingRight ? 1f : -1f, 0f) : beamDir;
+			float beamAngle = _hitArea?.GlobalRotation ?? (FacingRight ? 0f : Mathf.Pi);
+			return new Vector2(Mathf.Cos(beamAngle), Mathf.Sin(beamAngle));
 		}
 
 		/// <summary>视觉截断：光束只画到截断距离（首个目标近边）——判定带保持全长，仅视觉层缩短。</summary>
 		protected override void UpdateBeam()
 		{
 			base.UpdateBeam();
+			// 生长阶段就计算遮挡；先更新本帧形状，再查询，最后截断本帧视觉。
+			// 淡出沿用最后一次截断，避免伤害窗口关闭后光束突然穿出目标。
+			if (_beamPhaseElapsed >= 0f && (_beamPhaseElapsed < GrowDuration || IsDamageWindowOpen))
+			{
+				try { RefreshTargets(); }
+				catch (System.Exception ex) { LogTargetError("RefreshTargets", ex); }
+			}
 			TruncateBeamVisual(_stopDistance);
 		}
 
 		public override void _Process(double delta)
 		{
-			// 伤害窗口只在"生长完成 → 全亮结束"内：淡出阶段视觉已消失，不再判定。
-			// 同时停止 RefreshTargets —— 保留上一帧的截断距离，视觉不会因判定关闭而突然变长。
-			//
-			// 目标检索放在 base._Process 之前（UpdateBeam 要用本帧的截断距离）。因此这里一旦抛异常，
-			// 基类就整帧不执行：计时器不减、_beamPhaseElapsed 冻在 GrowDuration、窗口永远开着 —— 光束永生。
-			// 故两者都包住：异常只让本帧检索/结算失效，计时与销毁照常（异常只记录一次，避免刷屏）。
-			bool windowOpen = IsDamageWindowOpen;
-			if (windowOpen)
-			{
-				try { RefreshTargets(); }
-				catch (System.Exception ex) { LogTargetError("RefreshTargets", ex); }
-			}
-
+			// 先推进时钟并同步本帧的视觉/遮挡，再按本帧阶段结算，避免跨阶段晚一帧。
 			base._Process(delta);
 
-			if (windowOpen)
+			if (!IsQueuedForDeletion() && IsDamageWindowOpen)
 			{
 				try { ApplyDamage(); }
 				catch (System.Exception ex) { LogTargetError("ApplyDamage", ex); }
@@ -193,14 +197,17 @@ namespace Kuros.Fx
 			GD.PushError($"[LaserBeamA {GetInstanceId()}] {phase} 抛异常（此后静默）: {ex}");
 		}
 
-		private void TryDamageReceiver(Node receiver, Vector2 beamDir)
+		private void TryDamageReceiver(Node collider, Node receiver, Vector2 beamDir)
 		{
+			if (!GodotObject.IsInstanceValid(collider) || !GodotObject.IsInstanceValid(receiver)
+				|| collider.IsQueuedForDeletion() || receiver.IsQueuedForDeletion()) return;
 			// 跨帧去重：每目标每光束最多一次伤害
-			if (!_damaged.Add(receiver.GetInstanceId())) return;
+			if (_damaged.Contains(receiver.GetInstanceId())) return;
 
-			bool dealt = DamageDispatcher.DealDamage(receiver, Damage, GlobalPosition, _attacker,
+			bool dealt = DamageDispatcher.DealDamage(collider, Damage, _hitArea?.GlobalPosition ?? GlobalPosition, _attacker,
 				DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, null, beamDir);
 			if (!dealt) return;
+			_damaged.Add(receiver.GetInstanceId());
 
 			// 击退只对 GameActor（WorldItem 无速度概念）
 			if (receiver is GameActor actor)

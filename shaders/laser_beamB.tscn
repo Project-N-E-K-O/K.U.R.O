@@ -1,0 +1,141 @@
+[gd_scene load_steps=10 format=3 uid="uid://honq0o6u8pmc"]
+
+[ext_resource type="Script" uid="uid://b6weigf36wqc8" path="res://scripts/fx/LaserBeamB.cs" id="1_beam"]
+[ext_resource type="Shader" uid="uid://llab3ruw1ykn" path="res://shaders/materials/laser_beamB.gdshader" id="3_shader"]
+[ext_resource type="PackedScene" path="res://resources/effects/LaserBeamBTipSplash.tscn" id="4_tip"]
+[ext_resource type="Script" path="res://scripts/fx/BeamOrderingAnchor.cs" id="5_ordering"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_coil_back"]
+resource_local_to_scene = true
+shader = ExtResource("3_shader")
+shader_parameter/layer = 1
+shader_parameter/beam_size = Vector2(4000, 606.8)
+shader_parameter/age = -1.0
+shader_parameter/fade = 1.0
+shader_parameter/core_color = Color(1, 0.39215687, 0.25882354, 1)
+shader_parameter/coil_color = Color(0.7607843, 0.4745098, 0.21960784, 1)
+shader_parameter/core_width = 82.0
+shader_parameter/coil_width = 6.0
+shader_parameter/coil_radius = 48.0
+shader_parameter/coil_pitch = 182.0
+shader_parameter/coil_speed = 5.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_beam"]
+resource_local_to_scene = true
+shader = ExtResource("3_shader")
+shader_parameter/layer = 0
+shader_parameter/beam_size = Vector2(4000, 606.8)
+shader_parameter/age = -1.0
+shader_parameter/fade = 1.0
+shader_parameter/core_color = Color(1, 0.39215687, 0.25882354, 1)
+shader_parameter/coil_color = Color(0.7607843, 0.4745098, 0.21960784, 1)
+shader_parameter/core_width = 82.0
+shader_parameter/coil_width = 6.0
+shader_parameter/coil_radius = 48.0
+shader_parameter/coil_pitch = 182.0
+shader_parameter/coil_speed = 5.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_coil_front"]
+resource_local_to_scene = true
+shader = ExtResource("3_shader")
+shader_parameter/layer = 2
+shader_parameter/beam_size = Vector2(4000, 606.8)
+shader_parameter/age = -1.0
+shader_parameter/fade = 1.0
+shader_parameter/core_color = Color(1, 0.39215687, 0.25882354, 1)
+shader_parameter/coil_color = Color(0.7607843, 0.4745098, 0.21960784, 1)
+shader_parameter/core_width = 82.0
+shader_parameter/coil_width = 6.0
+shader_parameter/coil_radius = 48.0
+shader_parameter/coil_pitch = 182.0
+shader_parameter/coil_speed = 5.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_spot"]
+resource_local_to_scene = true
+shader = ExtResource("3_shader")
+shader_parameter/layer = 3
+shader_parameter/beam_size = Vector2(1500, 104)
+shader_parameter/age = -1.0
+shader_parameter/fade = 1.0
+shader_parameter/core_color = Color(1, 0.39215687, 0.25882354, 1)
+shader_parameter/coil_color = Color(0.76, 1, 0.22, 1)
+shader_parameter/core_width = 24.0
+shader_parameter/coil_width = 6.0
+shader_parameter/coil_radius = 26.0
+shader_parameter/coil_pitch = 142.0
+shader_parameter/coil_speed = 6.0
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_beam_hit"]
+resource_local_to_scene = true
+size = Vector2(0, 80)
+
+[node name="LaserBeamB" type="Node2D"]
+process_priority = 10
+z_index = 2
+z_as_relative = false
+y_sort_enabled = true
+script = ExtResource("1_beam")
+SpotSize = Vector2(250, 250)
+CoilRotationsPerSecond = 5.0
+CoilPitch = 182.0
+CoilRadius = 48.0
+TargetableFactions = 7
+Damage = 30
+KnockbackDistance = 150.0
+MaxVerticalTiltDegrees = 15.0
+MaxLength = 4000.0
+BeamWidth = 82.0
+BeamDuration = 0.2
+FadeDuration = 0.5
+SpotlightFadeIn = 0.1
+SpotlightDuration = 0.2
+SpotlightFadeOut = 0.5
+Lifetime = 1.0
+DetectionRadius = 40.0
+VisualPath = NodePath("Ordering/Visual")
+
+[node name="Ordering" type="Node2D" parent="."]
+script = ExtResource("5_ordering")
+
+[node name="Visual" type="Node2D" parent="Ordering"]
+position = Vector2(0, -200)
+
+[node name="CoilBack" type="ColorRect" parent="Ordering/Visual"]
+material = SubResource("ShaderMaterial_coil_back")
+offset_top = -303.4
+offset_right = 4000.0
+offset_bottom = 303.4
+mouse_filter = 2
+
+[node name="Beam" type="ColorRect" parent="Ordering/Visual"]
+material = SubResource("ShaderMaterial_beam")
+offset_top = -303.4
+offset_right = 4000.0
+offset_bottom = 303.4
+mouse_filter = 2
+
+[node name="CoilFront" type="ColorRect" parent="Ordering/Visual"]
+material = SubResource("ShaderMaterial_coil_front")
+offset_top = -303.4
+offset_right = 4000.0
+offset_bottom = 303.4
+mouse_filter = 2
+
+[node name="Spot" type="ColorRect" parent="Ordering/Visual"]
+material = SubResource("ShaderMaterial_spot")
+offset_left = -200.0
+offset_top = -200.0
+offset_right = 200.0
+offset_bottom = 200.0
+pivot_offset = Vector2(200, 200)
+mouse_filter = 2
+
+[node name="BeamHitArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 15
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="BeamHitArea"]
+shape = SubResource("RectangleShape2D_beam_hit")
+
+[node name="TipSplash" parent="Ordering/Visual" instance=ExtResource("4_tip")]

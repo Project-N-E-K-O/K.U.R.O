@@ -1,15 +1,25 @@
-[gd_scene load_steps=3 format=3 uid="uid://c1c74ekxu24m1"]
+[gd_scene load_steps=7 format=3 uid="uid://c1c74ekxu24m1"]
 
 [ext_resource type="Script" uid="uid://tjd0e0fbhsil" path="res://scripts/fx/EnemyBullet.cs" id="1_sahqo"]
+[ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="2_2of13"]
+[ext_resource type="Texture2D" uid="uid://bhpdfcmroc241" path="res://nothing.png" id="2_uwf3l"]
+[ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="3_uwf3l"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_hgsvh"]
 radius = 60.0
 
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_prhfq"]
+shader = ExtResource("2_2of13")
+shader_parameter/softness = 0.5
+shader_parameter/alpha = 0.2
+shader_parameter/shadow_color = Color(0.2806066, 0.046078257, 0, 1)
+
 [node name="EnemyBullet" type="Node2D"]
 z_index = 2
+z_as_relative = false
 y_sort_enabled = true
 script = ExtResource("1_sahqo")
-Speed = 5500.0
+Speed = 4000.0
 MaxVerticalTiltDegrees = 7.5
 Duration = 2.0
 BeamWidth = 10.0
@@ -18,16 +28,17 @@ TrailFadeMidpoint = 0.7999999999999999
 TrailFadeMidAlpha = 0.2
 TargetableFactions = 1
 Damage = 15
-KnockbackSpeed = 0.0
 KnockbackDistance = 25.0
 KnockbackDuration = 0.08
 
 [node name="Visual" type="Node2D" parent="."]
-position = Vector2(0, -190)
 
 [node name="Sprite2D" type="Sprite2D" parent="Visual"]
+texture = ExtResource("2_uwf3l")
+offset = Vector2(0, -200)
 
 [node name="GlowLine" type="Line2D" parent="Visual"]
+position = Vector2(0, -200)
 default_color = Color(1, 0.23137255, 0, 0.8392157)
 joint_mode = 2
 begin_cap_mode = 2
@@ -35,6 +46,7 @@ end_cap_mode = 2
 antialiased = true
 
 [node name="BeamLine" type="Line2D" parent="Visual"]
+position = Vector2(0, -200)
 default_color = Color(1, 0.69803923, 0, 0.50980395)
 joint_mode = 2
 begin_cap_mode = 2
@@ -45,3 +57,10 @@ antialiased = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AttackArea"]
 shape = SubResource("CircleShape2D_hgsvh")
+
+[node name="Sprite2D" type="Sprite2D" parent="AttackArea"]
+z_index = 1
+z_as_relative = false
+material = SubResource("ShaderMaterial_prhfq")
+scale = Vector2(1.5, 0.8)
+texture = ExtResource("3_uwf3l")

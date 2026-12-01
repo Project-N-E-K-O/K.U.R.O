@@ -3,8 +3,9 @@ extends RefCounted
 
 const CATALOG_PATH := "res://resources/stages/hotel_room_catalog.tres"
 const CSV_PATH := "res://data/hotel_room_catalog.csv"
+const LAYOUT_COLUMN := "LayoutKind"
 const COLUMNS := ["ScenePath", "FloorTheme", "RoomType", "RouteTags",
-	"ElevatorPreviewName", "ElevatorPreviewIcon"]
+	"ElevatorPreviewName", "ElevatorPreviewIcon", LAYOUT_COLUMN]
 const EMBEDDED_ICON := "@embedded"
 const RETIRED_ROOM_TYPES := {
 	"AdvancedCombat": "Combat",
@@ -22,13 +23,21 @@ static func export_rows() -> Array:
 	var rooms := _index_rooms(catalog)
 	if rooms.is_empty():
 		return []
-	var types := _room_types(rooms.values()[0])
+	var first_room: Resource = rooms.values()[0]
+	var types := _enum_values(first_room, "RoomType")
+	var layouts := _enum_values(first_room, LAYOUT_COLUMN)
+	if types.is_empty() or layouts.is_empty():
+		return []
 	var rows: Array = [COLUMNS]
 	for path in rooms:
 		var room: Resource = rooms[path]
 		var type_name: Variant = types.find_key(room.get("RoomType"))
 		if type_name == null:
 			_error("%s 的 RoomType 无法导出" % path)
+			return []
+		var layout_name: Variant = layouts.find_key(room.get(LAYOUT_COLUMN))
+		if layout_name == null:
+			_error("%s 的 LayoutKind 无法导出" % path)
 			return []
 		var tags: PackedStringArray = room.get("RouteTags")
 		for tag in tags:
@@ -37,7 +46,7 @@ static func export_rows() -> Array:
 				return []
 		var icon: Texture2D = room.get("ElevatorPreviewIcon")
 		rows.append([path, room.get("FloorTheme"), type_name, "|".join(tags),
-			room.get("ElevatorPreviewName"), _icon_path(icon)])
+			room.get("ElevatorPreviewName"), _icon_path(icon), layout_name])
 	return rows
 
 
@@ -53,8 +62,9 @@ static func import_rooms(csv_path: String = CSV_PATH, catalog_path: String = CAT
 			return _error("CSV 表头重复：%s" % header)
 		columns[header] = index
 	for column in COLUMNS:
-		if not columns.has(column):
+		if column != LAYOUT_COLUMN and not columns.has(column):
 			return _error("CSV 缺少列：%s" % column)
+	var layout_column: int = columns.get(LAYOUT_COLUMN, -1)
 
 	var catalog := _load_catalog(catalog_path)
 	if catalog == null:
@@ -62,9 +72,15 @@ static func import_rooms(csv_path: String = CSV_PATH, catalog_path: String = CAT
 	var rooms := _index_rooms(catalog)
 	if rooms.is_empty():
 		return false
-	var types := _room_types(rooms.values()[0])
+	var first_room: Resource = rooms.values()[0]
+	var types := _enum_values(first_room, "RoomType")
 	if types.is_empty():
 		return false
+	var layouts := {}
+	if layout_column >= 0:
+		layouts = _enum_values(first_room, LAYOUT_COLUMN)
+		if layouts.is_empty():
+			return false
 	var updates: Array[Dictionary] = []
 	var seen := {}
 	var row_number := 1
@@ -108,6 +124,11 @@ static func import_rooms(csv_path: String = CSV_PATH, catalog_path: String = CAT
 			"FloorTheme": theme, "RoomType": types[type_name], "RouteTags": tags,
 			"ElevatorPreviewName": row[columns["ElevatorPreviewName"]], "ElevatorPreviewIcon": icon,
 		}
+		if layout_column >= 0:
+			var layout_name := row[layout_column].strip_edges()
+			if not layouts.has(layout_name):
+				return _error("第 %d 行 LayoutKind 无效：%s" % [row_number, layout_name])
+			fields[LAYOUT_COLUMN] = layouts[layout_name]
 		for field in fields:
 			if room.get(field) != fields[field]:
 				updates.append({"room": room, "fields": fields})
@@ -166,10 +187,10 @@ static func _icon_path(icon: Texture2D) -> String:
 	return path if path.begins_with("res://") and not "::" in path else EMBEDDED_ICON
 
 
-static func _room_types(room: Resource) -> Dictionary:
-	# 读取 C# 导出的枚举提示，避免 CSV 维护第二套类型定义。
+static func _enum_values(room: Resource, property_name: String) -> Dictionary:
+	# 读取 C# 导出的枚举提示，让 CSV 与资源使用相同的名称和值。
 	for property in room.get_property_list():
-		if property.name == "RoomType" and property.hint == PROPERTY_HINT_ENUM:
+		if property.name == property_name and property.hint == PROPERTY_HINT_ENUM:
 			var types := {}
 			var value := 0
 			var hint: String = property.hint_string
@@ -180,7 +201,7 @@ static func _room_types(room: Resource) -> Dictionary:
 				types[parts[0]] = value
 				value += 1
 			return types
-	_error("无法读取 RoomType 枚举")
+	_error("无法读取 %s 枚举" % property_name)
 	return {}
 
 

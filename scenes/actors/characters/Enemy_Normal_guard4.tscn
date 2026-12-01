@@ -32,6 +32,7 @@
 shader = ExtResource("3_alqhx")
 shader_parameter/softness = 0.5
 shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_ooggc"]
 radius = 20000.0
@@ -56,11 +57,11 @@ height = 300.0
 
 [sub_resource type="Resource" id="Resource_alqhx"]
 script = ExtResource("15_logtj")
+SpawnTiming = 0
+LifecycleBinding = 1
 Scene = ExtResource("16_2hp7b")
 EffectOffset = Vector2(nan, nan)
-SpawnTiming = 0
 SpawnMarkerPaths = [NodePath("../../../../VisualEffectPosition/Marker2D")]
-LifecycleBinding = 1
 PropertyOverrides = Dictionary[String, Variant]({
 "Duration": 0.0
 })
@@ -148,7 +149,7 @@ skeleton_data_res = ExtResource("6_logtj")
 preview_skin = "Default"
 preview_animation = "-- Empty --"
 preview_frame = true
-preview_time = 0.83
+preview_time = 0.0
 script = ExtResource("7_2j3vc")
 
 [node name="SpineBoneNode" type="SpineBoneNode" parent="SpineSprite"]
@@ -297,12 +298,6 @@ script = ExtResource("17_q2oox")
 [node name="Frozen" type="Node" parent="StateMachine"]
 script = ExtResource("18_dtvpj")
 
-[node name="FallController" type="Node" parent="."]
-script = ExtResource("fall_controller")
-FallEnabled = true
-FallEffectScene = ExtResource("fall_effect")
-FallAnimationName = "fall_guard4"
-
 [node name="CooldownFrozen" type="Node" parent="StateMachine"]
 script = ExtResource("19_j8m83")
 
@@ -312,6 +307,12 @@ DeathDuration = 2.0
 
 [node name="Dead" type="Node" parent="StateMachine"]
 script = ExtResource("21_y4g0b")
+
+[node name="FallController" type="Node" parent="."]
+script = ExtResource("fall_controller")
+FallEnabled = true
+FallEffectScene = ExtResource("fall_effect")
+FallAnimationName = "fall_guard4"
 
 [node name="EffectController" type="Node" parent="."]
 script = ExtResource("22_4ogt2")

@@ -55,6 +55,7 @@ height = 300.0
 [sub_resource type="Resource" id="Resource_87lf6"]
 script = ExtResource("24_fxentry")
 SpawnTiming = 1
+SpawnToWorld = true
 Scene = ExtResource("14_i3pty")
 EffectOffset = Vector2(nan, nan)
 SpawnMarkerPaths = [NodePath("../../../../VisualEffectPosition/Marker2D")]
@@ -89,6 +90,7 @@ metadata/_custom_type_script = "uid://fd5076f50ca0"
 [sub_resource type="Resource" id="Resource_mxjbl"]
 script = ExtResource("24_fxentry")
 SpawnTiming = 1
+SpawnToWorld = true
 Scene = ExtResource("14_i3pty")
 EffectOffset = Vector2(nan, nan)
 SpawnMarkerPaths = [NodePath("../../../World/FBegin/SlamB_Marker2D/Marker2D"), NodePath("../../../World/FBegin/SlamB_Marker2D2/Marker2D")]
@@ -116,6 +118,7 @@ metadata/_custom_type_script = "uid://fd5076f50ca0"
 [sub_resource type="Resource" id="Resource_ult_beam"]
 script = ExtResource("24_fxentry")
 SpawnTiming = 1
+SpawnToWorld = true
 LifecycleBinding = 2
 Scene = ExtResource("25_beam")
 EffectOffset = Vector2(nan, nan)
@@ -161,6 +164,7 @@ metadata/_custom_type_script = "uid://fd5076f50ca0"
 [sub_resource type="Resource" id="Resource_201lk"]
 script = ExtResource("24_fxentry")
 SpawnTiming = 1
+SpawnToWorld = true
 LifecycleBinding = 2
 Scene = ExtResource("25_beam")
 EffectOffset = Vector2(nan, nan)

@@ -41,6 +41,8 @@ region_enabled = true
 region_rect = Rect2(0, 0, 5097, 612)
 script = ExtResource("3_frvcl")
 ScrollSpeed = 0.5
+ScrollX = false
+ScrollY = true
 AreaPath = NodePath("../../Area2D")
 
 [node name="window" type="Sprite2D" parent="Windowed"]

@@ -44,6 +44,7 @@ metadata/_custom_type_script = "uid://bs5lhgllhwdlg"
 shader = ExtResource("3_ulog8")
 shader_parameter/softness = 0.5
 shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_ooggc"]
 radius = 20000.0
@@ -63,35 +64,36 @@ height = 300.0
 
 [sub_resource type="Resource" id="Resource_3kv8y"]
 script = ExtResource("15_06rhn")
+SpawnTiming = 1
 Scene = ExtResource("13_10g4w")
 EffectOffset = Vector2(0, -200)
-SpawnTiming = 1
 metadata/_custom_type_script = "uid://fd5076f50ca0"
 
 [sub_resource type="Resource" id="Resource_00bye"]
 script = ExtResource("15_06rhn")
+SpawnTiming = 1
+SpawnToWorld = true
 Scene = ExtResource("15_ulog8")
 EffectOffset = Vector2(nan, nan)
-SpawnTiming = 1
 SpawnMarkerPaths = [NodePath("../../../../Node2D/Marker2D2")]
 metadata/_custom_type_script = "uid://fd5076f50ca0"
 
 [sub_resource type="Resource" id="Resource_e0wuj"]
 script = ExtResource("15_06rhn")
+SpawnTiming = 1
 Scene = ExtResource("15_u8m7i")
 EffectOffset = Vector2(nan, nan)
-SpawnTiming = 1
 SpawnMarkerPaths = [NodePath("../../../../Node2D/Marker2D")]
 FlipMode = 1
 metadata/_custom_type_script = "uid://8eqj514nqogw"
 
 [sub_resource type="Resource" id="Resource_r1mbi"]
 script = ExtResource("15_06rhn")
+SpawnTiming = 0
+LifecycleBinding = 2
 Scene = ExtResource("20_00bye")
 EffectOffset = Vector2(nan, nan)
-SpawnTiming = 0
 SpawnMarkerPaths = [NodePath("../../../../VisualEffectPosition/Marker2D3")]
-LifecycleBinding = 2
 PropertyOverrides = Dictionary[String, Variant]({
 "Duration": 0.0
 })
@@ -321,12 +323,6 @@ script = ExtResource("14_e03sy")
 [node name="Frozen" type="Node" parent="StateMachine"]
 script = ExtResource("15_m8cja")
 
-[node name="FallController" type="Node" parent="."]
-script = ExtResource("fall_controller")
-FallEnabled = true
-FallEffectScene = ExtResource("fall_effect")
-FallAnimationName = "fall_guard3"
-
 [node name="CooldownFrozen" type="Node" parent="StateMachine"]
 script = ExtResource("16_md8ck")
 
@@ -339,6 +335,12 @@ DeathDuration = 2.0
 
 [node name="Dead" type="Node" parent="StateMachine"]
 script = ExtResource("18_wd41p")
+
+[node name="FallController" type="Node" parent="."]
+script = ExtResource("fall_controller")
+FallEnabled = true
+FallEffectScene = ExtResource("fall_effect")
+FallAnimationName = "fall_guard3"
 
 [node name="EffectController" type="Node" parent="."]
 script = ExtResource("19_47cbq")

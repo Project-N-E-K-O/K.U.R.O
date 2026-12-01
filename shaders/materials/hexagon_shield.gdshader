@@ -44,6 +44,10 @@ vec2 tilingNoffsetAnimatedFunc(vec2 uv, float time, vec2 offset) {
 }
 
 void fragment() {
+	// 顶点阶段颜色（含 CanvasItem modulate，默认白）：本 shader 直接覆写 COLOR，
+	// 必须乘回最终输出，否则父级 modulate 的淡入淡出（FadeInOutDestroy）会失效。
+	vec4 vertex_color = COLOR;
+
 	// 1) 球面扭曲 → 动画平铺
 	vec2 sphericalUV = sphericalFunc(UV, vec2(0.5, 0.5), vec2(1.0), vec2(0.0), vec2(0.0));
 	vec2 animatedUV = tilingNoffsetAnimatedFunc(sphericalUV, TIME, Speed.xy);
@@ -68,4 +72,5 @@ void fragment() {
 	// 4) 输出:Opaticy 控整体不透明度,叠加两种径向成分
 	COLOR.rgb = Color_Shield.rgb;
 	COLOR.a = Color_Shield.a * Opaticy * diskMask * (patternBody + rimBody);
+	COLOR *= vertex_color;
 }

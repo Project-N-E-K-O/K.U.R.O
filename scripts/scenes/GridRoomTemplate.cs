@@ -10,6 +10,9 @@ public partial class GridRoomTemplate : Node2D
     private float _westWallDepth = 125f;
     private float _eastWallDepth = 125f;
 
+    /// <summary>以此模板的 AreaSize 作为楼层单格尺寸。</summary>
+    [Export] public bool IsBaseTemplate { get; set; }
+
     [ExportGroup("Wall Depths")]
     [Export(PropertyHint.Range, "1,3250,1,or_greater,suffix:px")]
     public float NorthWallDepth

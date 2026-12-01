@@ -7,7 +7,8 @@ namespace Kuros.Environments;
 /// 节点本身不动，按相机屏幕中心的位移滚动贴图 UV，视觉上图案相对相机缓慢移动。
 /// <br/>
 /// ScrollSpeed 语义与 <see cref="ParallaxBackground2D"/> 一致：1 = 图案随相机等速移动（屏幕上看不动），
-/// 0 = 完全静止；推荐远景 0.1–0.2、中景 0.3–0.5。默认只滚 X（ScrollY 可开启 Y 轴）。
+/// 0 = 完全静止；推荐远景 0.1–0.2、中景 0.3–0.5。ScrollX / ScrollY 筛选相机的世界位移，
+/// 再按精灵的全局变换换算成贴图方向。
 /// <br/>
 /// 需要 ShaderMaterial；_Ready 会复制材质保证每个实例的 offset 独立，
 /// 若材质的 pattern_texture 未设置则自动取 Sprite2D 的 Texture。
@@ -131,9 +132,9 @@ public partial class ParallaxTextureScroll2D : Sprite2D
         if (drawnSize.X <= 0f || drawnSize.Y <= 0f) return;
 
         // 平铺块世界尺寸：0 = 自动（一个平铺块 = 整个绘制区域）；否则宽度取导出值、高度按绘制区域宽高比推导
-        Vector2 worldSize = new(
-            Mathf.Abs(drawnSize.X * GlobalScale.X),
-            Mathf.Abs(drawnSize.Y * GlobalScale.Y));
+        Transform2D transform = GlobalTransform;
+        Vector2 axisLengths = new(transform.X.Length(), transform.Y.Length());
+        Vector2 worldSize = drawnSize * axisLengths;
         Vector2 tileWorld;
         if (TileWorldWidth > 0f)
         {
@@ -150,8 +151,13 @@ public partial class ParallaxTextureScroll2D : Sprite2D
             worldSize.X / tileWorld.X,
             worldSize.Y / tileWorld.Y));
 
-        // 内容要随相机位移同向滑动 → 采样坐标反向偏移
-        _material.SetShaderParameter("scroll_offset", -_scrollWorld / tileWorld);
+        // 将世界位移换到精灵局部坐标，旋转后的局部 X 仍对应纹理 U。
+        // 还原每个轴的世界长度后，再用平铺块尺寸归一化。
+        if (transform.Determinant() != 0f)
+        {
+            Vector2 localScroll = transform.AffineInverse().BasisXform(_scrollWorld);
+            _material.SetShaderParameter("scroll_offset", -(localScroll * axisLengths) / tileWorld);
+        }
 
         // 传递区域在整张贴图中的起点和大小，供 shader 换算局部 UV。
         if (RegionEnabled)

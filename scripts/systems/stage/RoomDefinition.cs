@@ -2,12 +2,19 @@ using Godot;
 
 namespace Kuros.Systems.Stage
 {
+    public enum RoomLayoutKind
+    {
+        Linear = 0,
+        Grid = 1,
+    }
+
     [Tool, GlobalClass]
     public partial class RoomDefinition : Resource
     {
         private RoomType _roomType;
 
         [Export] public string FloorTheme { get; set; } = "";
+        [Export] public RoomLayoutKind LayoutKind { get; set; } = RoomLayoutKind.Linear;
         [Export] public RoomType RoomType
         {
             get => _roomType;

@@ -155,7 +155,7 @@ namespace Kuros.Fx
 			{
 				// 视觉从 Visual 原点量到同一世界终点（Visual 有偏移时也能切在目标上）
 				Vector2 dir = ResolveBeamDir();
-				Vector2 originDelta = (_visual?.Position ?? Vector2.Zero) - (_hitArea?.Position ?? Vector2.Zero);
+				Vector2 originDelta = VisualOriginOffset - (_hitArea?.Position ?? Vector2.Zero);
 				TruncateBeamVisual(stop - originDelta.Dot(dir));
 			}
 			TruncateHitBand(IsTruncated ? stop + StopEdgeTolerance : _currentLength);

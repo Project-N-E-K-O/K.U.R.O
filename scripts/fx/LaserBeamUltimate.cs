@@ -21,6 +21,9 @@ namespace Kuros.Fx
 
         // ── 导出参数 ──────────────────────────────────────────────
 
+        [ExportCategory("Nodes")]
+        [Export] public NodePath VisualPath { get; set; } = new("Visual");
+
         [ExportCategory("Movement")]
         [Export(PropertyHint.Range, "50,12000,10")]  public float Speed             = 600f;
         [Export(PropertyHint.Range, "0.01,1,0.01")] public float DragFactor        = 0.08f; 
@@ -95,10 +98,10 @@ namespace Kuros.Fx
             _fading      = false;
             _fadeElapsed = 0f;
 
-            _beamLine   = GetNodeOrNull<Line2D>("Visual/BeamLine");
-            _glowLine   = GetNodeOrNull<Line2D>("Visual/GlowLine");
+            _visual     = GetNodeOrNull<Node2D>(VisualPath);
+            _beamLine   = _visual?.GetNodeOrNull<Line2D>("BeamLine");
+            _glowLine   = _visual?.GetNodeOrNull<Line2D>("GlowLine");
             _attackArea = GetNodeOrNull<Area2D>("AttackArea");
-            _visual     = GetNodeOrNull<Node2D>("Visual");
             _spinNode   = SpinSpritePath.IsEmpty ? null : GetNodeOrNull<Node2D>(SpinSpritePath);
 
             if (_beamLine != null)

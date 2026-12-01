@@ -48,7 +48,7 @@ outlines = Array[PackedVector2Array]([PackedVector2Array(-2619, -1235, 2420, -12
 source_geometry_mode = 2
 agent_radius = 80.0
 
-[node name="C3" type="Node2D"]
+[node name="C_combat_03" type="Node2D"]
 y_sort_enabled = true
 script = ExtResource("24_grid_room_content")
 WallVisuals = Array[ExtResource("2_vtgge")]([ExtResource("25_inside_north"), ExtResource("26_inside_east"), ExtResource("27_inside_south"), ExtResource("28_inside_west"), SubResource("GridWallVisual_exterior_north")])

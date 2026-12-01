@@ -1,6 +1,7 @@
-[gd_scene load_steps=8 format=3 uid="uid://bso7mhhjbapey"]
+[gd_scene load_steps=9 format=3 uid="uid://bso7mhhjbapey"]
 
 [ext_resource type="Script" uid="uid://bpwi6obsuiui6" path="res://scripts/fx/LaserBeamUltimate.cs" id="1_ultimate"]
+[ext_resource type="Script" path="res://scripts/fx/BeamOrderingAnchor.cs" id="4_ordering"]
 [ext_resource type="Texture2D" uid="uid://cv6ol02rd852j" path="res://assets/effect/LightEffect/spotlight_1.png" id="2_rohui"]
 [ext_resource type="Shader" uid="uid://mgoi3nxo6p5p" path="res://shaders/materials/laser_blaster_glow.gdshader" id="2_rwrir"]
 [ext_resource type="Texture2D" uid="uid://dpaedwsaacise" path="res://assets/effect/noise/noise_combined.png" id="3_yj742"]
@@ -33,14 +34,16 @@ shader_parameter/flow_strength = 0.30000001425
 radius = 30.0
 
 [node name="LaserBeamUltimate" type="Node2D"]
-z_index = 3
+z_index = 2
+z_as_relative = false
 y_sort_enabled = true
 script = ExtResource("1_ultimate")
+VisualPath = NodePath("Ordering/Visual")
 Speed = 3500.0
 DragFactor = 0.02
 Duration = 2.0
 TrailPoints = 0
-SpinSpritePath = NodePath("Visual/Sprite2D")
+SpinSpritePath = NodePath("Ordering/Visual/Sprite2D")
 SpinDegreesPerSecond = 0.0
 BeamColor = Color(1, 0, 0, 1)
 GlowColor = Color(1, 0, 0, 0.3137255)
@@ -50,25 +53,28 @@ Damage = 20
 KnockbackDistance = 25.0
 KnockbackDuration = 0.08
 
-[node name="Visual" type="Node2D" parent="."]
+[node name="Ordering" type="Node2D" parent="."]
+script = ExtResource("4_ordering")
+
+[node name="Visual" type="Node2D" parent="Ordering"]
 position = Vector2(0, -160)
 
-[node name="Sprite2D" type="Sprite2D" parent="Visual"]
+[node name="Sprite2D" type="Sprite2D" parent="Ordering/Visual"]
 modulate = Color(1, 0, 0, 1)
 material = SubResource("ShaderMaterial_rohui")
 texture = ExtResource("2_rohui")
 
-[node name="Sprite2D2" type="Sprite2D" parent="Visual"]
+[node name="Sprite2D2" type="Sprite2D" parent="Ordering/Visual"]
 modulate = Color(1, 0.11764706, 0, 1)
 material = SubResource("ShaderMaterial_4tdut")
 scale = Vector2(0.33, 0.33)
 texture = ExtResource("2_rohui")
 
-[node name="GlowLine" type="Line2D" parent="Visual"]
+[node name="GlowLine" type="Line2D" parent="Ordering/Visual"]
 default_color = Color(1, 0.23137255, 0, 0.8392157)
 antialiased = true
 
-[node name="BeamLine" type="Line2D" parent="Visual"]
+[node name="BeamLine" type="Line2D" parent="Ordering/Visual"]
 default_color = Color(1, 0.69803923, 0, 0.50980395)
 antialiased = true
 

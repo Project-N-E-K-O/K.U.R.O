@@ -73,6 +73,14 @@ public partial class DesktopMenu : Control
         _settingsButton.Pressed += () => OpenSettings(_settingsButton);
         var returnButton = _actionMenu.GetNode<Button>(actions + "ReturnToTitle");
         var quitButton = _actionMenu.GetNode<Button>(actions + "Quit");
+        var quit = GetNode<ConfirmationDialog>("QuitConfirmation");
+        var emptyFocus = new StyleBoxEmpty();
+        foreach (var node in _desktop.FindChildren("*", "Button", owned: false))
+            RegisterButtonFeedback((Button)node, emptyFocus);
+        RegisterButtonFeedback(_closeProfile, emptyFocus);
+        RegisterButtonFeedback(quit.GetOkButton(), emptyFocus);
+        RegisterButtonFeedback(quit.GetCancelButton(), emptyFocus);
+
         _start.Pressed += () =>
         {
             CloseActionMenu();
@@ -84,7 +92,6 @@ public partial class DesktopMenu : Control
         {
             returnButton.Hide();
             quitButton.Hide();
-            _start.Icon = returnButton.Icon;
             _start.TooltipText = "关闭电脑并返回当前游戏";
             _start.AccessibilityName = "返回游戏";
         }
@@ -100,7 +107,6 @@ public partial class DesktopMenu : Control
                 CloseActionMenu();
                 ReturnToTitle();
             };
-            var quit = GetNode<ConfirmationDialog>("QuitConfirmation");
             quitButton.Pressed += () =>
             {
                 CloseActionMenu();
@@ -128,6 +134,31 @@ public partial class DesktopMenu : Control
             // 从结算或暂停菜单返回桌面时可能已有当前档案。
             if (!IsInGameComputer) Callable.From(EnterHome).CallDeferred();
         }
+    }
+
+    private static void RegisterButtonFeedback(Button button, StyleBoxEmpty emptyFocus)
+    {
+        var surface = button.GetThemeStylebox("normal");
+        button.AddThemeStyleboxOverride("hover", surface);
+        button.AddThemeStyleboxOverride("pressed", surface);
+        button.AddThemeStyleboxOverride("hover_pressed", surface);
+        button.AddThemeStyleboxOverride("focus", emptyFocus);
+        button.Draw += () => UpdateButtonFeedback(button);
+    }
+
+    private static void UpdateButtonFeedback(Button button)
+    {
+        float brightness = button.GetDrawMode() switch
+        {
+            BaseButton.DrawMode.Pressed or BaseButton.DrawMode.HoverPressed => 0.80f,
+            BaseButton.DrawMode.Hover => 1.16f,
+            BaseButton.DrawMode.Normal when button.HasFocus() => 1.16f,
+            _ => 1f,
+        };
+
+        var color = new Color(brightness, brightness, brightness);
+        if (button.SelfModulate != color)
+            button.SelfModulate = color;
     }
 
     public override void _Input(InputEvent input)
