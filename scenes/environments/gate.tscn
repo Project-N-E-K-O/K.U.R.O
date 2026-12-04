@@ -1,4 +1,6 @@
-[gd_scene load_steps=34 format=3 uid="uid://cb4xinggegye7"]
+[gd_scene load_steps=35 format=3 uid="uid://cb4xinggegye7"]
+
+[ext_resource type="Script" path="res://scripts/core/CollisionNavigationObstacle2D.cs" id="nav_collision"]
 
 [ext_resource type="Texture2D" uid="uid://gxc75o5wrtfl" path="res://assets/environments/scene_2_hotel/酒店大门口.png" id="1_ahd7w"]
 [ext_resource type="Shader" uid="uid://caxdo713k5kug" path="res://shaders/materials/sparkling.gdshader" id="1_gxwh4"]
@@ -717,7 +719,8 @@ collision_layer = 2
 collision_mask = 7
 script = ExtResource("14_gatectrl")
 Stages = Array[ExtResource("15_dstage")]([SubResource("Resource_gate_stage1"), SubResource("Resource_gate_stage2")])
-DeclaredFaction = 1
+DeclaredFaction = 2
+AllowGravityPull = true
 MaxHealth = 90
 
 [node name="Broken" type="Sprite2D" parent="."]
@@ -805,3 +808,8 @@ process_material = SubResource("ParticleProcessMaterial_gxwh4")
 libraries = {
 &"": SubResource("AnimationLibrary_5c8l7")
 }
+
+[node name="NavigationObstacle2D" type="NavigationObstacle2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+avoidance_enabled = false
+script = ExtResource("nav_collision")
+CollisionShapePath = NodePath("../CollisionShape2D")

@@ -1,4 +1,4 @@
-[gd_scene load_steps=29 format=3 uid="uid://5pavro7ckavp"]
+[gd_scene load_steps=31 format=3 uid="uid://5pavro7ckavp"]
 
 [ext_resource type="Script" uid="uid://cra7y7mt0x1j8" path="res://scripts/managers/CameraZoneArea.cs" id="1_qabdi"]
 [ext_resource type="Script" uid="uid://cbui22isww64v" path="res://scripts/systems/cutscene/CutsceneTrigger.cs" id="2_bbiyg"]
@@ -17,6 +17,7 @@
 [ext_resource type="PackedScene" uid="uid://c6hw6lffbuhlb" path="res://scenes/items/Furniture_D_chairOfficeC.tscn" id="16_bbiyg"]
 [ext_resource type="PackedScene" uid="uid://dugfq8qy1okf1" path="res://scenes/items/Furniture_A_chairOfficeB.tscn" id="17_jogmq"]
 [ext_resource type="PackedScene" uid="uid://diism2n4xtftt" path="res://scenes/items/Furniture_A_chairOfficeB_fwd.tscn" id="17_qabdi"]
+[ext_resource type="Script" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry_config"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1mlw7"]
 size = Vector2(5500, 2800)
@@ -54,6 +55,11 @@ polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Arr
 outlines = Array[PackedVector2Array]([PackedVector2Array(-2674, -1241, 2486, -1224, 2485, 1762, -2674, 1754)])
 source_geometry_mode = 2
 agent_radius = 80.0
+
+[sub_resource type="Resource" id="WaveSpawnEntry_migrated_01"]
+script = ExtResource("wave_entry_config")
+WaveName = "Wave 1"
+SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawneManager")])
 
 [node name="DEnd" type="Node2D"]
 y_sort_enabled = true
@@ -117,7 +123,8 @@ shape = SubResource("RectangleShape2D_mxkb7")
 
 [node name="WaveSpawnManager" type="Node2D" parent="." node_paths=PackedStringArray("TriggerArea")]
 script = ExtResource("4_6uib4")
-WavePaths = Array[NodePath]([NodePath("../EnemySpawneManager")])
+WavePaths = Array[ExtResource("wave_entry_config")]([SubResource("WaveSpawnEntry_migrated_01")])
+
 WaveClearDelay = 0.0
 PollInterval = 0.30000000000000004
 TriggerArea = NodePath("TriggerArea")

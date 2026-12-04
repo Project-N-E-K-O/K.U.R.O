@@ -35,6 +35,35 @@
 
 ## 2. 物品 / 背包 / 武器系统
 
+- 商店商品与奖励：`scripts/systems/shop/`、`scripts/systems/rewards/`，当前配置与实施规范见 [SHOP_SYSTEM.md](SHOP_SYSTEM.md)
+  - ShopOfferDefinition 配置 OfferId、Product、BasePrice、Stock、SelectionWeight，以及 IconOverride/NameOverride/DescriptionOverride。覆盖字段留空时读取奖励默认信息；没有任何图标时使用目录 FallbackIcon 或 Godot 占位图。售价属于商品条目，奖励和 ItemDefinition 不保存商店价格；同一奖励可以被不同商店以不同价格出售。
+  - RewardDefinition 只负责内容展示、领取条件和实际发放，不维护售价或库存。ItemRewardDefinition 引用既有 ItemDefinition，其 Icon/DisplayName/Description 为默认来源；Quantity 独立于商店 Stock，表示每次购买发放数量。HealthRewardDefinition.Amount 同时用于说明模板 {Amount} 与实际治疗，满血不可购买；ExperienceRewardDefinition.Amount 同时用于说明与现有 SamplePlayer.AddScore 升级进度，不直接追加一次升级。BuildServiceRewardDefinition 将保底、升级、替换、预约、排除和体验服务委托给唯一的 BuildSelectionManager；宝箱专属的免费刷新、额外候选等暂不进入默认商店。
+  - RandomItemRewardDefinition 仅在生成商品时从 Candidates 抽取一次，转换成具体 ItemRewardDefinition；ShopOfferInstance 保存本次解析出的奖励副本、图标、名称、说明、基础价及剩余库存。购买和重新展示不再抽取；修改定义资源的数值也不改变已经展示的奖励快照。模板可用参数由奖励类型提供，未知参数使商品解析失败并给出配置提示。
+  - ShopCatalog 是商品候选目录，与统一酒店 RoomCatalog 无关。Pools 非空时按 ShopOfferPool.Count 分池抽取，权重只在池内归一化；各池 AllowDuplicates 控制同一商品定义是否放回。旧 Offers/OfferCount 保持兼容；零/负/非有限权重不参与随机。ShopInventoryController 是每个房间的本地库存所有者，只初始化一次，资源候选共享但库存状态不共享。
+  - `resources/shop/DefaultShopCatalog.tres` 默认 1 个随机武器位 + 2 个卡牌服务位。普通武器权重 70、价格 10，稀有武器权重 30、价格 15；独立普通 12 件/稀有 8 件武器候选，实例化时确定具体武器。服务池包含奖励表中标注商店的八类服务，宝箱专属金币、经验、刷新和额外候选不加入。原有固定武器/经验资源及治疗奖励类型仍可供其他目录使用。商品定义在 resources/shop/offers/，内容在 resources/rewards/；价格是可编辑的初始配置值，尚未进行经济平衡。服务图标尚未绘制，使用目录占位图，可在奖励 Icon 或商品 IconOverride 更换。所有检查器资源名称及分组使用英文。
+  - C_shop_01 的 ShopInventory 引用该目录，原有 Environments/floor 保留，不添加家具、波次或战斗封锁。ShopDisplay 按 Slots 下三个 Marker2D 的实际位置展示商品；地面没有名称/库存文字，仅在图标下方显示金币图标和价格数字。靠近时普通商品蓝色描边、稀有商品紫色描边，不绘制圆形高亮；信息面板显示名称、说明、交互键和必要的购买反馈，不重复价格/余额/库存。售罄后商品整体隐藏并退出聚焦，默认库存 1 时购买后立即消失。金币不足、满血或背包已满时显示服务返回的原因，不扣钱。商品展示不是免费拾取物。
+  - Stage_test 的显式房间场景按统一目录路径取回 RoomDefinition，因此 C_shop_01 在小地图显示商店房型。测试场景通过既有 BattleHUD 提供金币/快捷栏，Debug/StartingGold 默认 100；退出仅释放自己创建的 HUD。正式酒店若选中同一商店场景，也复用该本地展示组件，无需复制商店逻辑。
+  - ShopPurchaseService.TryPurchase(offer, buyer, priceMultiplier) 统一校验库存、领取资格、金币并发放奖励。普通商品成功发放后减少库存；IInteractiveReward 选择型商品按交互键后先扣款、消耗一份库存，再生成候选并显示选牌，确认只发放奖励、不重复扣款。按钮为“放弃”，主动放弃或返回不退款、不恢复库存；窗口失败、候选失效、发奖失败及库存退出/新局重置等系统中断才回滚金币和本次库存。折扣倍率 0～1，成交价向上取整，不回写基础价；交易锁覆盖同一买家及同一商品，防止 GoldChanged/库存信号回调重入购买。退款使用 SamplePlayer.RefundGold，不通过 AddGold 产生额外收入统计。
+  - PlayerInventoryComponent.GetSmartAddCapacity 提供只读容量预检，遵循已解锁武器槽、武器携带上限、投掷预占槽及家具槽规则。物品奖励完整装得下才执行，跨多槽堆叠分批调用原 AddItemSmart；不修改普通拾取的选槽规则，也不把商品直接塞进当前没有 UI 的 Backpack。
+
+- 可破坏物的导航占地：`scripts/core/CollisionNavigationObstacle2D.cs`、`NavigationRebakeCoordinator.cs`
+  - Gate、两种魔爪罐和 DestructibleWall 的独立 NavigationObstacle2D 子节点挂载 CollisionNavigationObstacle2D，并直接加入 navigation_polygon_source_geometry_group；CharacterBody2D 根节点不作为静态碰撞烘焙源。现有家具继续使用原 StaticBody2D 导航源，同一占地不重复添加两种来源。
+  - CollisionShapePath 默认指向 ../CollisionShape2D，只接受实体 PhysicsBody2D 的碰撞形状。支持矩形、圆、胶囊和凸多边形，轮廓包含形状偏移、旋转与缩放；不使用 HitArea 或美术包围盒。工具模式自动更新编辑器轮廓，运行时自动同步形状替换、尺寸、禁用、实体碰撞层、移动与移除。
+  - 导航阻挡仅在 BlockNavigation 开启、实体形状有效且未 disabled、所属物理体 CollisionLayer 非 0 时启用 AffectNavigationMesh。CarveNavigationMesh 默认 false，保留导航角色半径的安全间距；AvoidanceEnabled 默认 false，局部回避与网格烘焙分开配置。组件不修改物理碰撞层、掩码、受击或破坏阶段。
+  - DestructibleWall.ConfigureFootprint 在调整碰撞后立即同步轮廓；OpenPassage 清除实体碰撞层时立即撤下导航障碍，再由现有 0.5 秒防抖协调器重烘焙。动画直接切换实体碰撞的 disabled 状态也会自动同步；仍有实体碰撞的残骸继续阻挡导航。
+  - Gate 移动时复用合并重烘焙机制，停稳后更新占地；退出树时撤下障碍并请求重烘焙。协调器同时识别节点自身与子节点的导航源组，跳过 navigation_rebake_excluded 或无 NavigationPolygon 的区域，忙碌的烘焙会重新排队。
+  - rogueAI_bumper 当前仅有 HitArea、没有本体碰撞形状，保留不阻挡导航的行为；HitArea 不自动转成导航占地。
+
+- 自动拾取金币：`resources/effects/Coin.tscn`、`scripts/items/pickups/Coin.cs`（类名 `Coin`）
+  - 独立的世界拾取物，使用 `assets/effect/coin/金币_000.png`～`金币_004.png` 五张独立序列帧。`Visual/AnimatedSprite2D` 的 default 动画循环播放，当前场景设置为 15 FPS；速度在 SpriteFrames 的 default 动画中设置。静态 UI 金币图标独立配置。
+  - 漂浮由拾取脚本控制，翻转由帧动画控制，不再用横向缩放模拟转动；领取时停止帧动画，播放消失反馈。放入房间或 World 后即可运行，不占背包槽，不要求按键，也不作为可投掷/可受伤的 WorldItem。
+  - Inspector 中 `CoinAmount` 为金额（默认 1），`AttractionRadius` 为吸附范围（默认 240），`AttractionSpeed` 为速度（默认 900），`CollectionDistance` 为领取距离（默认 40），`PickupDelay` 为出生后等待时间（默认 0.15 秒）。实例化时在入树前设置参数；每个实例单独配置检测 Shape。
+  - `CheckObstacles` 默认开启，按 `ObstacleMask`（默认环境层 1）阻止隔墙吸附/领取。只向存活、可处理、可见且不在坠落中的 player 组 SamplePlayer 发放。
+  - 领取前锁定一次性状态，统一调用 `player.AddGold(CoinAmount)`；现有 GoldChanged 更新 HUD，并由玩家接口记录本局累计收入。反馈播放后自行释放；Collected 信号供外部奖励反馈使用。
+  - 金币拾取不显示金额飘字，场景不自带 Label，也不生成 FloatingDamageText；后续若需要飘字，统一复用 FloatingDamageText 场景。
+  - 加入现有 `stage_world_items` 清理组；不新增另一份余额，不修改 WorldItem 基础判定。金币场景不是 ActorEffect 或 ItemDefinition，不能直接当作 ItemEffectEntry 或通过 WorldItemSpawner.SpawnFromStack 使用；敌人掉落通过 CoinLootContent 直接生成独立 Coin 实例。
+  - 生成示例：加载 PackedScene 后 Instantiate<Coin>()，设置 CoinAmount，将实例加入 World，再设置 GlobalPosition。导出参数及内部状态的用途、单位和特殊取值见 Coin.cs 的变量注释。余额跨真实场景切换的快照仍是独立待接入功能，本场景不更改存档规则。
+
 - `scripts/items/ItemDefinition.cs` + 相关子目录  
   - 描述物品的基础信息、堆叠规则、标签、属性条目 (`ItemAttributeEntry`)、效果条目 (`ItemEffectEntry`)、默认世界场景路径。  
   - `GetAttributeValues()` / `TryResolveAttribute()` 用于查询属性贡献；`ResolveWorldScenePath()` 约定 tscn 资源位置。
@@ -52,9 +81,21 @@
 - `scripts/items/world/WorldItemEntity.cs`、`WorldItemSpawner.cs`  
   - `WorldItemEntity` 继承 `CharacterBody2D`，负责地面物品的触发检测、拾取、属性/效果传播、投掷阻尼。  
   - `WorldItemSpawner.SpawnFromStack()` 将 `InventoryItemStack` 实例化为场景节点；拾取成功会调用 `ApplyItemEffects()` 把配置效果赋给拾取者。
-- `scripts/systems/loot/LootDropEntry.cs`、`LootDropTable.cs`、`LootDropSystem.cs` + `resources/loot/*.tres`  
-  - 敌人/角色通用的掉落表框架：`GameActor` 现在导出 `LootTable` 属性，Inspector 中引用任意 `LootDropTable` 资源即可。`LootDropEntry` 支持配置掉落概率、数量范围、堆叠次数、散布半径与抛洒力度，`LootDropSystem.SpawnLootForActor()` 会在 `GameActor.OnDeathFinalized()` 中自动调用，生成 `WorldItemEntity` 并应用随机偏移/冲量。  
-  - 示例：`resources/loot/SampleEnemyDrops.tres` 将普通掉落（`Supplies_watermelon`）与稀有掉落（`Supplies_pudding`）组合在同一表内，并被 `scenes/actors/enemies/SampleEnemyUnit.tscn` 引用，展示最小化配置即可完成掉落的用法。
+- `scripts/systems/loot/` + `resources/loot/*.tres`
+  - 职责链：`GameActor.LootTable → LootDropSystem → LootDropTable.Pools → LootDropPool.Entries → LootDropEntry.Content`。角色仅在死亡结算时调用入口，系统统一抽取、计算位置及实例数量，内容资源负责生成，拾取场景负责领取；新增奖励内容不向死亡入口增加类型分支。
+  - `LootDropPool`：每组有独立的 TriggerChance、SelectionMode、MaxDrops、Presentation 和 SpawnOffset。PickOne 按 Weight 互斥选择一个条目，Sequential 按 Chance 逐条独立判定；两种模式的参数分开。MaxDrops 为成功生成的掉落实例上限，0 为不限，五枚金币计五个实例；出生特效不占掉落数量。
+  - `LootDropEntry.MinCount/MaxCount` 是世界实例数量。`ItemLootContent` 从 Items 候选等概率选一个 ItemDefinition，MinQuantity/MaxQuantity 是每个实例的物品堆叠数量，沿用 WorldItemSpawner；`CoinLootContent` 通过导出的 Scene 生成 Coin，CoinAmount 为每枚金额；`SceneLootContent` 可生成其他独立 Node2D 场景。掉落场景入树前设置位置及参数、加入现有换关清理组，并由 LootSpawnContext.PrepareInstance 挂载本次运动组件；WorldItemSpawner 的可选入树前回调仅供掉落使用，普通摆放/投掷生成维持原流程。
+  - 统一弹出表现：`resources/loot/DefaultDropPresentation.tres` 提供默认 LootDropPresentation。解析优先级为条目 Presentation → 所在池 Presentation → 默认资源；旧 Entries 表可在表根 Presentation 配置，Enemy_SpecialDrops 文件与必掉武器内容保持不变。普通/精英池显式引用默认资源。旧 ScatterRadius、DefaultImpulse、ImpulseStrength、ImpulseSpreadDegrees 仅保留序列化兼容，新的 LootDropSystem 不再执行这些物理抛洒参数。
+  - 出生点为来源相对 SpawnPointPath 指向的 Marker2D 世界坐标，留空或失效回退来源根节点，再加池 SpawnOffset 和条目 PositionOffset。每个实例从同一点生成，一次抽样 HeightRange、DurationRange、ApexRatioRange、StartDelayRange 和 LandingXRange/LandingYRange，不在飞行中重新随机。默认高度 100～160px、时长 0.45～0.7s、最高点比例 0.4～0.5、延迟 0～0.06s、落点 X ±60px/Y ±15px。
+  - LootDropMotion 只负责地面根节点插值、视觉向屏幕上方的二段二次曲线与阴影缩放。默认 VisualRootPath=Visual；没有该容器时寻找独立绘图节点。默认 ShadowPath=Shadow，刚体包装物额外读取自身 ShadowPath，因此阴影不会被当作腾空素材。根节点的地面 Y 用于排序；素材原偏移、旋转、缩放保留。独立掉落场景建议使用 Node2D 根节点和 Visual/Shadow 子节点。
+  - 飞行期间临时暂停掉落物原 ProcessMode，由独立 Pausable 组件推进，因此吸附、原地漂浮、过期计时及原有运动不会与弹出轨迹竞争；金币序列帧等视觉动画继续播放。武器刚体临时冻结，落地恢复原处理模式/冻结状态与素材变换，Coin 不重复等待飞行已覆盖的 PickupDelay。两种 WorldItem 的拾取和高亮入口只增加飞行状态守门，不修改伤害、投掷或拾取结算逻辑。组件移除可恢复物品，物品删除/换关时组件随之释放，游戏暂停会同时暂停轨迹。
+  - 落点使用 LandingCollisionMask（默认环境层 1）检查直线路径及 LandingClearance 圆形范围，最多重试 8 次；候选均不通时回到出生点，掩码 0 关闭检查。这是环境碰撞检测，不以导航网格或美术边缘判断可站立地面。
+  - 出生特效配置在 Presentation.SpawnEffects，每项 LootSpawnEffect 配置 Scene、PositionOffset、Scale、Lifetime。某条目首个实例成功生成后，在出生点整批播放一次；无掉落和全失败不播放。特效独立放到 World，入树前设置最终位置及缩放，默认 2 秒兜底释放，Lifetime=0 由特效自身结束，并加入 stage_world_items 参与换关清理。默认资源已配置 shaders/smoke_drop.tscn：6 枚小型分散烟团（0.55 秒）配 8 枚短促 Sparks（0.32 秒，沿用 LaserBeamBTipSplash/Sparks 的细长渐变形状和速度对齐方式），场景 0.9 秒自销毁，资源另设 1.2 秒兜底；不会继承烟雾弹的坠落/伤害逻辑。
+  - `NoDropLootContent` 是参与权重的合法空结果，选中后结束该次抽取；空结果或生成失败都不重抽，失败不占成功实例上限。要扩展奖励种类，继承 LootDropContent，或继承 SceneLootContent 并在 ConfigureInstance 中设置入树前参数。
+  - 普通表为一个互斥池：普通武器 20%、1 枚金币 30%、无掉落 50%；精英表为稀有武器 50%、5 枚金币 50%、无掉落 0%。每枚 CoinAmount=1，两表 GlobalDropChance/池 TriggerChance 均为 1，不重复乘概率。保留原来的 12/8 个武器候选及表 UID，金币与武器不会在该次抽取中同时生成。
+  - EnemySpawnConsole.SpawnedEnemiesDropLoot 默认 false，统一在 SpawnEnemyDirect 入树前清空所生成 GameActor 实例的 LootTable；直接调用和异步窗口生成遵循同一开关，禁用覆盖金币、武器、独立场景及旧版掉落表，不修改共享掉落资源。Test_begin 不再覆盖此项为 true；开启后保留敌人原本的掉落表。
+  - `Enemy_SpecialDrops.tres` 保留原文件、原候选和必掉一件武器规则。旧表的 Entries/Item/DropChance 等序列化字段仍可读取，由兼容入口适配为一个池并执行同一套生成逻辑；Pools 非空时只使用新配置，不同时执行旧条目。
+  - 概率是长期期望，没有固定每 N 次必出的保底。金额入账、HUD、拾取资格与拾取飘字约定继续由 Coin 和玩家现有接口负责。
 
 - `scripts/items/tags/ItemTagIds.cs`、`ItemAttribute*`  
   - 定义常用标签/属性集合，背包和逻辑可通过标签快速筛选（如食物、武器）。  

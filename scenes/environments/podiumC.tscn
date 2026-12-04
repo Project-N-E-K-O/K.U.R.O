@@ -1,0 +1,112 @@
+[gd_scene load_steps=15 format=3 uid="uid://b3vxu3v5cpvdq"]
+
+[ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="1_emqpi"]
+[ext_resource type="Texture2D" uid="uid://cfny1lp1maysa" path="res://assets/furnitures/hotel_scene3/PodiumC.png" id="1_grb4t"]
+[ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="2_ipet5"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_42e7v"]
+shader = ExtResource("1_emqpi")
+shader_parameter/softness = 0.7
+shader_parameter/alpha = 0.5
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_adxda"]
+size = Vector2(1260, 110)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_igmpq"]
+size = Vector2(80, 500)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_pylio"]
+size = Vector2(80, 500)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_beaqa"]
+size = Vector2(100, 400)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_42ca4"]
+size = Vector2(100, 400)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_grb4t"]
+size = Vector2(1100, 55)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_w4bkv"]
+size = Vector2(60, 475)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_emqpi"]
+size = Vector2(60, 475)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ipet5"]
+size = Vector2(400, 60)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_42e7v"]
+size = Vector2(375, 60)
+
+[node name="PodiumC" type="Node2D"]
+
+[node name="shadow" type="Sprite2D" parent="."]
+z_index = -1
+material = SubResource("ShaderMaterial_42e7v")
+position = Vector2(0, 280)
+scale = Vector2(40, 30)
+texture = ExtResource("2_ipet5")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("1_grb4t")
+
+[node name="PodiumCollision" type="StaticBody2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+z_index = 10
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PodiumCollision"]
+position = Vector2(0, 935)
+shape = SubResource("RectangleShape2D_adxda")
+debug_color = Color(0, 0, 0, 0.21568628)
+
+[node name="CollisionShape2D2" type="CollisionShape2D" parent="PodiumCollision"]
+position = Vector2(-910, 470)
+shape = SubResource("RectangleShape2D_igmpq")
+debug_color = Color(0, 0, 0, 0.21568628)
+
+[node name="CollisionShape2D3" type="CollisionShape2D" parent="PodiumCollision"]
+position = Vector2(910, 470)
+shape = SubResource("RectangleShape2D_pylio")
+debug_color = Color(0, 0, 0, 0.21568628)
+
+[node name="CollisionShape2D4" type="CollisionShape2D" parent="PodiumCollision"]
+position = Vector2(-760, 820)
+rotation = -0.87266463
+shape = SubResource("RectangleShape2D_beaqa")
+debug_color = Color(0, 0, 0, 0.21568628)
+
+[node name="CollisionShape2D5" type="CollisionShape2D" parent="PodiumCollision"]
+position = Vector2(760, 820)
+rotation = 0.87266463
+shape = SubResource("RectangleShape2D_42ca4")
+debug_color = Color(0, 0, 0, 0.21568628)
+
+[node name="CollisionShape2D6" type="CollisionShape2D" parent="PodiumCollision"]
+position = Vector2(0, -690)
+shape = SubResource("RectangleShape2D_grb4t")
+debug_color = Color(0, 0, 0, 0.19607843)
+
+[node name="CollisionShape2D7" type="CollisionShape2D" parent="PodiumCollision"]
+position = Vector2(-890, -290)
+rotation = 0.034906585
+shape = SubResource("RectangleShape2D_w4bkv")
+debug_color = Color(0, 0, 0, 0.19607843)
+
+[node name="CollisionShape2D8" type="CollisionShape2D" parent="PodiumCollision"]
+position = Vector2(880, -290)
+rotation = -0.05235988
+shape = SubResource("RectangleShape2D_emqpi")
+debug_color = Color(0, 0, 0, 0.19607843)
+
+[node name="CollisionShape2D9" type="CollisionShape2D" parent="PodiumCollision"]
+position = Vector2(-720, -600)
+rotation = -0.47996554
+shape = SubResource("RectangleShape2D_ipet5")
+debug_color = Color(0, 0, 0, 0.19607843)
+
+[node name="CollisionShape2D10" type="CollisionShape2D" parent="PodiumCollision"]
+position = Vector2(700, -600)
+rotation = 0.5235988
+shape = SubResource("RectangleShape2D_42e7v")
+debug_color = Color(0, 0, 0, 0.19607843)

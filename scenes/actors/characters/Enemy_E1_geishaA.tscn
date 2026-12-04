@@ -10,7 +10,7 @@
 [ext_resource type="Script" uid="uid://7sdhlullren0" path="res://scripts/actors/enemies/states/EnemyIdleState.cs" id="9_tv00q"]
 [ext_resource type="Script" uid="uid://c6mvoo4sy0r7g" path="res://scripts/actors/enemies/states/EnemyWalkState.cs" id="10_ow7rh"]
 [ext_resource type="Script" uid="uid://bo6uhkbqyxe6o" path="res://scripts/actors/enemies/states/EnemyAttackState.cs" id="11_kxlra"]
-[ext_resource type="Script" uid="uid://d4fejtp0ie3od" path="res://scripts/actors/enemies/attacks/EnemyE1GeishaAAttackController.cs" id="12_4hi6e"]
+[ext_resource type="Script" uid="uid://d4fejtp0ie3od" path="res://scripts/actors/enemies/attacks/EnemyE1GeishaAttackController.cs" id="12_4hi6e"]
 [ext_resource type="PackedScene" uid="uid://btebwptd00tpx" path="res://resources/effects/enemy_bulletB.tscn" id="14_btgbs"]
 [ext_resource type="Script" uid="uid://fd5076f50ca0" path="res://scripts/actors/enemies/attacks/AttackEffectEntry.cs" id="14_fxentry"]
 [ext_resource type="Script" uid="uid://cu6enbmbcicac" path="res://scripts/actors/enemies/attacks/EnemySimpleMeleeAttack.cs" id="16_4ni74"]
@@ -25,10 +25,10 @@
 [ext_resource type="Script" uid="uid://dsbna0napv0bt" path="res://scripts/actors/enemies/EnemyFallController.cs" id="24_eyiri"]
 [ext_resource type="PackedScene" uid="uid://bxymkx3ekrxh0" path="res://scenes/objects/Animation_enemy.tscn" id="25_jquhi"]
 [ext_resource type="Script" uid="uid://dasv6eyuks8yq" path="res://scripts/actors/enemies/movement/EnemyFreezeOnTurnMovement.cs" id="26_rftnm"]
-[ext_resource type="Script" uid="uid://besgmtoixtiqo" path="res://scripts/actors/enemies/animation/EnemyE1GeishaASpineAnimationController.cs" id="27_wk1sx"]
-[ext_resource type="Script" uid="uid://svs0bu5mega7" path="res://scripts/actors/enemies/states/EnemyE1GeishaATransformState.cs" id="30_geshtrans"]
-[ext_resource type="Script" uid="uid://vg4m4bplm6g7" path="res://scripts/actors/enemies/states/EnemyE1GeishaADashBackState.cs" id="31_dashback"]
-[ext_resource type="Script" uid="uid://64qbv7hmtxhq" path="res://scripts/actors/enemies/attacks/EnemyE1GeishaAFlashStrikeAttack.cs" id="32_flash"]
+[ext_resource type="Script" uid="uid://besgmtoixtiqo" path="res://scripts/actors/enemies/animation/EnemyE1GeishaSpineAnimationController.cs" id="27_wk1sx"]
+[ext_resource type="Script" uid="uid://svs0bu5mega7" path="res://scripts/actors/enemies/states/EnemyE1GeishaTransformState.cs" id="30_geshtrans"]
+[ext_resource type="Script" uid="uid://vg4m4bplm6g7" path="res://scripts/actors/enemies/states/EnemyE1GeishaDashBackState.cs" id="31_dashback"]
+[ext_resource type="Script" uid="uid://64qbv7hmtxhq" path="res://scripts/actors/enemies/attacks/EnemyE1GeishaFlashStrikeAttack.cs" id="32_flash"]
 [ext_resource type="PackedScene" uid="uid://bl2nwvbijnwtd" path="res://scenes/actors/etc/LandingIndicatorA.tscn" id="33_warning"]
 [ext_resource type="PackedScene" uid="uid://honq0o6u8pmc" path="res://shaders/laser_beamB.tscn" id="34_beam"]
 [ext_resource type="PackedScene" uid="uid://bbilebf747nfs" path="res://scenes/actors/etc/LaserBeamBWarming.tscn" id="35_beam_warming"]
@@ -55,7 +55,7 @@ size = Vector2(350, 200)
 size = Vector2(800, 250)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_lawve"]
-size = Vector2(4000, 1000)
+size = Vector2(4000, 750)
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_btgbs"]
 radius = 300.0
@@ -139,8 +139,7 @@ collision_mask = 15
 motion_mode = 1
 script = ExtResource("1_lawve")
 SpiderSpeedMultiplier = 3.0
-SpiderShadowScale = Vector2(15, 6)
-EnableStateDebugOverlay = true
+SpiderShadowScale = Vector2(20, 6)
 DebugOverlayOffset = Vector2(-1200, 200)
 DebugOverlayFontSize = 128
 DetectionArea = NodePath("Sprite2D/ControllerDetectionArea")
@@ -158,7 +157,7 @@ DamageFlashColor = Color(18.892157, 18.892157, 18.892157, 1)
 [node name="Shadow" type="Sprite2D" parent="."]
 show_behind_parent = true
 material = SubResource("ShaderMaterial_b5vhy")
-scale = Vector2(10, 5)
+scale = Vector2(15, 5)
 texture = ExtResource("4_0tvox")
 
 [node name="OutlineLayer" type="Node2D" parent="."]
@@ -212,7 +211,7 @@ script = ExtResource("7_t3evm")
 skeleton_data_res = ExtResource("6_lawve")
 preview_skin = "Default"
 preview_animation = "-- Empty --"
-preview_frame = true
+preview_frame = false
 preview_time = 0.25
 script = ExtResource("7_t3evm")
 

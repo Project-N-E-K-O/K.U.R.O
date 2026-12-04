@@ -1,0 +1,8 @@
+[gd_resource type="SpineSkeletonDataResource" load_steps=3 format=3 uid="uid://c8kv0wt16h7ja"]
+
+[ext_resource type="SpineAtlasResource" uid="uid://cf83yb0g0ap0p" path="res://assets/spine/demo_enemy/Enemy_E1_GeishaB.atlas" id="1_2kwx5"]
+[ext_resource type="SpineSkeletonFileResource" uid="uid://rgoh30ipsy1p" path="res://assets/spine/demo_enemy/Enemy_E1_GeishaB.spine-json" id="2_jlwby"]
+
+[resource]
+atlas_res = ExtResource("1_2kwx5")
+skeleton_file_res = ExtResource("2_jlwby")

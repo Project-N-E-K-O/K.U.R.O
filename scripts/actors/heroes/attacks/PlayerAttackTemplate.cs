@@ -169,6 +169,8 @@ namespace Kuros.Actors.Heroes.Attacks
 
         // ── 技能阶段特效（WeaponSkillDefinition.AttackFxEntries/DashAttackFxEntries，AttackEffectEntry 数据驱动）──
         private readonly List<(Node fx, EffectLifecycleBinding binding)> _boundSkillFx = new();
+        // Buff/Debuff 类技能特效（ActorEffect）的阶段绑定：与 Node2D 特效同样按阶段移除
+        private readonly List<(Kuros.Core.Effects.ActorEffect fx, EffectLifecycleBinding binding)> _boundSkillActorFx = new();
         private int _skillFxMarkerIndex;   // 锚点轮换计数（多 marker 依次使用）
 
         private AttackPhase _phase = AttackPhase.Idle;
@@ -1328,9 +1330,16 @@ namespace Kuros.Actors.Heroes.Attacks
                 else if (effect is Kuros.Core.Effects.ActorEffect actorEffect)
                 {
                     if (Player.EffectController != null)
+                    {
                         Player.ApplyEffect(actorEffect);
+                        // Buff/Debuff 类效果同样支持阶段生命周期绑定（如"仅 Active 期间命中减速"）
+                        if (entry.LifecycleBinding != EffectLifecycleBinding.None)
+                            _boundSkillActorFx.Add((actorEffect, entry.LifecycleBinding));
+                    }
                     else
+                    {
                         actorEffect.QueueFree();
+                    }
                 }
                 else
                 {
@@ -1392,6 +1401,19 @@ namespace Kuros.Actors.Heroes.Attacks
                 if (GodotObject.IsInstanceValid(fx)) fx.QueueFree();
                 _boundSkillFx.RemoveAt(i);
             }
+
+            for (int i = _boundSkillActorFx.Count - 1; i >= 0; i--)
+            {
+                if (_boundSkillActorFx[i].binding != binding) continue;
+                RemoveBoundSkillActorFx(_boundSkillActorFx[i].fx);
+                _boundSkillActorFx.RemoveAt(i);
+            }
+        }
+
+        private void RemoveBoundSkillActorFx(Kuros.Core.Effects.ActorEffect effect)
+        {
+            if (effect == null || !GodotObject.IsInstanceValid(effect)) return;
+            Player?.EffectController?.RemoveEffect(effect);
         }
 
         /// <summary>销毁全部绑定特效（攻击结束/被打断兜底）。</summary>
@@ -1403,6 +1425,10 @@ namespace Kuros.Actors.Heroes.Attacks
                     fx.QueueFree();
             }
             _boundSkillFx.Clear();
+
+            foreach (var (fx, _) in _boundSkillActorFx)
+                RemoveBoundSkillActorFx(fx);
+            _boundSkillActorFx.Clear();
         }
 
         private uint BuildFactionMask()

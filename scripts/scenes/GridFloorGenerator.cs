@@ -10,14 +10,13 @@ using WallSide = Kuros.Scenes.GridWallVisual.WallSide;
 
 namespace Kuros.Scenes;
 
-internal sealed class GridFloorGenerator
+internal sealed partial class GridFloorGenerator
 {
     private const float PlayerClearance = 1f;
     private const float HorizontalWallModuleLength = 1600f;
     private const float VerticalWallModuleLength = 1100f;
     private const float ExtraPassageChance = 0.25f;
     private const int BlockLayoutAttempts = 8;
-    private const int PassageLayoutAttempts = 24;
     private const int RoomTypeLayoutAttempts = 4;
     private static readonly Color WallColor = new("#627460");
     private static readonly Vector2I[] Directions = { Vector2I.Left, Vector2I.Right, Vector2I.Up, Vector2I.Down };
@@ -43,7 +42,6 @@ internal sealed class GridFloorGenerator
     private ulong _wallRandomState;
     private int _placedBlocked;
     private int _requestedBlocked;
-    private bool _requireUniqueMainRoute;
     private Node2D _world = null!;
     private Node2D _roomContainer = null!;
     private CharacterBody2D _player = null!;
@@ -70,7 +68,9 @@ internal sealed class GridFloorGenerator
     private Vector2 MinimumFloorSize => _playerFootprint.Size + Vector2.One * (2f * PlayerClearance);
     private Vector2I _currentRoom;
     private Vector2I BeginCell => new(0, _config.Rows / 2);
-    private Vector2I EndCell => new(_config.Columns - 1, _config.Rows / 2);
+    private Vector2I _endCell;
+    private Vector2I EndCell => _endCell;
+    private int TargetMainRouteCellCount => _config.MainRouteRoomCount == 0 ? _config.Columns : _config.MainRouteRoomCount;
 
     private readonly record struct RoomGeometry(Vector2 Size, Vector2 Center, Rect2 Floor,
         Vector2 BeginEastDoorSpan, Vector2 EndWestDoorSpan, bool IsBaseTemplate);
@@ -80,9 +80,11 @@ internal sealed class GridFloorGenerator
     private readonly record struct RoomPlacement(PackedScene Scene, Rect2I Bounds, Vector2 Center);
     private readonly record struct RoomContentSelection(PackedScene Scene, RoomDefinition? Definition);
 
-    internal readonly record struct RoomSource(RoomDefinition? Definition, PackedScene? Scene = null)
+    internal readonly record struct RoomSource(RoomDefinition? Definition, PackedScene? Scene = null,
+        RoomType? TypeOverride = null)
     {
         internal string ScenePath => Definition?.ScenePath ?? Scene?.ResourcePath ?? "";
+        internal RoomType RoomType => TypeOverride ?? Definition?.RoomType ?? RoomType.Combat;
 
         internal PackedScene? LoadScene()
         {
@@ -94,8 +96,36 @@ internal sealed class GridFloorGenerator
         }
     }
 
-    internal sealed record RoomSources(IEnumerable<RoomSource> Contents, IReadOnlyList<RoomSource> Begins,
-        IReadOnlyList<RoomSource> Ends, bool RequireEndpoints = true);
+    /// <summary>上层提供的候选快照。网格生成器只消费候选，不再查找目录或会话节点。</summary>
+    internal sealed record RoomSources(IReadOnlyList<RoomSource> Candidates, bool RequireEndpoints = true)
+    {
+        // 这些是消费视图，不是传参时写死的四个池；完整集合保留所有房型。
+        internal IEnumerable<RoomSource> Contents => Candidates.Where(source => source.RoomType.IsRandomMiddle());
+        internal IReadOnlyList<RoomSource> Begins => OfType(RoomType.Begin);
+        internal IReadOnlyList<RoomSource> Ends => OfType(RoomType.End);
+        internal IReadOnlyList<RoomSource> Hidden => OfType(RoomType.Hidden);
+        internal RoomSource[] OfType(RoomType type) => Candidates.Where(source => source.RoomType == type).ToArray();
+
+        internal static RoomSources FromDefinitions(IEnumerable<RoomDefinition> definitions, string floorTheme,
+            string middleRoomRouteTag = "", bool requireEndpoints = true)
+        {
+            var rooms = definitions.Where(room => room != null && room.LayoutKind == RoomLayoutKind.Grid
+                && room.FloorTheme == floorTheme && !string.IsNullOrWhiteSpace(room.ScenePath)
+                && (!room.RoomType.IsRandomMiddle() || string.IsNullOrWhiteSpace(middleRoomRouteTag)
+                    || room.RouteTags.Contains(middleRoomRouteTag)));
+            return new RoomSources(rooms.Select(room => new RoomSource(room)).ToArray(), requireEndpoints);
+        }
+
+        internal RoomSources WithTestOverrides(IEnumerable<RoomSource>? contents,
+            IReadOnlyList<RoomSource> begins, IReadOnlyList<RoomSource> ends)
+        {
+            var candidates = Candidates.Where(source => !(contents != null && source.RoomType.IsRandomMiddle())
+                && !(begins.Count > 0 && source.RoomType == RoomType.Begin)
+                && !(ends.Count > 0 && source.RoomType == RoomType.End));
+            return new RoomSources(candidates.Concat(contents ?? System.Array.Empty<RoomSource>())
+                .Concat(begins).Concat(ends).ToArray(), RequireEndpoints);
+        }
+    }
 
     private enum RoomSeam { None, HorizontalWall, VerticalWall }
     private readonly record struct WallFace(Vector2 Inset, GridWallVisual? Visual, Vector2 ArtRange = default, bool Draw = true);
@@ -116,6 +146,7 @@ internal sealed class GridFloorGenerator
 
     internal IReadOnlyList<string> RoomPaths { get; private set; } = System.Array.Empty<string>();
     internal IReadOnlyList<Vector2I> MainRoute { get; private set; } = System.Array.Empty<Vector2I>();
+    internal IReadOnlyList<int> MainRouteCellCounts => MainRoute.Select(GetRoomCellCount).ToArray();
     internal IReadOnlyList<RoomDefinition> MainRouteDefinitions { get; private set; } = System.Array.Empty<RoomDefinition>();
 
     internal GridFloorGenerator(GridFloorConfig config, long seed, RoomSources roomSources,
@@ -125,15 +156,15 @@ internal sealed class GridFloorGenerator
         _seed = seed;
         _roomSources = roomSources;
         _baseTemplateOverride = baseTemplateOverride;
+        _endCell = new Vector2I(config.Columns - 1, config.Rows / 2);
     }
 
     internal bool TryPlan(CharacterBody2D player, out string error, StageConfig? stageConfig = null)
     {
         error = "";
-        _requireUniqueMainRoute = stageConfig != null;
-        if (_config.Columns < 3 || _config.Columns % 2 == 0 || _config.Rows < 1)
+        if (_config.Columns < 3 || _config.Columns % 2 == 0 || _config.Rows < 2)
         {
-            error = "列数须为至少 3 的奇数，行数须大于 0。";
+            error = "列数须为至少 3 的奇数；End 不允许位于第一行，因此至少需要 2 行。";
             return false;
         }
         if (_config.RandomBlockedMin < 0 || _config.RandomBlockedMax < _config.RandomBlockedMin)
@@ -185,6 +216,7 @@ internal sealed class GridFloorGenerator
         _closedSouth = new HashSet<Vector2I>(_config.ClosedSouthEdges);
         var contentPools = LoadContentPools();
         if (!TryPlanLayoutAndContents(baseTemplate, largeRooms, contentPools, stageConfig, random, out error)) return false;
+        PlanHiddenRooms(baseTemplate, random.Seed);
 
         RoomPaths = _placements.Select(placement => placement.Scene)
             .Concat(_plannedContents.Values.Select(content => content.Scene))
@@ -201,54 +233,84 @@ internal sealed class GridFloorGenerator
         return true;
     }
 
+    private List<Vector2I> GetEndCellCandidates()
+    {
+        var candidates = new List<Vector2I>();
+        for (int row = 1; row < _config.Rows; row++)
+        {
+            var end = new Vector2I(_config.Columns - 1, row);
+            var entrance = end + Vector2I.Left;
+            int directCells = Mathf.Abs(end.X - BeginCell.X) + Mathf.Abs(end.Y - BeginCell.Y) + 1;
+            if (TargetMainRouteCellCount < directCells || (TargetMainRouteCellCount - directCells) % 2 != 0 ||
+                _config.BlockedCells.Contains(end) || _config.BlockedCells.Contains(entrance) ||
+                _closedEast.Contains(entrance))
+                continue;
+            candidates.Add(end);
+        }
+        return candidates;
+    }
+
     private bool TryPlanLayoutAndContents((PackedScene Scene, RoomGeometry Geometry) baseTemplate,
         IReadOnlyList<LargeRoomTemplate> largeRooms, Dictionary<Vector2I, List<RoomContentSelection>> contentPools,
         StageConfig? stageConfig, RandomNumberGenerator random, out string error)
     {
         error = "";
         Vector2I begin = BeginCell;
-        Vector2I end = EndCell;
+        var endCandidates = GetEndCellCandidates();
+        if (endCandidates.Count == 0)
+        {
+            error = $"固定主路 {TargetMainRouteCellCount} 格找不到合法的 End 位置：End 必须位于最末列且不能位于第一行，"
+                + "还须满足路径奇偶性、距离及西侧入口可通行的要求。请调整主路格数、行数或手动禁放格／封边。";
+            return false;
+        }
+
         int attempts = stageConfig == null ? 1 : RoomTypeLayoutAttempts;
         for (int attempt = 0; attempt < attempts; attempt++)
         {
-            _blocked = new HashSet<Vector2I>(_config.BlockedCells);
-            _largeRoomsByCell.Clear();
-            _placements.Clear();
-            _plannedContents.Clear();
-            if (!TryGenerateLayout(begin, end, random, out _placedBlocked, out _requestedBlocked, out string layoutError))
+            for (int i = endCandidates.Count - 1; i > 0; i--)
             {
-                if (attempt > 0) continue;
-                error = layoutError;
-                return false;
+                int pick = random.RandiRange(0, i);
+                (endCandidates[i], endCandidates[pick]) = (endCandidates[pick], endCandidates[i]);
             }
-
-            foreach (var template in largeRooms)
-                if (stageConfig == null || contentPools.ContainsKey(template.Footprint))
-                    PlaceLargeRoom(begin, end, template, baseTemplate.Geometry.Floor, random);
-
-            if (!TryFindMainRoute(begin, end, _config.MinimumRouteLength, out var mainRoute))
+            // 每个候选都尝试一次，避免抽到被封边或拓扑限制的行时整层直接失败。
+            foreach (var end in endCandidates)
             {
-                error = "当前布局未能确定符合最短路线长度的唯一主路。";
-                return false;
+                _endCell = end;
+                _blocked = new HashSet<Vector2I>(_config.BlockedCells);
+                _largeRoomsByCell.Clear();
+                _placements.Clear();
+                _plannedContents.Clear();
+                if (!TryGenerateLayout(begin, end, random, out _placedBlocked, out _requestedBlocked, out error))
+                    continue;
+
+                foreach (var template in largeRooms)
+                    if (stageConfig == null || contentPools.ContainsKey(template.Footprint))
+                        PlaceLargeRoom(begin, end, template, baseTemplate.Geometry.Floor, random);
+
+                if (!TryFindMainRoute(begin, end, out var mainRoute))
+                {
+                    error = "当前布局未能确定符合固定占格数的唯一最短主路。";
+                    continue;
+                }
+                MainRoute = mainRoute;
+
+                foreach (var (cell, placement) in _largeRoomsByCell)
+                    if (cell == placement.Bounds.Position)
+                        _placements.Add(new RoomPlacement(placement.Template.Scene, placement.Bounds, placement.Template.Geometry.Center));
+
+                foreach (Vector2I cell in _rooms)
+                    if (GetFixedRoomGeometry(cell) == null && !_largeRoomsByCell.ContainsKey(cell))
+                        _placements.Add(new RoomPlacement(baseTemplate.Scene, new Rect2I(cell, Vector2I.One), baseTemplate.Geometry.Center));
+
+                if (stageConfig == null)
+                {
+                    SelectStandaloneRoomContents(contentPools);
+                    return true;
+                }
+
+                using var contentRandom = new RandomNumberGenerator { Seed = random.Seed, State = random.State };
+                if (TrySelectPlannedRoomContents(stageConfig, contentPools, contentRandom, out error)) return true;
             }
-            MainRoute = mainRoute;
-
-            foreach (var (cell, placement) in _largeRoomsByCell)
-                if (cell == placement.Bounds.Position)
-                    _placements.Add(new RoomPlacement(placement.Template.Scene, placement.Bounds, placement.Template.Geometry.Center));
-
-            foreach (Vector2I cell in _rooms)
-                if (GetFixedRoomGeometry(cell) == null && !_largeRoomsByCell.ContainsKey(cell))
-                    _placements.Add(new RoomPlacement(baseTemplate.Scene, new Rect2I(cell, Vector2I.One), baseTemplate.Geometry.Center));
-
-            if (stageConfig == null)
-            {
-                SelectStandaloneRoomContents(contentPools);
-                return true;
-            }
-
-            using var contentRandom = new RandomNumberGenerator { Seed = random.Seed, State = random.State };
-            if (TrySelectPlannedRoomContents(stageConfig, contentPools, contentRandom, out error)) return true;
         }
         return false;
     }
@@ -284,7 +346,9 @@ internal sealed class GridFloorGenerator
         ConfigureFixedWalls(roomInstances, beginRoom, endRoom);
         BuildWalls(roomInstances, random);
         BuildWallCornerAnchors(roomInstances);
+        ConfigureRoomFloors(roomInstances, beginRoom, endRoom);
         MountRoomContents(roomInstances);
+        MountHiddenPortals(roomInstances);
 
         _player.GetNodeOrNull<Kuros.Actors.Heroes.PlayerFallController>("FallController")?.ResetSafeHistory();
         if (landingPosition is { } target)
@@ -303,7 +367,7 @@ internal sealed class GridFloorGenerator
         _player.ResetPhysicsInterpolation();
         _world.GetNodeOrNull<Kuros.Companions.P2CompanionController>("P2")?.SnapToPlayer();
         _minimap.Configure(new Vector2I(_config.Columns, _config.Rows), begin, end, _rooms, _mapWalls,
-            GetMinimapRooms(), _passages);
+            GetMinimapRooms(), _passages.Concat(_hiddenDoors.Keys).ToArray(), _hiddenDoors.Keys.ToArray());
         if (_ownsMinimap)
             _minimap.PivotOffset = new Vector2(_minimap.OffsetRight - _minimap.OffsetLeft, 0f);
         _currentRoom = begin;
@@ -333,6 +397,7 @@ internal sealed class GridFloorGenerator
             return;
         }
         Vector2I room = GetRoomBounds(cell).Position;
+        if (!CanEnterHiddenRoom(room)) return;
         if (room == _currentRoom) return;
         _currentRoom = room;
         SwitchRoomCamera(room);
@@ -363,6 +428,9 @@ internal sealed class GridFloorGenerator
         _fixedWallFaces.Clear();
         _drawnExteriorSideWalls.Clear();
         _interiorWallArtRanges.Clear();
+        _hiddenRooms.Clear();
+        _hiddenDoors.Clear();
+        _hiddenConnections.Clear();
     }
 
     private void BindContainers(StageTestMinimap? minimap)
@@ -625,6 +693,8 @@ internal sealed class GridFloorGenerator
         var contentPools = new Dictionary<Vector2I, List<RoomContentSelection>>();
         foreach (var candidate in _roomSources.Contents)
         {
+            // 显式场景是测试适配器的输入；有定义的房间必须属于普通房型。
+            if (candidate.Definition is { } definition && !definition.RoomType.IsRandomMiddle()) continue;
             if (candidate.LoadScene() is not { } scene || !scene.CanInstantiate())
             {
                 GD.PushWarning($"[GridFloorGenerator] 房间内容的场景无效：{candidate.ScenePath}");
@@ -736,6 +806,33 @@ internal sealed class GridFloorGenerator
             rooms[cell].AddChild(content);
     }
 
+    private void ConfigureRoomFloors(Dictionary<Vector2I, GridRoomTemplate> rooms, Node2D? beginRoom, Node2D? endRoom)
+    {
+        foreach (var (cell, room) in rooms)
+            if (cell == GetRoomBounds(cell).Position)
+                Apply(room, HasNorthExteriorWall(GetRoomBounds(cell)));
+        // 内容此时尚未入树，与几何样板分别配置，避免依赖地面节点的名字或固定路径。
+        foreach (var (cell, content) in _contents)
+            Apply(content, HasNorthExteriorWall(GetRoomBounds(cell)));
+        if (beginRoom != null) Apply(beginRoom, HasNorthExteriorWall(GetRoomBounds(BeginCell)));
+        if (endRoom != null) Apply(endRoom, HasNorthExteriorWall(GetRoomBounds(EndCell)));
+
+        static void Apply(Node root, bool northExterior)
+        {
+            if (root is GridRoomFloorVisual floor) floor.ApplyNorthExterior(northExterior);
+            foreach (Node child in root.GetChildren()) Apply(child, northExterior);
+        }
+    }
+
+    private bool HasNorthExteriorWall(Rect2I bounds)
+    {
+        // 只检查整间房的北边界；大房间内部的分格线不作为北墙。
+        for (int x = bounds.Position.X; x < bounds.End.X; x++)
+            if (ClassifyWallBoundary(new Vector2I(x, bounds.Position.Y) + Vector2I.Up) == WallBoundary.Exterior)
+                return true;
+        return false;
+    }
+
     private void ConfigureFixedWalls(Dictionary<Vector2I, GridRoomTemplate> rooms, Node2D? beginRoom, Node2D? endRoom)
     {
         var walls = new List<(GridFixedWall Wall, Vector2I Direction, List<Vector2I> Cells)>();
@@ -801,7 +898,8 @@ internal sealed class GridFloorGenerator
                 }
 
                 // 固定美术整块使用。覆盖范围有门洞时把这块交还给常规墙面生成。
-                if (cells.Exists(cell => _passages.Contains(SharedEdge(cell, cell + direction))))
+                if (cells.Exists(cell => _passages.Contains(SharedEdge(cell, cell + direction)) ||
+                    _hiddenDoors.ContainsKey(SharedEdge(cell, cell + direction))))
                 {
                     wall.Hide();
                     continue;
@@ -860,7 +958,6 @@ internal sealed class GridFloorGenerator
             return false;
         }
 
-        var candidates = new List<Vector2I>();
         int roomCount = 2;
         for (int y = 0; y < _config.Rows; y++)
         for (int x = 0; x < _config.Columns; x++)
@@ -868,7 +965,6 @@ internal sealed class GridFloorGenerator
             var cell = new Vector2I(x, y);
             if (cell == begin || cell == end || !IsAvailableCell(cell)) continue;
             roomCount++;
-            if (cell != beginExit && cell != bossEntrance) candidates.Add(cell);
         }
 
         var manualDistances = FindRoomDistances(beginExit, passagesOnly: false, excludeEndpoints: true);
@@ -878,89 +974,133 @@ internal sealed class GridFloorGenerator
             return false;
         }
 
-        int directLength = end.X - begin.X;
-        int requestedLength = Mathf.Max(_config.MinimumRouteLength, directLength);
-        // 四向网格中，每次绕路增加偶数步。
-        int longestPossible = roomCount - 1 - (roomCount - 1 - directLength) % 2;
-        if (requestedLength > longestPossible)
+        int mainRouteCells = TargetMainRouteCellCount;
+        int directCells = Mathf.Abs(end.X - begin.X) + Mathf.Abs(end.Y - begin.Y) + 1;
+        // 先在单格拓扑中保留固定主路；四向网格每次绕路增加偶数格，不能静默向上取整。
+        if (mainRouteCells < directCells || mainRouteCells > roomCount || (mainRouteCells - directCells) % 2 != 0)
         {
-            error = $"当前保留格最多只能支持 {longestPossible} 个门洞的最短路线，请降低 Minimum Route Length 或增加可用格。";
+            error = $"Main Route Room Count = {mainRouteCells} 不可用：包含 Begin、End 的主路须为 {directCells}～{roomCount} 格，"
+                + $"且与直线主路 {directCells} 格的差须为偶数。";
             return false;
         }
-        int minLength = requestedLength + (requestedLength - directLength) % 2;
-        requestedBlocked = _config.RandomBlockedMin == _config.RandomBlockedMax
-            ? _config.RandomBlockedMin
-            : random.RandiRange(_config.RandomBlockedMin, _config.RandomBlockedMax);
-        int targetBlocked = Mathf.Min(requestedBlocked, roomCount - (minLength + 1));
-        bool needsLongerPath = minLength > directLength;
-        bool canGoStraight = manualDistances[bossEntrance] + 2 == directLength;
-        bool preferDetour = targetBlocked > 0 && canGoStraight &&
-            _config.DetourChance > 0f && random.Randf() < _config.DetourChance;
-
-        var fixedBlocked = new HashSet<Vector2I>(_blocked);
-        int passageAttempts = needsLongerPath ? PassageLayoutAttempts : 1;
-        int longestFound = 0;
-        // 留空过多时分档减少随机空格，优先满足最短路线设置。
-        for (int blockTarget = targetBlocked; ; blockTarget -= Mathf.Max(1, blockTarget / 4))
+        // 随机留空是硬约束：先与路线所需的可用格数取交集，不能降到配置下限以下。
+        int maxBlocked = Mathf.Min(_config.RandomBlockedMax, roomCount - mainRouteCells);
+        if (_config.RandomBlockedMin > maxBlocked)
         {
-            int blockAttempts = needsLongerPath && blockTarget > 0 ? BlockLayoutAttempts : 1;
-            for (int attempt = 0; attempt < blockAttempts; attempt++)
+            error = $"随机留空范围 {_config.RandomBlockedMin}～{_config.RandomBlockedMax} 格与固定主路 {mainRouteCells} 格冲突："
+                + $"当前 {roomCount} 个可用格至少须保留 {mainRouteCells} 格，最多只能随机留空 {maxBlocked} 格。";
+            return false;
+        }
+        requestedBlocked = _config.RandomBlockedMin == maxBlocked
+            ? _config.RandomBlockedMin
+            : random.RandiRange(_config.RandomBlockedMin, maxBlocked);
+        int targetBlocked = requestedBlocked;
+        var fixedBlocked = new HashSet<Vector2I>(_blocked);
+        // 重试不同布局，必要时在合法范围内减小目标；找不到时明确失败，不降低下限。
+        for (int blockTarget = targetBlocked; blockTarget >= _config.RandomBlockedMin; blockTarget--)
+        {
+            for (int attempt = 0; attempt < BlockLayoutAttempts; attempt++)
             {
                 _blocked.Clear();
                 _blocked.UnionWith(fixedBlocked);
-                placed = AddRandomBlockedCells(candidates, beginExit, roomCount, blockTarget, preferDetour, random);
-                if (TryPlanPassages(begin, end, beginExit, bossEntrance, minLength, passageAttempts, random, ref longestFound))
-                    return true;
-
-                if (placed == 0) break;
-            }
-
-            if (_blocked.Count == fixedBlocked.Count) break;
-        }
-
-        error = $"本次生成未达到至少 {_config.MinimumRouteLength} 个门洞的最短路线，尝试中最长为 {longestFound} 个门洞。";
-        return false;
-    }
-
-    private int AddRandomBlockedCells(List<Vector2I> candidates, Vector2I beginExit, int roomCount,
-        int target, bool preferDetour, RandomNumberGenerator random)
-    {
-        if (target == 0) return 0;
-
-        var pending = new List<Vector2I>(candidates);
-        int placed = 0;
-        if (preferDetour)
-        {
-            var middle = pending.FindAll(cell => cell.Y == beginExit.Y);
-            while (middle.Count > 0)
-            {
-                int pick = random.RandiRange(0, middle.Count - 1);
-                if (TryBlockCell(middle[pick], beginExit, roomCount - 1))
+                if (TryGenerateReservedLayout(begin, end, beginExit, bossEntrance,
+                        roomCount - blockTarget, random))
                 {
-                    placed++;
-                    break;
+                    placed = blockTarget;
+                    return true;
                 }
-                middle.RemoveAt(pick);
             }
         }
 
-        for (int i = 0; i < pending.Count && placed < target; i++)
-        {
-            int pick = random.RandiRange(i, pending.Count - 1);
-            (pending[i], pending[pick]) = (pending[pick], pending[i]);
-            if (TryBlockCell(pending[i], beginExit, roomCount - placed - 1)) placed++;
-        }
-        return placed;
+        error = $"本次生成未能同时满足随机留空 {_config.RandomBlockedMin}～{_config.RandomBlockedMax} 格"
+            + $"和固定主路 {mainRouteCells} 格。请检查手动禁放格、封闭边或重新生成。";
+        return false;
     }
 
-    private bool TryBlockCell(Vector2I cell, Vector2I beginExit, int remainingRooms)
+    /// <summary>先保留固定占格数的主路，再长出分支，最后封锁剩余格。</summary>
+    private bool TryGenerateReservedLayout(Vector2I begin, Vector2I end, Vector2I beginExit, Vector2I bossEntrance,
+        int targetRoomCount, RandomNumberGenerator random)
     {
-        if (!_blocked.Add(cell)) return false;
-        if (FindRoomDistances(beginExit, passagesOnly: false, excludeEndpoints: true).Count == remainingRooms - 2)
-            return true;
+        int pathRoomCount = TargetMainRouteCellCount - 2; // 固定主路去掉 Begin/End 后的格数。
+        if (targetRoomCount < TargetMainRouteCellCount) return false;
+        var path = new List<Vector2I> { beginExit };
+        var visited = new HashSet<Vector2I> { beginExit };
+        int searchBudget = 8192;
+        if (!FindPath(beginExit)) return false;
 
-        _blocked.Remove(cell);
-        return false;
+        var available = new List<Vector2I>();
+        for (int y = 0; y < _config.Rows; y++)
+        for (int x = 0; x < _config.Columns; x++)
+        {
+            var cell = new Vector2I(x, y);
+            if (cell != begin && cell != end && IsAvailableCell(cell)) available.Add(cell);
+        }
+
+        _rooms.Clear();
+        _rooms.UnionWith(path);
+        _rooms.Add(begin);
+        _rooms.Add(end);
+        _passages.Clear();
+        _passages.Add(SharedEdge(begin, beginExit));
+        _passages.Add(SharedEdge(bossEntrance, end));
+        for (int i = 1; i < path.Count; i++)
+            _passages.Add(SharedEdge(path[i - 1], path[i]));
+
+        // 分支只接入一条已有边，保证所有保留格连通，且不会缩短已保留的主路线。
+        var frontier = new List<(Vector2I Cell, Vector2I Parent)>();
+        while (_rooms.Count < targetRoomCount)
+        {
+            frontier.Clear();
+            foreach (var cell in available)
+            {
+                if (_rooms.Contains(cell)) continue;
+                foreach (var direction in Directions)
+                {
+                    var parent = cell + direction;
+                    if (parent != begin && parent != end && _rooms.Contains(parent) && CanOpenEdge(cell, parent))
+                        frontier.Add((cell, parent));
+                }
+            }
+            if (frontier.Count == 0) return false;
+            var branch = frontier[random.RandiRange(0, frontier.Count - 1)];
+            _rooms.Add(branch.Cell);
+            _passages.Add(SharedEdge(branch.Cell, branch.Parent));
+        }
+        foreach (var cell in available)
+            if (!_rooms.Contains(cell)) _blocked.Add(cell);
+        AddExtraPassages(begin, end, random);
+        return true;
+
+        bool FindPath(Vector2I cell)
+        {
+            if (--searchBudget < 0) return false;
+            if (cell == bossEntrance) return path.Count == pathRoomCount;
+            int remainingDistance = Mathf.Abs(cell.X - bossEntrance.X) + Mathf.Abs(cell.Y - bossEntrance.Y);
+            if (path.Count >= pathRoomCount || path.Count + remainingDistance > pathRoomCount) return false;
+            var neighbors = new List<Vector2I>(Directions.Length);
+            foreach (var direction in Directions)
+            {
+                var next = cell + direction;
+                if (next == begin || next == end || visited.Contains(next) || !CanOpenEdge(cell, next)) continue;
+                if (next == bossEntrance && path.Count + 1 != pathRoomCount) continue;
+                neighbors.Add(next);
+            }
+            for (int i = 0; i < neighbors.Count; i++)
+            {
+                int pick = random.RandiRange(i, neighbors.Count - 1);
+                (neighbors[i], neighbors[pick]) = (neighbors[pick], neighbors[i]);
+            }
+            foreach (var next in neighbors)
+            {
+                visited.Add(next);
+                path.Add(next);
+                if (FindPath(next)) return true;
+                path.RemoveAt(path.Count - 1);
+                visited.Remove(next);
+                if (searchBudget <= 0) break;
+            }
+            return false;
+        }
     }
 
     private Dictionary<Vector2I, int> FindRoomDistances(Vector2I begin, bool passagesOnly, bool excludeEndpoints = false)
@@ -984,30 +1124,7 @@ internal sealed class GridFloorGenerator
         return distances;
     }
 
-    private bool TryPlanPassages(Vector2I begin, Vector2I end, Vector2I beginExit, Vector2I bossEntrance, int minLength, int attempts,
-        RandomNumberGenerator random, ref int longestFound)
-    {
-        for (int attempt = 0; attempt < attempts; attempt++)
-        {
-            _rooms.Clear();
-            _passages.Clear();
-            GenerateConnectedRooms(beginExit, random);
-            int length = FindRoomDistances(beginExit, passagesOnly: true)[bossEntrance] + 2;
-            longestFound = Mathf.Max(longestFound, length);
-            if (length < minLength) continue;
-
-            _rooms.Add(begin);
-            _passages.Add(SharedEdge(begin, beginExit));
-            _rooms.Add(end);
-            _passages.Add(SharedEdge(bossEntrance, end));
-            AddExtraPassages(begin, end, minLength, random);
-            return true;
-        }
-
-        return false;
-    }
-
-    private void AddExtraPassages(Vector2I begin, Vector2I end, int minLength, RandomNumberGenerator random)
+    private void AddExtraPassages(Vector2I begin, Vector2I end, RandomNumberGenerator random)
     {
         foreach (var room in _rooms)
         {
@@ -1023,51 +1140,27 @@ internal sealed class GridFloorGenerator
                 return;
 
             _passages.Add(edge);
-            if ((_requireUniqueMainRoute || minLength > end.X - begin.X) &&
-                !TryFindMainRoute(begin, end, minLength, out _))
+            if (!TryFindMainRoute(begin, end, out _))
                 _passages.Remove(edge);
         }
     }
 
-    private bool TryFindMainRoute(Vector2I begin, Vector2I end, int minimumLength, out IReadOnlyList<Vector2I> route) =>
-        GridRoomRoute.TryFind(begin, end, _passages, cell => GetRoomBounds(cell).Position, out route, out bool unique) &&
-        (!_requireUniqueMainRoute || unique) && route.Count - 1 >= minimumLength;
+    private int GetRoomCellCount(Vector2I cell)
+    {
+        Vector2I size = GetRoomBounds(cell).Size;
+        return size.X * size.Y;
+    }
+
+    private bool TryFindMainRoute(Vector2I begin, Vector2I end, out IReadOnlyList<Vector2I> route) =>
+        GridRoomRoute.TryFind(begin, end, _passages, cell => GetRoomBounds(cell).Position, out route, out bool unique,
+            GetRoomCellCount) && unique && route.Sum(GetRoomCellCount) == TargetMainRouteCellCount;
 
     private void ReportLayout(int placed, int requestedBlocked)
     {
-        int length = MainRoute.Count - 1;
-        GD.Print($"[Stage_test] 入口到出口的最短路线经过 {length} 个门洞。随机留空目标 {requestedBlocked} 格，实际 {placed} 格。");
-        if (placed < requestedBlocked)
-            GD.PushWarning("[Stage_test] 受可用格、连通性和最短路线限制，实际随机留空少于目标。");
-    }
-
-    private void GenerateConnectedRooms(Vector2I beginExit, RandomNumberGenerator random)
-    {
-        var path = new Stack<Vector2I>();
-        var candidates = new List<Vector2I>(Directions.Length);
-        _rooms.Add(beginExit);
-        path.Push(beginExit);
-        while (path.TryPeek(out Vector2I cell))
-        {
-            candidates.Clear();
-            foreach (Vector2I direction in Directions)
-            {
-                var next = cell + direction;
-                if (next != BeginCell && next != EndCell && !_rooms.Contains(next) && CanOpenEdge(cell, next))
-                    candidates.Add(next);
-            }
-
-            if (candidates.Count == 0)
-            {
-                path.Pop();
-                continue;
-            }
-
-            Vector2I connected = candidates[random.RandiRange(0, candidates.Count - 1)];
-            _rooms.Add(connected);
-            _passages.Add(SharedEdge(cell, connected));
-            path.Push(connected);
-        }
+        GD.Print($"[GridFloorGenerator] Begin {BeginCell}，End {EndCell}。唯一最短主路共 {MainRouteCellCounts.Sum()} 格（含 Begin、End），实际场景 {MainRoute.Count} 个。"
+            + $"普通布局随机留空配置 {_config.RandomBlockedMin}～{_config.RandomBlockedMax} 格，目标 {requestedBlocked} 格，实际预留 {placed} 格。"
+            + $"其中 {_hiddenRooms.Count} 格转为隐藏房，最终随机空格 {placed - _hiddenRooms.Count} 格。"
+            + $"隐藏入口：传送 {_hiddenConnections.Count(connection => connection.Profile.Connection == HiddenConnectionKind.Teleport)} 处，可破坏隔断 {_hiddenDoors.Count} 处。");
     }
 
     private static IEnumerable<Vector2I> CellsIn(Rect2I bounds)
@@ -1090,7 +1183,7 @@ internal sealed class GridFloorGenerator
 
             var candidate = new LargeRoomPlacement(template, bounds);
             RememberLargeRoom(candidate);
-            if (TryFindMainRoute(begin, end, _config.MinimumRouteLength, out _))
+            if (TryFindMainRoute(begin, end, out _))
                 candidates.Add(bounds);
             foreach (var occupied in CellsIn(bounds))
                 _largeRoomsByCell.Remove(occupied);
@@ -1098,7 +1191,7 @@ internal sealed class GridFloorGenerator
 
         if (candidates.Count == 0)
         {
-            GD.PushWarning($"[Stage_test] 当前布局无法为 {template.Scene.ResourcePath} 留出符合门洞宽度和最短路线约束的位置。");
+            GD.PushWarning($"[Stage_test] 当前布局无法为 {template.Scene.ResourcePath} 留出符合门洞宽度和固定主路占格数约束的位置。");
             return;
         }
         RememberLargeRoom(new LargeRoomPlacement(template, candidates[random.RandiRange(0, candidates.Count - 1)]));
@@ -1531,7 +1624,8 @@ internal sealed class GridFloorGenerator
             return;
         }
 
-        bool hasPassage = hasFirst && hasSecond && _passages.Contains(cells);
+        bool hasHiddenDoor = _hiddenDoors.TryGetValue(cells, out var hiddenDoor);
+        bool hasPassage = hasFirst && hasSecond && (_passages.Contains(cells) || hasHiddenDoor);
         // 门洞两端的接缝碰撞伸入固定房，与原有南北空气墙相接。
         float firstJoinDepth = hasPassage ? GetFixedRoomGeometry(cells.First)?.JoinDepth ?? 0f : 0f;
         float secondJoinDepth = hasPassage ? GetFixedRoomGeometry(cells.Second)?.JoinDepth ?? 0f : 0f;
@@ -1585,7 +1679,13 @@ internal sealed class GridFloorGenerator
         }
 
         var (gapFrom, gapTo) = passageRange;
-        if (TryGetEndpointDoor(cells.First, cells.Second, out Vector2 door))
+        if (hasHiddenDoor && moduleLayout is { Count: > 0 } hiddenModules)
+        {
+            int module = hiddenModules.Count / 2;
+            gapFrom = hiddenModules.BoundaryAt(module);
+            gapTo = hiddenModules.BoundaryAt(module + 1);
+        }
+        else if (TryGetEndpointDoor(cells.First, cells.Second, out Vector2 door))
         {
             // 零向量使用相邻房间共同可通行的整段边界。
             if (door == Vector2.Zero)
@@ -1622,6 +1722,7 @@ internal sealed class GridFloorGenerator
         Vector2 gapEnd = vertical ? new Vector2(worldStart.X, gapTo) : new Vector2(gapTo, worldStart.Y);
         AddWall(worldStart, gapStart, edge);
         AddWall(gapEnd, worldEnd, edge);
+        if (hasHiddenDoor) MountHiddenDoor(hiddenDoor!, gapStart, gapEnd, edge);
 
         Vector2 ReserveWallEnds(Vector2 artRange, GridRoomTemplate room)
         {

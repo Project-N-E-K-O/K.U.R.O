@@ -6,14 +6,14 @@ using Kuros.Actors.Enemies.Attacks;
 namespace Kuros.Actors.Enemies.Animation
 {
 	/// <summary>
-	/// GeishaA 双形态动画控制器：按本体 CurrentForm 选片（part2 DownForm 同款思路）。
+	/// Geisha 系双形态动画控制器（A/B 共用）：按本体 CurrentForm 选片（part2 DownForm 同款思路）。
 	/// 人形态：idle / walk / hit / stun；蜘蛛形态：1(idle_stun) / walk_trans / hit_trans / stun_trans。
 	/// Transform 播一次 trans；DashBack 播一次 skill1；Attack 状态按"当前招 + 相位"选片：
 	/// Attack→attack、Skill3→skill3、Skill2（Warmup→skill2 / 其余→skill2_2）。
 	/// 同时订阅 SpineController 的 hit_received：仅把本次攻击实际在播片子的 hit 事件转发给
 	/// TriggerAnimationHit（attack / skill2_2 / skill3 的帧事件伤害链）。
 	/// </summary>
-	public partial class EnemyE1GeishaASpineAnimationController : EnemySpineAnimationController
+	public partial class EnemyE1GeishaSpineAnimationController : EnemySpineAnimationController
 	{
 		[ExportGroup("Human")]
 		[Export] public string IdleAnimation = "idle";
@@ -22,8 +22,10 @@ namespace Kuros.Actors.Enemies.Animation
 		[Export] public string StunAnimation = "stun";
 
 		[ExportGroup("Spider")]
-		/// <summary>蜘蛛形态待机：骨架里叫 "1"（idle_trans）。</summary>
-		[Export] public string SpiderIdleAnimation = "1";
+		[Export] public string SpiderIdleAnimation = "idle_trans";
+		/// <summary>骨架里没有 SpiderIdleAnimation 时的回退片（默认 walk_trans），
+		/// 避免每帧播放失败重试、蜘蛛待机丢动画。</summary>
+		[Export] public string SpiderIdleFallbackAnimation = "walk_trans";
 		[Export] public string SpiderWalkAnimation = "walk_trans";
 		[Export] public string SpiderHitAnimation = "hit_trans";
 		[Export] public string SpiderStunAnimation = "stun_trans";
@@ -76,7 +78,7 @@ namespace Kuros.Actors.Enemies.Animation
 			UpdateAnimation();
 		}
 
-		private bool SpiderForm => Enemy is EnemyE1GeishaA { CurrentForm: GeishaForm.Spider };
+		private bool SpiderForm => Enemy is EnemyE1GeishaBase { CurrentForm: GeishaForm.Spider };
 
 		private string PickForm(string human, string spider) => SpiderForm ? spider : human;
 
@@ -149,8 +151,25 @@ namespace Kuros.Actors.Enemies.Animation
 			}
 		}
 
+		private bool? _spiderIdleClipSupported;
+
 		private void PlayIdle()
-			=> PlayLoopIfNeeded(SpiderForm ? "IdleSpider" : "Idle", PickForm(IdleAnimation, SpiderIdleAnimation), IdleMixDuration);
+		{
+			if (!SpiderForm)
+			{
+				PlayLoopIfNeeded("Idle", IdleAnimation, IdleMixDuration);
+				return;
+			}
+
+			// 骨架还没导出 idle_trans 时回退（如 walk_trans），导出后无需改场景自动生效。
+			_spiderIdleClipSupported ??= SpineHasAnimation(SpiderIdleAnimation);
+			if (_spiderIdleClipSupported == false && !string.IsNullOrEmpty(SpiderIdleFallbackAnimation))
+			{
+				PlayLoopIfNeeded("IdleSpiderFallback", SpiderIdleFallbackAnimation, IdleMixDuration);
+				return;
+			}
+			PlayLoopIfNeeded("IdleSpider", SpiderIdleAnimation, IdleMixDuration);
+		}
 
 		private EnemyAttackController? ResolveAttackController()
 		{

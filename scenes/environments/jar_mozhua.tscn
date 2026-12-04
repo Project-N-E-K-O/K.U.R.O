@@ -1,4 +1,6 @@
-[gd_scene load_steps=91 format=3 uid="uid://d7oxw7fsq2i3"]
+[gd_scene load_steps=92 format=3 uid="uid://d7oxw7fsq2i3"]
+
+[ext_resource type="Script" path="res://scripts/core/CollisionNavigationObstacle2D.cs" id="nav_collision"]
 
 [ext_resource type="Shader" uid="uid://caxdo713k5kug" path="res://shaders/materials/sparkling.gdshader" id="2_bs38d"]
 [ext_resource type="Texture2D" uid="uid://bhfnauk0uxby6" path="res://assets/environments/scene_6_hotel/mozhua/绿色液体.png" id="3_5vk7y"]
@@ -80,6 +82,7 @@ Threshold = 210.0
 shader = ExtResource("3_ktqhm")
 shader_parameter/softness = 0.5
 shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_w4fw6"]
 resource_local_to_scene = true
@@ -2556,7 +2559,7 @@ collision_layer = 2
 collision_mask = 7
 script = ExtResource("19_stage")
 Stages = Array[ExtResource("20_dstage")]([SubResource("Resource_jar_spawn_stage"), SubResource("Resource_jar_stage2"), SubResource("Resource_btdun"), SubResource("Resource_jar_stage3")])
-DeclaredFaction = 1
+DeclaredFaction = 2
 MaxHealth = 210
 
 [node name="shadow" type="Sprite2D" parent="."]
@@ -2826,3 +2829,8 @@ libraries = {
 &"": SubResource("AnimationLibrary_bs38d")
 }
 autoplay = "spawn"
+
+[node name="NavigationObstacle2D" type="NavigationObstacle2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+avoidance_enabled = false
+script = ExtResource("nav_collision")
+CollisionShapePath = NodePath("../CollisionShape2D")

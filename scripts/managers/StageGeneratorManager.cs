@@ -9,7 +9,9 @@ using Kuros.Utils;
 namespace Kuros.Managers
 {
     /// <summary>
-    /// 关卡生成器：在当前 World 装配横向关卡或网格楼层。
+    /// 楼层生成统一入口：从 Catalog 创建方案，在当前 World 装配并清理横向或网格楼层。
+    /// 网格规划与运行委托 GridFloorGenerator；楼层推进和异步加载由 StageSession 调度。
+    /// 职责边界见 HOTEL_FLOOR_SYSTEM.md，禁止在交互或显示节点中复制生成流程。
     ///
     /// 拼接规则：
     ///   每个房间场景根节点下必须有 AreaSize/Area2D → CollisionShape2D(RectangleShape2D)
@@ -355,11 +357,8 @@ namespace Kuros.Managers
                 return null;
             }
 
-            var rooms = GetRoomsForStage(config).ToArray();
-            var sources = new GridFloorGenerator.RoomSources(
-                rooms.Where(room => MatchesMiddleRoom(config, room)).Select(room => new GridFloorGenerator.RoomSource(room)).ToArray(),
-                rooms.Where(room => room.RoomType == RoomType.Begin).Select(room => new GridFloorGenerator.RoomSource(room)).ToArray(),
-                rooms.Where(room => room.RoomType == RoomType.End).Select(room => new GridFloorGenerator.RoomSource(room)).ToArray());
+            var sources = GridFloorGenerator.RoomSources.FromDefinitions(GetRoomsForStage(config),
+                config.FloorTheme, config.MiddleRoomRouteTag);
             var grid = new GridFloorGenerator(gridConfig, seed, sources);
             if (!grid.TryPlan(player, out string error, config))
             {
@@ -368,9 +367,12 @@ namespace Kuros.Managers
             }
 
             var mainRoute = grid.MainRouteDefinitions;
+            var cellCounts = grid.MainRouteCellCounts;
             return new StagePlan(config, mainRoute.Select(room => room.RoomType).ToArray(), grid.RoomPaths,
                 mainRoute.Select(room => room.ElevatorPreviewIcon).ToArray(),
-                mainRoute.Select(room => room.RoomType is RoomType.Begin or RoomType.End ? room.ElevatorPreviewName : "").ToArray())
+                mainRoute.Select((room, index) => cellCounts[index] > 1
+                    ? $"{StagePlan.DescribeRoomType(room.RoomType)}（{cellCounts[index]}格）"
+                    : room.RoomType is RoomType.Begin or RoomType.End ? room.ElevatorPreviewName : "").ToArray())
                 { GridLayout = grid };
         }
 

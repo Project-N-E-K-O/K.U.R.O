@@ -8,14 +8,16 @@
 shader = ExtResource("1_jbj8w")
 shader_parameter/softness = 0.5
 shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [node name="VerIntWall_C" type="Node2D"]
 z_index = 2
 
 [node name="Shadow" type="Sprite2D" parent="."]
+z_as_relative = false
 material = SubResource("ShaderMaterial_g6gfv")
 position = Vector2(0, 150)
-scale = Vector2(12, 22)
+scale = Vector2(10, 22)
 texture = ExtResource("2_8t0vr")
 
 [node name="Wall" type="Sprite2D" parent="."]

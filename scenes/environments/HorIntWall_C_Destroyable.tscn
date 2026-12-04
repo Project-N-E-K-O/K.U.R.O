@@ -1,0 +1,56 @@
+[gd_scene load_steps=11 format=3 uid="uid://dnd4yojmot241"]
+
+[ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="1_6vtl8"]
+[ext_resource type="Script" uid="uid://bv0es4osw3x0r" path="res://scripts/items/effects/ItemEffectEntry.cs" id="2_68wn7"]
+[ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="2_ssb24"]
+[ext_resource type="Texture2D" path="res://assets/furnitures/hotel_scene2/PlantPartitionA_breakable.png" id="3_68wn7"]
+[ext_resource type="PackedScene" uid="uid://ciwlpetibguab" path="res://shaders/destroy_somke.tscn" id="3_tk62p"]
+[ext_resource type="PackedScene" uid="uid://blkc4eg0d0kdp" path="res://scenes/environments/DestructibleWall.tscn" id="4_destroyable"]
+
+[sub_resource type="Resource" id="Effect_destroy_smoke"]
+script = ExtResource("2_68wn7")
+Trigger = 4
+EffectScene = ExtResource("3_tk62p")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_uybvu"]
+shader = ExtResource("1_6vtl8")
+shader_parameter/softness = 0.5
+shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
+
+[sub_resource type="RectangleShape2D" id="Shape_wall_body"]
+resource_local_to_scene = true
+size = Vector2(1600, 525)
+
+[sub_resource type="RectangleShape2D" id="Shape_wall_hit"]
+resource_local_to_scene = true
+size = Vector2(1500, 553)
+
+[node name="HorIntWall_C_Destroyable" type="Node2D"]
+z_index = 2
+
+[node name="DestructibleWall" parent="." instance=ExtResource("4_destroyable")]
+DestroyEffects = Array[ExtResource("2_68wn7")]([SubResource("Effect_destroy_smoke")])
+
+[node name="Shadow" parent="DestructibleWall/Visuals" index="0"]
+material = SubResource("ShaderMaterial_uybvu")
+position = Vector2(0, 150)
+scale = Vector2(30, 7.5)
+texture = ExtResource("2_ssb24")
+
+[node name="Wall" parent="DestructibleWall/Visuals" index="1"]
+texture = ExtResource("3_68wn7")
+offset = Vector2(0, -150)
+
+[node name="CollisionShape2D" parent="DestructibleWall" index="1"]
+position = Vector2(0, 37.5)
+shape = SubResource("Shape_wall_body")
+
+[node name="CollisionShape2D" parent="DestructibleWall/HitArea" index="0"]
+position = Vector2(0, 23.5)
+shape = SubResource("Shape_wall_hit")
+
+[node name="WallAnchor" type="Marker2D" parent="."]
+position = Vector2(0, -150)
+
+[editable path="DestructibleWall"]

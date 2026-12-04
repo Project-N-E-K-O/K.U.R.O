@@ -48,7 +48,7 @@ namespace Kuros.Environments
     /// IBarrier 接口保留（投掷物屏障拦截 ResolveBarrier 依赖 `is IBarrier`）；其 TakeDamage(float)
     /// 委托到 int 主管线。伤害经 DamageDispatcher 的 GameActor 分支直达（DealToGameActor → TakeDamage(int)）。
     /// </summary>
-    public partial class DestructibleStageController : GameActor, IBarrier
+    public partial class DestructibleStageController : GameActor, IBarrier, IGravityPullable
     {
         [ExportCategory("Animation 动画")]
         /// <summary>动画播放器路径（相对本节点）。</summary>
@@ -56,9 +56,22 @@ namespace Kuros.Environments
         /// <summary>阶段列表（**顺序 = 推进顺序**）：每段带自己的动画名与累计伤害阈值。
         /// 单段关卡就填 1 项（该项阈值 = 死亡线）。</summary>
         [Export] public Godot.Collections.Array<DestructibleStage> Stages { get; set; } = new();
-        /// <summary>伤害阵营声明（组注册，见 <see cref="DamageFactionDeclaration"/>）：gate=WorldItem、
-        /// jar=Enemy 在各自场景设置；不配置 = None（不加组，旧行为）。</summary>
+        /// <summary>伤害阵营声明（组注册，见 <see cref="DamageFactionDeclaration"/>），由各场景配置；
+        /// 不配置 = None（不加组，旧行为），与引力牵引开关独立。</summary>
         [Export] public DamageFactionDeclaration DeclaredFaction { get; set; } = DamageFactionDeclaration.None;
+
+        [ExportGroup("Gravity Pull")]
+        /// <summary>允许引力牵引；固定受损物默认关闭，Gate 在场景中单独开启。</summary>
+        [Export] public bool AllowGravityPull { get; set; } = false;
+        public bool CanBeGravityPulled => AllowGravityPull && CanReceiveGravityPull;
+        public Vector2 GravityPullPosition => GlobalPosition;
+
+        public override void ApplyGravityPull(Vector2 displacement, Vector2 velocityChange, float velocityDamping, uint obstacleMask)
+        {
+            if (!CanBeGravityPulled) return;
+            // 受损物随引力滑动但不进入角色击退/移动状态；停止牵引后不保留惯性。
+            base.ApplyGravityPull(displacement, Vector2.Zero, 0f, obstacleMask);
+        }
 
         private AnimationPlayer? _animPlayer;
         /// <summary>权威累计伤害（int 计数，无浮点误差）；血量同步镜像为 MaxHealth − 本值。</summary>
@@ -301,6 +314,10 @@ namespace Kuros.Environments
                 case DamageFactionDeclaration.WorldItem:
                     AddToGroup("world_items");
                     AddToGroup("damage_receivable");   // 可破坏物类语义：无视攻击方分类过滤
+                    // 受损物仍走 GameActor 的 HitArea 通道。投掷物沿用 layer 1 扫描，
+                    // 保留场景已有层并补上该层，避免声明为 WorldItem 后无法被投掷命中。
+                    if (GetNodeOrNull<Area2D>("HitArea") is { } hitArea)
+                        hitArea.SetCollisionLayerValue(1, true);
                     break;
             }
         }

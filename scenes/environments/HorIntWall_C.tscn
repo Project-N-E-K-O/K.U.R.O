@@ -7,12 +7,14 @@
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_uybvu"]
 shader = ExtResource("1_y7lx2")
 shader_parameter/softness = 0.5
-shader_parameter/alpha = 0.4
+shader_parameter/alpha = 0.5
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [node name="HorIntWall_C" type="Node2D"]
 z_index = 2
 
 [node name="Shadow" type="Sprite2D" parent="."]
+z_as_relative = false
 material = SubResource("ShaderMaterial_uybvu")
 position = Vector2(0, 150)
 scale = Vector2(30, 7.5)

@@ -1909,6 +1909,14 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 		return false;
 	}
 	
+	/// <summary>退回已经扣除的金币，不记为新收入；商店发奖失败时使用。</summary>
+	public void RefundGold(int amount)
+	{
+		if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount));
+		_gold = (int)Math.Min(int.MaxValue, (long)_gold + amount);
+		EmitSignal(SignalName.GoldChanged, _gold);
+	}
+
 	private void UpdateDebugOverlayText()
 	{
 		string stateName = StateMachine?.CurrentState?.Name ?? "None";

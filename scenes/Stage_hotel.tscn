@@ -57,12 +57,12 @@ Difficulty = ExtResource("18_diff")
 y_sort_enabled = true
 
 [node name="MainCharacter" parent="World" instance=ExtResource("2_s0pgc")]
-AttackDamage = 1.0
+AttackDamage = 100.0
 MaxHealth = 1200
 
 [node name="Camera2D" type="Camera2D" parent="World" node_paths=PackedStringArray("Target")]
 ignore_rotation = false
-zoom = Vector2(0.605, 0.605)
+zoom = Vector2(0.175, 0.175)
 position_smoothing_enabled = true
 rotation_smoothing_enabled = true
 drag_horizontal_enabled = true

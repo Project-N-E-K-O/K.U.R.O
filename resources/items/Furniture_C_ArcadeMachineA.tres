@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=14 format=3 uid="uid://by6sw2a48jnxa"]
+
+[ext_resource type="Script" uid="uid://b4tcdtjy6u7ee" path="res://scripts/items/attributes/ItemAttributeEntry.cs" id="1_nqexr"]
+[ext_resource type="Script" uid="uid://bv0es4osw3x0r" path="res://scripts/items/effects/ItemEffectEntry.cs" id="2_wjwg8"]
+[ext_resource type="PackedScene" uid="uid://bi7guxtti6ocl" path="res://resources/effects/HeavyCarrySlowEffect.tscn" id="3_06bb0"]
+[ext_resource type="PackedScene" uid="uid://ciwlpetibguab" path="res://shaders/destroy_somke.tscn" id="4_22yei"]
+[ext_resource type="PackedScene" uid="uid://cmh3bnabinwi0" path="res://resources/effects/CameraShakeEffect.tscn" id="5_tdaly"]
+[ext_resource type="PackedScene" uid="uid://cb18akw16kvqe" path="res://resources/effects/Coin.tscn" id="6_nqexr"]
+[ext_resource type="Texture2D" uid="uid://cvsbj4o4cuoac" path="res://assets/furnitures/hotel_scene3/ArcadeMachineA.png" id="7_nqexr"]
+[ext_resource type="Script" uid="uid://dfgtff7mly02w" path="res://scripts/items/ItemDefinition.cs" id="8_o7fdx"]
+
+[sub_resource type="Resource" id="Resource_0pigg"]
+script = ExtResource("1_nqexr")
+AttributeId = "attack_power"
+metadata/_custom_type_script = "uid://b4tcdtjy6u7ee"
+
+[sub_resource type="Resource" id="Resource_v7bbq"]
+script = ExtResource("2_wjwg8")
+Trigger = 1
+EffectScene = ExtResource("3_06bb0")
+Notes = "中型家具：减速50%"
+metadata/_custom_type_script = "uid://bv0es4osw3x0r"
+
+[sub_resource type="Resource" id="Resource_gcwx5"]
+script = ExtResource("2_wjwg8")
+Trigger = 4
+EffectScene = ExtResource("4_22yei")
+metadata/_custom_type_script = "uid://bv0es4osw3x0r"
+
+[sub_resource type="Resource" id="Resource_4avql"]
+script = ExtResource("2_wjwg8")
+Trigger = 4
+EffectScene = ExtResource("5_tdaly")
+PropertyOverrides = Dictionary[String, Variant]({
+"ShakeStrength": 18.0
+})
+metadata/_custom_type_script = "uid://bv0es4osw3x0r"
+
+[sub_resource type="Resource" id="Resource_m4ykj"]
+script = ExtResource("2_wjwg8")
+Trigger = 4
+EffectScene = ExtResource("6_nqexr")
+Notes = "生成的金币
+"
+metadata/_custom_type_script = "uid://bv0es4osw3x0r"
+
+[resource]
+script = ExtResource("8_o7fdx")
+ItemId = "Furniture_C_ArcadeMachineA"
+DisplayName = "街机"
+Description = "一次性投掷道具：街机A"
+Icon = ExtResource("7_nqexr")
+Category = "Furniture"
+Tags = Array[String](["tag_throw", "furniture", "tier_2"])
+MaxStackSize = 1
+AttributeEntries = Array[ExtResource("1_nqexr")]([SubResource("Resource_0pigg")])
+EffectEntries = Array[ExtResource("2_wjwg8")]([SubResource("Resource_v7bbq"), SubResource("Resource_gcwx5"), SubResource("Resource_4avql"), SubResource("Resource_m4ykj")])
+IsThrowable = true
+ThrowStartOffset = Vector2(0, -250)
+ThrowParabolicDuration = 0.0
+ThrowParabolicPeakHeight = 100.0
+ThrowHorizontalDistance = 0.0
+ThrowParabolicLandingYOffset = 250.0
+ThrowTier = 2
+WorldScenePath = "uid://d6s5qlsaacwc"

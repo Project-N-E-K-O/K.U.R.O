@@ -4,13 +4,13 @@ using Kuros.Actors.Enemies;
 namespace Kuros.Actors.Enemies.States
 {
 	/// <summary>
-	/// GeishaA 人 → 蜘蛛变形过渡状态：锁移动/出招、超甲，动画控制器按状态名播一次 trans；
+	/// Geisha 系人 → 蜘蛛变形过渡状态（A/B 共用）：锁移动/出招、超甲，动画控制器按状态名播一次 trans；
 	/// 到时先让本体切到蜘蛛形态，再回 NextStateName。
 	/// 预留：变形期间累计受击达到阈值（TransformStunRequested）→ 立即切蜘蛛形态并进入 Frozen
 	/// （蜘蛛形态的 Frozen 由动画控制器映射为 stun_trans）。
 	/// 过渡期间只允许退出到 Dying/Dead（或阈值触发时的 Frozen）。
 	/// </summary>
-	public partial class EnemyE1GeishaATransformState : EnemyState
+	public partial class EnemyE1GeishaTransformState : EnemyState
 	{
 		/// <summary>过渡时长（秒）：与骨架 trans 的时长对齐（约 1.333s）。</summary>
 		[Export(PropertyHint.Range, "0.1,5,0.05")] public float DurationSeconds { get; set; } = 1.333f;
@@ -22,7 +22,7 @@ namespace Kuros.Actors.Enemies.States
 		private float _timer;
 		private bool? _previousIgnoreHitStateOnDamage;
 
-		private EnemyE1GeishaA? Geisha => Enemy as EnemyE1GeishaA;
+		private EnemyE1GeishaBase? Geisha => Enemy as EnemyE1GeishaBase;
 
 		public override void Enter()
 		{

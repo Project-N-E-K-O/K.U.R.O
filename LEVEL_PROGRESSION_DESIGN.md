@@ -1,5 +1,8 @@
 # 关卡推进与电梯会话设计（Level Progression & Elevator Session）
 
+> 历史设计记录：本文保留旧架构与推进方案的演进背景，不作为当前节点职责和生成接口的规范。
+> 当前实现、统一房间来源、网格/隐藏房流程及维护准则见 [HOTEL_FLOOR_SYSTEM.md](HOTEL_FLOOR_SYSTEM.md)（2026-12-03）。
+
 > 状态图例：✅ 已实施（PoC 已验证）｜🟡 部分/讨论过未落地｜❌ 待办
 > 相关代码：`scripts/systems/stage/`（StageConfig/StageSession）、`scripts/environments/ElevatorController.cs`、
 > `scenes/Stage_hotel.tscn`（壳）、`resources/stages/*.tres`（关卡配置）、`scripts/managers/StageGeneratorManager.cs`
@@ -51,7 +54,7 @@ Loading_elevator.tscn：ElevatorController + close/loading/open 动画 + Interac
 
 ---
 
-## 3. 目标架构（当前实现）
+## 3. 目标架构（当时的实现记录）
 
 ```
 StageSession（壳场景节点，group "stage_session"）—— 换关唯一执行点
@@ -95,7 +98,7 @@ ElevatorController（会话模式 = 电梯 UI 载体，可替换）
 
 ---
 
-## 5. 电梯会话流程（当前实现时序）
+## 5. 电梯会话流程（当时的实现时序）
 
 ```
 Idle(舱内 interact)

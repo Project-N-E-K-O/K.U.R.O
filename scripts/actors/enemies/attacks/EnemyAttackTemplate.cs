@@ -214,6 +214,8 @@ namespace Kuros.Actors.Enemies.Attacks
         private readonly System.Collections.Generic.HashSet<Area2D> _customAreaOverrides = new();
         // 生命周期绑定特效（entry.LifecycleBinding != None）：阶段结束时由模板销毁
         private readonly List<(Node2D fx, EffectLifecycleBinding binding)> _boundEffects = new();
+        // 同上，ActorEffect（挂到敌人 EffectController 的 Buff/Debuff 类效果）：阶段结束时移除
+        private readonly List<(Kuros.Core.Effects.ActorEffect fx, EffectLifecycleBinding binding)> _boundActorEffects = new();
 
         public bool IsRunning => _phase != AttackPhase.Idle;
         public bool IsOnCooldown => _cooldownTimer > 0.0f;
@@ -985,6 +987,19 @@ namespace Kuros.Actors.Enemies.Attacks
                 if (GodotObject.IsInstanceValid(fx)) fx.QueueFree();
                 _boundEffects.RemoveAt(i);
             }
+
+            for (int i = _boundActorEffects.Count - 1; i >= 0; i--)
+            {
+                if (_boundActorEffects[i].binding != binding) continue;
+                RemoveBoundActorEffect(_boundActorEffects[i].fx);
+                _boundActorEffects.RemoveAt(i);
+            }
+        }
+
+        private void RemoveBoundActorEffect(Kuros.Core.Effects.ActorEffect effect)
+        {
+            if (effect == null || !GodotObject.IsInstanceValid(effect)) return;
+            Enemy?.EffectController?.RemoveEffect(effect);
         }
 
         /// <summary>销毁全部绑定特效（攻击结束/被打断/模板销毁兜底）。</summary>
@@ -996,6 +1011,10 @@ namespace Kuros.Actors.Enemies.Attacks
                     fx.QueueFree();
             }
             _boundEffects.Clear();
+
+            foreach (var (fx, _) in _boundActorEffects)
+                RemoveBoundActorEffect(fx);
+            _boundActorEffects.Clear();
         }
 
         /// <summary>特效生成完成后的钩子（已入树、已定位）。需要持有特效实例的攻击模板（如 JarAssistAttack）重写。</summary>
@@ -1165,9 +1184,16 @@ namespace Kuros.Actors.Enemies.Attacks
                 else if (effect is Kuros.Core.Effects.ActorEffect actorEffect)
                 {
                     if (Enemy.EffectController != null)
+                    {
                         Enemy.ApplyEffect(actorEffect);
+                        // Buff/Debuff 类效果同样支持阶段生命周期绑定（如"仅 Active 期间命中减速"）
+                        if (entry != null && entry.LifecycleBinding != EffectLifecycleBinding.None)
+                            _boundActorEffects.Add((actorEffect, entry.LifecycleBinding));
+                    }
                     else
+                    {
                         actorEffect.QueueFree();
+                    }
                 }
                 else
                 {

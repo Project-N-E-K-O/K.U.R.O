@@ -1,0 +1,46 @@
+[gd_scene load_steps=7 format=3 uid="uid://chlvnrj6nsecy"]
+
+[ext_resource type="Script" uid="uid://dfrajjuw423ql" path="res://scripts/systems/shop/ShopProductDisplay.cs" id="1_display"]
+[ext_resource type="Texture2D" uid="uid://dabxdflvss2xs" path="res://assets/art/godot_icon.png" id="2_placeholder"]
+[ext_resource type="FontFile" uid="uid://cum5d5o2xdkut" path="res://assets/fonts/NotoSansSC-VF.ttf" id="3_font"]
+[ext_resource type="Texture2D" uid="uid://cx8mvmvrwdlkj" path="res://assets/ui/金币.png" id="4_coin"]
+[ext_resource type="Shader" uid="uid://b7pmatdo45wj0" path="res://shaders/materials/shop_product_outline.gdshader" id="5_outline"]
+
+[sub_resource type="Theme" id="Theme_product"]
+default_font = ExtResource("3_font")
+default_font_size = 42
+Label/colors/font_outline_color = Color(0.08, 0.09, 0.12, 1)
+Label/constants/outline_size = 8
+
+[node name="ShopProductDisplay" type="Node2D"]
+z_index = 1
+script = ExtResource("1_display")
+IconSize = 0.0
+OutlineShader = ExtResource("5_outline")
+OutlineWidth = 16.0
+
+[node name="Icon" type="Sprite2D" parent="."]
+scale = Vector2(0.33, 0.33)
+texture = ExtResource("2_placeholder")
+
+[node name="PriceAnchor" type="Marker2D" parent="."]
+position = Vector2(0, 150)
+
+[node name="Coin" type="Sprite2D" parent="PriceAnchor"]
+position = Vector2(-35, 0)
+scale = Vector2(0.66, 0.66)
+texture = ExtResource("4_coin")
+
+[node name="Amount" type="Label" parent="PriceAnchor"]
+offset_top = -34.0
+offset_right = 160.0
+offset_bottom = 34.0
+theme = SubResource("Theme_product")
+theme_override_colors/font_outline_color = Color(0.08, 0.09, 0.12, 1)
+theme_override_constants/outline_size = 16
+theme_override_font_sizes/font_size = 56
+text = "0"
+vertical_alignment = 1
+
+[node name="InteractionAnchor" type="Marker2D" parent="."]
+position = Vector2(0, 160)

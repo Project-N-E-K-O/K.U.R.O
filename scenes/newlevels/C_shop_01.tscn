@@ -1,7 +1,12 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=8 format=3 uid="uid://bmgw6dn0wmjll"]
 
+[ext_resource type="Script" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual_script"]
+[ext_resource type="Texture2D" path="res://assets/environments/scene_3_hotel/地面A_反射.png" id="floor_reflection_texture"]
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_content"]
 [ext_resource type="Texture2D" uid="uid://dltdv5y6eqawb" path="res://assets/environments/scene_3_hotel/地面A.png" id="2_floor"]
+[ext_resource type="Script" uid="uid://c2hvyi4rdfutj" path="res://scripts/systems/shop/ShopInventoryController.cs" id="3_shop"]
+[ext_resource type="Resource" uid="uid://cbyl4delf05dc" path="res://resources/shop/DefaultShopCatalog.tres" id="4_catalog"]
+[ext_resource type="PackedScene" path="res://scenes/environments/shop_room_display.tscn" id="5_display"]
 
 [node name="C_shop_01" type="Node2D"]
 y_sort_enabled = true
@@ -12,3 +17,13 @@ script = ExtResource("1_content")
 [node name="floor" type="Sprite2D" parent="Environments"]
 z_index = -11
 texture = ExtResource("2_floor")
+script = ExtResource("floor_visual_script")
+NorthExteriorTexture = ExtResource("floor_reflection_texture")
+
+[node name="ShopInventory" type="Node" parent="."]
+script = ExtResource("3_shop")
+Catalog = ExtResource("4_catalog")
+
+[node name="ShopDisplay" parent="." instance=ExtResource("5_display")]
+
+[editable path="ShopDisplay"]

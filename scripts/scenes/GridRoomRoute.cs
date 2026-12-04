@@ -10,7 +10,7 @@ internal static class GridRoomRoute
 
     internal static bool TryFind(Vector2I begin, Vector2I end,
         IEnumerable<(Vector2I First, Vector2I Second)> passages, Func<Vector2I, Vector2I> getRoomId,
-        out IReadOnlyList<Vector2I> route, out bool isUnique)
+        out IReadOnlyList<Vector2I> route, out bool isUnique, Func<Vector2I, int>? getRoomCost = null)
     {
         var neighbors = new Dictionary<Vector2I, HashSet<Vector2I>>();
         foreach (var (first, second) in passages)
@@ -24,22 +24,25 @@ internal static class GridRoomRoute
         }
 
         var visits = new Dictionary<Vector2I, Visit> { [begin] = new(0, 1, begin) };
-        var pending = new Queue<Vector2I>();
-        pending.Enqueue(begin);
-        while (pending.TryDequeue(out var room))
+        var pending = new PriorityQueue<Vector2I, int>();
+        pending.Enqueue(begin, 0);
+        while (pending.TryDequeue(out var room, out int distance))
         {
-            // BFS 取出终点前已经遍历完上一层，终点的最短路线数已确定。
+            if (visits[room].Distance != distance) continue;
+            // 占两格的大房间权重为 2；正权重保证终点出队前已汇总所有最短路径。
             if (room == end) break;
             if (!neighbors.TryGetValue(room, out var adjacentRooms)) continue;
 
             Visit current = visits[room];
-            int nextDistance = current.Distance + 1;
             foreach (var adjacentRoom in adjacentRooms)
             {
-                if (!visits.TryGetValue(adjacentRoom, out var previousVisit))
+                int cost = getRoomCost?.Invoke(adjacentRoom) ?? 1;
+                if (cost <= 0) throw new ArgumentOutOfRangeException(nameof(getRoomCost), "房间占格数须大于零。");
+                int nextDistance = current.Distance + cost;
+                if (!visits.TryGetValue(adjacentRoom, out var previousVisit) || nextDistance < previousVisit.Distance)
                 {
-                    visits.Add(adjacentRoom, new Visit(nextDistance, current.PathCount, room));
-                    pending.Enqueue(adjacentRoom);
+                    visits[adjacentRoom] = new Visit(nextDistance, current.PathCount, room);
+                    pending.Enqueue(adjacentRoom, nextDistance);
                 }
                 else if (previousVisit.Distance == nextDistance)
                 {
@@ -56,12 +59,14 @@ internal static class GridRoomRoute
         isUnique = false;
         if (!visits.TryGetValue(end, out var arrival)) return false;
 
-        var orderedRooms = new Vector2I[arrival.Distance + 1];
-        orderedRooms[^1] = end;
-        for (int index = orderedRooms.Length - 2; index >= 0; index--)
-            orderedRooms[index] = visits[orderedRooms[index + 1]].PreviousRoom;
-
-        route = orderedRooms;
+        var orderedRooms = new List<Vector2I>();
+        for (var room = end; ; room = visits[room].PreviousRoom)
+        {
+            orderedRooms.Add(room);
+            if (room == begin) break;
+        }
+        orderedRooms.Reverse();
+        route = orderedRooms.AsReadOnly();
         isUnique = arrival.PathCount == 1;
         return true;
 

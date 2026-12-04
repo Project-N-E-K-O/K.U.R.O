@@ -1,0 +1,99 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/shop/ShopRoomDisplay.cs" id="1_display"]
+[ext_resource type="PackedScene" path="res://scenes/environments/shop_product_display.tscn" id="2_product"]
+[ext_resource type="FontFile" path="res://assets/fonts/NotoSansSC-VF.ttf" id="3_font"]
+
+[sub_resource type="StyleBoxFlat" id="Style_panel"]
+bg_color = Color(0.08, 0.13, 0.2, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.95, 0.79, 0.4, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="Theme" id="Theme_info"]
+default_font = ExtResource("3_font")
+default_font_size = 20
+PanelContainer/styles/panel = SubResource("Style_panel")
+
+[node name="ShopDisplay" type="Node2D"]
+y_sort_enabled = true
+script = ExtResource("1_display")
+SlotPaths = Array[NodePath]([NodePath("Slots/Left"), NodePath("Slots/Middle"), NodePath("Slots/Right")])
+ProductScene = ExtResource("2_product")
+
+[node name="Slots" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="Left" type="Marker2D" parent="Slots"]
+y_sort_enabled = true
+position = Vector2(-700, 200)
+
+[node name="Middle" type="Marker2D" parent="Slots"]
+y_sort_enabled = true
+position = Vector2(0, 200)
+
+[node name="Right" type="Marker2D" parent="Slots"]
+y_sort_enabled = true
+position = Vector2(700, 200)
+
+[node name="Overlay" type="CanvasLayer" parent="."]
+layer = 1
+
+[node name="Info" type="PanelContainer" parent="Overlay"]
+visible = false
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -310.0
+offset_top = -350.0
+offset_right = 310.0
+offset_bottom = -155.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme = SubResource("Theme_info")
+
+[node name="Margin" type="MarginContainer" parent="Overlay/Info"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 12
+
+[node name="Rows" type="VBoxContainer" parent="Overlay/Info/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="Name" type="Label" parent="Overlay/Info/Margin/Rows"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.86, 0.4, 1)
+theme_override_font_sizes/font_size = 26
+text = "商品名称"
+
+[node name="Description" type="Label" parent="Overlay/Info/Margin/Rows"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+text = "商品说明"
+autowrap_mode = 3
+
+[node name="Prompt" type="Label" parent="Overlay/Info/Margin/Rows"]
+layout_mode = 2
+mouse_filter = 2
+text = "[E] 购买"
+
+[node name="Status" type="Label" parent="Overlay/Info/Margin/Rows"]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+mouse_filter = 2

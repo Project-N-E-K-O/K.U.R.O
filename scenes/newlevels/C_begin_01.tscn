@@ -1,5 +1,7 @@
-[gd_scene load_steps=33 format=3 uid="uid://c8vybjepi2mam"]
+[gd_scene load_steps=37 format=3 uid="uid://c8vybjepi2mam"]
 
+[ext_resource type="Script" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual_script"]
+[ext_resource type="Texture2D" path="res://assets/environments/scene_3_hotel/地面B_反射.png" id="floor_reflection_texture"]
 [ext_resource type="Texture2D" uid="uid://brjaqxel52a2o" path="res://assets/BuildIcon/icon.svg" id="1_sd8aq"]
 [ext_resource type="Script" uid="uid://cra7y7mt0x1j8" path="res://scripts/managers/CameraZoneArea.cs" id="1_un2cb"]
 [ext_resource type="Script" uid="uid://cbui22isww64v" path="res://scripts/systems/cutscene/CutsceneTrigger.cs" id="2_kesgd"]
@@ -23,6 +25,7 @@
 [ext_resource type="PackedScene" uid="uid://dva26mfp5yohw" path="res://scenes/objects/Animation_character.tscn" id="20_ek8v6"]
 [ext_resource type="PackedScene" uid="uid://c777iljtwbejv" path="res://scenes/environments/fountainA.tscn" id="21_epmym"]
 [ext_resource type="Script" uid="uid://6vucclod55q6" path="res://scripts/scenes/GridFixedWall.cs" id="22_fixed_wall"]
+[ext_resource type="Script" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry_config"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1mlw7"]
 size = Vector2(5750, 3250)
@@ -54,6 +57,11 @@ polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2), PackedInt32Array(
 outlines = Array[PackedVector2Array]([PackedVector2Array(-2769, -1183, 2486, -1224, 2485, 1762, -2791, 1767)])
 source_geometry_mode = 2
 agent_radius = 80.0
+
+[sub_resource type="Resource" id="WaveSpawnEntry_migrated_01"]
+script = ExtResource("wave_entry_config")
+WaveName = "Wave 1"
+SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawneManager")])
 
 [node name="C_begin_01" type="Node2D"]
 y_sort_enabled = true
@@ -131,7 +139,8 @@ shape = SubResource("RectangleShape2D_mxkb7")
 [node name="WaveSpawnManager" type="Node2D" parent="." node_paths=PackedStringArray("TriggerArea")]
 visible = false
 script = ExtResource("5_n4wc1")
-WavePaths = Array[NodePath]([NodePath("../EnemySpawneManager")])
+WavePaths = Array[ExtResource("wave_entry_config")]([SubResource("WaveSpawnEntry_migrated_01")])
+
 WaveClearDelay = 0.0
 PollInterval = 0.30000000000000004
 TriggerArea = NodePath("TriggerArea")
@@ -188,6 +197,8 @@ DebugLineWidth = 8.0
 [node name="Floor" type="Sprite2D" parent="Environments"]
 z_index = -11
 texture = ExtResource("10_lwmi3")
+script = ExtResource("floor_visual_script")
+NorthExteriorTexture = ExtResource("floor_reflection_texture")
 
 [node name="ElevatorGateC_filp" parent="Environments" instance=ExtResource("12_er0dh")]
 position = Vector2(-2500, 540)

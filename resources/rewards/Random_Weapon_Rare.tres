@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RandomItemRewardDefinition" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/rewards/RandomItemRewardDefinition.cs" id="1"]
+[ext_resource type="Resource" path="res://resources/items/Weapon_Brawl_MechGlove.tres" id="w0"]
+[ext_resource type="Resource" path="res://resources/items/Weapon_Brawl_RiotBracer.tres" id="w1"]
+[ext_resource type="Resource" path="res://resources/items/Weapon_Stab_LaserPointer.tres" id="w2"]
+[ext_resource type="Resource" path="res://resources/items/Weapon_Slash_ViolinBow.tres" id="w3"]
+[ext_resource type="Resource" path="res://resources/items/Weapon_Slash_BunnySword.tres" id="w4"]
+[ext_resource type="Resource" path="res://resources/items/Weapon_Throw_Boomerang.tres" id="w5"]
+[ext_resource type="Resource" path="res://resources/items/Weapon_Throw_EmojiBomb.tres" id="w6"]
+[ext_resource type="Resource" path="res://resources/items/Weapon_Throw_GravityGrenade.tres" id="w7"]
+
+[resource]
+resource_name = "Random Rare Weapon Reward"
+script = ExtResource("1")
+RewardId = "random_weapon_rare"
+Candidates = [ExtResource("w0"), ExtResource("w1"), ExtResource("w2"), ExtResource("w3"), ExtResource("w4"), ExtResource("w5"), ExtResource("w6"), ExtResource("w7")]

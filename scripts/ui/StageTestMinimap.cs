@@ -18,6 +18,7 @@ public partial class StageTestMinimap : Control
     private static readonly Color ActiveDimColor = new("#9c242a");
     private const float FlashHalfPeriod = 0.32f;
 
+    /// <summary>显示所有房间，包括未进入的隐藏房；不改变实际探索记录。</summary>
     [Export]
     public bool DebugFullMap
     {
@@ -37,6 +38,7 @@ public partial class StageTestMinimap : Control
     private IReadOnlyDictionary<Vector2I, (Rect2I Bounds, RoomDefinition? Definition)> _roomInfo =
         new Dictionary<Vector2I, (Rect2I, RoomDefinition?)>();
     private IReadOnlyCollection<Vector2I> _rooms = Array.Empty<Vector2I>();
+    private IReadOnlyCollection<(Vector2I First, Vector2I Second)> _hiddenDoors = Array.Empty<(Vector2I, Vector2I)>();
     private IReadOnlyList<(Vector2 Start, Vector2 End, Vector2I FirstRoom, Vector2I SecondRoom)> _walls =
         Array.Empty<(Vector2, Vector2, Vector2I, Vector2I)>();
     private Vector2I _dimensions;
@@ -57,12 +59,14 @@ public partial class StageTestMinimap : Control
     internal void Configure(Vector2I dimensions, Vector2I begin, Vector2I end, IReadOnlyCollection<Vector2I> rooms,
         IReadOnlyList<(Vector2 Start, Vector2 End, Vector2I FirstRoom, Vector2I SecondRoom)> walls,
         IReadOnlyDictionary<Vector2I, (Rect2I Bounds, RoomDefinition? Definition)> roomInfo,
-        IReadOnlyCollection<(Vector2I First, Vector2I Second)> passages)
+        IReadOnlyCollection<(Vector2I First, Vector2I Second)> passages,
+        IReadOnlyCollection<(Vector2I First, Vector2I Second)>? hiddenDoors = null)
     {
         _dimensions = dimensions;
         _begin = begin;
         _end = end;
         _rooms = rooms;
+        _hiddenDoors = hiddenDoors ?? Array.Empty<(Vector2I, Vector2I)>();
         _walls = walls;
         _roomInfo = roomInfo;
         _visited.Clear();
@@ -126,12 +130,13 @@ public partial class StageTestMinimap : Control
             DebugFullMap ? DebugVoidColor : UnvisitedColor);
         if (!DebugFullMap && _previewRooms != null)
             foreach (var room in _previewRooms)
-                if (!_visited.Contains(room))
+                if (!_visited.Contains(room) && !IsConcealedHiddenRoom(room))
                     DrawRect(ToMapRect(_roomInfo[room].Bounds), PreviewColor);
         if (!DebugFullMap && !_visited.Contains(_end))
             DrawRect(new Rect2((Vector2)_end * _cellPixels, size), EndpointColor);
         foreach (var cell in DebugFullMap ? _rooms : _visited)
-            DrawRect(new Rect2((Vector2)cell * _cellPixels, size), GetCellColor(cell));
+            if (!IsConcealedHiddenRoom(cell))
+                DrawRect(new Rect2((Vector2)cell * _cellPixels, size), GetCellColor(cell));
 
         foreach (var (start, end, firstRoom, secondRoom) in _walls)
         {
@@ -139,16 +144,43 @@ public partial class StageTestMinimap : Control
                 DrawLine(start * _cellPixels, end * _cellPixels, BorderColor, lineWidth);
         }
 
+        // 即使隔断已打碎，首次进入之前仍将共享边显示为完整未知边界。
+        foreach (var (first, second) in _hiddenDoors)
+            if ((IsConcealedHiddenRoom(first) || IsConcealedHiddenRoom(second)) && ShowsWallSegments(first, second))
+            {
+                Vector2 start = second;
+                Vector2 end = start + (first.X != second.X ? Vector2.Down : Vector2.Right);
+                DrawLine(start * _cellPixels, end * _cellPixels, BorderColor, lineWidth);
+            }
+
         foreach (var (room, (bounds, definition)) in _roomInfo)
-            if (DebugFullMap || _visited.Contains(room) || room == _begin || room == _end || _previewRooms?.Contains(room) == true)
+            if (ShowsRoomLabel(room))
                 DrawRoomLabel(ToMapRect(bounds), definition, room);
     }
 
     private Rect2 ToMapRect(Rect2I bounds) =>
         new((Vector2)bounds.Position * _cellPixels, (Vector2)bounds.Size * _cellPixels);
 
-    private bool ShowsWallSegments(Vector2I first, Vector2I second) =>
-        DebugFullMap || _visited.Contains(first) || _visited.Contains(second);
+    private bool IsConcealedHiddenRoom(Vector2I cell)
+    {
+        if (DebugFullMap) return false;
+        Vector2I room = _roomByCell.GetValueOrDefault(cell, cell);
+        return _roomInfo.TryGetValue(room, out var info) && info.Definition?.RoomType == RoomType.Hidden
+            && !_visited.Contains(room);
+    }
+
+    internal bool ShowsRoomLabel(Vector2I room) => !IsConcealedHiddenRoom(room) &&
+        (DebugFullMap || _visited.Contains(room) || room == _begin || room == _end || _previewRooms?.Contains(room) == true);
+
+    private bool ShowsWallSegments(Vector2I first, Vector2I second)
+    {
+        if (IsConcealedHiddenRoom(first) || IsConcealedHiddenRoom(second))
+        {
+            var other = IsConcealedHiddenRoom(first) ? second : first;
+            return _roomByCell.ContainsKey(other) && !IsConcealedHiddenRoom(other) && (DebugFullMap || _visited.Contains(other));
+        }
+        return DebugFullMap || _visited.Contains(first) || _visited.Contains(second);
+    }
 
     private void DrawRoomLabel(Rect2 bounds, RoomDefinition? definition, Vector2I room)
     {
@@ -168,7 +200,7 @@ public partial class StageTestMinimap : Control
         }
         if (type == null) return;
 
-        string typeName = StagePlan.DescribeRoomType(type.Value);
+        string typeName = type == RoomType.Hidden ? "隐藏房" : StagePlan.DescribeRoomType(type.Value);
         Font font = GetThemeFont("font");
         int preferredSize = Mathf.Clamp(Mathf.FloorToInt(_cellPixels * 0.30f), 8, 16);
         float availableWidth = bounds.Size.X - Mathf.Max(4f, _cellPixels * 0.14f);

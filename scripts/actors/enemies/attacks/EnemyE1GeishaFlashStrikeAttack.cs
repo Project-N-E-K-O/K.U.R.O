@@ -6,7 +6,7 @@ using Kuros.Effects;
 namespace Kuros.Actors.Enemies.Attacks
 {
 	/// <summary>
-	/// GeishaA 闪现突刺（skill2 + skill2_2）：Warmup 直接使用模板 WarmupDuration 作为 skill2 蓄力时长；
+	/// Geisha 系闪现突刺（skill2 + skill2_2，A/B 共用）：Warmup 直接使用模板 WarmupDuration 作为 skill2 蓄力时长；
 	/// 随后隐身（关碰撞、拒绝伤害）并让**攻击 Effects 中 OnWarmup 条目**生成的预警开始跟随玩家；
 	/// 蓄力末尾 StealthFadeSeconds 内先做隐身淡出（modulate 渐到透明黑，正好在隐身帧消失），
 	/// 现身时按 RevealFadeSeconds 淡入，
@@ -16,7 +16,7 @@ namespace Kuros.Actors.Enemies.Attacks
 	/// 预警场景/视觉参数全部在 Effects 里配置（场景根需带 LandingIndicator 脚本），
 	/// 本脚本只负责隐藏到蓄力结束、跟随玩家、锁定快照与销毁。
 	/// </summary>
-	public partial class EnemyE1GeishaAFlashStrikeAttack : EnemyAttackTemplate
+	public partial class EnemyE1GeishaFlashStrikeAttack : EnemyAttackTemplate
 	{
 		/// <summary>不做"玩家必须在近战盒内"的起手限制：蓄力后再瞬移突刺，起手时玩家可能很远。</summary>
 		protected override void OnInitialized()
@@ -59,7 +59,7 @@ namespace Kuros.Actors.Enemies.Attacks
 		private uint _savedMask;
 		private Tween? _fadeTween;
 
-		private EnemyE1GeishaA? Geisha => Enemy as EnemyE1GeishaA;
+		private EnemyE1GeishaBase? Geisha => Enemy as EnemyE1GeishaBase;
 
 		public override void _PhysicsProcess(double delta)
 		{

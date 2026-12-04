@@ -233,13 +233,33 @@ namespace Kuros.Actors.Heroes
             }
         }
 
-        /// <summary>
-        /// 智能添加物品：
-        /// 1. 優先放入當前選中的快捷欄槽位（左手選中的槽位）
-        /// 2. 如果選中槽位已有物品，依次查看快捷欄的各個索引（1-4），優先放置在最左側的空槽位
-        /// 3. 快捷欄1（索引0）是小木劍，永遠不會被更改
-        /// 4. 快捷欄滿時，溢出的物品放置到物品欄中；總武器攜帶上限由 MaxCarriedWeaponCount 控制
-        /// </summary>
+        /// <summary>只读容量预检，沿用 AddItemSmart 的家具槽、武器上限、解锁槽位及投掷预占规则。</summary>
+        public int GetSmartAddCapacity(ItemDefinition item)
+        {
+            if (item == null || item.MaxStackSize <= 0) return 0;
+            if (item.IsFurniture) return HasFurnitureItem ? 0 : 1;
+            if (QuickBar == null) return 0;
+            bool weapon = IsWeaponItem(item);
+            int limit = weapon ? Math.Max(0, MaxCarriedWeaponCount - GetCarriedWeaponCount()) : int.MaxValue;
+            int start = ReserveQuickBarSlot0ForDefaultWeapon ? 1 : 0;
+            int end = Math.Min(QuickBar.SlotCount, weapon ? GetUnlockedWeaponSlots() : 5);
+            long capacity = 0;
+            for (int i = start; i < end; i++)
+            {
+                var stack = QuickBar.GetStack(i);
+                bool reserved = ReservedQuickBarSlots.Contains(i);
+                if (i == SelectedQuickBarSlot && reserved) continue;
+                if (stack == null || stack.Item.ItemId == "empty_item")
+                {
+                    if (!reserved) capacity += item.MaxStackSize;
+                }
+                else if (stack.Item.ItemId == item.ItemId && !stack.IsFull && (!stack.IsEmpty || !reserved))
+                    capacity += Math.Max(0, item.MaxStackSize - stack.Quantity);
+            }
+            return (int)Math.Min(limit, capacity);
+        }
+
+        /// <summary>智能添加物品：家具进入家具槽；其他物品按选中槽、同类堆叠、空槽顺序进入快捷栏，遵循解锁和武器携带限制。</summary>
         public int AddItemSmart(ItemDefinition item, int amount, GameActor? owner = null, bool showPopupIfFirstTime = true,
             bool recordAcquisition = true)
         {

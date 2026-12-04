@@ -21,7 +21,9 @@ namespace Kuros.Systems.Stage
         internal static RoomType Normalize(this RoomType type) =>
             (int)type is 2 or 3 ? RoomType.Combat : type;
 
-        internal static bool IsRandomMiddle(this RoomType type) =>
-            type is RoomType.Combat or RoomType.Challenge or RoomType.Shop or RoomType.Healing;
+        // 已注册的新普通房型默认可参与中间房；只排除有专用布局职责的类型。
+        internal static bool IsRandomMiddle(this RoomType type) => System.Enum.IsDefined(type.Normalize())
+            && type.Normalize() is not (RoomType.Begin or RoomType.End or RoomType.Hidden or RoomType.Boss
+                or RoomType.BossWingLeft or RoomType.BossCore or RoomType.BossWingRight);
     }
 }

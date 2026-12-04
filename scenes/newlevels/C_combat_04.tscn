@@ -1,5 +1,7 @@
-[gd_scene load_steps=28 format=3 uid="uid://8a1i86keweb3"]
+[gd_scene load_steps=30 format=3 uid="uid://8a1i86keweb3"]
 
+[ext_resource type="Script" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual_script"]
+[ext_resource type="Texture2D" path="res://assets/environments/scene_3_hotel/地面A_反射.png" id="floor_reflection_texture"]
 [ext_resource type="Script" uid="uid://dmqu7phxi8gbi" path="res://scripts/managers/BattleArena.cs" id="2_78pqo"]
 [ext_resource type="Script" uid="uid://cko7j0qjy4k82" path="res://scripts/scenes/GridWallVisual.cs" id="2_vtgge"]
 [ext_resource type="Script" uid="uid://orymlwdqv2xq" path="res://scripts/controllers/WaveSpawnManager.cs" id="3_f3rkj"]
@@ -8,8 +10,6 @@
 [ext_resource type="PackedScene" uid="uid://bj81vpm6lg1b8" path="res://scenes/actors/characters/Enemy_Normal_guard3.tscn" id="6_5ld5w"]
 [ext_resource type="PackedScene" uid="uid://bvps5t0s8owhw" path="res://scenes/actors/characters/Enemy_C1_waiterA.tscn" id="7_ocwpd"]
 [ext_resource type="PackedScene" uid="uid://ba8fktvib2e1o" path="res://scenes/actors/characters/Enemy_C2_waiterA02.tscn" id="8_b7b22"]
-[ext_resource type="PackedScene" uid="uid://cofm45kotvgto" path="res://scenes/actors/characters/Enemy_B1_fat.tscn" id="9_bi23j"]
-[ext_resource type="PackedScene" uid="uid://djio6ojcqw8yf" path="res://scenes/actors/characters/Enemy_Normal_guard2.tscn" id="10_yy6dt"]
 [ext_resource type="Texture2D" uid="uid://dltdv5y6eqawb" path="res://assets/environments/scene_3_hotel/地面A.png" id="14_6ohmb"]
 [ext_resource type="PackedScene" uid="uid://dtnlow2ek5g46" path="res://scenes/items/Furniture_C_chairB.tscn" id="16_qhp4f"]
 [ext_resource type="PackedScene" uid="uid://dnq70gu3rymcb" path="res://scenes/items/Furniture_C_chairB_fwd.tscn" id="17_22w7h"]
@@ -24,6 +24,7 @@
 [ext_resource type="Resource" uid="uid://d4ihd2e7k3rbv" path="res://resources/stages/hotel_dining_interior_east_wall.tres" id="26_inside_east"]
 [ext_resource type="Resource" uid="uid://b0s205sssp4hg" path="res://resources/stages/hotel_dining_interior_south_wall.tres" id="27_inside_south"]
 [ext_resource type="Resource" uid="uid://dkbikq6p54py8" path="res://resources/stages/hotel_dining_interior_west_wall.tres" id="28_inside_west"]
+[ext_resource type="Script" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry_config"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_g7ifb"]
 size = Vector2(5000, 3000)
@@ -38,6 +39,11 @@ polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2), PackedInt32Array(
 outlines = Array[PackedVector2Array]([PackedVector2Array(-2619, -1235, 2420, -1247, 2407, 1835, -2626, 1836)])
 source_geometry_mode = 2
 agent_radius = 80.0
+
+[sub_resource type="Resource" id="WaveSpawnEntry_migrated_01"]
+script = ExtResource("wave_entry_config")
+WaveName = "Wave 1"
+SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawneManager")])
 
 [node name="C_combat_04" type="Node2D"]
 y_sort_enabled = true
@@ -60,7 +66,8 @@ shape = SubResource("RectangleShape2D_g7ifb")
 
 [node name="WaveSpawnManager" type="Node2D" parent="." node_paths=PackedStringArray("TriggerArea")]
 script = ExtResource("3_f3rkj")
-WavePaths = Array[NodePath]([NodePath("../EnemySpawneManager"), NodePath("../EnemySpawneManager2")])
+WavePaths = Array[ExtResource("wave_entry_config")]([SubResource("WaveSpawnEntry_migrated_01")])
+
 WaveClearDelay = 0.0
 PollInterval = 0.30000000000000004
 TriggerArea = NodePath("TriggerArea")
@@ -79,7 +86,7 @@ debug_color = Color(1, 0, 0, 0.19607843)
 visible = false
 position = Vector2(0, 356)
 script = ExtResource("4_kei5o")
-EnemyScenes = Array[PackedScene]([ExtResource("5_snbnh"), ExtResource("6_5ld5w"), ExtResource("7_ocwpd")])
+EnemyScenes = Array[PackedScene]([ExtResource("5_snbnh"), ExtResource("6_5ld5w"), ExtResource("7_ocwpd"), ExtResource("8_b7b22")])
 MultiEnemySelectionMode = 1
 SpawnCount = 4
 SpawnInterval = 0.0
@@ -97,7 +104,6 @@ DebugLineWidth = 8.0
 visible = false
 position = Vector2(0, 356)
 script = ExtResource("4_kei5o")
-EnemyScenes = Array[PackedScene]([ExtResource("7_ocwpd"), ExtResource("8_b7b22"), ExtResource("9_bi23j"), ExtResource("10_yy6dt")])
 MultiEnemySelectionMode = 1
 SpawnCount = 4
 SpawnInterval = 0.0
@@ -117,6 +123,8 @@ DebugLineWidth = 8.0
 [node name="floor" type="Sprite2D" parent="Environments"]
 z_index = -11
 texture = ExtResource("14_6ohmb")
+script = ExtResource("floor_visual_script")
+NorthExteriorTexture = ExtResource("floor_reflection_texture")
 
 [node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
 visible = false

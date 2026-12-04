@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ShopOfferDefinition" load_steps=3 format=3]
+[ext_resource type="Script" path="res://scripts/systems/shop/ShopOfferDefinition.cs" id="1"]
+[ext_resource type="Resource" path="res://resources/rewards/Random_Weapon.tres" id="2"]
+[resource]
+resource_name = "Random Weapon Offer"
+script = ExtResource("1")
+OfferId = "shop_random_weapon"
+Product = ExtResource("2")
+BasePrice = 25
+Stock = 1

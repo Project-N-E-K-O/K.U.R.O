@@ -3,14 +3,14 @@ using Godot;
 namespace Kuros.Actors.Enemies.States
 {
 	/// <summary>
-	/// GeishaA 蜘蛛形态后撤（skill1）：由根脚本在玩家进入 DashBackArea 且冷却就绪时切入。
+	/// Geisha 系蜘蛛形态后撤（skill1，A/B 共用）：由根脚本在玩家进入 DashBackArea 且冷却就绪时切入。
 	/// 不是玩家 Dash 那种连续高速移动，而是三段式：
 	///   1. 起跳段 BurstDuration：原地不动；
 	///   2. 在 DashBackArea 的圆形范围内随机选点，直接瞬移（导航校验，找不到合法点则原地不动）；
 	///   3. 收招段 RecoveryDuration：沿瞬移方向做一段逐渐衰减的漂移。
 	/// 位移全部由本状态提交；移动组件在 DashBack 期间完全让位。
 	/// </summary>
-	public partial class EnemyE1GeishaADashBackState : EnemyState
+	public partial class EnemyE1GeishaDashBackState : EnemyState
 	{
 		[ExportCategory("Burst / Blink")]
 		/// <summary>起跳段时长（秒）：此段原地不动。</summary>

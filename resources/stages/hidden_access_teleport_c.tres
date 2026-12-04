@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="GridHiddenAccessProfile" load_steps=3 format=3 uid="uid://b5cy1x5ka7mt0"]
+
+[ext_resource type="Script" uid="uid://dx3gies37sh67" path="res://scripts/scenes/GridHiddenAccessProfile.cs" id="1_profile"]
+[ext_resource type="PackedScene" uid="uid://8wkf76wgjtkn" path="res://scenes/environments/HiddenRoomPortal.tscn" id="2_portal"]
+
+[resource]
+script = ExtResource("1_profile")
+Connection = 1
+Unlock = 1
+PortalScene = ExtResource("2_portal")

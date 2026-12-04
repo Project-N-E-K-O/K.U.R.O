@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ShopOfferDefinition" load_steps=3 format=3 uid="uid://dlpnqwqfcyedf"]
+
+[ext_resource type="Script" uid="uid://d1pqa3180s60a" path="res://scripts/systems/shop/ShopOfferDefinition.cs" id="1"]
+[ext_resource type="Resource" uid="uid://0qn4ohb2r1lt" path="res://resources/rewards/Random_Weapon_Common.tres" id="2"]
+
+[resource]
+resource_name = "Random Common Weapon Offer"
+script = ExtResource("1")
+OfferId = "random_weapon_common"
+Product = ExtResource("2")
+SelectionWeight = 70.0

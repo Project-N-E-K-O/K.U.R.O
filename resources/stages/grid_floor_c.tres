@@ -1,13 +1,15 @@
-[gd_resource type="Resource" script_class="GridFloorConfig" load_steps=4 format=3 uid="uid://rgg5syptcvet"]
+[gd_resource type="Resource" script_class="GridFloorConfig" load_steps=5 format=3 uid="uid://rgg5syptcvet"]
 
 [ext_resource type="Script" uid="uid://dyya75hdwfgq8" path="res://scripts/systems/stage/GridFloorConfig.cs" id="1_grid"]
 [ext_resource type="PackedScene" uid="uid://b3icg7y2jonp4" path="res://scenes/levels/roomA_sample.tscn" id="2_room_a"]
 [ext_resource type="Resource" uid="uid://bbte3dyvim6jk" path="res://resources/stages/floor_c_wall_set.tres" id="5_walls"]
+[ext_resource type="Resource" uid="uid://beqtkyypkbvon" path="res://resources/stages/hidden_room_c.tres" id="6_hidden"]
 
 [resource]
 script = ExtResource("1_grid")
 RoomTemplates = Array[PackedScene]([ExtResource("2_room_a")])
 FloorWallSet = ExtResource("5_walls")
-RandomBlockedMin = 12
-RandomBlockedMax = 15
-MinimumRouteLength = 10
+HiddenRooms = ExtResource("6_hidden")
+RandomBlockedMin = 10
+RandomBlockedMax = 12
+MainRouteRoomCount = 9

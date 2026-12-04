@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="BuildServiceRewardDefinition" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/systems/rewards/BuildServiceRewardDefinition.cs" id="1"]
+[resource]
+resource_name = "Build GuaranteeEpic Reward"
+script = ExtResource("1")
+RewardId = "build_guaranteeepic"
+Service = 1
+ChoiceCount = 3

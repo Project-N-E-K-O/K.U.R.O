@@ -26,6 +26,7 @@
 shader = ExtResource("4_isjex")
 shader_parameter/softness = 0.1
 shader_parameter/alpha = 0.6
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_controller_detect"]
 radius = 15000.0
@@ -46,11 +47,11 @@ height = 300.0
 
 [sub_resource type="Resource" id="Resource_v1b7h"]
 script = ExtResource("15_aym2x")
+SpawnTiming = 0
+LifecycleBinding = 1
 Scene = ExtResource("16_5fg3o")
 EffectOffset = Vector2(nan, nan)
-SpawnTiming = 0
 SpawnMarkerPaths = [NodePath("../../../VisualEffectPosition/Marker2D")]
-LifecycleBinding = 1
 PropertyOverrides = Dictionary[String, Variant]({
 "BaseDirection": Vector2(1, 0),
 "Damage": 10,
@@ -69,16 +70,16 @@ metadata/_custom_type_script = "uid://fd5076f50ca0"
 
 [sub_resource type="Resource" id="Resource_78oi3"]
 script = ExtResource("15_aym2x")
+SpawnTiming = 1
 Scene = ExtResource("13_2oxxs")
 EffectOffset = Vector2(nan, nan)
-SpawnTiming = 1
 metadata/_custom_type_script = "uid://fd5076f50ca0"
 
 [sub_resource type="Resource" id="Resource_14s8i"]
 script = ExtResource("15_aym2x")
+SpawnTiming = 1
 Scene = ExtResource("14_78oi3")
 EffectOffset = Vector2(nan, nan)
-SpawnTiming = 1
 PropertyOverrides = Dictionary[String, Variant]({
 "ShakeStrength": 20.0
 })

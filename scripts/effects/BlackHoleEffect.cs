@@ -1,5 +1,4 @@
 using Godot;
-using System;
 using System.Collections.Generic;
 using Kuros.Core;
 using Kuros.Core.Events;
@@ -9,8 +8,8 @@ namespace Kuros.Effects
 {
     /// <summary>
     /// 黑洞效果（世界空间 Node2D 效果，非 ActorEffect）：
-    /// Area2D 为伤害区域（从 .tscn 获取），敌人进入后每隔 DamageInterval 秒受到 DamagePerTick 点伤害。
-    /// AdsorbRadius 为吸附范围，范围内的敌人被物理吸附和直接位移牵引向黑洞中心。
+    /// Area2D 为伤害区域（从 .tscn 获取），目标进入后按 DamageInterval 结算伤害。
+    /// AdsorbRadius 为吸附范围；受损物和家具通过 IGravityPullable 决定是否接受牵引。
     /// 支持多个黑洞重叠。
     ///
     /// 使用 Node2D 而非 ActorEffect：投掷落点的世界效果，不参与 EffectId 去重与
@@ -19,11 +18,12 @@ namespace Kuros.Effects
     [GlobalClass]
     public partial class BlackHoleEffect : Node2D, IAttackerProvider
     {
-        private const uint EnemiesLayerMask = 2u;
-
         [ExportGroup("Damage")]
         [Export(PropertyHint.Flags, "Player,Enemy,WorldItem")]
         public TargetableFactions TargetableFactions = TargetableFactions.Enemy | TargetableFactions.WorldItem;
+
+        /// <summary>物理目标发现层：Environment/HitArea、Actor、WorldItem；伤害阵营仍由 DamageDispatcher 过滤。</summary>
+        [Export(PropertyHint.Layers2DPhysics)] public uint TargetCollisionMask { get; set; } = 1u | 2u | 8u;
 
         /// <summary>每次造成的伤害量。</summary>
         [Export(PropertyHint.Range, "1,999,1")]
@@ -36,6 +36,11 @@ namespace Kuros.Effects
         [Export(PropertyHint.Range, "0,600,0.1")] public float Duration { get; set; } = 5.0f;
 
         [ExportGroup("Adsorb")]
+        /// <summary>普通 Actor 的牵引阵营；显式实现 IGravityPullable 的对象使用自己的 AllowGravityPull。</summary>
+        [Export(PropertyHint.Flags, "Player,Enemy,WorldItem")]
+        public TargetableFactions ActorPullFactions { get; set; } = TargetableFactions.Enemy;
+        /// <summary>牵引地面位移的障碍层；默认使用环境层，碰到墙体时截短移动。</summary>
+        [Export(PropertyHint.Layers2DPhysics)] public uint GravityPullObstacleMask { get; set; } = 1u;
         /// <summary>吸附范围半径（物理吸附）。</summary>
         [Export(PropertyHint.Range, "50,1000,10")]
         public float AdsorbRadius { get; set; } = 300f;
@@ -72,11 +77,11 @@ namespace Kuros.Effects
         public GameActor? Attacker { get; set; }
 
         private Area2D? _damageArea;
-        private double _damageTickTimer = 0.0;
+        private bool _areaSignalsConnected;
         private double _elapsed = 0.0;
-        // 区域内的敌人 → 独立计时器
-        private readonly Dictionary<GameActor, float> _damageTimers = new();
-        private readonly Dictionary<Node, float> _furnitureDamageTimers = new();
+        private readonly Dictionary<Node, float> _damageTimers = new();
+        // 多个碰撞体可属于同一家具，最后一个碰撞体退出时才停止该接收者的伤害计时。
+        private readonly Dictionary<Node2D, Node> _damageBodyReceivers = new();
         private Vector2 _blackHoleCenter = Vector2.Zero;
 
         public override void _Ready()
@@ -86,10 +91,11 @@ namespace Kuros.Effects
             _damageArea = GetNodeOrNull<Area2D>("Area2D");
             if (_damageArea == null) return;
 
-            _damageArea.CollisionMask = EnemiesLayerMask | 1u;
+            _damageArea.CollisionMask = TargetCollisionMask;
             _damageArea.Monitoring = true;
             _damageArea.BodyEntered += OnBodyEntered;
             _damageArea.BodyExited += OnBodyExited;
+            _areaSignalsConnected = true;
         }
 
         public override void _Process(double delta)
@@ -99,50 +105,23 @@ namespace Kuros.Effects
             _blackHoleCenter = GlobalPosition;
             _elapsed += delta;
 
-            // 更新伤害计时
-            _damageTickTimer += delta;
-            if (_elapsed >= PullOnlyDuration && _damageTimers.Count > 0
-                && TargetableFactions.HasFlag(TargetableFactions.Enemy))
+            if (_elapsed >= PullOnlyDuration && _damageTimers.Count > 0)
             {
-                var toRemove = new List<GameActor>();
-                foreach (var kvp in _damageTimers)
+                foreach (var target in new List<Node>(_damageTimers.Keys))
                 {
-                    var enemy = kvp.Key;
-                    if (!IsInstanceValid(enemy) || enemy!.IsDeadOrDying)
+                    if (!IsInstanceValid(target) || target.IsQueuedForDeletion()
+                        || target is GameActor { IsDeadOrDying: true })
                     {
-                        toRemove.Add(enemy!);
+                        _damageTimers.Remove(target);
                         continue;
                     }
-                    _damageTimers[enemy] = kvp.Value + (float)delta;
-                    if (_damageTimers[enemy] >= DamageInterval)
+                    _damageTimers[target] += (float)delta;
+                    if (_damageTimers[target] >= DamageInterval)
                     {
-                        _damageTimers[enemy] = 0f;
-                        enemy.TakeDamage(DamagePerTick, _blackHoleCenter, Attacker, Kuros.Core.Events.DamageSource.AreaEffect);
+                        _damageTimers[target] = 0f;
+                        DealDamageToTarget(target);
                     }
                 }
-                foreach (var e in toRemove) RemoveEnemy(e);
-            }
-
-            if (_elapsed >= PullOnlyDuration && _furnitureDamageTimers.Count > 0
-                && TargetableFactions.HasFlag(TargetableFactions.WorldItem))
-            {
-                var toRemoveF = new List<Node>();
-                foreach (var kvp in _furnitureDamageTimers)
-                {
-                    var furn = kvp.Key;
-                    if (!IsInstanceValid(furn))
-                    {
-                        toRemoveF.Add(furn);
-                        continue;
-                    }
-                    _furnitureDamageTimers[furn] = kvp.Value + (float)delta;
-                    if (_furnitureDamageTimers[furn] >= DamageInterval)
-                    {
-                        _furnitureDamageTimers[furn] = 0f;
-                        DamageDispatcher.DealDamage(furn, DamagePerTick, _blackHoleCenter, Attacker, DamageSource.AreaEffect, TargetableFactions);
-                    }
-                }
-                foreach (var f in toRemoveF) _furnitureDamageTimers.Remove(f);
             }
 
             if (Duration > 0f && _elapsed >= Duration)
@@ -155,7 +134,7 @@ namespace Kuros.Effects
         public override void _PhysicsProcess(double delta)
         {
             _blackHoleCenter = GlobalPosition;
-            AttractNearbyActors(delta);
+            AttractNearbyTargets(delta);
         }
 
         public override void _ExitTree()
@@ -166,145 +145,115 @@ namespace Kuros.Effects
 
         private void OnBodyEntered(Node2D body)
         {
-            if (body is GameActor enemy
-                && TargetableFactions.HasFlag(TargetableFactions.Enemy))
-            {
-                if (_damageTimers.ContainsKey(enemy)) return;
-                _damageTimers[enemy] = 0f;
-
-                if (_elapsed >= PullOnlyDuration && !enemy.IsDeadOrDying)
-                    enemy.TakeDamage(DamagePerTick, _blackHoleCenter, Attacker, Kuros.Core.Events.DamageSource.AreaEffect);
-            }
-            else if (TargetableFactions.HasFlag(TargetableFactions.WorldItem))
-            {
-                if (_furnitureDamageTimers.ContainsKey(body)) return;
-                _furnitureDamageTimers[body] = 0f;
-
-                if (_elapsed >= PullOnlyDuration)
-                    DamageDispatcher.DealDamage(body, DamagePerTick, _blackHoleCenter, Attacker, DamageSource.AreaEffect, TargetableFactions);
-            }
+            var target = DamageDispatcher.ResolveDamageReceiver(body, TargetableFactions);
+            if (target == null || DamageDispatcher.BelongsToActor(target, Attacker)) return;
+            _damageBodyReceivers[body] = target;
+            if (_damageTimers.ContainsKey(target)) return;
+            _damageTimers[target] = 0f;
+            if (_elapsed >= PullOnlyDuration) DealDamageToTarget(target);
         }
 
         private void OnBodyExited(Node2D body)
         {
-            if (body is GameActor enemy)
-            {
-                RemoveEnemy(enemy);
-            }
-            else
-            {
-                _furnitureDamageTimers.Remove(body);
-            }
+            if (!_damageBodyReceivers.Remove(body, out var target)) return;
+            if (!_damageBodyReceivers.ContainsValue(target)) _damageTimers.Remove(target);
         }
 
-        private void RemoveEnemy(GameActor enemy)
-        {
-            _damageTimers.Remove(enemy);
-        }
+        private void DealDamageToTarget(Node target)
+            => DamageDispatcher.DealDamage(target, DamagePerTick, GlobalPosition, Attacker,
+                DamageSource.AreaEffect, TargetableFactions);
 
         /// <summary>
-        /// 吸附 AdsorbRadius 范围内的敌人（物理帧执行，参考 GravityGrenadeBlackHole）。
-        /// 同时使用直接位移牵引和速度拉扯，保证可见吸附效果。
+        /// 仅发出牵引请求；目标自己的入口处理免疫、碰撞和家具刚体同步。
         /// </summary>
-        private void AttractNearbyActors(double delta)
+        private void AttractNearbyTargets(double delta)
         {
-            var actors = CollectActorsInRadius();
+            var targets = CollectTargetsInRadius();
             bool inPullOnlyPhase = _elapsed < PullOnlyDuration;
             float dt = (float)delta;
 
-            foreach (var actor in actors)
+            foreach (var target in targets)
             {
-                if (!IsInstanceValid(actor) || actor.IsDeadOrDying) continue;
-                if (actor.ActiveImmunities.HasFlag(Kuros.Core.ImmunityFlags.ForcedMovement)) continue;
+                if (!IsInstanceValid(target) || target.IsQueuedForDeletion()) continue;
+                var pullable = target as IGravityPullable;
+                if (pullable != null && !pullable.CanBeGravityPulled) continue;
+                Vector2 position = pullable?.GravityPullPosition ?? target.GlobalPosition;
 
-                Vector2 direction = (_blackHoleCenter - actor.GlobalPosition).Normalized();
-                float distance = _blackHoleCenter.DistanceTo(actor.GlobalPosition);
+                Vector2 direction = (_blackHoleCenter - position).Normalized();
+                float distance = _blackHoleCenter.DistanceTo(position);
+                if (distance > AdsorbRadius) continue;
 
                 float effectiveRadius = Mathf.Max(AdsorbRadius, 1f);
                 float t = 1.0f - Mathf.Clamp(distance / effectiveRadius, 0, 1);
                 float attractForce = Mathf.Lerp(AdsorbForce * 0.38f, AdsorbForce, t);
                 if (inPullOnlyPhase) attractForce *= PullBurstMultiplier;
 
-                // 直接位移牵引：确保可见吸附，不会被敌人 AI 的速度覆盖
                 float pullSpeed = Mathf.Lerp(PullMinPixelsPerSecond, Mathf.Max(PullMinPixelsPerSecond, AdsorbForce), t);
                 if (inPullOnlyPhase) pullSpeed *= PullBurstMultiplier;
-                actor.GlobalPosition = actor.GlobalPosition.MoveToward(_blackHoleCenter, pullSpeed * dt);
-
-                if (actor is CharacterBody2D characterBody)
+                Vector2 destination = position.MoveToward(_blackHoleCenter, pullSpeed * dt);
+                float damping = AdsorbVelocityDamping;
+                if (distance <= CenterSnapRadius * 1.5f)
                 {
-                    characterBody.Velocity += direction * attractForce * dt;
-                    characterBody.Velocity *= AdsorbVelocityDamping;
-
-                    if (distance <= CenterSnapRadius * 1.5f)
-                    {
-                        characterBody.GlobalPosition = characterBody.GlobalPosition.Lerp(_blackHoleCenter, 0.5f);
-                        characterBody.Velocity *= CenterSnapDamping;
-                    }
+                    destination = destination.Lerp(_blackHoleCenter, 0.5f);
+                    damping *= CenterSnapDamping;
                 }
+                if (pullable != null)
+                    pullable.ApplyGravityPull(destination - position, direction * attractForce * dt, damping, GravityPullObstacleMask);
+                else if (target is GameActor actor)
+                    actor.ApplyGravityPull(destination - position, direction * attractForce * dt, damping, GravityPullObstacleMask);
             }
         }
 
         /// <summary>
-        /// 收集 AdsorbRadius 范围内的敌人（组扫描 + 物理查询兜底）。
+        /// 通过物理形状发现目标，沿父链解析家具包装根节点；同一对象只牵引一次。
         /// </summary>
-        private List<GameActor> CollectActorsInRadius()
+        private List<Node2D> CollectTargetsInRadius()
         {
-            var actors = new List<GameActor>();
+            var targets = new List<Node2D>();
             var seen = new HashSet<ulong>();
-
-            // 先扫描 enemies 组
-            var tree = GetTree();
-            if (tree != null)
-            {
-                foreach (Node node in tree.GetNodesInGroup("enemies"))
-                {
-                    if (node is not GameActor actor) continue;
-                    if (!IsInstanceValid(actor) || actor == Attacker || actor.IsDeadOrDying) continue;
-                    if (_blackHoleCenter.DistanceTo(actor.GlobalPosition) > AdsorbRadius) continue;
-                    if (seen.Add(actor.GetInstanceId())) actors.Add(actor);
-                }
-            }
-
-            // 物理查询兜底：防止未加入 enemies 组的敌人漏检
-            var space = GetTree()?.Root.GetWorld2D()?.DirectSpaceState;
+            var space = GetWorld2D()?.DirectSpaceState;
             if (space != null)
             {
                 var query = new PhysicsShapeQueryParameters2D
                 {
                     Shape = new CircleShape2D { Radius = AdsorbRadius },
                     Transform = new Transform2D(0, _blackHoleCenter),
-                    CollisionMask = EnemiesLayerMask,
+                    CollisionMask = TargetCollisionMask,
                     CollideWithBodies = true,
-                    CollideWithAreas = false
+                    CollideWithAreas = true
                 };
 
-                foreach (var hit in space.IntersectShape(query, 64))
+                foreach (var hit in space.IntersectShape(query, 256))
                 {
                     if (!hit.TryGetValue("collider", out Variant v)) continue;
-                    var collider = v.As<GodotObject>();
-                    GameActor? actor = collider as GameActor;
-                    if (actor == null && collider is Node n)
+                    if (v.As<GodotObject>() is not Node collider) continue;
+                    for (Node? current = collider; current != null; current = current.GetParent())
                     {
-                        Node? cur = n;
-                        while (cur != null && actor == null) { actor = cur as GameActor; cur = cur.GetParent(); }
+                        if (current is not Node2D target) continue;
+                        if (target is not IGravityPullable && target is not GameActor) continue;
+                        // 显式能力优先：固定受损物即使属于 Actor，也不得落回普通角色牵引路径。
+                        if (target is not IGravityPullable
+                            && DamageDispatcher.ResolveDamageReceiver(target, ActorPullFactions) != target) break;
+                        if (!DamageDispatcher.BelongsToActor(target, Attacker) && seen.Add(target.GetInstanceId()))
+                            targets.Add(target);
+                        break;
                     }
-                    if (actor == null || !IsInstanceValid(actor) || actor == Attacker || actor.IsDeadOrDying) continue;
-                    if (seen.Add(actor.GetInstanceId())) actors.Add(actor);
                 }
             }
 
-            return actors;
+            return targets;
         }
 
         private void Cleanup()
         {
-            if (_damageArea != null && IsInstanceValid(_damageArea))
+            if (_areaSignalsConnected && _damageArea != null && IsInstanceValid(_damageArea))
             {
                 _damageArea.BodyEntered -= OnBodyEntered;
                 _damageArea.BodyExited -= OnBodyExited;
             }
+            _areaSignalsConnected = false;
             _damageTimers.Clear();
-            _furnitureDamageTimers.Clear();
+            _damageBodyReceivers.Clear();
         }
     }
 }
