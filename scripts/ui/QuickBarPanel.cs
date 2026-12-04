@@ -107,13 +107,15 @@ namespace Kuros.UI
 				DeleteConfirmDialog.Confirmed += OnDeleteConfirmed;
 				DeleteConfirmDialog.Canceled += OnDeleteCanceled;
 				var hideCallable = new Callable(this, MethodName.OnDeleteDialogHidden);
-				if (!DeleteConfirmDialog.IsConnected("popup_hide", hideCallable))
-					DeleteConfirmDialog.Connect("popup_hide", hideCallable);
+				if (!DeleteConfirmDialog.IsConnected(Window.SignalName.VisibilityChanged, hideCallable))
+					DeleteConfirmDialog.Connect(Window.SignalName.VisibilityChanged, hideCallable);
 			}
 		}
 
 		private void OnDeleteDialogHidden()
 		{
+			// ConfirmationDialog 是 Window；可见性事件也会在显示时触发。
+			if (DeleteConfirmDialog?.Visible == true) return;
 			// 任意方式关闭对话框（确认/取消/ESC/点击外部）后：恢复暂停 + 重算 IsMouseOverUI
 			RestoreDialogPause();
 			UpdateMouseOverUI();
@@ -121,7 +123,7 @@ namespace Kuros.UI
 
 		/// <summary>
 		/// 恢复弹窗暂停（幂等：本次弹窗只 PopPause 一次）。
-		/// Confirmed/Canceled 与 popup_hide 都可能触发关闭，用标志去重。
+		/// Confirmed/Canceled 与 VisibilityChanged 都可能触发关闭，用标志去重。
 		/// </summary>
 		private void RestoreDialogPause()
 		{

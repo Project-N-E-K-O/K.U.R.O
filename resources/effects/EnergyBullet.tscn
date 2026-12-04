@@ -31,6 +31,7 @@ radius = 50.0
 shader = ExtResource("4_jkop2")
 shader_parameter/softness = 0.5
 shader_parameter/alpha = 0.2
+shader_parameter/shadow_color = Color(0, 0.19607843, 0, 1)
 
 [node name="EnergyBullet" type="Node2D"]
 z_index = 2
@@ -59,6 +60,7 @@ offset = Vector2(0, -400)
 [node name="AttackArea" type="Area2D" parent="."]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AttackArea"]
+visible = false
 shape = SubResource("CircleShape2D_afir7")
 
 [node name="Sprite2D" type="Sprite2D" parent="AttackArea"]

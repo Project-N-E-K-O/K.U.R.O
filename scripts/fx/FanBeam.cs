@@ -146,14 +146,14 @@ namespace Kuros.Fx
 		[Export(PropertyHint.Range, "0,4,0.05")] public float Stage2WidthScale { get; set; } = 1f;
 		/// <summary>段 3 的宽度系数。</summary>
 		[Export(PropertyHint.Range, "0,4,0.05")] public float Stage3WidthScale { get; set; } = 1f;
-		/// <summary>段 1 的光束**视觉层**绘制层级（写进子束的 Visual 子节点；默认 2 = 现在子束上写的值）。
-		/// 只改画出来的那棵子树——根节点与判定带不动（判定带不参与绘制）。
+		/// <summary>段 1 的光束视觉相对 Z 偏移：默认 0，继承子束的世界 Z=2，与玩家一起按 Ordering 排序。
+		/// 只改 Visual；非零值会使光束离开玩家的排序层。
 		/// z 是整数、**换段即切换**（不做平滑）；填一样就是全程不变。</summary>
-		[Export(PropertyHint.Range, "-64,64,1")] public int Stage1ZIndex { get; set; } = 2;
+		[Export(PropertyHint.Range, "-64,64,1")] public int Stage1ZIndex { get; set; }
 		/// <summary>段 2 的光束绘制层级。</summary>
-		[Export(PropertyHint.Range, "-64,64,1")] public int Stage2ZIndex { get; set; } = 2;
+		[Export(PropertyHint.Range, "-64,64,1")] public int Stage2ZIndex { get; set; }
 		/// <summary>段 3 的光束绘制层级。</summary>
-		[Export(PropertyHint.Range, "-64,64,1")] public int Stage3ZIndex { get; set; } = 2;
+		[Export(PropertyHint.Range, "-64,64,1")] public int Stage3ZIndex { get; set; }
 		/// <summary>宽度跟随平滑（1/s）：实际系数按 `1 − exp(−S·dt)` **持续逼近**当前段的目标系数
 		/// （不是瞬间到位，与 P2/伞/浮空炮跟随玩家同一套手感）；≤ 0 = 瞬间到位。
 		/// 时间常数 = 1/S：S=4 ≈ 0.25 秒走完约 63%。</summary>

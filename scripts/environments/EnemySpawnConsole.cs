@@ -600,11 +600,6 @@ namespace Kuros.Environments
             var enemy = SpawnEnemyDirect(enemyScene, enemySpawnPos, spawnIndex);
             if (enemy != null)
             {
-                // 掉落/加分是开发者选项（默认关闭），不受生成窗口配置影响
-                if (!SpawnedEnemiesDropLoot)
-                {
-                    DisableEnemyLoot(enemy);
-                }
                 if (_currentSpawnConfig != null && _currentSpawnConfig.DisableAI)
                 {
                     DisableEnemyAI(enemy);
@@ -1019,6 +1014,10 @@ namespace Kuros.Environments
             // 在添加到场景树之前禁用 EnemySpawn 状态
             // 这样当 _Ready() 被调用时，EnemySpawn 已经被禁用了
             DisableEnemySpawnState(instance);
+
+            // 所有生成入口共用奖励开关，并在 _Ready/出生逻辑前清除当前实例的掉落表。
+            if (!SpawnedEnemiesDropLoot)
+                DisableEnemyLoot(instance);
 
             var parent = ResolveSpawnParent();
             parent.AddChild(instance);

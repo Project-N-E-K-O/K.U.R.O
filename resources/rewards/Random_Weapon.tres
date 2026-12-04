@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="RandomItemRewardDefinition" load_steps=4 format=3]
+[ext_resource type="Script" path="res://scripts/systems/rewards/RandomItemRewardDefinition.cs" id="1"]
+[ext_resource type="Resource" path="res://resources/items/Weapon_Brawl_DiscoBall.tres" id="2"]
+[ext_resource type="Resource" path="res://resources/items/Weapon_Throw_SmokeGrenade.tres" id="3"]
+[resource]
+resource_name = "Random Weapon Reward"
+script = ExtResource("1")
+RewardId = "random_weapon"
+Candidates = [ExtResource("2"), ExtResource("3")]

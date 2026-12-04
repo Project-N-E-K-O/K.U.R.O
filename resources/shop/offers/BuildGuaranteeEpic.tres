@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ShopOfferDefinition" load_steps=3 format=3 uid="uid://dru47lcwa75xe"]
+
+[ext_resource type="Script" uid="uid://d1pqa3180s60a" path="res://scripts/systems/shop/ShopOfferDefinition.cs" id="1"]
+[ext_resource type="Resource" path="res://resources/rewards/Build_GuaranteeEpic.tres" id="2"]
+
+[resource]
+resource_name = "Build GuaranteeEpic Offer"
+script = ExtResource("1")
+OfferId = "build_guaranteeepic"
+Product = ExtResource("2")
+Rarity = 1
+BasePrice = 20
+SelectionWeight = 5.0

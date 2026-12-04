@@ -2,24 +2,26 @@
 
 > 场景切换 / 敌人生成时的卡顿问题说明与实施步骤。
 > 相关现象：每次加载新地图、敌人生成时出现严重卡顿，但 profiler 平均负载正常（一次性主线程同步阻塞）。
+> 楼层生成及节点职责的当前规范见 [HOTEL_FLOOR_SYSTEM.md](HOTEL_FLOOR_SYSTEM.md)。本文只规定加载与性能边界，不另设房间目录或生成流程。
 
 ---
 
-## 0. 架构演进（2026-09：Stage_hotel 壳 + 房间级 streaming 落地）
+## 0. 当前楼层加载链（2026-12-03）
 
 原架构（Stage_2~5 整关场景，电梯/出租车 `ChangeSceneToPacked` 切换）→ 新链路（关卡推进体系，见 LEVEL_PROGRESSION_DESIGN.md）：
 
 ```
 Stage_hotel.tscn（壳常驻：玩家/相机/管理器不重建）
-  └─ StageGeneratorManager（纯引擎，GenerateOnReady=false）
-  └─ StageSession（配置驱动：StartStage → Regenerate(StageConfig) → 清空房间 + x=0 重拼）
+  └─ StageGeneratorManager（统一 Catalog → StagePlan；装配/清理横向或网格楼层）
+  └─ StageSession（候选缓存 → 加载选定 StagePlan.RoomPaths → 提交同一方案）
   └─ ElevatorController（会话模式：选关 → 骑行 → 出舱 CommitPending——不再 ChangeScene）
 ```
 
 **对加载模型的影响**：
 - ✅ 关卡壳只加载一次（常驻），消除"整关重建"成本
-- ⚠️ 新卡顿点 = **StageConfig 首次使用的房间池资源首次加载**：`Regenerate` 的 Instantiate 无后台加载掩护（首关 `_Ready`、电梯出舱切换瞬间）——即原 2.2 缺口的同源问题，预加载对象从"整关场景"变为"config 的房间池"
-- 旧 Stage_1~4 + ChangeScene 链仍保留（无 StageSession 场景回退），2.2 机制对其仍适用
+- 加载对象是选定方案的 `RoomPaths`，不是整个目录。Grid 清单包含本次选中的样板、普通内容、首尾房和隐藏房；隐藏房不出现在电梯预览中。
+- 后台资源加载不等于实例预热；Instantiate、入树、Spine 初始化及首次绘制仍可能产生主线程开销，需分别测量。
+- 无 StageSession 场景可使用电梯的 ChangeScene 回退；酒店会话模式不得重复发起整场景切换。
 
 **换关清场（ApplyStage 内,Regenerate 前）**：
 - `StageGeneratorManager.ClearWorldRemnants()`：白名单整场清理 World 直属残留（房间/玩家/相机/P2 排除,其余 QueueFree）——覆盖所有**直连生成、未入组**的残留物（place 家具、OnThrowDestroy 效果物 HealItemA、家具破坏产物、敌人死亡家具体）,不依赖逐类追踪；`WorldItemSpawner.ClearStageWorldItems()`（组 `stage_world_items`）作全树兜底
@@ -90,7 +92,7 @@ Stage_hotel.tscn（壳常驻：玩家/相机/管理器不重建）
 
 ### 4.3 预加载原则（不用 Autoload 滥用 / 不用 preload）
 
-- **组件自包含**：预加载由"持有资源配置的组件"自己发起（如 `StageGeneratorManager` 在 `_Ready` 后台预加载自己的房间池）——不引入全局单例
+- **唯一加载所有者**：酒店由 StageSession 加载已选 StagePlan.RoomPaths；生成器消费加载结果，电梯读取加载状态。隐藏房设置、房间和小地图不得再各自预加载同一目录。
 - **不用 `preload`**：编译时加载、启动即占内存、无法按需释放——用 `LoadThreadedRequest` / `ResourceLoader.Load`
 - **Autoload 收敛**：保留真正全局的（SaveManager/PauseManager/UIManager），预热器等"启动执行一次"的组件应挂加载界面/场景内驱动
 
@@ -120,11 +122,11 @@ Stage_hotel.tscn（壳常驻：玩家/相机/管理器不重建）
 
 ### Step 3：房间池资源预加载（核心，解决卡顿大头）——✅ 已完成（含骑行窗口）
 
-新链路语境：预加载对象 = StageConfig 的房间池（`.tres` 内 `PackedScene` 引用 → `ResourcePath` 后台加载），由持有 configs 的 `StageSession` 发起（组件自包含，见 4.3）：
+预加载对象 = 已选 `StagePlan.RoomPaths`，由 `StageSession.LoadPlanAsync` 发起。房间定义来自 StageGeneratorManager.Catalog；隐藏房通过同一次规划进入清单：
 
-- ✅ **生成前预加载（方案 B）**：`StageSession.ApplyStageAsync`——应用 config 前先对其五池路径 `LoadThreadedRequest` + **异步帧轮询等待**（主线程不阻塞）；首关 `_Ready`、GoToStage、F1/F2 走该入口；`_transitionInProgress` 排队保护竞态
-- ✅ **骑行窗口预加载（方案 A 时机）**：`ElevatorController.BeginLoading` → `StageSession.PreloadPending()`（选中的目标 config 池）——loading 动画（loop）循环掩护；开门条件 = **骑行满 MinRideDuration(3s) 且预加载就绪**（`IsPendingReady`）——预加载超 3s 动画持续到就绪才 open；出舱 `CommitPending` 缓存命中 → Regenerate 无感
-- 效果：Instantiate 不再触发首次加载（IO/解析/Shader 已缓存）——卡顿降为纯建树
+- ✅ **生成前加载**：StageSession.ApplyStageAsync 先获得方案，再 LoadPlanAsync；使用 LoadThreadedRequest 和异步帧轮询，首关、GoToStage 与调试换层共用该链路。
+- ✅ **骑行窗口**：SelectStage 启动待提交方案的加载；电梯播放 loading，等待 MinRideDuration 与 PendingReady，失败读取 PendingFailed；出舱 CommitPending 提交已选方案，不重新规划。
+- 资源加载可减少首次 IO/解析等待，不能据此声称实例初始化或 Shader 绘制成本已经消失。敌人/粒子预热另走各自的生命周期，参见现有预热器及会话的加载互斥保护。
 
 ### Step 4：启动预热扩展（可选）
 

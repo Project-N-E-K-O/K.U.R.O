@@ -1,4 +1,4 @@
-[gd_scene load_steps=23 format=3 uid="uid://db6b87al0xo51"]
+[gd_scene load_steps=27 format=3 uid="uid://db6b87al0xo51"]
 
 [ext_resource type="Script" uid="uid://cra7y7mt0x1j8" path="res://scripts/managers/CameraZoneArea.cs" id="1_v51xa"]
 [ext_resource type="Script" uid="uid://dmqu7phxi8gbi" path="res://scripts/managers/BattleArena.cs" id="2_s2ms1"]
@@ -15,6 +15,7 @@
 [ext_resource type="Texture2D" uid="uid://brk1t88wdisc" path="res://assets/environments/scene_3_hotel/窗户玻璃反射.png" id="11_cl05j"]
 [ext_resource type="Texture2D" uid="uid://beh5ya8u5t3lx" path="res://assets/environments/scene_4_hotel/floor1.png" id="12_q0nsy"]
 [ext_resource type="PackedScene" uid="uid://dwurrf77iaxo2" path="res://scenes/items/Furniture_D_whiteBoardA.tscn" id="16_ndiml"]
+[ext_resource type="Script" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry_config"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1mlw7"]
 size = Vector2(5050, 2800)
@@ -40,6 +41,21 @@ polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3, 4), PackedInt32
 outlines = Array[PackedVector2Array]([PackedVector2Array(-2641, -1344, 2512, -1360, 2495, 1543, -2616, 1546)])
 source_geometry_mode = 2
 agent_radius = 80.0
+
+[sub_resource type="Resource" id="WaveSpawnEntry_migrated_01"]
+script = ExtResource("wave_entry_config")
+WaveName = "Wave 1"
+SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawneManager")])
+
+[sub_resource type="Resource" id="WaveSpawnEntry_migrated_02"]
+script = ExtResource("wave_entry_config")
+WaveName = "Wave 2"
+SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawneManager2")])
+
+[sub_resource type="Resource" id="WaveSpawnEntry_migrated_03"]
+script = ExtResource("wave_entry_config")
+WaveName = "Wave 3"
+SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawneManager3")])
 
 [node name="D7" type="Node2D"]
 y_sort_enabled = true
@@ -85,7 +101,8 @@ shape = SubResource("RectangleShape2D_mxkb7")
 
 [node name="WaveSpawnManager" type="Node2D" parent="." node_paths=PackedStringArray("TriggerArea")]
 script = ExtResource("3_xr702")
-WavePaths = Array[NodePath]([NodePath("../EnemySpawneManager"), NodePath("../EnemySpawneManager2"), NodePath("../EnemySpawneManager3")])
+WavePaths = Array[ExtResource("wave_entry_config")]([SubResource("WaveSpawnEntry_migrated_01"), SubResource("WaveSpawnEntry_migrated_02"), SubResource("WaveSpawnEntry_migrated_03")])
+
 WaveClearDelay = 0.0
 PollInterval = 0.30000000000000004
 TriggerArea = NodePath("TriggerArea")

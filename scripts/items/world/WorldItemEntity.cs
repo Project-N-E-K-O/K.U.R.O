@@ -107,7 +107,7 @@ namespace Kuros.Items.World
 		/// 判断此实例是否有资格参与高亮候选（供 PlayerItemInteractionComponent 调用）
 		/// </summary>
 		internal bool IsHighlightCandidate =>
-			EnableGrabAreaOutlineHighlight && !_isPicked
+            EnableGrabAreaOutlineHighlight && !_isPicked && !Kuros.Systems.Loot.LootDropMotion.IsInFlight(this)
 			&& TriggerArea != null && GodotObject.IsInstanceValid(TriggerArea);
 
 		/// <summary>未拾取存活时长（秒，0=禁用）：静止后开始计时，到期前闪烁预警并消失（方案 B）。</summary>
@@ -364,6 +364,7 @@ namespace Kuros.Items.World
 		/// </summary>
 		public bool TryPickupByActor(GameActor actor)
 		{
+            if (Kuros.Systems.Loot.LootDropMotion.IsInFlight(this)) return false;
 			if (_isPicked)
 			{
 				return false;

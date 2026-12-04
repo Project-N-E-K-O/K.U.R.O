@@ -103,7 +103,6 @@ area.BodyEntered += OnBodyEntered;
 |------|---------|--------|
 | BoomDmgEffect | `GetNodesInGroup` + `DistanceTo` | `IntersectShape` + `CircleShape2D(Radius)` |
 | DiscoFlashStunEffect | `GetNodesInGroup` + `DistanceSquaredTo` | `IntersectShape` |
-| BlackHoleEffect 吸引 | `GetNodesInGroup` + `DistanceTo` | `IntersectShape` |
 | SoundWaveEffect | `GetNodesInGroup` + `DistanceTo` | `IntersectShape` |
 | TeleportStrikeEffect | `GetNodesInGroup` + `DistanceToSegment` | `IntersectShape` |
 
@@ -119,13 +118,15 @@ area.BodyEntered += OnBodyEntered;
 
 **待解决**：是否接受"用 `GetNodesInGroup("world_items")` 处理 WorldItem，其余阵营走 `IntersectShape`"的混合方案，还是为 WorldItem 统一碰撞层后全部迁移。
 
-### WorldItem 阵营的现状（2026-08 定稿）
+### WorldItem 阵营的伤害接收
 
-`TargetableFactions.WorldItem` 的实际语义 = **只对 DestructibleObject（可破坏物）生效**：
+`TargetableFactions.WorldItem` 使用既有阵营过滤与目标的伤害接收入口：
 - `DestructibleObject`：有 `TakeDamage(float)` 接口（HP/摧毁），StaticBody2D 在层 1 → 可被伤害
-- `WorldItemEntity` / `RigidBodyWorldItemEntity`（掉落物）：无 `TakeDamage` → `ResolveDamageReceiver` 解析不出伤害接收者，**免疫伤害**（掉落物不该被打碎）
+- `DestructibleStageController`：声明 WorldItem 后仍走 GameActor 伤害入口，保留阶段、生死门及伤害免疫。
+- `RigidBodyWorldItemEntity`：有 `TakeDamage(float)`，由自身 `Destructible` 和耐久规则决定是否扣血；普通不可破坏掉落物不受伤害。
+- `WorldItemEntity`：无 `TakeDamage` → `ResolveDamageReceiver` 解析不出伤害接收者，保持免疫。
 
-因此配置 `WorldItem` flag 时实际命中目标只有可破坏物；掉落物即使物理层被检测到也会被伤害结算拒绝。
+因此物理检测到 WorldItem 不等于可被打碎；伤害、拾取和引力吸引分别由各自能力守门。
 
 ---
 
@@ -171,6 +172,15 @@ area.BodyEntered += OnBodyEntered;
 **应用路径**：投掷效果走 `SpawnThrowDestroyEffects` / `EnemyWaiterAThrowProjectile` 的 Node2D 分支（`is ActorEffect` 判断失败自动落入），`IAttackerProvider.Attacker` 注入投掷者。
 
 ---
+
+### 引力牵引能力
+
+`BlackHoleEffect` 已通过 `IntersectShape` 发现目标，沿碰撞体父链解析受损物、家具和普通 Actor，并按对象去重。
+
+- `IGravityPullable` 由 `DestructibleStageController` 和 `RigidBodyWorldItemEntity` 实现；`AllowGravityPull` 与伤害阵营、普通击退独立。
+- 受损物默认关闭，仅 Gate 场景开启；家具默认开启，持有、投掷、回弹、销毁及散落未停稳期间拒绝牵引。
+- Actor 牵引走 `GameActor.ApplyGravityPull`，检查生死门和 `ForcedMovement` 免疫；家具通过自身入口同步根节点与冻结刚体，并扫掠环境碰撞。
+- 黑洞伤害继续通过 `DamageDispatcher`，关闭吸引不阻止伤害；不改变 WorldItem 的基础判定规则。
 
 ## 三、伤害：只走 DamageDispatcher
 

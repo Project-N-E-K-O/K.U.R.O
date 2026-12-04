@@ -55,6 +55,7 @@ metadata/_custom_type_script = "uid://d4mh83kyh88kd"
 shader = ExtResource("2_st2e3")
 shader_parameter/softness = 0.5
 shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_uohhx"]
 radius = 20000.0
@@ -82,11 +83,11 @@ height = 300.0
 
 [sub_resource type="Resource" id="Resource_xoi0b"]
 script = ExtResource("18_r5hc0")
+SpawnTiming = 0
+LifecycleBinding = 1
 Scene = ExtResource("19_f3kig")
 EffectOffset = Vector2(nan, nan)
-SpawnTiming = 0
 SpawnMarkerPaths = [NodePath("../../../../VisualEffectPosition/Marker2D5")]
-LifecycleBinding = 1
 PropertyOverrides = Dictionary[String, Variant]({
 "Duration": 2.5
 })
@@ -94,11 +95,11 @@ metadata/_custom_type_script = "uid://8eqj514nqogw"
 
 [sub_resource type="Resource" id="Resource_lmwrc"]
 script = ExtResource("18_r5hc0")
+SpawnTiming = 0
+LifecycleBinding = 1
 Scene = ExtResource("23_uaeio")
 EffectOffset = Vector2(nan, nan)
-SpawnTiming = 0
 SpawnMarkerPaths = [NodePath("../../../../VisualEffectPosition/Marker2D4")]
-LifecycleBinding = 1
 PropertyOverrides = Dictionary[String, Variant]({
 "Duration": 0.0
 })
@@ -106,9 +107,10 @@ metadata/_custom_type_script = "uid://8eqj514nqogw"
 
 [sub_resource type="Resource" id="Resource_0r650"]
 script = ExtResource("18_r5hc0")
+SpawnTiming = 2
+SpawnToWorld = true
 Scene = ExtResource("17_eyt4q")
 EffectOffset = Vector2(nan, nan)
-SpawnTiming = 2
 SpawnMarkerPaths = [NodePath("../../../../Node2D/Marker2D"), NodePath("../../../../Node2D/Marker2D2")]
 PropertyOverrides = Dictionary[String, Variant]({
 "Lifetime": 0.7
@@ -117,19 +119,20 @@ metadata/_custom_type_script = "uid://fd5076f50ca0"
 
 [sub_resource type="Resource" id="Resource_3au4n"]
 script = ExtResource("18_r5hc0")
+SpawnTiming = 2
+SpawnToWorld = true
 Scene = ExtResource("15_evlou")
 EffectOffset = Vector2(nan, nan)
-SpawnTiming = 2
 SpawnMarkerPaths = [NodePath("../../../../Node2D/Marker2D3")]
 metadata/_custom_type_script = "uid://fd5076f50ca0"
 
 [sub_resource type="Resource" id="Resource_f3kig"]
 script = ExtResource("18_r5hc0")
+SpawnTiming = 0
+LifecycleBinding = 2
 Scene = ExtResource("23_uaeio")
 EffectOffset = Vector2(nan, nan)
-SpawnTiming = 0
 SpawnMarkerPaths = [NodePath("../../../../VisualEffectPosition/Marker2D4")]
-LifecycleBinding = 2
 PropertyOverrides = Dictionary[String, Variant]({
 "Duration": 0.0
 })

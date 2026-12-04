@@ -74,7 +74,8 @@ namespace Kuros.UI
             int skipReward = 0, Action? onSkipped = null,
             Func<ICollection<string>, List<BuildEffectDefinition>?>? rerollProvider = null,
             Func<BuildEffectDefinition, BuildPickCardContext?>? pickContextProvider = null,
-            int rerollBaseCost = 10, float rerollCostGrowth = 1.5f, int freeRerollCount = 1)
+            int rerollBaseCost = 10, float rerollCostGrowth = 1.5f, int freeRerollCount = 1,
+            string? skipLabel = null)
         {
             if (_isOpen) return;
 
@@ -97,6 +98,7 @@ namespace Kuros.UI
                 SkipButton.Visible = onSkipped != null;
                 // 文字顺序 "+N 跳过"：配合 icon（金币图）在最左 → 显示为 [金币] +N 跳过
                 SkipButton.Text = $"+{skipReward} 跳过";
+                if (skipLabel != null) { SkipButton.Text=skipLabel; SkipButton.Icon=null; }
             }
 
             // 刷新按钮：仅当调用方提供了 rerollProvider（核心选择无刷新）
@@ -301,6 +303,8 @@ namespace Kuros.UI
             {
                 float fitStep = (totalWidth - cardWidth) / (count - 1);
                 step = Mathf.Clamp(fitStep, cardWidth * (1f - Mathf.Clamp(MaxOverlapRatio, 0f, 0.9f)), cardWidth);
+                // 替换服务可列出全部已持有卡；数量过多时仍让所有卡留在可见区域，可用左右键逐张聚焦。
+                if (fitStep < step) step = Mathf.Max(1f, fitStep);
             }
             float groupWidth = step * (count - 1) + cardWidth;
             float startX = (totalWidth - groupWidth) / 2f;
@@ -327,6 +331,7 @@ namespace Kuros.UI
             // 最终尺寸。若在此之前设文本，DescLabel 会按过期尺寸测量换行——
             // 导出版帧节奏快时就会出现"只显示第一行、行尾半字被裁"。
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (!IsInstanceValid(this) || !IsInsideTree() || !_isOpen) return;
 
             // 阶段2：布局稳定后填文本，保证按最终宽度约束测量换行
             for (int i = 0; i < count; i++)
@@ -370,6 +375,7 @@ namespace Kuros.UI
             float unlockAfter = (_cards.Count - 1) * stagger + 0.4f;
             GetTree().CreateTimer(unlockAfter).Timeout += () =>
             {
+                if (!IsInstanceValid(this) || !IsInsideTree() || !_isOpen) return;
                 _cardsEntering = false;
                 UpdateHighlights(); // 解锁后重新评估确认按钮可用性
             };

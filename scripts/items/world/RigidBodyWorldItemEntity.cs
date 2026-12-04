@@ -19,7 +19,7 @@ namespace Kuros.Items.World
 	/// 适配 RigidBody2D 物品场景的包装类
 	/// 将 RigidBody2D 作为子节点，提供 WorldItemEntity 的功能
 	/// </summary>
-	public partial class RigidBodyWorldItemEntity : Node2D, IWorldItemEntity, Kuros.Environments.IPlatformPassenger, Kuros.Environments.IGroundFallReceiver
+	public partial class RigidBodyWorldItemEntity : Node2D, IWorldItemEntity, IGravityPullable, Kuros.Environments.IPlatformPassenger, Kuros.Environments.IGroundFallReceiver
 	{
 		/// <summary>世界物走 Destroy 链销毁完成(被打碎/外部 RequestDestroy;OnThrowDestroy 特效已生成)。
 		/// 供 BuildThrow_A_004 等订阅并按来源组过滤;静态事件,订阅方 OnRemoved 需退订。</summary>
@@ -625,6 +625,23 @@ namespace Kuros.Items.World
 		/// </summary>
 		internal bool IsPickupAvailable => !_isPicked && !_isDestroying && !IsInThrowLifecycle;
 
+		[ExportGroup("Gravity Pull")]
+		/// <summary>静置家具默认允许引力牵引；不改变拾取、投掷和伤害规则。</summary>
+		[Export] public bool AllowGravityPull { get; set; } = true;
+		public bool CanBeGravityPulled => AllowGravityPull && IsPickupAvailable && !_isDropping && !_refreezePending
+			&& IsInsideTree() && IsVisibleInTree() && CanProcess() && !IsQueuedForDeletion()
+			&& _rigidBody != null && _rigidBody.Freeze;
+		public Vector2 GravityPullPosition => PlatformGroundPosition;
+
+		public void ApplyGravityPull(Vector2 displacement, Vector2 velocityChange, float velocityDamping, uint obstacleMask)
+		{
+			if (!CanBeGravityPulled || displacement.IsZeroApprox()) return;
+			Vector2 previous = GlobalPosition;
+			ApplyGroundDisplacement(displacement, obstacleMask);
+			if (!GlobalPosition.IsEqualApprox(previous) && NavigationRebakeCoordinator.HasNavigationSourceGeometry(this))
+				NavigationRebakeCoordinator.RequestRebake(this); // 连续滑动期间合并请求，停下后更新旧家具占地。
+		}
+
 		[ExportGroup("Platform Carry")]
 		/// <summary>允许地面静置物品（家具或投掷武器）随平台移动；投掷、回弹、散落未停稳及拾取期间不承载。</summary>
 		[Export] public bool PlatformCarryEnabled { get; set; } = true;
@@ -692,6 +709,11 @@ namespace Kuros.Items.World
 		public void ApplyPlatformDisplacement(Vector2 displacement, uint obstacleMask)
 		{
 			if (!CanRidePlatform || displacement.IsZeroApprox()) return;
+			ApplyGroundDisplacement(displacement, obstacleMask);
+		}
+
+		private void ApplyGroundDisplacement(Vector2 displacement, uint obstacleMask)
+		{
 			Vector2 motion = displacement;
 			if (PlatformCollisionBody is { } body)
 			{
@@ -710,7 +732,7 @@ namespace Kuros.Items.World
 		/// 判断此实例是否有资格参与高亮候选（供 PlayerItemInteractionComponent 调用）
 		/// </summary>
 		internal bool IsHighlightCandidate =>
-			EnableGrabAreaOutlineHighlight && !_isPicked && !IsInThrowLifecycle
+            EnableGrabAreaOutlineHighlight && !_isPicked && !IsInThrowLifecycle && !Kuros.Systems.Loot.LootDropMotion.IsInFlight(this)
 			&& _grabArea != null && GodotObject.IsInstanceValid(_grabArea);
 
 		/// <summary>
@@ -1184,6 +1206,7 @@ namespace Kuros.Items.World
 
 		public bool TryPickupByActor(GameActor actor)
 		{
+            if (Kuros.Systems.Loot.LootDropMotion.IsInFlight(this)) return false;
 			if (_isPicked)
 			{
 				return false;

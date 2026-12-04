@@ -1,0 +1,84 @@
+[gd_scene load_steps=14 format=3 uid="uid://cb18akw16kvqe"]
+
+[ext_resource type="Script" uid="uid://8qkfgyo16qjk" path="res://scripts/items/pickups/Coin.cs" id="1_coin"]
+[ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="2_ytsjw"]
+[ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="3_xfmdl"]
+[ext_resource type="Shader" uid="uid://caxdo713k5kug" path="res://shaders/materials/sparkling.gdshader" id="4_ts17g"]
+[ext_resource type="Texture2D" uid="uid://dfbnu41w3um0x" path="res://assets/effect/coin/金币_004.png" id="5_6tjxg"]
+[ext_resource type="Texture2D" uid="uid://0xgm1vgv80dw" path="res://assets/effect/coin/金币_000.png" id="6_yjgus"]
+[ext_resource type="Texture2D" uid="uid://dw6j1kbona2bg" path="res://assets/effect/coin/金币_001.png" id="7_06bvy"]
+[ext_resource type="Texture2D" uid="uid://bd1c5qejsxncd" path="res://assets/effect/coin/金币_002.png" id="8_2vj4h"]
+[ext_resource type="Texture2D" uid="uid://77y7w01yx0py" path="res://assets/effect/coin/金币_003.png" id="9_swe37"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_tl0nc"]
+shader = ExtResource("2_ytsjw")
+shader_parameter/softness = 0.1
+shader_parameter/alpha = 0.3
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sldtj"]
+shader = ExtResource("4_ts17g")
+shader_parameter/highlight_width = 0.08
+shader_parameter/highlight_speed = 2.0
+shader_parameter/highlight_intensity = 0.50000002375
+shader_parameter/highlight_interval = 0.5
+shader_parameter/brightness = 1.0
+shader_parameter/alpha_factor = 1.0
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_c6dmf"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("5_6tjxg")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_yjgus")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_06bvy")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_2vj4h")
+}, {
+"duration": 1.0,
+"texture": ExtResource("9_swe37")
+}],
+"loop": true,
+"name": &"default",
+"speed": 15.0
+}]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_attraction"]
+radius = 240.0
+
+[node name="Coin" type="Node2D"]
+z_index = 2
+z_as_relative = false
+script = ExtResource("1_coin")
+AttractionRadius = 300.0
+AttractionSpeed = 1200.0
+FloatSpeed = 10.0
+
+[node name="Shadow" type="Sprite2D" parent="."]
+material = SubResource("ShaderMaterial_tl0nc")
+scale = Vector2(1.2, 0.8)
+texture = ExtResource("3_xfmdl")
+
+[node name="Visual" type="Node2D" parent="."]
+position = Vector2(0, -50)
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="Visual"]
+texture_filter = 1
+material = SubResource("ShaderMaterial_sldtj")
+sprite_frames = SubResource("SpriteFrames_c6dmf")
+autoplay = "default"
+frame_progress = 0.07227039
+
+[node name="AttractionArea" type="Area2D" parent="."]
+visible = false
+collision_layer = 0
+collision_mask = 4
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="AttractionArea"]
+shape = SubResource("CircleShape2D_attraction")

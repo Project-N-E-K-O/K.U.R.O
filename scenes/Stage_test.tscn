@@ -1,0 +1,116 @@
+[gd_scene load_steps=17 format=3 uid="uid://canh64hk37heu"]
+
+[ext_resource type="Script" uid="uid://b5dgc5fvlcxkr" path="res://scripts/scenes/StageTest.cs" id="1_stage"]
+[ext_resource type="PackedScene" uid="uid://ufprfd4r8ijj" path="res://scenes/actors/characters/main_character.tscn" id="2_player"]
+[ext_resource type="Script" uid="uid://dl0lfmkqt2epd" path="res://scripts/ui/StageTestMinimap.cs" id="3_minimap"]
+[ext_resource type="PackedScene" uid="uid://b3icg7y2jonp4" path="res://scenes/levels/roomA_sample.tscn" id="4_room"]
+[ext_resource type="PackedScene" uid="uid://cgjrdwkemgrcy" path="res://scenes/actors/characters/P2.tscn" id="5_1v33c"]
+[ext_resource type="Script" uid="uid://b6qifqg0v8c6o" path="res://scripts/managers/CameraZoneManager.cs" id="5_zones"]
+[ext_resource type="PackedScene" uid="uid://bdx72vhkbqgaq" path="res://scenes/newlevels/C_combat_02.tscn" id="6_28ted"]
+[ext_resource type="Script" uid="uid://del8hgcg3sr4i" path="res://scripts/managers/CameraFollow.cs" id="6_follow"]
+[ext_resource type="PackedScene" path="res://scenes/levels/roomB_sample.tscn" id="7_large_room"]
+[ext_resource type="PackedScene" path="res://scenes/levels/roomC_sample.tscn" id="8_tall_room"]
+[ext_resource type="Resource" uid="uid://bbte3dyvim6jk" path="res://resources/stages/floor_c_wall_set.tres" id="11_floor_walls"]
+[ext_resource type="PackedScene" uid="uid://c8vybjepi2mam" path="res://scenes/newlevels/C_begin_01.tscn" id="12_begin"]
+[ext_resource type="PackedScene" uid="uid://cu4cgr722li0e" path="res://scenes/newlevels/C_end_01.tscn" id="13_end"]
+[ext_resource type="Script" uid="uid://b0qiaumw3ige7" path="res://scripts/systems/cutscene/CutsceneManager.cs" id="14_cutscene"]
+[ext_resource type="Resource" uid="uid://bcabx03v25wv" path="res://resources/stages/test_hidden_room_c.tres" id="16_hidden"]
+[ext_resource type="Resource" uid="uid://cfqfibxgsuw2y" path="res://resources/stages/hotel_room_catalog.tres" id="17_catalog"]
+
+[node name="Stage_test" type="Node2D"]
+script = ExtResource("1_stage")
+RoomTemplates = Array[PackedScene]([ExtResource("4_room"), ExtResource("7_large_room"), ExtResource("8_tall_room")])
+RoomCatalog = ExtResource("17_catalog")
+RoomContentScenes = Array[PackedScene]([ExtResource("6_28ted")])
+BeginRoomScene = ExtResource("12_begin")
+EndRoomScene = ExtResource("13_end")
+FloorWallSet = ExtResource("11_floor_walls")
+HiddenRooms = ExtResource("16_hidden")
+HiddenRoomCount = 5
+RandomBlockedMin = 12
+RandomBlockedMax = 15
+MainRouteRoomCount = 9
+
+[node name="CameraZoneManager" type="Node" parent="." node_paths=PackedStringArray("TargetCamera", "Player")]
+script = ExtResource("5_zones")
+TargetCamera = NodePath("../World/Camera2D")
+Player = NodePath("../World/MainCharacter")
+
+[node name="CutsceneManager" type="Node" parent="."]
+script = ExtResource("14_cutscene")
+PlayerPath = NodePath("../World/MainCharacter")
+CameraPath = NodePath("../World/Camera2D")
+TopBlackBarPath = NodePath("../CutsceneOverlay/Top")
+BottomBlackBarPath = NodePath("../CutsceneOverlay/Bottom")
+
+[node name="World" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="MainCharacter" parent="World" instance=ExtResource("2_player")]
+Speed = 1000.0
+AttackDamage = 100.0
+MaxHealth = 1200
+
+[node name="Camera2D" type="Camera2D" parent="World" node_paths=PackedStringArray("Target")]
+zoom = Vector2(0.43, 0.43)
+script = ExtResource("6_follow")
+Target = NodePath("../MainCharacter")
+
+[node name="P2" parent="World" instance=ExtResource("5_1v33c")]
+position = Vector2(300, 0)
+
+[node name="Rooms" type="Node2D" parent="World"]
+y_sort_enabled = true
+
+[node name="Walls" type="StaticBody2D" parent="World"]
+collision_mask = 0
+
+[node name="WallVisuals" type="Node2D" parent="World"]
+y_sort_enabled = true
+
+[node name="DebugWallFills" type="Node2D" parent="World/WallVisuals"]
+visible = false
+
+[node name="InteriorWallVisuals" type="Node2D" parent="World"]
+y_sort_enabled = true
+
+[node name="HUD" type="CanvasLayer" parent="."]
+layer = 20
+
+[node name="Minimap" type="Control" parent="HUD"]
+layout_mode = 3
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -220.0
+offset_right = 70.0
+offset_bottom = 290.0
+grow_horizontal = 0
+scale = Vector2(0.75, 0.75)
+mouse_filter = 2
+script = ExtResource("3_minimap")
+DebugFullMap = true
+
+[node name="LayoutError" type="Label" parent="HUD"]
+offset_left = 24.0
+offset_top = 24.0
+theme_override_colors/font_color = Color(1, 0.57, 0.55, 1)
+theme_override_font_sizes/font_size = 24
+
+[node name="CutsceneOverlay" type="CanvasLayer" parent="."]
+layer = 128
+
+[node name="Top" type="ColorRect" parent="CutsceneOverlay"]
+visible = false
+offset_right = 1920.0
+offset_bottom = 150.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Bottom" type="ColorRect" parent="CutsceneOverlay"]
+visible = false
+offset_top = 930.0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)

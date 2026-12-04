@@ -214,6 +214,8 @@ namespace Kuros.Actors.Enemies.Attacks
         private readonly System.Collections.Generic.HashSet<Area2D> _customAreaOverrides = new();
         // 生命周期绑定特效（entry.LifecycleBinding != None）：阶段结束时由模板销毁
         private readonly List<(Node2D fx, EffectLifecycleBinding binding)> _boundEffects = new();
+        // 同上，ActorEffect（挂到敌人 EffectController 的 Buff/Debuff 类效果）：阶段结束时移除
+        private readonly List<(Kuros.Core.Effects.ActorEffect fx, EffectLifecycleBinding binding)> _boundActorEffects = new();
 
         public bool IsRunning => _phase != AttackPhase.Idle;
         public bool IsOnCooldown => _cooldownTimer > 0.0f;
@@ -985,6 +987,19 @@ namespace Kuros.Actors.Enemies.Attacks
                 if (GodotObject.IsInstanceValid(fx)) fx.QueueFree();
                 _boundEffects.RemoveAt(i);
             }
+
+            for (int i = _boundActorEffects.Count - 1; i >= 0; i--)
+            {
+                if (_boundActorEffects[i].binding != binding) continue;
+                RemoveBoundActorEffect(_boundActorEffects[i].fx);
+                _boundActorEffects.RemoveAt(i);
+            }
+        }
+
+        private void RemoveBoundActorEffect(Kuros.Core.Effects.ActorEffect effect)
+        {
+            if (effect == null || !GodotObject.IsInstanceValid(effect)) return;
+            Enemy?.EffectController?.RemoveEffect(effect);
         }
 
         /// <summary>销毁全部绑定特效（攻击结束/被打断/模板销毁兜底）。</summary>
@@ -996,6 +1011,10 @@ namespace Kuros.Actors.Enemies.Attacks
                     fx.QueueFree();
             }
             _boundEffects.Clear();
+
+            foreach (var (fx, _) in _boundActorEffects)
+                RemoveBoundActorEffect(fx);
+            _boundActorEffects.Clear();
         }
 
         /// <summary>特效生成完成后的钩子（已入树、已定位）。需要持有特效实例的攻击模板（如 JarAssistAttack）重写。</summary>
@@ -1006,9 +1025,35 @@ namespace Kuros.Actors.Enemies.Attacks
             ref Vector2 position, ref Node2D? marker) => true;
 
         /// <summary>特效挂到哪个父节点（入树**之前**调用，决定特效的初始父级）。
+        /// SpawnToWorld 开启且玩家可用时优先使用玩家父节点，其余情况由此钩子选择。
         /// 默认挂在敌人父级（世界层）；需要规避继承变换/层级（如不随滑轨漂移的特效）的攻击模板重写。
         /// 注意：不要用 Reparent 事后搬——已 Ready 的节点 Reparent 不会重跑 _Ready，会丢订阅。</summary>
         protected virtual Node? ResolveEffectParent(AttackEffectEntry? entry, Node2D effect) => Enemy?.GetParent();
+
+        /// <summary>攻击条目 FollowTarget 的统一跟随接线：None 保持现状（IFollowAnchor 仍按旧规则注入 marker/敌人根）；
+        /// 选了跟随则已实现 IFollowAnchor 的特效优先用它自己的实现（只切换注入锚点），否则挂通用 EffectFollowAnchor 子节点。</summary>
+        protected void ApplyEffectFollow(Node2D effect, AttackEffectEntry? entry, Node2D? usedMarker, Vector2 spawnPos)
+        {
+            if (entry == null || entry.FollowTarget == EffectFollowTarget.None) return;
+
+            Node2D? anchor = entry.FollowTarget == EffectFollowTarget.SpawnMarker
+                ? usedMarker ?? Enemy
+                : Enemy;
+            if (anchor == null || !GodotObject.IsInstanceValid(anchor)) return;
+
+            if (effect is Kuros.Fx.IFollowAnchor follow)
+            {
+                follow.FollowAnchor = anchor;
+                return;
+            }
+
+            effect.AddChild(new Kuros.Fx.EffectFollowAnchor
+            {
+                Anchor = anchor,
+                Offset = spawnPos - anchor.GlobalPosition,
+                Name = "EffectFollowAnchor",
+            });
+        }
 
         protected virtual void SpawnEffectAtEnemy(EffectSpawnTiming? timing = null)
         {
@@ -1118,9 +1163,19 @@ namespace Kuros.Actors.Enemies.Attacks
                     if (node2D is Kuros.Fx.IAnchorDirectional anchorDirectional)
                         anchorDirectional.AnchorAngleDegrees = usedMarker != null ? Mathf.RadToDeg(usedMarker.Rotation) : 0f;
 
-                    (ResolveEffectParent(entry, node2D) ?? Enemy.GetParent())?.AddChild(node2D);
+                    Node? effectParent = null;
+                    if (entry?.SpawnToWorld == true)
+                    {
+                        var player = Enemy.PlayerTarget;
+                        if (player != null && GodotObject.IsInstanceValid(player) && !player.IsQueuedForDeletion())
+                            effectParent = player.GetParent();
+                        effectParent ??= GetTree()?.GetFirstNodeInGroup("player")?.GetParent();
+                    }
+                    effectParent ??= ResolveEffectParent(entry, node2D) ?? Enemy.GetParent();
+                    effectParent?.AddChild(node2D);
                     node2D.GlobalPosition = spawnPos;
                     OnAttackEffectSpawned(node2D, entry);
+                    ApplyEffectFollow(node2D, entry, usedMarker, spawnPos);
 
                     // 生命周期绑定：模板在对应阶段结束时销毁（替代固定 Duration——适配 Hold 挂起等时长不固定阶段）
                     if (entry != null && entry.LifecycleBinding != EffectLifecycleBinding.None)
@@ -1129,9 +1184,16 @@ namespace Kuros.Actors.Enemies.Attacks
                 else if (effect is Kuros.Core.Effects.ActorEffect actorEffect)
                 {
                     if (Enemy.EffectController != null)
+                    {
                         Enemy.ApplyEffect(actorEffect);
+                        // Buff/Debuff 类效果同样支持阶段生命周期绑定（如"仅 Active 期间命中减速"）
+                        if (entry != null && entry.LifecycleBinding != EffectLifecycleBinding.None)
+                            _boundActorEffects.Add((actorEffect, entry.LifecycleBinding));
+                    }
                     else
+                    {
                         actorEffect.QueueFree();
+                    }
                 }
                 else
                 {

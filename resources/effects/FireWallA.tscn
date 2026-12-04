@@ -49,10 +49,10 @@ shader_parameter/damage_block_density = 0.2
 shader_parameter/damage_color = Color(0.9, 0.15, 0.6, 1)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_55rvv"]
-size = Vector2(120, 273.23627)
+size = Vector2(100, 260)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_jdtr2"]
-size = Vector2(120, 384)
+size = Vector2(100, 380)
 
 [node name="FireWallA" type="Node2D"]
 z_index = 2
@@ -87,12 +87,12 @@ texture = ExtResource("2_tbjep")
 [node name="StaticBody2D" type="StaticBody2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D"]
-position = Vector2(-5, 125)
+position = Vector2(-10, 125)
 rotation = -0.34906584
 shape = SubResource("RectangleShape2D_55rvv")
 
 [node name="CollisionShape2D2" type="CollisionShape2D" parent="StaticBody2D"]
-position = Vector2(44, 195)
+position = Vector2(35, 195)
 shape = SubResource("RectangleShape2D_jdtr2")
 
 [node name="Marker2D" type="Marker2D" parent="."]

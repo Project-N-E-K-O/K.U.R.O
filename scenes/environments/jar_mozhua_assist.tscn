@@ -1,4 +1,6 @@
-[gd_scene load_steps=102 format=3 uid="uid://bwdwpiu2brmv6"]
+[gd_scene load_steps=103 format=3 uid="uid://bwdwpiu2brmv6"]
+
+[ext_resource type="Script" path="res://scripts/core/CollisionNavigationObstacle2D.cs" id="nav_collision"]
 
 [ext_resource type="Script" uid="uid://b2sqtcg0odsrt" path="res://scripts/environments/DestructibleStageController.cs" id="1_81nyd"]
 [ext_resource type="Script" uid="uid://elxwhcec5gcr" path="res://scripts/environments/DestructibleStage.cs" id="2_7tgv8"]
@@ -83,6 +85,7 @@ Threshold = 10.0
 shader = ExtResource("3_hjwjh")
 shader_parameter/softness = 0.5
 shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_w4fw6"]
 resource_local_to_scene = true
@@ -92,7 +95,7 @@ shader_parameter/highlight_speed = 2.0
 shader_parameter/highlight_intensity = 1.2
 shader_parameter/highlight_interval = 2.0
 shader_parameter/brightness = 1.0
-shader_parameter/alpha_factor = 0.0
+shader_parameter/alpha_factor = 1.0
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_y57o0"]
 animations = [{
@@ -2894,7 +2897,7 @@ collision_layer = 2
 collision_mask = 7
 script = ExtResource("1_81nyd")
 Stages = Array[ExtResource("2_7tgv8")]([SubResource("Resource_bio6l"), SubResource("Resource_jar_stage2"), SubResource("Resource_jar_stage3")])
-DeclaredFaction = 1
+DeclaredFaction = 2
 
 [node name="IndicatorAnchor" type="Marker2D" parent="."]
 position = Vector2(0, -270)
@@ -3169,3 +3172,8 @@ libraries = {
 &"": SubResource("AnimationLibrary_bs38d")
 }
 autoplay = "spawn"
+
+[node name="NavigationObstacle2D" type="NavigationObstacle2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+avoidance_enabled = false
+script = ExtResource("nav_collision")
+CollisionShapePath = NodePath("../CollisionShape2D")

@@ -16,6 +16,8 @@ namespace Kuros.Fx
 	public abstract partial class LaserBeamVisualBase : Node2D
 	{
 		[ExportCategory("Nodes")]
+		/// <summary>视觉容器路径。排序锚点只包裹视觉，判定区保持在光束根下。</summary>
+		[Export] public NodePath VisualPath { get; set; } = new("Visual");
 		/// <summary>光晕层节点路径（Sprite2D）。</summary>
 		[Export] public NodePath GlowSpritePath { get; set; } = new("GlowSprite");
 		/// <summary>核心光束层节点路径（Sprite2D）。</summary>
@@ -94,11 +96,7 @@ namespace Kuros.Fx
 
 		public override void _Ready()
 		{
-			_glowSprite = ResolveNode<Sprite2D>(GlowSpritePath, "GlowSprite");
-			_beamSprite = ResolveNode<Sprite2D>(BeamSpritePath, "BeamSprite");
-			_spotlight = ResolveNode<Sprite2D>(SpotlightPath, "Spotlight");
-			_spotGlowSprite = ResolveNode<Sprite2D>(SpotGlowSpritePath, "SpotGlow");
-			_visual = GetNodeOrNull<Node2D>("Visual");
+			_visual = ResolveNode<Node2D>(VisualPath, "Visual");
 			_hitArea = ResolveNode<Area2D>(HitAreaPath, "BeamHitArea");
 			if (_hitArea != null)
 			{
@@ -117,12 +115,27 @@ namespace Kuros.Fx
 				}
 			}
 
-			if (_beamSprite == null)
+			if (!InitializeVisuals())
 			{
 				GD.PushWarning("[LaserBeamVisualBase] 缺少光束子节点");
 				QueueFree();
 				return;
 			}
+
+			_totalTimer = Lifetime;
+			_elapsed = 0f;
+			_beamPhaseElapsed = 0f;
+			_spotlightPhaseElapsed = 0f;
+		}
+
+		/// <summary>初始化渲染节点；Shader 光束可提供自己的视觉节点，复用同一套阶段计时。</summary>
+		protected virtual bool InitializeVisuals()
+		{
+			_glowSprite = ResolveNode<Sprite2D>(GlowSpritePath, "GlowSprite");
+			_beamSprite = ResolveNode<Sprite2D>(BeamSpritePath, "BeamSprite");
+			_spotlight = ResolveNode<Sprite2D>(SpotlightPath, "Spotlight");
+			_spotGlowSprite = ResolveNode<Sprite2D>(SpotGlowSpritePath, "SpotGlow");
+			if (_beamSprite == null) return false;
 
 			// 每个实例独立复制 Material，防止多实例共享导致 fade 残留
 			if (_glowSprite?.Material is ShaderMaterial gm)
@@ -147,10 +160,7 @@ namespace Kuros.Fx
 			if (_glowSprite != null) _glowSprite.Scale = new Vector2(MinLength / _texWidth, 0f);
 			if (_beamSprite != null) _beamSprite.Scale = new Vector2(MinLength / _texWidth, 0f);
 
-			_totalTimer = Lifetime;
-			_elapsed = 0f;
-			_beamPhaseElapsed = 0f;
-			_spotlightPhaseElapsed = 0f;
+			return true;
 		}
 
 		public override void _Process(double delta)
@@ -205,7 +215,7 @@ namespace Kuros.Fx
 			UpdateSpotlight();
 
 			// 节点销毁：光束结束 且 光点结束（或不存在）
-			if (beamFinished && (_spotlight == null || !IsInstanceValid(_spotlight)))
+			if (beamFinished && !HasSpotlight)
 			{
 				QueueFree();
 				return;
@@ -217,6 +227,8 @@ namespace Kuros.Fx
 
 		/// <summary>子类覆写：光束生长完成后的伤害/击退。</summary>
 		protected virtual void OnBeamGrown() { }
+
+		protected virtual bool HasSpotlight => _spotlight != null && IsInstanceValid(_spotlight);
 
 		/// <summary>伤害窗口下限（秒）：≈60Hz 下的 3 个物理帧。
 		/// 作用：<see cref="BeamDuration"/> 被配成 0 时窗口会退化成空区间 → "生长完成那一刻"永不成立
@@ -249,6 +261,18 @@ namespace Kuros.Fx
 			if (FadeDuration > 0f && phase > fadeStart)
 				widthFactor *= 1f - Mathf.Clamp((phase - fadeStart) / FadeDuration, 0f, 1f);
 
+			UpdateBeamAppearance(widthFactor);
+
+			// 判定带随光束生长同步扩展；视觉截断由具体 Beam 的命中规则处理。
+			if (_hitShape?.Shape is RectangleShape2D rs)
+			{
+				rs.Size = new Vector2(_currentLength, DetectionRadius * 2f);
+				_hitShape.Position = new Vector2(_currentLength * 0.5f, 0f);
+			}
+		}
+
+		protected virtual void UpdateBeamAppearance(float widthFactor)
+		{
 			if (_glowSprite != null)
 			{
 				_glowSprite.Position = Vector2.Zero;
@@ -265,13 +289,6 @@ namespace Kuros.Fx
 				_spotlight.Position = Vector2.Zero;
 			if (_spotGlowSprite != null)
 				_spotGlowSprite.Position = Vector2.Zero;
-
-			// 判定带随光束生长同步扩展（Area2D 物理重叠由引擎维护）；带从发射点向一端伸展，方向由判定带旋转驱动
-			if (_hitShape?.Shape is RectangleShape2D rs)
-			{
-				rs.Size = new Vector2(_currentLength, DetectionRadius * 2f);
-				_hitShape.Position = new Vector2(_currentLength * 0.5f, 0f);
-			}
 		}
 
 		/// <summary>
@@ -279,7 +296,7 @@ namespace Kuros.Fx
 		/// </summary>
 		private void UpdateSpotlight()
 		{
-			if (_spotlight == null || !IsInstanceValid(_spotlight)) return;
+			if (!HasSpotlight) return;
 
 			// 阶段时间 < 0（SpotlightDelay 内）→ alpha 0（不可见）
 			float phase = Mathf.Max(_spotlightPhaseElapsed, 0f);
@@ -310,6 +327,12 @@ namespace Kuros.Fx
 				alpha = 1f;
 			}
 
+			UpdateSpotlightAppearance(alpha, finished);
+		}
+
+		protected virtual void UpdateSpotlightAppearance(float alpha, bool finished)
+		{
+			if (_spotlight == null || !IsInstanceValid(_spotlight)) return;
 			var sc = _spotlight.Modulate;
 			_spotlight.Modulate = new Color(sc.R, sc.G, sc.B, alpha);
 			if (_spotGlowSprite != null && IsInstanceValid(_spotGlowSprite))
@@ -364,7 +387,7 @@ namespace Kuros.Fx
 
 		/// <summary>视觉层原点（Visual 节点）相对束根的偏移：束根恒不旋转，所以这个局部偏移可直接当世界方向向量用。
 		/// "末端附属物"（拖尾尖端、溅射）要与视觉层对齐时必须加上它——否则会整条平移错位。</summary>
-		public Vector2 VisualOriginOffset => _visual?.Position ?? Vector2.Zero;
+		public Vector2 VisualOriginOffset => _visual != null ? ToLocal(_visual.GlobalPosition) : Vector2.Zero;
 
 		/// <summary>光束阶段时钟（秒，已扣除 <see cref="BeamDelay"/>）：前摇内为负，0 起开始生长。</summary>
 		public float BeamPhaseElapsed => _beamPhaseElapsed;
@@ -379,6 +402,11 @@ namespace Kuros.Fx
 			float len = Mathf.Clamp(Mathf.Min(stopDistance, MaxLength), 0f, _currentLength);
 			if (len >= _currentLength) return;
 			_currentLength = len;
+			SetBeamVisualLength(len);
+		}
+
+		protected virtual void SetBeamVisualLength(float len)
+		{
 			if (_glowSprite != null) _glowSprite.Scale = new Vector2(len / _texWidth, _glowSprite.Scale.Y);
 			if (_beamSprite != null) _beamSprite.Scale = new Vector2(len / _texWidth, _beamSprite.Scale.Y);
 		}
@@ -386,7 +414,7 @@ namespace Kuros.Fx
 		/// <summary>碰撞体沿光束轴的近边距离（世界坐标投影，供子类"首个目标截断"判遮挡）：
 		/// 取各 CollisionShape2D 形状包围盒角点的最小投影，无形状时回退节点自身位置。
 		/// 用近边而非中心——宽家具的前沿也能正确遮挡其后目标。</summary>
-		protected static float DistanceAlongAxisToNearEdge(Node collider, Vector2 origin, Vector2 beamDir)
+		protected internal static float DistanceAlongAxisToNearEdge(Node collider, Vector2 origin, Vector2 beamDir)
 		{
 			float min = float.MaxValue;
 			foreach (var child in collider.GetChildren())
@@ -404,7 +432,7 @@ namespace Kuros.Fx
 		}
 
 		/// <summary>设置光束 shader fade（1 = 全亮，0 = 灭）。</summary>
-		protected void SetBeamFade(float t)
+		protected virtual void SetBeamFade(float t)
 		{
 			SetSpriteShaderFade(_glowSprite, t);
 			SetSpriteShaderFade(_beamSprite, t);

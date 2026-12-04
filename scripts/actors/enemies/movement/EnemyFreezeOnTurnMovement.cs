@@ -26,11 +26,14 @@ public partial class EnemyFreezeOnTurnMovement : EnemyChaseMovement
     {
         if (Enemy == null) return;
 
-        // 控制状态（眩晕/转身冷却/受击/死亡）下不跑寻敌转身逻辑：
+        // 控制状态（眩晕/转身冷却/受击/死亡/后撤）下不跑寻敌转身逻辑：
         // 眩晕中不应随玩家位置翻转朝向（此前转身冻结会顺手顶掉眩晕，把这个现象掩盖了；
         // 冻结被豁免后必须在源头停掉转向）。状态结束恢复时朝向未变，照常触发一次转身冻结。
+        // DashBack 自己提交位移（Burst/Recovery），这里必须完全让位，否则父类受阻分支的
+        // MoveAndSlide 会和状态里的 MoveAndSlide 叠加，后撤距离接近翻倍。
         string st = Enemy.StateMachine?.CurrentState?.Name ?? string.Empty;
-        if (st == "Frozen" || st == "CooldownFrozen" || st == "Hit" || st == "Dying" || st == "Dead")
+        if (st == "Frozen" || st == "CooldownFrozen" || st == "Hit" || st == "Dying" || st == "Dead"
+            || st == "DashBack")
         {
             return;
         }

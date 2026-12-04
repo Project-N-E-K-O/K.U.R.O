@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RandomItemRewardDefinition" load_steps=15 format=3 uid="uid://0qn4ohb2r1lt"]
+
+[ext_resource type="Script" uid="uid://c8i0p0mrnyiyu" path="res://scripts/systems/rewards/RandomItemRewardDefinition.cs" id="1"]
+[ext_resource type="Script" uid="uid://dfgtff7mly02w" path="res://scripts/items/ItemDefinition.cs" id="1_ladug"]
+[ext_resource type="Resource" uid="uid://dyyaj1hkexdcv" path="res://resources/items/Weapon_Brawl_DiscoBall.tres" id="w0"]
+[ext_resource type="Resource" uid="uid://65e7jojgojs0" path="res://resources/items/Weapon_Brawl_RiotGlove.tres" id="w1"]
+[ext_resource type="Resource" uid="uid://c2mb64mrv6u2s" path="res://resources/items/Weapon_Slash_Baguette.tres" id="w2"]
+[ext_resource type="Resource" uid="uid://bht5edc6ccmuc" path="res://resources/items/Weapon_Slash_BarrierGate.tres" id="w3"]
+[ext_resource type="Resource" uid="uid://cfnhsq5a0dwp4" path="res://resources/items/Weapon_Slash_ExpandBaton.tres" id="w4"]
+[ext_resource type="Resource" uid="uid://dtqlsroybctj5" path="res://resources/items/Weapon_Stab_drill.tres" id="w5"]
+[ext_resource type="Resource" uid="uid://c85bfuwu0x3m8" path="res://resources/items/Weapon_Stab_umbrella.tres" id="w6"]
+[ext_resource type="Resource" uid="uid://b7ehmydlvlir3" path="res://resources/items/Weapon_Stab_Corkscrew.tres" id="w7"]
+[ext_resource type="Resource" uid="uid://vfuwscq2oq7b" path="res://resources/items/Weapon_Throw_ECore.tres" id="w8"]
+[ext_resource type="Resource" uid="uid://b0ftnaoboqxnr" path="res://resources/items/Weapon_Throw_Briefcase.tres" id="w9"]
+[ext_resource type="Resource" uid="uid://7y3qrmtyscor" path="res://resources/items/Weapon_Throw_MetalSpike.tres" id="w10"]
+[ext_resource type="Resource" uid="uid://h3sll18tay3c" path="res://resources/items/Weapon_Throw_SmokeGrenade.tres" id="w11"]
+
+[resource]
+resource_name = "Random Common Weapon Reward"
+script = ExtResource("1")
+Candidates = Array[ExtResource("1_ladug")]([ExtResource("w0"), ExtResource("w1"), ExtResource("w2"), ExtResource("w3"), ExtResource("w4"), ExtResource("w5"), ExtResource("w6"), ExtResource("w7"), ExtResource("w8"), ExtResource("w9"), ExtResource("w10"), ExtResource("w11")])
+RewardId = "random_weapon_common"

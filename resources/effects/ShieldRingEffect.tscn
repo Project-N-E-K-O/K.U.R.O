@@ -1,9 +1,9 @@
 [gd_scene load_steps=6 format=3 uid="uid://femgcn3uq40c"]
 
 [ext_resource type="Shader" uid="uid://dplanr5qipvoo" path="res://shaders/materials/hexagon_shield.gdshader" id="1_wlahh"]
-[ext_resource type="Texture2D" uid="uid://dpaedwsaacise" path="res://assets/effect/noise/noise_combined.png" id="2_noise"]
 [ext_resource type="Texture2D" uid="uid://gel6yoq0cinn" path="res://assets/effect/noise/polygon2.png" id="2_wlahh"]
 [ext_resource type="Script" uid="uid://mbol0v4le42t" path="res://scripts/effects/FadeInOutDestroy.cs" id="3_fade"]
+[ext_resource type="Texture2D" uid="uid://dv1tuj0vbdqvx" path="res://assets/art/BG.png" id="3_wlahh"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_ring"]
 shader = ExtResource("1_wlahh")
@@ -22,7 +22,8 @@ shader_parameter/Brightness = 2.000000095
 y_sort_enabled = true
 material = SubResource("ShaderMaterial_ring")
 scale = Vector2(3, 3)
-texture = ExtResource("2_noise")
+texture = ExtResource("3_wlahh")
+region_rect = Rect2(0, 0, 589, 638)
 script = ExtResource("3_fade")
 FadeInDuration = 0.3
 HoldDuration = 5.0

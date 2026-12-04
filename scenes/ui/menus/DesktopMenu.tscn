@@ -5,88 +5,39 @@
 [ext_resource type="PackedScene" uid="uid://brvsg7qyyl8tg" path="res://scenes/ui/menus/SaveSlotSelection.tscn" id="3_profiles"]
 [ext_resource type="PackedScene" uid="uid://dlneh4fvslb5q" path="res://scenes/ui/menus/SettingsMenu.tscn" id="4_settings"]
 [ext_resource type="PackedScene" path="res://scenes/ui/windows/CompendiumWindow.tscn" id="5_compendium"]
-[ext_resource type="Shader" uid="uid://cv2ty48fw3fpg" path="res://shaders/materials/desktop_taskbar.gdshader" id="7_taskbar"]
-[ext_resource type="Texture2D" uid="uid://yy773wrjr584" path="res://assets/ui/menu/desktop_taskbar_icons.svg" id="8_taskbar_icons"]
+[ext_resource type="Texture2D" uid="uid://bgw3x6acrxa6t" path="res://assets/ui/menu/任务栏.png" id="7_taskbar"]
 [ext_resource type="PackedScene" uid="uid://c8wgqwbhgjv45" path="res://scenes/ui/menus/RunHistoryApp.tscn" id="9_run_history"]
+[ext_resource type="Texture2D" uid="uid://dmnkmsw3ogkh4" path="res://assets/ui/menu/开始.png" id="10_launcher"]
+[ext_resource type="Texture2D" uid="uid://b8vmm8ra070b1" path="res://assets/ui/menu/开始图标.png" id="11_power_icon"]
+[ext_resource type="Texture2D" uid="uid://1jg2f2qewho6" path="res://assets/ui/menu/关机窗口.png" id="12_action_window"]
+[ext_resource type="Texture2D" uid="uid://da18axjp6d65k" path="res://assets/ui/menu/继续.png" id="13_continue"]
+[ext_resource type="Texture2D" uid="uid://buq1kbyjqt2i2" path="res://assets/ui/menu/返回主界面.png" id="14_return"]
+[ext_resource type="Texture2D" uid="uid://b8rj6s7s500ml" path="res://assets/ui/menu/退游.png" id="15_quit"]
+[ext_resource type="Texture2D" uid="uid://dtdshsn3bw7x7" path="res://assets/ui/menu/按钮.png" id="16_cancel"]
 [ext_resource type="PackedScene" path="res://scenes/ui/menus/MenuBackdrop.tscn" id="menu_backdrop"]
-[ext_resource type="Script" uid="uid://dq1f2r33g2027" path="res://scripts/ui/MenuInkStyleBox.gd" id="menu_ink"]
 [ext_resource type="Theme" uid="uid://klrcn17xd86i" path="res://resources/ui/MenuTheme.tres" id="menu_theme"]
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_taskbar"]
-shader = ExtResource("7_taskbar")
-shader_parameter/bar_color = Color(0.2, 0.31, 0.57, 1)
-shader_parameter/edge_color = Color(0.06, 0.09, 0.19, 1)
-shader_parameter/highlight_color = Color(0.55, 0.72, 0.96, 1)
-shader_parameter/edge_width = 4.0
-shader_parameter/stroke_wobble = 1.8
-
-[sub_resource type="StyleBox" id="StyleBox_launcher"]
-resource_local_to_scene = false
-resource_name = ""
-content_margin_left = 19.0
-content_margin_top = -1.0
-content_margin_right = 19.0
-content_margin_bottom = -1.0
-script = ExtResource("menu_ink")
-fill = Color(0.43, 0.77, 0.42, 1)
-stroke_width = 3.5
-wobble = 1.6
-
-[sub_resource type="StyleBox" id="StyleBox_launcher_active"]
-resource_local_to_scene = false
-resource_name = ""
-content_margin_left = 19.0
-content_margin_top = -1.0
-content_margin_right = 19.0
-content_margin_bottom = -1.0
-script = ExtResource("menu_ink")
-fill = Color(0.59, 0.86, 0.49, 1)
-stroke_width = 3.5
-wobble = 1.6
-
-[sub_resource type="StyleBox" id="StyleBox_action_menu"]
-resource_local_to_scene = false
-resource_name = ""
-content_margin_left = 11.0
-content_margin_top = 11.0
-content_margin_right = 11.0
-content_margin_bottom = 11.0
-script = ExtResource("menu_ink")
-fill = Color(0.09, 0.24, 0.53, 1)
-stroke_width = 4.0
-wobble = 1.8
-shadow = true
-
-[sub_resource type="Gradient" id="Gradient_action_band"]
-offsets = PackedFloat32Array(0, 0.54, 1)
-colors = PackedColorArray(0.35, 0.48, 0.76, 1, 0.59, 0.71, 0.93, 1, 0.39, 0.51, 0.78, 1)
-
-[sub_resource type="GradientTexture2D" id="GradientTexture_action_band"]
-gradient = SubResource("Gradient_action_band")
-width = 256
-height = 4
-
-[sub_resource type="StyleBoxTexture" id="StyleBox_action_band"]
-content_margin_left = 13.0
-content_margin_top = 16.0
-content_margin_right = 13.0
-content_margin_bottom = 16.0
-texture = SubResource("GradientTexture_action_band")
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_start"]
-atlas = ExtResource("8_taskbar_icons")
-region = Rect2(0, 0, 48, 48)
+[sub_resource type="AtlasTexture" id="AtlasTexture_taskbar"]
+atlas = ExtResource("7_taskbar")
+region = Rect2(0, 1384, 5282, 255)
 filter_clip = true
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_title"]
-atlas = ExtResource("8_taskbar_icons")
-region = Rect2(48, 0, 48, 48)
-filter_clip = true
+[sub_resource type="StyleBoxTexture" id="StyleBox_launcher"]
+content_margin_left = 30.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+texture = ExtResource("10_launcher")
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_quit"]
-atlas = ExtResource("8_taskbar_icons")
-region = Rect2(96, 0, 48, 48)
-filter_clip = true
+[sub_resource type="StyleBoxEmpty" id="StyleBox_empty"]
+
+[sub_resource type="Theme" id="Theme_action_icons"]
+Button/colors/icon_disabled_color = Color(0.55, 0.55, 0.55, 0.65)
+Button/styles/disabled = SubResource("StyleBox_empty")
+Button/styles/normal = SubResource("StyleBox_empty")
+
+[sub_resource type="StyleBoxTexture" id="StyleBox_cancel"]
+texture = ExtResource("16_cancel")
 
 [node name="DesktopMenu" type="Control" groups=["exclude_play_time"]]
 layout_mode = 3
@@ -180,15 +131,67 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 8.0
-offset_top = -76.0
-offset_right = -8.0
-offset_bottom = -8.0
+offset_top = -92.0
 grow_horizontal = 2
 grow_vertical = 0
 
-[node name="Bar" type="ColorRect" parent="Desktop/Taskbar"]
-material = SubResource("ShaderMaterial_taskbar")
+[node name="Bar" type="TextureRect" parent="Desktop/Taskbar"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("AtlasTexture_taskbar")
+expand_mode = 1
+
+[node name="StartButton" type="Button" parent="Desktop/Taskbar"]
+layout_mode = 1
+anchors_preset = -1
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 15.0
+offset_top = -33.0
+offset_right = 197.0
+offset_bottom = 33.0
+grow_vertical = 2
+tooltip_text = "开始"
+mouse_default_cursor_shape = 2
+accessibility_name = "开始"
+theme_override_constants/icon_max_width = 38
+theme_override_styles/normal = SubResource("StyleBox_launcher")
+toggle_mode = true
+icon = ExtResource("11_power_icon")
+expand_icon = true
+
+[node name="ActionMenu" type="Control" parent="Desktop"]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -323.0
+offset_top = -215.5
+offset_right = 323.0
+offset_bottom = 123.5
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Background" type="TextureRect" parent="Desktop/ActionMenu"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("12_action_window")
+expand_mode = 1
+
+[node name="Content" type="Control" parent="Desktop/ActionMenu"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -197,99 +200,91 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="StartButton" type="Button" parent="Desktop/Taskbar"]
-layout_mode = 1
-anchors_preset = -1
-anchor_top = 0.5
-anchor_bottom = 0.5
-offset_left = 17.0
-offset_top = -29.0
-offset_right = 155.0
-offset_bottom = 29.0
-grow_vertical = 2
-theme_override_constants/icon_max_width = 31
-theme_override_font_sizes/font_size = 24
-theme_override_styles/normal = SubResource("StyleBox_launcher")
-theme_override_styles/pressed = SubResource("StyleBox_launcher_active")
-theme_override_styles/hover = SubResource("StyleBox_launcher_active")
-theme_override_styles/hover_pressed = SubResource("StyleBox_launcher_active")
-toggle_mode = true
-expand_icon = true
-
-[node name="ActionMenu" type="PanelContainer" parent="Desktop"]
-visible = false
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -277.5
-offset_top = -134.0
-offset_right = 277.5
-offset_bottom = 134.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_styles/panel = SubResource("StyleBox_action_menu")
-
-[node name="Content" type="VBoxContainer" parent="Desktop/ActionMenu"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
 [node name="Title" type="Label" parent="Desktop/ActionMenu/Content"]
-custom_minimum_size = Vector2(0, 43)
-layout_mode = 2
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 22.0
+offset_top = 5.0
+offset_right = -22.0
+offset_bottom = 54.0
+grow_horizontal = 2
 theme_type_variation = &"MenuHeading"
 theme_override_colors/font_color = Color(0.97, 0.98, 1, 1)
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 24
 text = "系统操作"
 vertical_alignment = 1
 
-[node name="ActionBand" type="PanelContainer" parent="Desktop/ActionMenu/Content"]
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_styles/panel = SubResource("StyleBox_action_band")
+[node name="ActionBand" type="Control" parent="Desktop/ActionMenu/Content"]
+layout_mode = 1
+anchors_preset = 14
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_top = -40.0
+offset_bottom = 34.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
 [node name="Actions" type="HBoxContainer" parent="Desktop/ActionMenu/Content/ActionBand"]
-layout_mode = 2
-theme_override_constants/separation = 10
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = SubResource("Theme_action_icons")
+theme_override_constants/separation = 98
 alignment = 1
 
 [node name="StartGame" type="Button" parent="Desktop/ActionMenu/Content/ActionBand/Actions"]
-custom_minimum_size = Vector2(156, 94)
+custom_minimum_size = Vector2(74, 74)
 layout_mode = 2
 tooltip_text = "开始游戏"
+mouse_default_cursor_shape = 2
 accessibility_name = "开始游戏"
-theme_type_variation = &"DesktopShortcut"
 disabled = true
-icon = SubResource("AtlasTexture_start")
+icon = ExtResource("13_continue")
 icon_alignment = 1
 expand_icon = true
 
 [node name="ReturnToTitle" type="Button" parent="Desktop/ActionMenu/Content/ActionBand/Actions"]
-custom_minimum_size = Vector2(156, 94)
+custom_minimum_size = Vector2(74, 74)
 layout_mode = 2
 tooltip_text = "返回标题页"
+mouse_default_cursor_shape = 2
 accessibility_name = "返回标题页"
-theme_type_variation = &"DesktopShortcut"
-icon = SubResource("AtlasTexture_title")
+icon = ExtResource("14_return")
 icon_alignment = 1
 expand_icon = true
 
 [node name="Quit" type="Button" parent="Desktop/ActionMenu/Content/ActionBand/Actions"]
-custom_minimum_size = Vector2(156, 94)
+custom_minimum_size = Vector2(74, 74)
 layout_mode = 2
 tooltip_text = "退出游戏"
+mouse_default_cursor_shape = 2
 accessibility_name = "退出游戏"
-theme_type_variation = &"DesktopShortcut"
-icon = SubResource("AtlasTexture_quit")
+icon = ExtResource("15_quit")
 icon_alignment = 1
 expand_icon = true
 
 [node name="Cancel" type="Button" parent="Desktop/ActionMenu/Content"]
-custom_minimum_size = Vector2(92, 40)
-layout_mode = 2
-size_flags_horizontal = 8
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -168.0
+offset_top = -57.0
+offset_right = -23.0
+offset_bottom = -15.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("StyleBox_cancel")
 text = "取消"
 
 [node name="AppWindows" type="Control" parent="."]

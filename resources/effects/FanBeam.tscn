@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" uid="uid://bglvrbtokgdkb" path="res://resources/effects/LaserScorchTrail.tscn" id="3_trail"]
 
 [node name="FanBeam" type="Node2D"]
+z_index = 2
 z_as_relative = false
 y_sort_enabled = true
 script = ExtResource("1_fanbeam")
@@ -23,9 +24,9 @@ BeamWidth = 150.0
 GlowWidth = 250.0
 Stage1WidthScale = 0.5
 Stage2WidthScale = 0.75
-Stage1ZIndex = 3
-Stage2ZIndex = 3
-Stage3ZIndex = 5
+Stage1ZIndex = 0
+Stage2ZIndex = 0
+Stage3ZIndex = 0
 ScorchTrailScene = ExtResource("3_trail")
 SpotlightDuration = 2.0
 DetectionRadius = 10.0
@@ -35,5 +36,6 @@ TruncateOnHit = true
 
 [node name="Beam" parent="." instance=ExtResource("2_beam")]
 z_index = 0
-y_sort_enabled = false
+z_as_relative = true
+y_sort_enabled = true
 TargetableFactions = 5

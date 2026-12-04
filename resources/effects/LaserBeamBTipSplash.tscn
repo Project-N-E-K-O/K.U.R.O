@@ -1,0 +1,117 @@
+[gd_scene load_steps=17 format=3 uid="uid://djmgvewoaqjgc"]
+
+[ext_resource type="Script" uid="uid://bk1iq0hnydu7f" path="res://scripts/fx/LaserBeamBTipSplash.cs" id="1_splash"]
+[ext_resource type="Texture2D" uid="uid://dx40t86586dxk" path="res://assets/effect/EnergyOrb/liquid.png" id="2_liquid"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_liquid"]
+particles_animation = true
+particles_anim_h_frames = 3
+particles_anim_v_frames = 3
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_0e0g5"]
+offsets = PackedFloat32Array(0, 0.35, 1)
+colors = PackedColorArray(1, 0.98, 0.86, 1, 1, 0.39215687, 0.25882354, 0.85, 0.7607843, 0.4745098, 0.21960784, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_vthe2"]
+gradient = SubResource("Gradient_0e0g5")
+
+[sub_resource type="Curve" id="Curve_3chvw"]
+_data = [Vector2(0, 0.4), 0.0, 0.0, 0, 0, Vector2(0.35, 0.85), 0.0, 0.0, 0, 0, Vector2(1, 1.2), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_06n6v"]
+curve = SubResource("Curve_3chvw")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_kdoaq"]
+resource_local_to_scene = true
+particle_flag_disable_z = true
+emission_shape = 1
+emission_sphere_radius = 16.0
+angle_min = -180.0
+angle_max = 180.0
+spread = 180.0
+initial_velocity_min = 80.0
+initial_velocity_max = 260.0
+angular_velocity_min = -160.0
+angular_velocity_max = 160.0
+gravity = Vector3(0, 0, 0)
+damping_min = 100.0
+damping_max = 220.0
+scale_min = 0.6
+scale_max = 1.4
+scale_curve = SubResource("CurveTexture_06n6v")
+color_ramp = SubResource("GradientTexture1D_vthe2")
+anim_speed_min = 1.0
+anim_speed_max = 1.0
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_sparks"]
+blend_mode = 1
+
+[sub_resource type="Gradient" id="Gradient_spark_texture"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture_spark"]
+gradient = SubResource("Gradient_spark_texture")
+width = 8
+height = 32
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="Gradient" id="Gradient_ggh2i"]
+offsets = PackedFloat32Array(0, 0.25, 1)
+colors = PackedColorArray(1, 0.98, 0.86, 1, 1, 0.425098, 0.243137, 1, 0.7607843, 0.4745098, 0.21960784, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_2rqnp"]
+gradient = SubResource("Gradient_ggh2i")
+
+[sub_resource type="Curve" id="Curve_5tgl0"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.05), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="CurveTexture_6xbn1"]
+curve = SubResource("Curve_5tgl0")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_ah1tb"]
+resource_local_to_scene = true
+particle_flag_align_y = true
+particle_flag_disable_z = true
+emission_shape = 1
+emission_sphere_radius = 12.0
+spread = 180.0
+initial_velocity_min = 220.0
+initial_velocity_max = 650.0
+gravity = Vector3(0, 0, 0)
+damping_min = 250.0
+damping_max = 450.0
+scale_min = 0.3
+scale_max = 0.75
+scale_curve = SubResource("CurveTexture_6xbn1")
+color_ramp = SubResource("GradientTexture1D_2rqnp")
+
+[node name="LaserBeamBTipSplash" type="Node2D"]
+process_priority = 11
+scale = Vector2(1.5, 1.5)
+script = ExtResource("1_splash")
+SplashScale = 1.5
+
+[node name="Liquid" type="GPUParticles2D" parent="."]
+material = SubResource("CanvasItemMaterial_liquid")
+amount = 32
+texture = ExtResource("2_liquid")
+lifetime = 0.22
+preprocess = 0.04
+randomness = 0.55
+visibility_rect = Rect2(-300, -300, 600, 600)
+process_material = SubResource("ParticleProcessMaterial_kdoaq")
+
+[node name="Sparks" type="GPUParticles2D" parent="."]
+material = SubResource("CanvasItemMaterial_sparks")
+amount = 32
+texture = SubResource("GradientTexture_spark")
+lifetime = 0.24
+preprocess = 0.04
+randomness = 0.65
+visibility_rect = Rect2(-300, -300, 600, 600)
+process_material = SubResource("ParticleProcessMaterial_ah1tb")

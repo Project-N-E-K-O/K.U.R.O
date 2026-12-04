@@ -41,7 +41,8 @@ namespace Kuros.Items.World
             CachedScenes.Clear();
         }
 
-        public static IWorldItemEntity? SpawnFromStack(Node context, InventoryItemStack stack, Vector2 globalPosition)
+        public static IWorldItemEntity? SpawnFromStack(Node context, InventoryItemStack stack, Vector2 globalPosition,
+            Action<Node2D>? beforeAddToTree = null)
         {
             if (context == null) throw new ArgumentNullException(nameof(context));
             if (stack == null) throw new ArgumentNullException(nameof(stack));
@@ -76,6 +77,7 @@ namespace Kuros.Items.World
             // 支持两种世界物品实体：WorldItemEntity (CharacterBody2D) 或 RigidBodyWorldItemEntity (Node2D wrapper)
             if (rootNode is WorldItemEntity entity)
             {
+                PrepareBeforeAdd(entity, worldNode, globalPosition, beforeAddToTree);
                 worldNode.AddChild(entity);
                 entity.AddToGroup(StageWorldItemsGroup);
                 entity.GlobalPosition = globalPosition;
@@ -85,6 +87,7 @@ namespace Kuros.Items.World
 
             if (rootNode is RigidBodyWorldItemEntity rigidEntity)
             {
+                PrepareBeforeAdd(rigidEntity, worldNode, globalPosition, beforeAddToTree);
                 worldNode.AddChild(rigidEntity);
                 rigidEntity.AddToGroup(StageWorldItemsGroup);
                 rigidEntity.GlobalPosition = globalPosition;
@@ -97,6 +100,14 @@ namespace Kuros.Items.World
                 $"场景 {scene.ResourcePath} 的根节点类型为 {rootNode.GetType().Name}，必须是 WorldItemEntity 或 RigidBodyWorldItemEntity。考虑检查场景的根节点和附加的脚本资源。");
             rootNode.QueueFree();
             return null;
+        }
+
+        private static void PrepareBeforeAdd(Node2D node, Node parent, Vector2 position, Action<Node2D>? prepare)
+        {
+            if (prepare == null) return;
+            node.Position = !node.TopLevel && parent is CanvasItem canvas
+                ? canvas.GetGlobalTransform().AffineInverse() * position : position;
+            prepare(node);
         }
 
         public static PackedScene? ResolveScene(ItemDefinition definition)

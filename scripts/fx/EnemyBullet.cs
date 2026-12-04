@@ -11,12 +11,12 @@ namespace Kuros.Fx
     /// 行为：
     ///   - 水平方向锁定玩家左右，垂直方向仅在 ±MaxVerticalTiltDegrees 范围内微调（同 LaserBeam 朝向规则）。
     ///   - drag_factor 转向模型（帧率无关），在水平锁定的基础上平滑追踪。
-    ///   - 飞弹旋转朝当前速度方向。
+    ///   - 视觉节点保留场景中的高度偏移；支持 rotation_angle 的材质在贴图中心转向。
     ///   - 伤害由子节点 AttackArea（Area2D）与玩家物理体接触触发。
     ///   - BeamLine / GlowLine 实时渲染飞行拖尾（存储最近 N 个世界坐标）。
     ///   - 超过 Duration 后自动销毁。
     /// </summary>
-    public partial class EnemyBullet : Node2D, IFacingDirectional
+    public partial class EnemyBullet : Node2D, IFacingDirectional, IAttackerProvider
     {
         // ── 导出参数 ──────────────────────────────────────────────
 
@@ -32,11 +32,17 @@ namespace Kuros.Fx
         /// 由 EnemyAttackTemplate.SpawnEffectAtEnemy 生成时自动由敌人朝向设置。
         /// </summary>
         [Export] public bool FacingRight { get; set; } = true;
+        /// <summary>由生成器在入树前注入的实际发射者，优先于父节点查找。</summary>
+        public GameActor? Attacker { get; set; }
         /// <summary>垂直倾斜最大角度（度）。水平基础方向固定，此值限制上下偏转幅度。</summary>
         [Export(PropertyHint.Range, "0,180,0.5")] public float MaxVerticalTiltDegrees = 15f;
 
         [ExportCategory("Timing")]
         [Export(PropertyHint.Range, "0.5,30,0.1")] public float Duration = 4.0f;
+
+        [ExportCategory("Visual")]
+        /// <summary>弹体 Sprite2D。材质支持 rotation_angle 时按速度方向旋转图案，节点和 offset 保持不动。</summary>
+        [Export] public NodePath SpritePath { get; set; } = new("Visual/Sprite2D");
 
         [ExportCategory("Trail")]
         /// <summary>拖尾保留的历史点数量；点越多拖尾越长。</summary>
@@ -69,6 +75,7 @@ namespace Kuros.Fx
         private Line2D? _beamLine;
         private Line2D? _glowLine;
         private Area2D? _attackArea;
+        private ShaderMaterial? _rotationMaterial;
 
         // ── 运行时状态 ────────────────────────────────────────────
 
@@ -77,7 +84,6 @@ namespace Kuros.Fx
         private bool    _initialized;
         private bool    _hit;
         private Node2D? _player;
-        private GameActor? _attacker;
 
         /// <summary>拖尾历史世界坐标（队列头 = 最旧）。</summary>
         private readonly Queue<Vector2> _trail = new();
@@ -94,6 +100,8 @@ namespace Kuros.Fx
             _beamLine   = GetNodeOrNull<Line2D>("Visual/BeamLine");
             _glowLine   = GetNodeOrNull<Line2D>("Visual/GlowLine");
             _attackArea = GetNodeOrNull<Area2D>("AttackArea");
+
+            SetupSpriteRotation();
 
             if (_attackArea != null)
             {
@@ -117,6 +125,22 @@ namespace Kuros.Fx
             SetupTrailGradients();
 
             ResolveAttacker();
+        }
+
+        private void SetupSpriteRotation()
+        {
+            var sprite = SpritePath.IsEmpty ? null : GetNodeOrNull<Sprite2D>(SpritePath);
+            if (sprite?.Material is not ShaderMaterial material || material.Shader == null) return;
+
+            foreach (var uniform in material.Shader.GetShaderUniformList())
+            {
+                if (uniform.AsGodotDictionary()["name"].AsString() != "rotation_angle") continue;
+
+                // 每颗弹单独更新朝向，避免共用材质时互相覆盖。
+                _rotationMaterial = (ShaderMaterial)material.Duplicate();
+                sprite.Material = _rotationMaterial;
+                break;
+            }
         }
 
         /// <summary>
@@ -148,13 +172,14 @@ namespace Kuros.Fx
 
         private void ResolveAttacker()
         {
+            if (Attacker != null) return;
             var parent = GetParent();
             if (parent == null) return;
             foreach (var child in parent.GetChildren())
             {
                 if (child.IsInGroup("enemies") && child is GameActor ga)
                 {
-                    _attacker = ga;
+                    Attacker = ga;
                     break;
                 }
             }
@@ -198,14 +223,10 @@ namespace Kuros.Fx
             // ─ 移动 ────────────────────────────────────────────────
             GlobalPosition += _currentVelocity * dt;
 
-            // ─ 旋转朝向速度方向（只转视觉节点：判定点固定在地面投影，不随旋转偏移）──
-            if (_currentVelocity.LengthSquared() > 0.1f)
-            {
-                if (_visual != null)
-                    _visual.Rotation = _currentVelocity.Angle();
-                else
-                    Rotation = _currentVelocity.Angle(); // 兼容无 Visual 节点的旧结构
-            }
+            // 参照 EnergyBullet：只在 shader 内绕图案中心旋转。
+            // 旋转 Visual 会把 Sprite.offset 和 Line2D.position 一并绕地面原点翻到下方。
+            if (_rotationMaterial != null && _currentVelocity.LengthSquared() > 0.1f)
+                _rotationMaterial.SetShaderParameter("rotation_angle", _currentVelocity.Angle());
 
             // ─ 更新拖尾（记录视觉轨迹：视觉节点位置而非根/判定点位置）──
             _trail.Enqueue(_visual != null ? _visual.GlobalPosition : GlobalPosition);
@@ -231,33 +252,22 @@ namespace Kuros.Fx
 
         // ── 命中处理 ──────────────────────────────────────────────
 
-        private void OnAttackAreaBodyEntered(Node body)
+        private void OnAttackAreaBodyEntered(Node body) => TryHit(body);
+
+        private void OnAttackAreaAreaEntered(Area2D area) => TryHit(area);
+
+        private void TryHit(Node collider)
         {
             if (_hit) return;
-            if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(body, _attacker)) return;
+            if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(collider, Attacker)) return;
+            var target = DamageDispatcher.ResolveDamageReceiver(collider, TargetableFactions);
+            if (target == null) return;
 
-            bool dealt = DamageDispatcher.DealDamage(body, Damage, GlobalPosition, _attacker,
+            bool dealt = DamageDispatcher.DealDamage(collider, Damage, GlobalPosition, Attacker,
                 DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, _attackArea, _currentVelocity);
             if (!dealt) return;
 
-            if (body is GameActor hitActor)
-                ApplyKnockback(hitActor);
-
-            _hit = true;
-            QueueFree();
-        }
-
-        private void OnAttackAreaAreaEntered(Area2D area)
-        {
-            if (_hit) return;
-            var target = area.Owner ?? area;
-            if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(target, _attacker)) return;
-
-            bool dealt = DamageDispatcher.DealDamage(target, Damage, GlobalPosition, _attacker,
-                DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, _attackArea, _currentVelocity);
-            if (!dealt) return;
-
-            if (area.Owner is GameActor hitActor)
+            if (target is GameActor hitActor)
                 ApplyKnockback(hitActor);
 
             _hit = true;
@@ -312,7 +322,7 @@ namespace Kuros.Fx
             int i = 0;
             foreach (var p in _trail)
             {
-                // 拖尾属于视觉层：相对 Visual 局部空间（Visual 旋转时拖尾跟随视觉）
+                // 轨迹转换到 Visual 空间，保留各 Line2D 在场景中设置的高度偏移。
                 pts[i++] = _visual != null ? _visual.ToLocal(p) : ToLocal(p);
             }
 

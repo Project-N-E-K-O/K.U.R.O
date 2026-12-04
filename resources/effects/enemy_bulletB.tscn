@@ -1,0 +1,162 @@
+[gd_scene load_steps=16 format=3 uid="uid://btebwptd00tpx"]
+
+[ext_resource type="Script" uid="uid://p04t4kglaavp" path="res://scripts/fx/EnemyBulletB.cs" id="1_bullet"]
+[ext_resource type="Script" uid="uid://crhb0imopnuh3" path="res://scripts/fx/EnemyBulletBVisual.cs" id="2_visual"]
+[ext_resource type="Script" uid="uid://0y7gqiwwigx6" path="res://scripts/fx/LaserBeamBDamage.cs" id="3_damage"]
+[ext_resource type="Shader" uid="uid://llab3ruw1ykn" path="res://shaders/materials/laser_beamB.gdshader" id="4_shader"]
+[ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="5_5p4na"]
+[ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="6_5vys3"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_back"]
+resource_local_to_scene = true
+shader = ExtResource("4_shader")
+shader_parameter/layer = 1
+shader_parameter/beam_size = Vector2(480, 355.2)
+shader_parameter/age = -1.0
+shader_parameter/fade = 1.0
+shader_parameter/core_color = Color(1, 0.392, 0.259, 1)
+shader_parameter/coil_color = Color(0.761, 0.475, 0.22, 1)
+shader_parameter/core_width = 48.0
+shader_parameter/coil_width = 12.0
+shader_parameter/coil_radius = 18.0
+shader_parameter/coil_pitch = 110.0
+shader_parameter/coil_speed = 6.0
+
+[sub_resource type="Gradient" id="Gradient_trail_preview"]
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 1)
+
+[sub_resource type="Gradient" id="Gradient_white"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_white"]
+gradient = SubResource("Gradient_white")
+width = 16
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_beam"]
+resource_local_to_scene = true
+shader = ExtResource("4_shader")
+shader_parameter/layer = 0
+shader_parameter/beam_size = Vector2(480, 355.2)
+shader_parameter/age = -1.0
+shader_parameter/fade = 1.0
+shader_parameter/core_color = Color(1, 0.392, 0.259, 1)
+shader_parameter/coil_color = Color(0.761, 0.475, 0.22, 1)
+shader_parameter/core_width = 48.0
+shader_parameter/coil_width = 12.0
+shader_parameter/coil_radius = 18.0
+shader_parameter/coil_pitch = 110.0
+shader_parameter/coil_speed = 6.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_front"]
+resource_local_to_scene = true
+shader = ExtResource("4_shader")
+shader_parameter/layer = 2
+shader_parameter/beam_size = Vector2(480, 355.2)
+shader_parameter/age = -1.0
+shader_parameter/fade = 1.0
+shader_parameter/core_color = Color(1, 0.392, 0.259, 1)
+shader_parameter/coil_color = Color(0.761, 0.475, 0.22, 1)
+shader_parameter/core_width = 48.0
+shader_parameter/coil_width = 12.0
+shader_parameter/coil_radius = 18.0
+shader_parameter/coil_pitch = 110.0
+shader_parameter/coil_speed = 6.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_spot"]
+resource_local_to_scene = true
+shader = ExtResource("4_shader")
+shader_parameter/layer = 3
+shader_parameter/beam_size = Vector2(1500, 104)
+shader_parameter/age = -1.0
+shader_parameter/fade = 1.0
+shader_parameter/core_color = Color(1, 0.392, 0.259, 1)
+shader_parameter/coil_color = Color(0.76, 1, 0.22, 1)
+shader_parameter/core_width = 24.0
+shader_parameter/coil_width = 6.0
+shader_parameter/coil_radius = 26.0
+shader_parameter/coil_pitch = 142.0
+shader_parameter/coil_speed = 6.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_5p4na"]
+radius = 40.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_4aabh"]
+shader = ExtResource("5_5p4na")
+shader_parameter/softness = 0.5
+shader_parameter/alpha = 0.2
+shader_parameter/shadow_color = Color(0.2806066, 0.046078257, 0, 1)
+
+[node name="EnemyBulletB" type="Node2D"]
+z_index = 2
+z_as_relative = false
+script = ExtResource("1_bullet")
+Speed = 3000.0
+
+[node name="Visual" type="Node2D" parent="."]
+position = Vector2(0, -190)
+script = ExtResource("2_visual")
+BeamWidth = 48.0
+CoilWidth = 12.0
+
+[node name="Trail" type="Node2D" parent="Visual"]
+
+[node name="CoilBack" type="Line2D" parent="Visual/Trail"]
+material = SubResource("ShaderMaterial_back")
+points = PackedVector2Array(-480, 0, -320, 0, -160, 0, 0, 0)
+width = 355.2
+gradient = SubResource("Gradient_trail_preview")
+texture = SubResource("GradientTexture1D_white")
+texture_mode = 2
+joint_mode = 2
+antialiased = true
+
+[node name="Beam" type="Line2D" parent="Visual/Trail"]
+material = SubResource("ShaderMaterial_beam")
+points = PackedVector2Array(-480, 0, -320, 0, -160, 0, 0, 0)
+width = 355.2
+gradient = SubResource("Gradient_trail_preview")
+texture = SubResource("GradientTexture1D_white")
+texture_mode = 2
+joint_mode = 2
+antialiased = true
+
+[node name="CoilFront" type="Line2D" parent="Visual/Trail"]
+material = SubResource("ShaderMaterial_front")
+points = PackedVector2Array(-480, 0, -320, 0, -160, 0, 0, 0)
+width = 355.2
+gradient = SubResource("Gradient_trail_preview")
+texture = SubResource("GradientTexture1D_white")
+texture_mode = 2
+joint_mode = 2
+antialiased = true
+
+[node name="Spot" type="ColorRect" parent="Visual"]
+material = SubResource("ShaderMaterial_spot")
+offset_left = -50.0
+offset_top = -45.0
+offset_right = 50.0
+offset_bottom = 45.0
+pivot_offset = Vector2(50, 45)
+mouse_filter = 2
+
+[node name="AttackArea" type="Area2D" parent="."]
+top_level = true
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("3_damage")
+TargetCollisionMask = 5
+TargetableFactions = 5
+Damage = 15
+KnockbackDistance = 25.0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="AttackArea"]
+shape = SubResource("CircleShape2D_5p4na")
+
+[node name="Sprite2D" type="Sprite2D" parent="AttackArea"]
+z_index = 1
+z_as_relative = false
+material = SubResource("ShaderMaterial_4aabh")
+scale = Vector2(1.8, 1)
+texture = ExtResource("6_5vys3")

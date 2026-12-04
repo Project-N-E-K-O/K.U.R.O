@@ -12,6 +12,7 @@ public partial class ElevatorSelectionPanel : CanvasLayer
     public event Action? Cancelled;
 
     private const string Art = "res://assets/ui/elevator/";
+    private const float DefaultCardHeight = 120;
     private readonly List<Card> _cards = new();
     private Control _panel = null!;
     private ScrollContainer _scroll = null!;
@@ -20,7 +21,7 @@ public partial class ElevatorSelectionPanel : CanvasLayer
     private PauseManager? _pauseOwner;
     private Label _refreshStatus = null!;
 
-    private sealed record Card(Button Button, TextureRect Background, TextureRect Arrow,
+    private sealed record Card(Button Button, Control Background, TextureRect Arrow,
         TextureRect ThumbnailBacking, TextureRect Frame, Label Floor);
 
     public override void _Ready()
@@ -146,10 +147,11 @@ public partial class ElevatorSelectionPanel : CanvasLayer
 
     private void AddCard(StagePlan plan, int index)
     {
-        var button = new Button { Flat = true, CustomMinimumSize = new Vector2(0, 120),
+        bool grid = plan.Config.RouteMode == StageRouteMode.Grid;
+        var button = new Button { Flat = true, CustomMinimumSize = new Vector2(0, DefaultCardHeight),
             FocusMode = Control.FocusModeEnum.None, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
         _rows.AddChild(button);
-        var background = Picture(button, "未选中-底图.png", 17, 2, 493, 117);
+        var background = AddCardBackground(button, grid);
         var arrow = Picture(button, "选中框箭头.png", 0, 44, 33, 32);
         string floorName = plan.Config.IsHiddenFloor ? "?" :
             (plan.Config.Floor < 0 ? $"B{-plan.Config.Floor}" : $"{plan.Config.Floor}F");
@@ -178,6 +180,18 @@ public partial class ElevatorSelectionPanel : CanvasLayer
             }
             else route.AddText(label);
         }
+        if (grid)
+        {
+            route.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            route.FitContent = true;
+            void FitGridCard()
+            {
+                float height = Mathf.Max(DefaultCardHeight, route.Position.Y + route.GetCombinedMinimumSize().Y + 12);
+                button.CustomMinimumSize = new Vector2(0, height);
+            }
+            route.MinimumSizeChanged += FitGridCard;
+            FitGridCard();
+        }
         button.TooltipText = plan.DescribeRoute();
 
         var backing = Picture(button, "未选中图片底图.png", 339, 17, 156, 85);
@@ -198,6 +212,26 @@ public partial class ElevatorSelectionPanel : CanvasLayer
         button.Pressed += () => Confirmed?.Invoke(index);
     }
 
+    private static Control AddCardBackground(Button button, bool grid)
+    {
+        const string file = "未选中-底图.png";
+        if (!grid) return Picture(button, file, 17, 2, 493, 117);
+
+        // Pull down the middle of the frame while keeping the floor badge and corners at their original sizes.
+        var background = new NinePatchRect
+        {
+            Texture = GD.Load<Texture2D>(Art + file), MouseFilter = Control.MouseFilterEnum.Ignore,
+            PatchMarginLeft = 113, PatchMarginRight = 14, PatchMarginTop = 90, PatchMarginBottom = 16
+        };
+        button.AddChild(background);
+        background.AnchorBottom = 1;
+        background.OffsetLeft = 17;
+        background.OffsetRight = 510;
+        background.OffsetTop = 2;
+        background.OffsetBottom = -1;
+        return background;
+    }
+
     private void Select(int index, bool reveal = true)
     {
         if (index < 0 || index >= _cards.Count) return;
@@ -206,7 +240,11 @@ public partial class ElevatorSelectionPanel : CanvasLayer
         {
             var card = _cards[i];
             bool active = i == index;
-            card.Background.Texture = GD.Load<Texture2D>(Art + (active ? "选中的框_底图.png" : "未选中-底图.png"));
+            var background = GD.Load<Texture2D>(Art + (active ? "选中的框_底图.png" : "未选中-底图.png"));
+            if (card.Background is NinePatchRect stretchable)
+                stretchable.Texture = background;
+            else if (card.Background is TextureRect fixedSize)
+                fixedSize.Texture = background;
             card.ThumbnailBacking.Texture = GD.Load<Texture2D>(Art + (active ? "选中框的图片底图.png" : "未选中图片底图.png"));
             card.Frame.Texture = GD.Load<Texture2D>(Art + (active ? "选中框的图片勾线.png" : "未选中图片勾线.png"));
             card.Arrow.Visible = active;

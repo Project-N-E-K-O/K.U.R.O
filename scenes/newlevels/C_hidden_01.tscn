@@ -1,0 +1,34 @@
+[gd_scene load_steps=7 format=3 uid="uid://diwmjyf0ac3ei"]
+
+[ext_resource type="Script" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual_script"]
+[ext_resource type="Texture2D" path="res://assets/environments/scene_3_hotel/地面A_反射.png" id="floor_reflection_texture"]
+[ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_content"]
+[ext_resource type="Texture2D" uid="uid://dltdv5y6eqawb" path="res://assets/environments/scene_3_hotel/地面A.png" id="2_floor"]
+[ext_resource type="PackedScene" uid="uid://c777iljtwbejv" path="res://scenes/environments/fountainA.tscn" id="3_uld0m"]
+[ext_resource type="Script" path="res://scripts/scenes/HiddenPortalAnchor.cs" id="4_portal_anchor"]
+
+[node name="C_hidden_01" type="Node2D"]
+y_sort_enabled = true
+script = ExtResource("1_content")
+HiddenPortalAnchors = [NodePath("HiddenEntrances/TeleportAnchor")]
+
+[node name="Environments" type="Node2D" parent="."]
+
+[node name="floor" type="Sprite2D" parent="Environments"]
+z_index = -11
+texture = ExtResource("2_floor")
+script = ExtResource("floor_visual_script")
+NorthExteriorTexture = ExtResource("floor_reflection_texture")
+
+[node name="FountainA" parent="." instance=ExtResource("3_uld0m")]
+position = Vector2(7, 4)
+
+[node name="HiddenEntrances" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="TeleportAnchor" type="Marker2D" parent="HiddenEntrances"]
+y_sort_enabled = true
+script = ExtResource("4_portal_anchor")
+
+[node name="ArrivalPoint" type="Marker2D" parent="HiddenEntrances/TeleportAnchor"]
+position = Vector2(0, 700)

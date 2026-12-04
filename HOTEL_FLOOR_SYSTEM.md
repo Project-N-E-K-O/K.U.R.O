@@ -1,145 +1,245 @@
-# 酒店楼层、路线预览与隐藏入口
+# 酒店楼层生成规范与节点职责
 
-## 运行结构
+更新日期：2026-12-04。本文件是 `Stage_hotel` 楼层、房间来源、网格地图与隐藏房生成的当前规范。`LEVEL_PROGRESSION_DESIGN.md` 保留历史设计背景；加载技术细节见 `LOADING_OPTIMIZATION.md`。新增功能和重构应以本文的所有权及调用方向为准。
 
-```mermaid
-flowchart TD
-    Catalog["RoomCatalog：房间场景、区域主题、类型"] --> Plan["StagePlan：有序房间实例化清单"]
-    Config["StageConfig：楼层资料和房间类型顺序"] --> Plan
-    Plan --> Preview["电梯：候选路线预览"]
-    Preview --> Lock["StageSession：锁定一条路线"]
-    Lock --> Generate["出舱：清场、拼接、安置玩家"]
-    Generate --> Title["显示真实楼层名、读取 AI 描述"]
-    Fall["配置了目标的塌陷坑"] --> Lock
-    Key["持有指定房卡"] --> Preview
+## 1. 单一职责与所有权准则
+
+一个节点负责一个明确的业务功能，不等同于每个节点只能有一个方法。规划、加载、装配、交互和显示分别通过明确接口协作，不应让多个节点各自重做同一阶段。
+
+1. **房间目录只有一个正式入口**：酒店通过 `StageGeneratorManager.Catalog` 获取 `RoomDefinition`。禁止在隐藏房设置、电梯、传送门、小地图或房间脚本中另设正式房间目录。
+2. **配置提供规则，规划生成方案**：资源不查找场景节点、不实例化房间；规划结果通过 `StagePlan` 交接。相同方案从预览到装配保持一致。
+3. **候选由上层提供**：`RoomSources.FromDefinitions` 按主题和 Grid 布局形成完整候选集合，保留全部房型。Contents、Begins、Ends、Hidden 是使用时的筛选视图，不是接口只允许传入的四个类型。`GridFloorGenerator` 消费候选，不自行查找 Catalog、StageSession 或 StageGeneratorManager。
+4. **生成器拥有自己生成的节点**：负责创建、登记与清理同一批房间、墙体、遮掩、区域和小地图容器。其他模块通过生成器接口请求换层，不自行遍历删除这些节点。
+5. **显示模块消费结果**：电梯面板不重新随机房型；小地图不推导空气墙、补造通道或生成隐藏房；按键提示不决定房间拓扑。
+6. **房间负责本地玩法**：家具、敌人波次、战斗封锁、机关、奖励留在房间或其专用组件中。楼层生成器不删除家具，也不接管战斗波次。
+7. **正式与测试共用算法**：Stage_test 只适配输入、提供测试覆盖和显示调试结果。禁止复制一套网格、隐藏房或墙体算法。
+8. **扩展前先确定所有者**：说明输入、输出、状态归属、创建者与清理者，再增加字段或节点。调度另一个模块不等于接管它的内部职责。
+
+## 2. Stage_hotel 当前场景结构
+
+`scenes/Stage_hotel.tscn` 的根节点实际名为 `BattleScene`：
+
+```text
+BattleScene                         BattleSceneManager
+├─ CameraZoneManager
+├─ CutsceneManager
+├─ StageGeneratorManager             持有统一 RoomCatalog
+├─ StageSession                      持有 StageConfig 列表、当前楼层和候选方案
+├─ BuildSelectionManager
+├─ World
+│  ├─ MainCharacter                  常驻玩家
+│  ├─ Camera2D                       CameraFollow
+│  └─ P2                             常驻同伴
+├─ DropDebug                         掉落调试工具
+├─ CanvasLayer
+│  ├─ ColorRectTop                   过场上黑边
+│  └─ ColorRectBottom                过场下黑边
+└─ InitialLoadingCover
+   ├─ Background                     首层加载遮罩
+   └─ Message                        加载及失败提示
 ```
 
-- 在 `resources/stages/hotel_room_catalog.tres` 添加房间资料。房间场景根节点继续使用现有的 `AreaSize`、相机区域和出生点约定。
-- 在 `StageConfig` 设置 `FloorTheme` 和 `RoomSequence`。例如 `Begin → Combat → Combat → EliteCombat → Boss`。Boss 和出口同场时只写一个 Boss。独立出口使用 `Exit`。
-- 当前 B/C/D 房间按旧池迁移。Easy、Normal、Hard 分别映射为 `Combat`、`AdvancedCombat`、`EliteCombat`。F 层固定拼接一阶段、左翼、中枢、右翼和退场。左右翼按角色池选择，当前各有一个候选。中枢为 F_boss_core，电梯预览仅显示 Boss。新增侧翼变体时，应沿用 F_boss_left 或 F_boss_right 运行时角色路径及现有轨道接缝尺寸。E 层与谜题房等新内容可按相同约定入库。
-- 每份路线按实际场景资源路径在整层去重，入口、各玩法房与终点一起计算。候选交叉时可以重新分配已选位置。无法得到完整排列时，该路线不出现在电梯选项。
-- 初次打开电梯选关时为候选路线生成并缓存方案。同一个来源楼层反复打开时复用方案。出舱后只实例化所选方案中的房间。目录和候选方案只保存场景路径与顺序。确认路线时只后台加载选中的房间，失败可重选。
-- 当前电梯沿用数字键测试选关，每行显示一条路线。出发提示读 `ElevatorLabel`，为空显示 `？？？`。出舱、房间生成成功后，标题读 `DisplayName`。AI 快照读当前楼层的 `LevelDescription`。楼层难度仍由 `stage_difficulty` 和 `DifficultyOverride` 计算。
+网格楼层装配时追加的主要结构：
 
-## 隐藏楼层
-
-1. 新建 `StageConfig`，启用 `IsHiddenFloor`，配置楼层资料、主题与路线，加入 `StageSession.AllConfigs`。
-2. 房卡入口使用 `RequiredRoomKeyItemId` 关联物品 ID。背包、快捷栏或专用装备槽持有该 ID 时，电梯显示对应隐藏路线。也可以设置 `RequiredStoryFlag`，或通过 `UnlockHiddenFloor()` 授予资格。房卡默认保留。
-3. 塌陷入口使用 `FallRegion.HiddenFloorDestinations`。在需要作为入口的深坑中填入候选隐藏楼层。坠落开始时从有效候选中随机选择一层并后台加载。动画结束且资源就绪后提交，超时走普通坠落回退。换层接管玩家传送，普通坠落回退和扣血不执行。目标为空或无法生成时执行原坠落流程。
-4. 当前隐藏楼层出口根据来源楼层推导下一站。返回原楼层并保留清怪、拾取、机关状态需要另行接入房间状态保存。隐藏楼层可以再次进入，是否限制访问由入口规则决定。
-
-现有 `stage_eggA.tres` 已迁移为隐藏楼层，房卡资源为 `RoomKey_HiddenA.tres`。测试可通过 F3 解锁，具体关卡中的房卡掉落和塌陷点位由关卡配置决定。F 层正式条件分支的目标和剧情条件仍需内容配置。
-
-可将房卡场景 scenes/items/room_key_hidden_a.tscn 放入房间或用作掉落。
-
-- Stage_home 使用 StandaloneStage 配置启动路线。Stage_2、Stage_3、Stage_4 和 Stage_test 的独立场景已移除。酒店由 StageSession 提交路线。生成器与配置资源均已移除旧五池和房间数量字段。
-
-普通路线当前使用 RandomMiddleRooms，按 FloorTheme 筛选战斗、战斗+、战斗++、谜题、商店、治疗中间房。MiddleRoomRouteTag 可选，填写时进一步筛选 RouteTags。BeginScenePath 和 EndScenePath 当前仍为固定路径。Ordered 模式使用 RoomSequence。
-
-## 下一轮实施计划（2026-11-17）
-
-本节原实施清单已完成首尾池、名称与图标预览、类型规则、刷新和会话内保底。当前具体配置与边界见下方“实施后的配置”。涉及最终行为时，以本节替代前文旧的首尾房和预览约定。
-
-### 目标结构
-
-```mermaid
-flowchart TD
-    Catalog["RoomDefinition：主题、类型、路径、预览名称、图标"] --> Filter["按主题和标签筛选候选"]
-    Config["StageConfig：房间数量、类型规则、排列规则"] --> Types["规划类型与排列"]
-    History["本局已进入楼层的保底记录"] --> Types
-    Filter --> Types
-    Types --> Pick["Begin 池选 1 间 → 中间房 → End 池选 1 间"]
-    Pick --> Validate["全层路径去重与规则校验"]
-    Validate --> Plan["StagePlan：具体房间与预览资料"]
-    Plan --> UI["电梯展示缓存方案"]
-    UI --> Refresh["刷新选中路线"]
-    Refresh --> Types
-    UI --> Confirm["确认方案并预加载"]
-    Confirm --> Enter["按该方案生成楼层"]
-    Enter --> History
+```text
+BattleScene
+├─ World
+│  ├─ MainCharacter / Camera2D / P2   保留原实例
+│  ├─ Rooms
+│  │  └─ Room_Rn_Cn                 GridRoomTemplate 实例
+│  │     ├─ AreaSize / CameraZone / 本地墙深配置
+│  │     ├─ 房间内容                GridRoomContent 实例
+│  │     │  ├─ Environments / 家具 / 本地玩法组件
+│  │     │  └─ HiddenEntrances       配置了传送锚点的内容场景才有
+│  │     └─ WallCornerAnchors        生成的遮掩逻辑锚点
+│  ├─ CBegin / CEnd                  目录选中的客制首尾房
+│  ├─ Walls                         永久空气墙碰撞
+│  ├─ WallVisuals                   外墙与对应遮掩
+│  │  └─ DebugWallFills             默认关闭的空气墙色块
+│  └─ InteriorWallVisuals           内墙、内墙遮掩及可破坏隔断
+└─ GridFloorHUD
+   └─ Minimap                       StageTestMinimap，共享组件
 ```
 
-### 1. 先调整基础资源与兼容规则
+仅在配置了独立首尾房时创建 CBegin/CEnd。阶段切换通过原壳的 World 装配新内容，不重建玩家、P2 或相机。横向楼层的房间直接装配在 World 下。
 
-- 修改 RoomType.cs，将 Exit = 6 改名为 End = 6。保留所有已有数字值，包括 Boss = 5，避免旧资源的枚举值发生偏移。枚举总数仍为 13。
-- 修改 RoomDefinition.cs，新增 ElevatorPreviewName，继续使用 ElevatorPreviewIcon。类型决定生成位置和筛选，预览名称描述该具体房间。
-- 结束房可以配置 RoomType = End、ElevatorPreviewName = “Boss”或具体 Boss 名、ElevatorPreviewIcon = 对应 Boss 图标。Begin 和普通房间也支持各自的名称与图标。
-- 清点所有 Exit 代码引用、RoomSequence、房间目录以及预览文字映射。检查字符串形式的旧类型数据是否需要兼容读取。
+## 3. 各节点和组件的职责边界
 
-### 2. 迁移房间目录与首尾房配置
+| 节点或组件 | 单一业务职责 | 接口边界 |
+|---|---|---|
+| BattleScene / BattleSceneManager | 战斗场景外壳与通用 UI、玩家数据衔接 | 创建/卸载 HUD、菜单、技能窗口，恢复玩家数据并展示楼层名称；不选房间、不生成网格 |
+| StageSession | 一次酒店会话的楼层推进 | 维护当前楼层、候选/待提交方案、刷新和保底状态；请求规划、加载选定方案并调度换层；不自行抽房间、拼墙或画小地图 |
+| StageGeneratorManager | 楼层生成的统一入口 | 持有 Catalog，创建 StagePlan，装配/清理楼层；横向使用原有拼接，网格委托 GridFloorGenerator；不处理电梯动画或挑战奖励 |
+| GridFloorGenerator | 一个网格楼层的规划与运行生命周期 | 规划占格、主路、内容和隐藏连接，装配墙体/房间，切换当前房间、移交显示数据并清理生成物；不另查目录或执行敌人波次 |
+| RoomRoutePlanner / GridRoomRoute | 房型排列与图路径计算 | 处理数据并返回结果；不访问 UI 或创建游戏节点 |
+| ElevatorController | 电梯交互与动画状态 | 展示会话提供的选项、请求选择/刷新、等待加载、出舱提交；酒店模式不自行生成另一份方案或切换场景 |
+| ElevatorSelectionPanel | 路线预览及选择界面 | 读取 StagePlan 并回传选择；不选择具体房间或计算网格 |
+| CameraZoneManager | 相机区域、边界与目标缩放 | 接受区域注册和切换请求；不生成房间 |
+| World/Camera2D / CameraFollow | 镜头跟随及镜头效果 | 按当前边界跟随目标，处理抖动/顿帧等镜头效果；不决定玩家处于哪个网格房 |
+| CutsceneManager | 过场步骤的执行与接管 | 临时控制输入、相机、动画、黑边；不重写楼层方案，结束后归还控制 |
+| BuildSelectionManager | 构筑卡牌与卡牌奖励状态 | Autoload 为唯一运行实例；监听升级、管理永久记录/保底/预约/排除/体验及选择窗口；房间只通过奖励接口调用，不参与生成 |
+| World | 当前世界对象的容器与共同排序空间 | 容纳常驻角色及生成物；不承载额外的生成脚本 |
+| GridFloorHUD/Minimap / StageTestMinimap | 地图探索信息的显示 | 消费房间定义、实际墙段、通道和当前房间；不生成墙体或决定入口类型 |
+| GridRoomTemplate | 可复用的房间几何样板 | 提供占格尺寸、AreaSize、CameraZone、墙深和连接约定 |
+| GridRoomContent | 房间内容及适配声明 | 提供地面、家具、玩法、独立墙面、传送锚点和 StandaloneNodes；不决定它被放在哪个网格 |
+| GridRoomFloorVisual | 房间地面贴图显示 | Texture 提供普通地面，NorthExteriorTexture 提供北外墙反射版本；只消费生成器传入的北墙状态，不自行查询房间位置或墙节点 |
+| WaveSpawnManager | 房间的波次推进 | 一波可同时启动多个 EnemySpawnManager；等待本波结束后进入下一波 |
+| EnemySpawnManager | 单组敌人的生成 | 处理本组敌人候选、数量和生成位置；不决定整个楼层的房型 |
+| BattleArena | 当前房间战斗期间的临时封锁 | 与波次联动；其封锁与永久空气墙分别管理 |
+| HiddenRoomPortal | 一对装置的交互与安全传送 | 检测靠近、显示当前交互键、检查落点并传送玩家/P2；通知生成器切换房间，不查找其他房间进行随机配对 |
+| DestructibleWall | 隔断的受击、动画与破坏通知 | 发出开放信号；配对隔断同步、通道状态由生成器管理 |
+| ShopInventoryController | 单个商店房的商品库存 | 从 ShopCatalog 初始化一次商品快照；保留本房售出状态，不选择房间、不操作楼层或电梯 |
+| ShopRoomDisplay / ShopProductDisplay | 商店地面商品展示与靠近购买 | 按本地 Marker2D 插槽展示 Offers，聚焦最近商品并提示当前交互键；购买调用 ShopPurchaseService，不自行扣钱、发奖或抽商品 |
+| CollisionNavigationObstacle2D | 从实体碰撞形状同步导航阻挡 | 只维护自身导航轮廓与启停；重烘焙由 NavigationRebakeCoordinator 合并调度 |
+| DropDebug | 开发调试 | 不承担生产楼层生成流程 |
+| CanvasLayer / InitialLoadingCover | 过场黑边 / 首层加载显示 | 分别由过场与会话控制，不在 UI 节点内重做加载 |
 
-- 修改 hotel_room_catalog.tres，把 B_end、C_end、D_end 及其他普通楼层结束房改为 End，并填写对应预览名称。逐一核对 A_end、E/F 及隐藏楼层的用途。
-- 为同一 FloorTheme 的不同入口和终点各建一份 RoomDefinition，类型分别为 Begin、End，允许多个候选。
-- StageConfig 的普通随机模式采用 Begin 池和 End 池，逐步迁移固定 BeginScenePath、EndScenePath。先确保旧路径都已入库、能形成等价候选，再删除字段及各 tres 中的旧赋值。
-- MiddleRoomRouteTag 继续只约束中间房。首尾池默认按 FloorTheme 和类型筛选，未来若需要区域专属首尾房，再增加明确的筛选配置。
-- Ordered 模式继续按 RoomSequence 规划，包括 Stage_home 与 F 层特殊组合。逐份核对末尾类型，避免迁移 End 后导致 Ordered 路线候选为空。
-- F 层保持 F_begin → 随机左翼 → F_boss_core → 随机右翼 → F_end 的组合和运行时角色路径。F 层的电梯汇总预览继续使用中枢的预览资料。
+`GridFloorGenerator.cs` 与 `GridFloorHiddenRooms.cs` 是同一运行对象的 partial 文件；拆文件用于组织网格功能，不是两个争夺房间状态的节点。未来若拆为独立组件，仍须通过显式参数和结果传递，不能各自维护另一份房间图。
 
-### 3. 增加可控随机规则资源
+商店房仍由统一 RoomCatalog 选取。`C_shop_01/ShopInventory` 仅管理本房商品，引用的 ShopCatalog 是商品目录，与酒店房间目录无关。`ShopDisplay` 实例化通用 `shop_room_display.tscn`，其 Slots 下的 Marker2D 提供商品位置；商品不是免费拾取 WorldItem。显示模块只读取库存并调用 ShopPurchaseService，离开再进入不重抽；生成器不管理购买。现有地面、家具和其他锚点保持场景内的实际变换。
 
-- 建议新增 RoomTypeRule.cs 资源，由 StageConfig 持有规则列表。每项设置 RoomType、Weight、MinCount、MaxCount，用于本路线中间房。
-- 无规则的旧配置继续使用现有随机行为。配置规则后，先满足最低数量，再按权重填满剩余名额，并遵守最高数量。
-- 在实现前确定字段语义，例如 MaxCount = -1 表示仅受 MiddleRoomCount 限制，0 表示禁止该类型。编辑器注释必须说明。
-- 校验 MinCount 总和、MiddleRoomCount、可用独立场景数量，以及各类型上下限，候选为空的类型不能参与抽取。无法满足时报告具体配置原因。
-- 排列规则先支持限制同类型连续数量。复杂的位置限制在明确内容需求后添加，避免提前堆积字段。
-- 权重按类型计算，再从对应类型中抽具体房间，避免一种类型因美术变体数量多而获得额外概率。
+商店资源、概率、价格、选择确认事务和卡牌奖励规则见 [SHOP_SYSTEM.md](SHOP_SYSTEM.md)。Stage_test 直接复用 project.godot 注册的 BuildSelectionManager，不再添加第二个实例；Stage_hotel 场景中的同名实例受重复保护，会退出，实际构筑状态属于 Autoload。体验卡到期只读取 StageSession.CurrentConfig 的身份变化，独立测试没有会话时读取当前场景身份，不接管楼层推进或生成。
 
-### 4. 更新 StageGeneratorManager.CreatePlan
+## 4. 资源与统一房间来源
 
-- 普通路线先从当前主题的 Begin 池选首位、End 池选末位，中间位置按第 3 步规则生成。
-- 类型数量、顺序和具体场景选择都使用同一次规划的随机源。
-- 全部位置按实际场景路径去重，包括首尾。沿用当前候选重分配能力，避免贪心选择造成后续无房可选。
-- 类型规划也必须检查剩余候选容量，需要时回溯或有限重试。达到限制仍失败则返回明确的失败结果，禁止无界重抽。
-- 固定种子支持复现，后续刷新通过新的刷新序号派生种子，不能每次重复使用同一个固定种子生成相同结果。
+| 资源 | 职责 |
+|---|---|
+| RoomCatalog / RoomDefinition | 所有正式房间的资料：FloorTheme、LayoutKind、RoomType、ScenePath、预览名称/图标与 RouteTags |
+| StageConfig | 楼层身份、主题、难度覆盖、楼层出口、路线模式和房型规则；Grid 模式引用 GridFloorConfig |
+| GridFloorConfig | 网格尺寸、RoomTemplates、墙体集、随机空格范围、固定主路占格数、手动封边和隐藏房策略 |
+| GridHiddenRoomSettings | 隐藏房目标数量、AccessProfiles 和默认可破坏隔断场景；不持有 Catalog 或 FloorTheme |
+| GridHiddenAccessProfile | 连接方式、解锁条件、权重，以及传送/隔断场景覆盖 |
+| GridFloorWallSet / 房间独立墙配置 | 楼层默认墙体和房间级覆盖；不改变房型目录来源 |
+| StagePlan | 一次规划的选定结果；含加载清单与电梯预览，Grid 模式持有对应网格规划对象 |
 
-### 5. 更新 StagePlan 与电梯展示
+正式来源链：
 
-- StagePlan 保存本次选中的路径、类型、预览名称和图标，生成后保持稳定。可采用一个有序房间条目列表，减少多个平行列表错位的风险。
-- 预览优先显示房间图标，无图标时显示 ElevatorPreviewName。名称留空时回退到类型文字，兼容未配置资料。
-- Boss 类型房间与 End 类型房间都可显示 Boss 名称或 Boss 图标。
-- 隐藏楼层仍按当前规则显示“？？？”，F 层仍汇总为中枢预览。楼层标题 DisplayName 和出发提示 ElevatorLabel 继续由各自字段控制。
-- 确认、预加载、实际生成必须引用同一份 StagePlan，禁止出舱时重新随机。
+```text
+StageGeneratorManager.Catalog
+  → 按 StageConfig.FloorTheme、LayoutKind 和房型筛选
+  → RoomSources.Candidates（完整集合，可按任意 RoomType 查询）
+  → 根据生成用途读取 Contents / Begins / Ends / Hidden 等视图
+  → GridFloorGenerator.TryPlan
+```
 
-### 6. 电梯刷新选中路线
+当前 Contents 包含 Combat、Challenge、Shop、Healing。普通房筛选采用排除结构类型的规则：Begin、End、Hidden、Boss 及固定 Boss 部件不进入普通池；已注册的新普通 RoomType 默认可参与。MiddleRoomRouteTag 只约束普通内容。所有房型均来自同一个目录，完整候选集合也保留固定结构类型。
 
-- StageSession 提供刷新选中候选方案的方法，电梯面板增加刷新操作，成功后更新对应路线预览。
-- 新方案生成成功后才替换 _candidatePlans 和 _displayedPlans 中对应项。失败时保留旧方案，并给出可理解的提示。
-- 刷新会更换具体房间、类型和排列，仍遵守首尾池、数量、去重、保底和排列规则。
-- 为候选方案增加版本或身份检查，使旧方案的异步预加载结果不能覆盖新方案。已开始提交换层时禁用刷新。
-- 重新打开面板继续使用缓存。只有显式刷新才重新抽取。刷新次数、费用、是否保证与旧路线不同属于待确认的产品规则。
-- 当前回合可先实现类型规则和刷新，再加入跨楼层保底。
+新增普通房型时，在 RoomType 注册枚举、在目录登记 RoomDefinition 并配置对应场景/预览和抽取规则，无需修改候选传参接口。新房型仍需实现自己的玩法；若属于新布局结构，例如需要专用位置或独立生命周期的房间，则必须明确新的生成规则，不能只靠普通池自动推断。未定义的非法枚举值不会自动进入普通池。
 
-### 7. 跨楼层保底
+目前 C 层配置：
 
-- 在本局运行状态中记录各目标类型连续缺席的有效楼层数，并提供可配置阈值。达到阈值后，至少一条候选路线包含对应类型。
-- 计数只在玩家成功进入新楼层后更新。预览、刷新、加载失败和反复开关面板不增加计数、不清除保底。
-- 玩家进入含目标类型的路线后才清除该类型计数。选择其他路线后，保底保持待满足。
-- 缺少该类型候选、F 层固定 Boss 结构及其他明确不参与规则的楼层，不计入有效缺席楼层。隐藏楼层是否参与需要明确配置策略。
-- 刷新承担保底的路线时必须重新保证候选集合仍有保底选项。多个保底同时到期时，检查路线容量，明确优先级与未满足项的保留方式。
-- 若本局支持中途存档，需要一并保存保底计数、随机种子与刷新序号，并核对候选缓存恢复策略。
+```text
+stage_2a.tres
+└─ GridFloor → grid_floor_c.tres
+   ├─ RoomTemplates → roomA_sample
+   ├─ FloorWallSet → floor_c_wall_set
+   └─ HiddenRooms → hidden_room_c.tres
+      ├─ MaxRooms = 1
+      └─ AccessProfiles：可破坏隔断 / 交互传送，当前权重各为 1
+```
 
-### 8. 验证与清理
+正式 `hidden_room_c.tres` 的入口 Profile 为本资源内独立子资源，可分别调整正式权重。测试的 `test_hidden_room_c.tres` 使用测试 Profile，修改测试数量或权重不应影响正式楼层。装置与隔断场景继续复用。
 
-1. 同一主题配置多个 Begin/End，验证首尾池均可被抽到，首尾类型正确，整层无重复路径。
-2. 验证 End 房在电梯显示具体 Boss 名或图标，未填写预览资料时正常回退。
-3. 验证数量上下限、零权重、空候选、房间数量不足及冲突规则，失败信息能指出问题。
-4. 验证刷新成功、刷新失败、连续刷新和预加载期间刷新，确认预览与实际房间一致。
-5. 验证保底只随成功进入有效楼层更新，并且刷新、重开面板不会绕过保底。
-6. 验证 Stage_home、F 层三房联动与隐藏入口仍可正确生成和切换。
-7. 编译与必要的运行检查完成后，删除临时测试场景和本次产生的临时日志。
+### Stage_test 适配约定
 
-主要修改脚本为 RoomType.cs、RoomDefinition.cs、StageConfig.cs、StagePlan.cs、StageGeneratorManager.cs、StageSession.cs，以及实际电梯面板脚本。新增规则资源与保底运行数据应在相应步骤落地时确定最终名称。迁移资源涵盖 hotel_room_catalog.tres、所有受影响 StageConfig 和电梯 UI 场景。
+- Stage_test 存在且可独立运行，不是酒店的运行入口。
+- 它使用自己的 RoomCatalog 和 FloorTheme 调用同一个候选转换接口；目前 RoomCatalog 指向 hotel_room_catalog。
+- 显式非空的 RoomContentScenes 覆盖整个测试普通内容池；已登记的场景按 ScenePath 关联同一目录的 RoomDefinition，保留房型、名称与图标。未登记场景兼容原来的 Combat 默认类型；Hidden 始终由目录独立筛选。显式 Begin/End 定义或场景覆盖对应首尾池。
+- 当前测试普通内容池包含 C_shop_01，可直接测试地面商品；仍使用独立首尾场景、A/B/C 几何样板和 HiddenRoomCount = 5。测试数量作用于策略副本，不回写共享资源。测试普通内容按相同 Footprint 的候选轮转；需要稳定出现某个房间时将其放在该尺寸池首位。
+- StageTest 的 Debug/EnableBattleHUD 通过 UIManager 接入既有金币、快捷栏 HUD；StartingGold 默认 100，仅设置测试玩家初值，不记收入。测试退出时只卸载自己创建的 HUD，不承担正式 BattleSceneManager 的职责。
+- 改为完全使用目录时，清空对应测试覆盖字段即可。不得在测试脚本中新增第二套隐藏位置或墙体算法。
 
-## 实施后的配置（2026-11-17）
+## 5. 楼层生命周期与交接
 
-- 普通随机路线使用当前主题的 Begin / End 房池。B/C/D 的结束房均已迁移为 End，预览名设为 Boss；stage_1 的 Ordered 末尾也已迁移为 6。固定首尾路径字段已删除。
-- RoomDefinition.ElevatorPreviewName 填写具体房间名，ElevatorPreviewIcon 填写图标；优先显示图标，文字名兼作提示，无图标时使用文字，空名称回退类型名。
-- StageConfig.MiddleRoomRules 可添加 RoomTypeRule。Weight 控制类型抽取权重，MinCount 为最低数量，MaxCount 为上限（-1 不额外限制，0 禁止），GuaranteeAfter 为连续缺席有效楼层数（0 禁用）。未配置的类型在有规则时默认权重 1、最少 0、无额外上限。权重 0 仍可满足最低数量或到期保底。
-- MaxConsecutiveRoomType = 0 表示不限制。正数限制连续同类型中间房数量。
-- 规则列表为空时按各类型剩余具体房间数量加权，延续旧配置的房间池抽取倾向。现有路线未擅自填入新的概率、最低数量或保底阈值，可在 Inspector 中按关卡设计设置。
-- 电梯面板提供“刷新选中路线”。目前免费且不限次数，允许随机得到相同方案；仅 RandomMiddleRooms 可刷新。Ordered 与特殊固定结构不可刷新。失败保留原方案。
-- 刷新成功会清空待提交方案和加载任务引用，旧异步加载仍可完成，但结果不会被作为新路线提交。已提交换层期间拒绝刷新。
-- 保底计数在 StageGenerated 成功后更新，仅统计有对应候选且允许该类型的普通随机楼层。隐藏和 Ordered 楼层不计入。当前按每条配置的规则分别保证，各符合条件的候选路线都会尝试满足到期保底；同时到期优先缺席更久的类型，数量不足时其余计数继续保留。
-- 当前保底与刷新序号由 StageSession 持有，生命周期为一次酒店会话。现有 GameSaveData 没有恢复酒店当前楼层和候选路线的中途续局数据，因此没有把本局保底混入永久进度。以后增加完整中途续局时需一起保存当前路线、候选方案、种子、刷新序号和保底计数。
-- 新增 RoomTypeRule.cs 与 RoomRoutePlanner.cs。预览资料目前沿用 StagePlan 的平行只读列表并增加 RoomNames，由同一批选中路径统一构造。
-- C# 编译通过。尚需 Godot 内验证电梯交互、实际房间拼接和长流程保底行为。未创建临时测试场景或日志文件。
+```mermaid
+sequenceDiagram
+    participant E as 电梯/首层入口
+    participant S as StageSession
+    participant G as StageGeneratorManager
+    participant P as 规划器
+    participant W as 当前 World
+    E->>S: 请求路线选项或首层
+    S->>G: CreatePlan(StageConfig)
+    G->>P: 提供统一候选与规则
+    P-->>G: StagePlan / GridLayout
+    G-->>S: 缓存方案供预览
+    E->>S: 选择方案
+    S->>S: LoadPlanAsync(RoomPaths)
+    E->>S: 出舱 CommitPending
+    S->>S: 校验方案及加载结果，等待过场归还控制
+    S->>G: 清理旧层并 Regenerate 同一份方案
+    G->>W: 横向拼接或 GridLayout.Mount
+    G-->>S: StageGenerated / StageGenerationFailed
+    S->>S: 成功后记录历史、显示名称并揭开首层遮罩
+```
+
+- 预览可创建多个候选方案；只有已选方案进入加载流程。加载失败保留可重选的流程，不悄悄换一套随机结果。
+- `StageSession.LoadPlanAsync` 负责后台 PackedScene 加载与帧轮询；`Instantiate`、入树、物理和 UI 变更留在主线程。
+- Grid 的 RoomPaths 是样板、房间内容及首尾房等所需场景的去重加载清单；RoomTypes/RoomNames/RoomIcons 是主路预览。两者不保证一一对应，禁止按同一索引互相配对。
+- Grid 装配依次创建几何样板和内容实例、装配 Begin/End、配置固定墙、生成墙体/遮掩、配置地面状态，再挂载普通/隐藏房内容与传送装置。地面状态复用同一套墙体边界分类，不参与规划或改变墙体。
+- 隐藏房在形成加载清单之前规划，加入 RoomPaths，但不加入电梯主路预览。
+- `StageSession` 负责调度清场；实际生成物由 StageGeneratorManager/GridFloorGenerator 清理。网格换层须释放生成的区域、墙体、装置与 GridFloorHUD。
+- WorldItemSpawner 清理本层世界物品；CutsceneManager 生成组清理过场对象。不要为新功能再新增一轮遍历删除房间。
+- 完整的中途续局、跨层返回并恢复房间战斗/家具/机关状态尚未接入；不能把会话缓存当成持久存档。
+
+## 6. 网格规划规则
+
+1. 从模板读取单格几何和可通行范围，再规划普通布局与内容。网格字段不直接取代房间实际几何。
+2. Begin 位于最左列中间行；End 从最末列且非第一行的合法位置选取，兼顾主路长度奇偶性。
+3. `MainRouteRoomCount` 表示包含 Begin/End 的唯一最短主路总占格数；2×1、1×2 大房间分别计两格。不是整个楼层的房间总数。0 使用 Columns。
+4. 先满足主路与普通连通布局，再满足随机 blocked 数量约束并尝试合并大房间；合并后再次验证路径和占格数。失败使用有限重试，不无界重抽，不悄悄降低参数。
+5. `RandomBlockedMin/Max` 是隐藏房追加前的普通布局随机空格数量。手动 BlockedCells 永久禁放；随后将随机 blocked 转成隐藏房，最终空格会减少相应数量。日志分别输出预留、隐藏与最终数量。
+6. RoomTemplates 统一容纳不同占格样板。只有同时存在可用样板与相应尺寸内容，正式楼层才能生成对应大房间。
+7. 主路的房型顺序在电梯预览时确定；装配沿用该方案。分支使用剩余普通房型候选填充，不进入电梯主路顺序。
+8. 线性路线的场景路径去重与网格房间内容复用是不同约束。网格同尺寸/房型候选可在耗尽后复用，不能把线性全层去重规则套给整个网格。
+
+## 7. 隐藏房与入口规则
+
+隐藏房是同一楼层内部的额外空间；隐藏楼层是另一份 StageConfig。两者的配置、生命周期和入口协议不同。
+
+- 隐藏内容只从 RoomSources.Hidden 中选择，目前限 1×1 GridRoomContent。入口所在普通房可以是 1×1、2×1 或 1×2。
+- 只转化符合条件的随机 blocked 格，不占普通房间、主路或手动 BlockedCells。数量为尽力满足的目标；条件不足时少生成并记录原因。
+- 先筛选当前可用的 AccessProfiles，再按 Profile.Weight 抽取；权重为 0 或配置无效的方案不参与。空方案列表兼容默认可破坏隔断。
+- 当前支持 Doorway + Destroy、Teleport + Interact、Teleport + Mechanism。机关传送由外部机关完成后调用装置 `Unlock()`；未制作通用机关门内容，Doorway + Mechanism 不作为有效方案。
+- 可破坏隔断需要有效公共墙段；保留大房间实际相邻占格来选择墙段。双面隔断共享连接状态，破坏一面后同步另一面，再开放该真实通道。
+- 隔断导航占地来自 DestructibleWall 的实体 CollisionShape2D：ConfigureFootprint 调整后立即同步，OpenPassage 清除实体碰撞层后立即撤下导航障碍，并通过协调器合并重烘焙。生成器不另外维护一份导航尺寸，HitArea、美术尺寸和小地图均不作为该障碍的占地来源。
+- 传送需要两端已登记且标签匹配的 HiddenPortalAnchor。一个源插槽只绑定一条连接；没有锚点的普通房不参与传送候选，生成器不会删除或挪动家具强行放置。
+- 传送房不创建物理门洞或可破坏隔断，四面保持空气墙。传送连接和物理通道分别记录，不改变普通主路图。
+- 当前普通房只有 C_combat_01 登记传送锚点，隐藏内容 C_hidden_01 同样登记。装置位置使用 HiddenEntrances/TeleportAnchor 的实际组合变换，落点使用其 ArrivalPoint，允许在编辑器独立调整，生成代码和测试不固定中心或偏移值。场景内两个同名 ArrivalPoint 分别负责编辑位置和实例运行落点。
+- 传送前按玩家实际碰撞形状检查落点，必要时在设定范围内寻找安全位置；无安全位置则拒绝。成功后同步玩家/P2、速度、相机区域和小地图，并设置两端冷却防止立即返回。
+- 激活、解锁或破坏入口都不提前揭示隐藏房；实际进入后才显示房间名称/图标和探索结果。Minimap.DebugFullMap 只影响调试显示，不改变探索记录。
+- 因为只有 C_combat_01 有源锚点，两种入口都启用不代表每层必定同时出现两种入口。正式配置默认目标 1 间；不得为满足入口比例悄悄替换已预览的普通房间。
+
+## 8. 墙体、排序与房间内容
+
+- 永久空气墙、视觉墙面、遮掩、可破坏隔断分别由其职责维护；小地图读取真实墙段和通道。默认墙面色块仅供 DebugWallFills 调试，不用它弥补错误的视觉判定。
+- 位置依照房间几何和 WallAnchor。保持原素材尺寸，排列占地与图像尺寸分开；不因房间尺寸变化随意缩放或截断素材。
+- 使用 FloorWallSet 提供默认素材；房间自带的 GridWallVisual/FixedWalls 按其边界条件覆盖，不能通过复制一套生成脚本实现房间专属美术。
+- 北外墙反射地面由 GridFloorGenerator 在墙体装配后统一配置。对每间房实际占格范围的北边界复用 ClassifyWallBoundary，只有 Exterior 才启用；仅有东西/南外墙、北侧内墙、随机留空或手动禁放格均不触发。2×1/1×2 大房间按整间房的最北边界判断，内部格线不算北墙；固定 Begin/End 与普通/隐藏房使用同一接口。
+- 需要切换的 Sprite2D 挂载 GridRoomFloorVisual：Texture 保持普通地面，NorthExteriorTexture 显式配置对应反射贴图，不按素材名猜测、不新增另一套房间目录。当前 newlevels 的 C 房间已配置地面 A/B 对应版本。只替换实例贴图，不修改 Transform、Offset、Centered 或 Z 设置；未配反射贴图时保留普通地面。独立运行房间保持场景中的普通贴图。
+- 家具、角色和需要互动排序的墙面/遮掩使用统一的世界层约定与自身排序锚点。Environments 放地面等背景，不应只因父节点改变而把交互对象丢到另一组排序中。
+- GridRoomContent.PrepareForGrid 只移除 StandaloneNodes 中显式登记的独立运行骨架；家具、WaveSpawnManager、TriggerArea 等内容保留。
+- 房间的临时战斗封锁可按 BattleArena 范围执行，不要求楼层生成器重新规划随机门洞。
+
+## 9. 线性路线、预览及隐藏楼层
+
+- Ordered 按 RoomSequence 生成；RandomMiddleRooms 按主题、MiddleRoomRouteTag、MiddleRoomCount、MiddleRoomRules 和连续限制规划。普通战斗统一 Combat，谜题与战斗挑战统一 Challenge。
+- 普通随机路线使用 Begin/End 候选池。RoomDefinition 的 ElevatorPreviewIcon 优先显示，名称为空时回退房型文字；End 可以填写 Boss 名称/图标。
+- F 层继续使用 Begin → Boss 左翼 → 中枢 → Boss 右翼 → End 的固定组合，左右翼沿用既有运行时角色路径和接缝约定；电梯可汇总展示中枢资料。
+- 隐藏楼层通过 IsHiddenFloor、RequiredRoomKeyItemId、RequiredStoryFlag 或 UnlockHiddenFloor 控制资格；塌陷入口可配置 FallRegion.HiddenFloorDestinations。房卡场景为 scenes/items/room_key_hidden_a.tscn。
+- 隐藏楼层标题读 DisplayName，出发提示读 ElevatorLabel，AI 描述读 LevelDescription；未知路线仍可显示“？？？”。
+- 电梯刷新支持 RandomMiddleRooms 与 Grid，使用新版本方案，失败保留旧方案；提交换层期间拒绝刷新。Ordered 不刷新。
+- RoomTypeRule 的 Weight、MinCount、MaxCount 与 MaxConsecutiveRoomType 由路线规划器处理。跨楼层缺席保底由 StageSession 保存，目前只统计符合条件的非隐藏 RandomMiddleRooms 楼层，不统计 Grid 或 Ordered。
+- 保底、路线刷新序号和候选缓存属于一次酒店会话，尚未写入完整的酒店中途续局存档。
+
+## 10. 修改后的必要检查
+
+1. 酒店 Catalog 新增同主题 Grid/Hidden 定义后可成为隐藏候选；线性、其他主题及非 Hidden 定义不会混入隐藏池。
+2. Hidden/Begin/End 不进入普通内容池，MiddleRoomRouteTag 不错误限制首尾或隐藏候选。
+3. 相同方案的电梯预览与实际主路一致；隐藏内容参与加载而不出现在预览中。
+4. 酒店两种入口均能生成并使用；传送房封闭、双向配对、提示改键及安全落点正确。
+5. 1×1、2×1、1×2 普通房旁的可破坏隔断维持正确公共墙段和双面状态；手动禁放格/封边继续生效。
+6. 换层后不残留旧门户、碰撞、相机区域、探索状态或 GridFloorHUD；回到横向楼层与再进入网格楼层都正常。
+7. Stage_test 的显式测试覆盖保持有效；测试数量和权重不改变正式配置。
+8. C# 构建通过；涉及生成行为的改动还需运行 Godot 场景检查。将功能断言结果与引擎退出异常分别记录，不以“已打印成功”代替正常退出验证。
+9. 北外墙房使用对应反射地面，只有东西外墙及北侧留空的房间保留普通地面；普通房、隐藏房、大房间及固定首尾房均遵循同一判定，贴图切换不改变已有场景变换。

@@ -447,7 +447,7 @@ namespace Kuros.UI
 				}
 				else
 				{
-					pauseTex = GD.Load<Texture2D>("res://resources/ui/暂停.png");
+					pauseTex = GD.Load<Texture2D>("res://assets/ui/暂停.png");
 				}
 
 				var transparentStyle = new StyleBoxFlat();

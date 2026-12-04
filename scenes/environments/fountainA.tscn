@@ -1,16 +1,40 @@
-[gd_scene load_steps=6 format=3 uid="uid://c777iljtwbejv"]
+[gd_scene load_steps=10 format=3 uid="uid://c777iljtwbejv"]
 
 [ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="1_uae1x"]
 [ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="2_nrohr"]
-[ext_resource type="Texture2D" uid="uid://bhsqucup02mds" path="res://assets/furnitures/hotel_scene3/FountainA.png" id="3_uae1x"]
+[ext_resource type="Texture2D" uid="uid://cj33ndg1w1kff" path="res://assets/environments/scene_3_hotel/fountainA_sequence/FountainA_000.png" id="3_01gjw"]
+[ext_resource type="Texture2D" uid="uid://cdhgxufyd3d2c" path="res://assets/environments/scene_3_hotel/fountainA_sequence/FountainA_001.png" id="4_knspo"]
+[ext_resource type="Texture2D" uid="uid://utg6wlc23xg5" path="res://assets/environments/scene_3_hotel/fountainA_sequence/FountainA_002.png" id="5_xstnc"]
+[ext_resource type="Texture2D" uid="uid://b0dovm471462q" path="res://assets/environments/scene_3_hotel/fountainA_sequence/FountainA_003.png" id="6_wqmea"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_4do5r"]
 shader = ExtResource("1_uae1x")
 shader_parameter/softness = 0.5
 shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_6ih7f"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("3_01gjw")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_knspo")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_xstnc")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_wqmea")
+}],
+"loop": true,
+"name": &"default",
+"speed": 25.0
+}]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_2v3ts"]
-radius = 300.0
+radius = 320.0
 height = 1100.0
 
 [node name="FountainA" type="RigidBody2D"]
@@ -28,8 +52,11 @@ scale = Vector2(20, 10)
 texture = ExtResource("2_nrohr")
 offset = Vector2(0, 10)
 
-[node name="Sprite2D" type="Sprite2D" parent="."]
-texture = ExtResource("3_uae1x")
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+sprite_frames = SubResource("SpriteFrames_6ih7f")
+autoplay = "default"
+frame_progress = 0.43339497
+offset = Vector2(0, -180)
 
 [node name="StaticBody2D" type="StaticBody2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
 

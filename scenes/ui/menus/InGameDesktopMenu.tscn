@@ -1,6 +1,16 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=2 format=3 uid="uid://uqfwdhx2t7y8"]
 
-[ext_resource type="PackedScene" path="res://scenes/ui/menus/DesktopMenu.tscn" id="1_desktop"]
+[ext_resource type="PackedScene" uid="uid://8rs7e4hggg8u" path="res://scenes/ui/menus/DesktopMenu.tscn" id="1_desktop"]
 
 [node name="InGameDesktopMenu" instance=ExtResource("1_desktop")]
 IsInGameComputer = true
+
+[node name="Title" parent="Desktop/ActionMenu/Content" index="0"]
+grow_horizontal = 2
+
+[node name="ActionBand" parent="Desktop/ActionMenu/Content" index="1"]
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="QuitConfirmation" parent="." index="4"]
+oversampling_override = 1.0

@@ -70,11 +70,13 @@ namespace Kuros.Fx
         private void ApplyExplosion()
         {
             Vector2 origin = GlobalPosition;
+            var damaged = new HashSet<ulong>();
 
             if (TargetableFactions.HasFlag(TargetableFactions.Player))
             {
                 if (GetTree().GetFirstNodeInGroup("player") is GameActor playerActor
-                    && IsWithinRadius(playerActor.GlobalPosition, origin))
+                    && IsWithinRadius(playerActor.GlobalPosition, origin)
+                    && damaged.Add(playerActor.GetInstanceId()))
                 {
                     ApplyDamageAndKnockback(playerActor, origin);
                 }
@@ -84,14 +86,15 @@ namespace Kuros.Fx
             {
                 foreach (var node in GetTree().GetNodesInGroup("enemies"))
                 {
-                    if (node is GameActor enemyActor && IsWithinRadius(enemyActor.GlobalPosition, origin))
+                    if (node is GameActor enemyActor && IsWithinRadius(enemyActor.GlobalPosition, origin)
+                        && damaged.Add(enemyActor.GetInstanceId()))
                         ApplyDamageAndKnockback(enemyActor, origin);
                 }
             }
 
             if (TargetableFactions.HasFlag(TargetableFactions.WorldItem))
             {
-                DealDamageToWorldItemsInRadius(origin);
+                DealDamageToWorldItemsInRadius(origin, damaged);
             }
         }
 
@@ -101,7 +104,7 @@ namespace Kuros.Fx
         /// 爆炸碰到边缘时漏判）。解析接收者（FireWallA/家具）后无视方向限制结算。
         /// <see cref="VerticalSquash"/> &lt; 1 时用凸多边形近似椭圆（Godot 2D 没有椭圆碰撞形状）。
         /// </summary>
-        private void DealDamageToWorldItemsInRadius(Vector2 origin)
+        private void DealDamageToWorldItemsInRadius(Vector2 origin, HashSet<ulong> damaged)
         {
             var space = GetWorld2D()?.DirectSpaceState;
             if (space == null) return;
@@ -119,19 +122,21 @@ namespace Kuros.Fx
                 CollideWithBodies = true
             };
 
-            var damaged = new HashSet<ulong>();
             foreach (var result in space.IntersectShape(query))
             {
                 if (!result.TryGetValue("collider", out var collider)) continue;
                 if (collider.As<GodotObject>() is not Node node) continue;
 
                 var receiver = DamageDispatcher.ResolveDamageReceiver(node, TargetableFactions.WorldItem);
-                if (receiver == null || receiver is GameActor) continue; // 敌人/玩家走各自分支
+                if (receiver == null) continue;
+                // DestructibleStageController 同时是 GameActor 和 WorldItem，必须走统一伤害入口。
+                // 普通 Actor 仍由上面的对应分支处理；非 Actor 可破坏物保持原有解析方式。
+                if (receiver is GameActor && !receiver.IsInGroup("world_items")) continue;
                 if (!damaged.Add(receiver.GetInstanceId())) continue;
 
                 // 爆炸是全方位区域效果：无视方向性屏障的方向限制（bypassDirectionCheck）
                 DamageDispatcher.DealDamage(receiver, Damage, origin, Attacker, DamageSource.AreaEffect,
-                    TargetableFactions.WorldItem, false, null, null, bypassDirectionCheck: true);
+                    TargetableFactions.WorldItem, AllowSelfDamage, null, null, bypassDirectionCheck: true);
             }
         }
 

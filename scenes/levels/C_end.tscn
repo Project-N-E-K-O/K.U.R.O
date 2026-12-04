@@ -1,4 +1,4 @@
-[gd_scene load_steps=29 format=3 uid="uid://dboywwkmaxr72"]
+[gd_scene load_steps=31 format=3 uid="uid://dboywwkmaxr72"]
 
 [ext_resource type="Script" uid="uid://cra7y7mt0x1j8" path="res://scripts/managers/CameraZoneArea.cs" id="1_qp7fd"]
 [ext_resource type="Script" uid="uid://cbui22isww64v" path="res://scripts/systems/cutscene/CutsceneTrigger.cs" id="2_bo0js"]
@@ -17,6 +17,7 @@
 [ext_resource type="PackedScene" uid="uid://dsfadn8x6iwkh" path="res://scenes/items/Furniture_B_plantA.tscn" id="21_3dx1x"]
 [ext_resource type="PackedScene" uid="uid://dqrmlh3reek3f" path="res://scenes/items/Furniture_B_garbageCanA.tscn" id="22_7bhkg"]
 [ext_resource type="PackedScene" uid="uid://gy0sjt6vkju5" path="res://scenes/environments/elevatorGate_C.tscn" id="24_qp7fd"]
+[ext_resource type="Script" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry_config"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1mlw7"]
 size = Vector2(5400, 3050)
@@ -55,6 +56,11 @@ outlines = Array[PackedVector2Array]([PackedVector2Array(-2769, -1183, 2486, -12
 source_geometry_mode = 2
 agent_radius = 80.0
 
+[sub_resource type="Resource" id="WaveSpawnEntry_migrated_01"]
+script = ExtResource("wave_entry_config")
+WaveName = "Wave 1"
+SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawneManager")])
+
 [node name="CEnd" type="Node2D"]
 y_sort_enabled = true
 
@@ -87,6 +93,7 @@ shape = SubResource("RectangleShape2D_y44ha")
 debug_color = Color(0, 1, 0, 0.41960785)
 
 [node name="CutsceneTrigger" type="Area2D" parent="."]
+visible = false
 z_index = 10
 collision_layer = 0
 collision_mask = 4
@@ -114,8 +121,10 @@ ShowDebugOverlayInGame = true
 shape = SubResource("RectangleShape2D_mxkb7")
 
 [node name="WaveSpawnManager" type="Node2D" parent="." node_paths=PackedStringArray("TriggerArea")]
+visible = false
 script = ExtResource("5_f0bsw")
-WavePaths = Array[NodePath]([NodePath("../EnemySpawneManager")])
+WavePaths = Array[ExtResource("wave_entry_config")]([SubResource("WaveSpawnEntry_migrated_01")])
+
 WaveClearDelay = 0.0
 PollInterval = 0.30000000000000004
 TriggerArea = NodePath("TriggerArea")
@@ -204,6 +213,7 @@ shape = SubResource("RectangleShape2D_wfnu5")
 debug_color = Color(0, 0, 0, 0.19607843)
 
 [node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+visible = false
 position = Vector2(122, -196)
 navigation_polygon = SubResource("NavigationPolygon_ka7vx")
 

@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="ShopCatalog" load_steps=17 format=3 uid="uid://cbyl4delf05dc"]
+
+[ext_resource type="Script" uid="uid://c578hou6nyr3m" path="res://scripts/systems/shop/ShopCatalog.cs" id="catalog"]
+[ext_resource type="Texture2D" uid="uid://dabxdflvss2xs" path="res://assets/art/godot_icon.png" id="icon"]
+[ext_resource type="Resource" uid="uid://dlpnqwqfcyedf" path="res://resources/shop/offers/RandomWeaponCommon.tres" id="o0"]
+[ext_resource type="Resource" uid="uid://6glq8litiy0g" path="res://resources/shop/offers/RandomWeaponRare.tres" id="o1"]
+[ext_resource type="Resource" uid="uid://cmfdkdutygcrs" path="res://resources/shop/offers/BuildGuaranteeRare.tres" id="o2"]
+[ext_resource type="Resource" uid="uid://dru47lcwa75xe" path="res://resources/shop/offers/BuildGuaranteeEpic.tres" id="o3"]
+[ext_resource type="Resource" path="res://resources/shop/offers/BuildUpgradeRandom.tres" id="o4"]
+[ext_resource type="Resource" path="res://resources/shop/offers/BuildReplaceOne.tres" id="o5"]
+[ext_resource type="Resource" path="res://resources/shop/offers/BuildReplaceAll.tres" id="o6"]
+[ext_resource type="Resource" path="res://resources/shop/offers/BuildReserve.tres" id="o7"]
+[ext_resource type="Resource" path="res://resources/shop/offers/BuildExclude.tres" id="o8"]
+[ext_resource type="Resource" path="res://resources/shop/offers/BuildTrialEpic.tres" id="o9"]
+[ext_resource type="Script" uid="uid://d1pqa3180s60a" path="res://scripts/systems/shop/ShopOfferDefinition.cs" id="offer"]
+[ext_resource type="Script" uid="uid://cci4rr240hef6" path="res://scripts/systems/shop/ShopOfferPool.cs" id="pool"]
+
+[sub_resource type="Resource" id="WeaponPool"]
+resource_name = "Weapon Pool (70 Common / 30 Rare)"
+script = ExtResource("pool")
+Offers = Array[ExtResource("offer")]([ExtResource("o0"), ExtResource("o1")])
+AllowDuplicates = true
+
+[sub_resource type="Resource" id="ServicePool"]
+resource_name = "Card Service Pool"
+script = ExtResource("pool")
+Count = 2
+Offers = Array[ExtResource("offer")]([ExtResource("o2"), ExtResource("o3"), ExtResource("o4"), ExtResource("o5"), ExtResource("o6"), ExtResource("o7"), ExtResource("o8"), ExtResource("o9")])
+
+[resource]
+resource_name = "Default Shop Catalog"
+script = ExtResource("catalog")
+Pools = Array[ExtResource("pool")]([SubResource("WeaponPool"), SubResource("ServicePool")])
+FallbackIcon = ExtResource("icon")

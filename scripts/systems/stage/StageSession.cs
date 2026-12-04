@@ -41,6 +41,7 @@ namespace Kuros.Systems.Stage
         private StagePlan? _pendingPlan;
         private Task<IReadOnlyList<PackedScene>?>? _pendingLoad;
         private readonly System.Collections.Generic.Dictionary<string, Task<PackedScene?>> _roomLoads = new();
+        private static int _activeRoomLoads;
         public bool PendingReady => _pendingLoad?.IsCompletedSuccessfully == true && _pendingLoad.Result != null;
         public bool PendingFailed => _pendingLoad?.IsCompleted == true && !PendingReady;
         private readonly System.Collections.Generic.Dictionary<StageConfig, StagePlan?> _candidatePlans = new();
@@ -56,6 +57,8 @@ namespace Kuros.Systems.Stage
 
         /// <summary>当前会话（同场景只有一个）。敌人生成时据此拿楼层系数；未就绪 = null。</summary>
         public static StageSession? Current { get; private set; }
+
+        internal static bool BlocksEnemyWarmup => _activeRoomLoads > 0 || Current is { _runStarted: false };
 
         /// <summary>当前关卡配置（未就绪时为 null）。</summary>
         public StageConfig? CurrentConfig => _currentConfig;
@@ -161,7 +164,7 @@ namespace Kuros.Systems.Stage
             if (_transitionInProgress || _generator == null || index < 0 || index >= _displayedPlans.Count)
                 return false;
             var config = _displayedPlans[index].Config;
-            if (!GetOptions().Contains(config) || config.RouteMode != StageRouteMode.RandomMiddleRooms)
+            if (!GetOptions().Contains(config) || config.RouteMode is not (StageRouteMode.RandomMiddleRooms or StageRouteMode.Grid))
                 return false;
             var replacement = _generator.CreatePlan(config, ++_routeRevision, _roomTypeMisses);
             if (replacement == null) return false;
@@ -234,21 +237,26 @@ namespace Kuros.Systems.Stage
 
         private async Task<PackedScene?> LoadRoomAsync(string path)
         {
+            var tree = GetTree();
+            bool loadStarted = false;
             try
             {
                 // 首次等待后才进入 finally，确保并行请求能先登记。
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
                 if (!GodotObject.IsInstanceValid(this) || !IsInsideTree()) return null;
                 if (ResourceLoader.LoadThreadedRequest(path, "PackedScene") != Error.Ok) return null;
+                loadStarted = true;
+                _activeRoomLoads++;
                 while (true)
                 {
                     switch (ResourceLoader.LoadThreadedGetStatus(path))
                     {
                         case ResourceLoader.ThreadLoadStatus.Loaded:
-                            return ResourceLoader.LoadThreadedGet(path) as PackedScene;
+                            var scene = ResourceLoader.LoadThreadedGet(path) as PackedScene;
+                            return GodotObject.IsInstanceValid(this) && IsInsideTree() ? scene : null;
                         case ResourceLoader.ThreadLoadStatus.InProgress:
-                            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                            if (!GodotObject.IsInstanceValid(this) || !IsInsideTree()) return null;
+                            // 即使会话退出，已发出的资源请求也要等到结束才允许同步预热。
+                            await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
                             break;
                         default:
                             GD.PushWarning($"[StageSession] 房间加载失败：{path}");
@@ -256,7 +264,11 @@ namespace Kuros.Systems.Stage
                     }
                 }
             }
-            finally { _roomLoads.Remove(path); }
+            finally
+            {
+                if (loadStarted) _activeRoomLoads--;
+                _roomLoads.Remove(path);
+            }
         }
 
         private void CycleDebugConfig()
@@ -291,6 +303,7 @@ namespace Kuros.Systems.Stage
         {
             if (_transitionInProgress || _generator == null
                 || _generator.GetNodeOrNull<Node2D>(_generator.WorldNodePath) == null
+                || (plan.Config.RouteMode == StageRouteMode.Grid && plan.GridLayout == null)
                 || rooms.Count != plan.RoomPaths.Count || !rooms.All(room => room.CanInstantiate()))
                 return false;
             _transitionInProgress = true;
@@ -460,11 +473,7 @@ namespace Kuros.Systems.Stage
                     _roomTypeMisses[type] = 0;
                     continue;
                 }
-                bool eligible = _generator?.Catalog?.Rooms.Any(room => room != null
-                    && room.FloorTheme == plan.Config.FloorTheme && room.RoomType == type
-                    && !string.IsNullOrWhiteSpace(room.ScenePath)
-                    && (string.IsNullOrWhiteSpace(plan.Config.MiddleRoomRouteTag)
-                        || room.RouteTags.Contains(plan.Config.MiddleRoomRouteTag))) == true;
+                bool eligible = _generator?.HasMiddleRoomCandidate(plan.Config, type) == true;
                 var rule = plan.Config.MiddleRoomRules.FirstOrDefault(item => item?.RoomType == type);
                 if (eligible && plan.Config.MiddleRoomCount > 0 && rule?.MaxCount != 0)
                     _roomTypeMisses[type] = _roomTypeMisses.GetValueOrDefault(type) + 1;

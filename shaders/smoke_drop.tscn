@@ -1,0 +1,117 @@
+[gd_scene load_steps=15 format=3 uid="uid://c8bjxileqi1ri"]
+
+[ext_resource type="Texture2D" uid="uid://bk0ipufx3kn76" path="res://assets/environments/26.3.17 烟.png" id="1_smoke"]
+
+[sub_resource type="Gradient" id="Gradient_smoke"]
+offsets = PackedFloat32Array(0, 0.15, 0.5, 1)
+colors = PackedColorArray(1, 1, 1, 0.65, 1, 1, 1, 0.8, 1, 1, 1, 0.35, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture_smoke"]
+gradient = SubResource("Gradient_smoke")
+
+[sub_resource type="Curve" id="Curve_smoke"]
+_data = [Vector2(0, 0.65), 0.0, 0.0, 0, 0, Vector2(0.2, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.15), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_smoke"]
+curve = SubResource("Curve_smoke")
+
+[sub_resource type="ParticleProcessMaterial" id="Particles_smoke"]
+particle_flag_disable_z = true
+emission_shape = 2
+emission_sphere_radius = 1.0
+angle_min = -180.0
+angle_max = 180.0
+direction = Vector3(0, -1, 0)
+spread = 180.0
+initial_velocity_min = 90.0
+initial_velocity_max = 150.0
+angular_velocity_min = -65.0
+angular_velocity_max = 65.0
+gravity = Vector3(0, -35, 0)
+damping_min = 85.0
+damping_max = 125.0
+scale_min = 0.14
+scale_max = 0.26
+scale_curve = SubResource("CurveTexture_smoke")
+color_ramp = SubResource("GradientTexture_smoke")
+
+[sub_resource type="CanvasItemMaterial" id="Material_sparks"]
+blend_mode = 1
+
+[sub_resource type="Gradient" id="Gradient_spark_texture"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="Texture_spark"]
+gradient = SubResource("Gradient_spark_texture")
+width = 8
+height = 32
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="Gradient" id="Gradient_sparks"]
+offsets = PackedFloat32Array(0, 0.25, 1)
+colors = PackedColorArray(1, 0.98, 0.86, 0.95, 1, 0.83, 0.48, 0.75, 0.88, 0.64, 0.31, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture_sparks"]
+gradient = SubResource("Gradient_sparks")
+
+[sub_resource type="Curve" id="Curve_sparks"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.05), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="CurveTexture_sparks"]
+curve = SubResource("Curve_sparks")
+
+[sub_resource type="ParticleProcessMaterial" id="Particles_sparks"]
+particle_flag_align_y = true
+particle_flag_disable_z = true
+emission_shape = 1
+emission_sphere_radius = 26.0
+spread = 180.0
+initial_velocity_min = 220.0
+initial_velocity_max = 350.0
+gravity = Vector3(0, 0, 0)
+damping_min = 250.0
+damping_max = 400.0
+scale_min = 0.22
+scale_max = 0.45
+scale_curve = SubResource("CurveTexture_sparks")
+color_ramp = SubResource("GradientTexture_sparks")
+
+[node name="SmokeDrop" type="Node2D"]
+z_index = 2
+z_as_relative = false
+
+[node name="Smoke" type="GPUParticles2D" parent="."]
+texture_filter = 1
+scale = Vector2(2, 2)
+amount = 6
+texture = ExtResource("1_smoke")
+lifetime = 0.55
+one_shot = true
+explosiveness = 1.0
+randomness = 0.35
+visibility_rect = Rect2(-180, -180, 360, 360)
+local_coords = true
+process_material = SubResource("Particles_smoke")
+
+[node name="Sparks" type="GPUParticles2D" parent="."]
+material = SubResource("Material_sparks")
+scale = Vector2(3, 3)
+texture = SubResource("Texture_spark")
+lifetime = 0.32
+one_shot = true
+explosiveness = 1.0
+randomness = 0.55
+visibility_rect = Rect2(-160, -160, 320, 320)
+local_coords = true
+process_material = SubResource("Particles_sparks")
+
+[node name="Lifetime" type="Timer" parent="."]
+wait_time = 0.9
+one_shot = true
+autostart = true
+
+[connection signal="timeout" from="Lifetime" to="." method="queue_free"]

@@ -49,10 +49,10 @@ shader_parameter/damage_block_density = 0.2
 shader_parameter/damage_color = Color(0.9, 0.15, 0.6, 1)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_lhwsv"]
-size = Vector2(120, 275.5)
+size = Vector2(100, 275.5)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_jxfbj"]
-size = Vector2(120, 303.0239)
+size = Vector2(100, 300)
 
 [node name="FireWallB" type="Node2D"]
 z_index = 2
@@ -91,11 +91,11 @@ offset = Vector2(0, -300)
 [node name="StaticBody2D" type="StaticBody2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D"]
-position = Vector2(40, -228)
+position = Vector2(35, -228)
 shape = SubResource("RectangleShape2D_lhwsv")
 
 [node name="CollisionShape2D2" type="CollisionShape2D" parent="StaticBody2D"]
-position = Vector2(-20, 20)
+position = Vector2(-25, 20)
 rotation = 0.43633232
 shape = SubResource("RectangleShape2D_jxfbj")
 

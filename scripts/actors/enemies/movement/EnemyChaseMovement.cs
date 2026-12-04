@@ -151,6 +151,10 @@ public partial class EnemyChaseMovement : Node
 			else
 			{
 				Enemy.Velocity = Enemy.Velocity.MoveToward(Vector2.Zero, Enemy.Speed * 2 * (float)delta);
+				// 玩家在攻击范围内：停稳后切 Idle，让状态反映"未移动"（避免 Walk 原地踏步）；
+				// 玩家离开攻击范围后 Idle/Walk 各自逻辑会切回 Walk 恢复追击。
+				if (Enemy.Velocity.IsZeroApprox() && Enemy.StateMachine.HasState(IdleStateName))
+					EnsureState(IdleStateName, currentState);
 			}
 		}
 		else

@@ -6,11 +6,12 @@ namespace Kuros.Systems.Stage
     {
         Ordered = 0,
         RandomMiddleRooms = 1,
+        Grid = 2,
     }
 
     /// <summary>
-    /// 关卡配置：房间池 + 元信息。新增一个关卡 = 新建一份此资源并填入房间池，
-    /// 无需复制关卡壳场景（壳结构与 Stage_1~4 完全同构，差异只有池与文本）。
+    /// 楼层元信息与路线规则；具体房间统一登记在 StageGeneratorManager.Catalog。
+    /// 新楼层通过配置引用路线/网格规则，无需复制酒店壳或在配置中新增另一份房间目录。
     /// </summary>
     [GlobalClass]
     public partial class StageConfig : Resource
@@ -43,6 +44,7 @@ namespace Kuros.Systems.Stage
         [Export] public string FloorTheme { get; set; } = "";
         [Export] public StageRouteMode RouteMode { get; set; }
         [Export] public Godot.Collections.Array<RoomType> RoomSequence { get; set; } = new();
+        [Export] public GridFloorConfig? GridFloor { get; set; }
 
         [ExportGroup("Random Middle Rooms")]
         /// <summary>留空时使用当前主题的所有可随机中间房。</summary>

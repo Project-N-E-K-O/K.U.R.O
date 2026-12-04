@@ -191,24 +191,24 @@ namespace Kuros.Controllers
             DrawEffectOffsetDebugPoints();
         }
 
-        public void StartSpawnSequence()
-        {
-            if (_isSpawning)
-            {
-                return;
-            }
+        public bool IsSpawning => _isSpawning;
 
-            if (TriggerOnce && _hasTriggered)
-            {
-                return;
-            }
+        public void StartSpawnSequence() => _ = TryStartSpawnSequenceAsync(false);
+
+        /// <summary>由波次管理器调用：允许跨波复用 TriggerOnce 生成器，返回真实生成结果。</summary>
+        public System.Threading.Tasks.Task<bool> SpawnForWaveAsync() => TryStartSpawnSequenceAsync(true);
+
+        private System.Threading.Tasks.Task<bool> TryStartSpawnSequenceAsync(bool restartForWave)
+        {
+            if (!CanContinueSpawning() || _isSpawning || (!restartForWave && TriggerOnce && _hasTriggered))
+                return System.Threading.Tasks.Task.FromResult(false);
 
             if (LogSpawnEffectPositions)
             {
                 GD.Print($"[{Name}] StartSpawnSequence path={GetPath()}, count={SpawnCount}, interval={SpawnInterval}, enemyDelay={EnemyAppearDelay}, gateMode={EnemyAppearGateMode}, gateFrame={BackEffectAppearFrame}, gateTimeout={BackEffectGateTimeout}, backOffset={SpawnBackEffectOffset}, frontOffset={SpawnFrontEffectOffset}");
             }
 
-            _ = SpawnSequenceAsync();
+            return SpawnSequenceAsync();
         }
 
         public void ResetTrigger()
@@ -216,58 +216,58 @@ namespace Kuros.Controllers
             _hasTriggered = false;
         }
 
-        private async System.Threading.Tasks.Task SpawnSequenceAsync()
-        {
-            if (_isSpawning)
-            {
-                return;
-            }
+        private bool CanContinueSpawning() => GodotObject.IsInstanceValid(this) && IsInsideTree() && !IsQueuedForDeletion();
 
+        private async System.Threading.Tasks.Task<bool> SpawnSequenceAsync()
+        {
             _isSpawning = true;
             _hasTriggered = true;
             _spawnedEnemyPositions.Clear(); // 新一批：重置已占用锚点避让记录
-            EmitSignal(SignalName.SpawnStarted);
-
-            await LoadSpawnEffectScenesAsync();
-
-            List<PackedScene> spawnQueue = BuildSpawnQueue();
-            if (spawnQueue.Count == 0)
+            try
             {
-                GD.PushWarning($"{Name}: 未设置可生成的敌人场景，无法开始生成。");
-                _isSpawning = false;
-                EmitSignal(SignalName.SpawnCompleted);
-                return;
-            }
-
-            int spawnTotal = spawnQueue.Count;
-
-            if (SimultaneousSpawn)
-            {
-                // 同时启动所有敌人的生成流程，互不等待
-                var tasks = new System.Threading.Tasks.Task[spawnTotal];
-                for (int i = 0; i < spawnTotal; i++)
+                EmitSignal(SignalName.SpawnStarted);
+                List<PackedScene> spawnQueue = BuildSpawnQueue();
+                if (spawnQueue.Count == 0)
                 {
-                    tasks[i] = SpawnSingleEnemyAsync(spawnQueue[i], i, spawnTotal);
+                    GD.PushWarning($"{Name}: 未设置可生成的敌人场景，无法开始生成。");
+                    return false;
                 }
-                await System.Threading.Tasks.Task.WhenAll(tasks);
-            }
-            else
-            {
+                await LoadSpawnEffectScenesAsync();
+                if (!CanContinueSpawning()) return false;
+
+                int spawnTotal = spawnQueue.Count;
+
+                if (SimultaneousSpawn)
+                {
+                    var tasks = new System.Threading.Tasks.Task<bool>[spawnTotal];
+                    for (int i = 0; i < spawnTotal; i++)
+                        tasks[i] = SpawnSingleEnemyAsync(spawnQueue[i], i, spawnTotal);
+                    bool[] results = await System.Threading.Tasks.Task.WhenAll(tasks);
+                    return !System.Array.Exists(results, success => !success);
+                }
                 for (int i = 0; i < spawnTotal; i++)
                 {
-                    await SpawnSingleEnemyAsync(spawnQueue[i], i, spawnTotal);
-
+                    if (!CanContinueSpawning() || !await SpawnSingleEnemyAsync(spawnQueue[i], i, spawnTotal))
+                        return false;
                     if (i < spawnTotal - 1 && SpawnInterval > 0f)
                     {
                         var intervalTimer = GetTree().CreateTimer(SpawnInterval);
-                        await ToSignal(intervalTimer, SceneTreeTimer.SignalName.Timeout);
+                        await intervalTimer.ToSignal(intervalTimer, SceneTreeTimer.SignalName.Timeout);
                     }
                 }
+                return true;
             }
-
-            _isSpawning = false;
-            ReleaseSpawnEffectScenes();
-            EmitSignal(SignalName.SpawnCompleted);
+            catch (Exception exception)
+            {
+                if (CanContinueSpawning()) GD.PushWarning($"{Name}: 敌人生成失败：{exception.Message}");
+                return false;
+            }
+            finally
+            {
+                _isSpawning = false;
+                ReleaseSpawnEffectScenes();
+                if (CanContinueSpawning()) EmitSignal(SignalName.SpawnCompleted);
+            }
         }
 
         private async System.Threading.Tasks.Task LoadSpawnEffectScenesAsync()
@@ -285,15 +285,17 @@ namespace Kuros.Controllers
 
             if (needBack)
             {
-                while (ResourceLoader.LoadThreadedGetStatus(DefaultBackEffectPath) == ResourceLoader.ThreadLoadStatus.InProgress)
-                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                while (CanContinueSpawning() && ResourceLoader.LoadThreadedGetStatus(DefaultBackEffectPath) == ResourceLoader.ThreadLoadStatus.InProgress)
+                    await GetTree().ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (!CanContinueSpawning()) return;
                 _runtimeBackEffectScene = ResourceLoader.LoadThreadedGet(DefaultBackEffectPath) as PackedScene;
             }
 
             if (needFront)
             {
-                while (ResourceLoader.LoadThreadedGetStatus(DefaultFrontEffectPath) == ResourceLoader.ThreadLoadStatus.InProgress)
-                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                while (CanContinueSpawning() && ResourceLoader.LoadThreadedGetStatus(DefaultFrontEffectPath) == ResourceLoader.ThreadLoadStatus.InProgress)
+                    await GetTree().ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (!CanContinueSpawning()) return;
                 _runtimeFrontEffectScene = ResourceLoader.LoadThreadedGet(DefaultFrontEffectPath) as PackedScene;
             }
         }
@@ -304,16 +306,19 @@ namespace Kuros.Controllers
             _runtimeFrontEffectScene = null;
         }
 
-        private async System.Threading.Tasks.Task SpawnSingleEnemyAsync(PackedScene enemyScene, int index, int spawnTotal)
+        private async System.Threading.Tasks.Task<bool> SpawnSingleEnemyAsync(PackedScene enemyScene, int index, int spawnTotal)
         {
+            if (!CanContinueSpawning()) return false;
             Vector2 spawnAnchorPosition = ResolveSpawnPosition(index, spawnTotal);
             Vector2 enemySpawnPosition = spawnAnchorPosition + EnemySpawnOffset;
             SpawnEffectRefs effectRefs = PlaySpawnEffects(spawnAnchorPosition);
 
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await GetTree().ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (!CanContinueSpawning()) return false;
 
             ulong waitStart = Time.GetTicksMsec();
             await WaitForEnemyAppearGateAsync(effectRefs.BackEffectInstance);
+            if (!CanContinueSpawning()) return false;
             ulong waitedMs = Time.GetTicksMsec() - waitStart;
 
             if (LogSpawnEffectPositions)
@@ -336,6 +341,7 @@ namespace Kuros.Controllers
 
                 EmitSignal(SignalName.EnemySpawned, enemy, index);
             }
+            return enemy != null;
         }
 
         public Node? SpawnEnemy(PackedScene enemyScene, Vector2 spawnPosition, int spawnIndex)
@@ -917,7 +923,7 @@ namespace Kuros.Controllers
                     break;
             }
 
-            if (EnemyAppearGateMode == BackEffectSpawnGateMode.Delay || FallbackToDelayWhenGateUnavailable)
+            if (CanContinueSpawning() && (EnemyAppearGateMode == BackEffectSpawnGateMode.Delay || FallbackToDelayWhenGateUnavailable))
             {
                 await WaitSecondsAsync(EnemyAppearDelay);
             }
@@ -945,7 +951,7 @@ namespace Kuros.Controllers
             double timeout = Mathf.Max(0f, BackEffectGateTimeout);
             double start = Time.GetTicksMsec() / 1000.0;
 
-            while (GodotObject.IsInstanceValid(backAnimatedSprite))
+            while (CanContinueSpawning() && GodotObject.IsInstanceValid(backAnimatedSprite))
             {
                 if (backEffectInstance?.Finished == true)
                 {
@@ -963,7 +969,7 @@ namespace Kuros.Controllers
                     return false;
                 }
 
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await GetTree().ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }
 
             return false;
@@ -985,7 +991,7 @@ namespace Kuros.Controllers
             double timeout = Mathf.Max(0f, BackEffectGateTimeout);
             double start = Time.GetTicksMsec() / 1000.0;
 
-            while (GodotObject.IsInstanceValid(backAnimatedSprite))
+            while (CanContinueSpawning() && GodotObject.IsInstanceValid(backAnimatedSprite))
             {
                 if (backEffectInstance?.Finished == true || !backAnimatedSprite.IsPlaying())
                 {
@@ -998,7 +1004,7 @@ namespace Kuros.Controllers
                     return false;
                 }
 
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await GetTree().ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }
 
             return backEffectInstance?.Finished == true;
@@ -1013,7 +1019,8 @@ namespace Kuros.Controllers
             }
 
             var timer = GetTree().CreateTimer(waitSeconds);
-            await ToSignal(timer, SceneTreeTimer.SignalName.Timeout);
+            // 等待绑定计时器本身，生成器被释放后仍能恢复任务并返回失败结果。
+            await timer.ToSignal(timer, SceneTreeTimer.SignalName.Timeout);
         }
 
         private async void LowerFrontEffectAfterEnemySpawn(Node2D? frontEffectNode, Node enemy)

@@ -1,84 +1,65 @@
-[gd_resource type="Resource" script_class="LootDropTable" load_steps=27 format=3 uid="uid://biq1vqy017vmi"]
+[gd_resource type="Resource" script_class="LootDropTable" load_steps=28 format=3 uid="uid://biq1vqy017vmi"]
 
-[ext_resource type="Resource" uid="uid://bht5edc6ccmuc" path="res://resources/items/Weapon_Slash_BarrierGate.tres" id="1_rbbbb"]
-[ext_resource type="Resource" uid="uid://dyyaj1hkexdcv" path="res://resources/items/Weapon_Brawl_DiscoBall.tres" id="1_vo61e"]
-[ext_resource type="Script" uid="uid://nd1f744icb05" path="res://scripts/systems/loot/LootDropEntry.cs" id="2_mg1ct"]
-[ext_resource type="Resource" uid="uid://65e7jojgojs0" path="res://resources/items/Weapon_Brawl_RiotGlove.tres" id="3_mhrd3"]
-[ext_resource type="Resource" uid="uid://7y3qrmtyscor" path="res://resources/items/Weapon_Throw_MetalSpike.tres" id="3_qlrw2"]
-[ext_resource type="Resource" uid="uid://c2mb64mrv6u2s" path="res://resources/items/Weapon_Slash_Baguette.tres" id="4_28y15"]
-[ext_resource type="Resource" uid="uid://dtqlsroybctj5" path="res://resources/items/Weapon_Stab_drill.tres" id="4_u3x00"]
-[ext_resource type="Script" uid="uid://dpdpwmf4dwu8k" path="res://scripts/systems/loot/LootDropTable.cs" id="5_euow0"]
-[ext_resource type="Resource" uid="uid://cfnhsq5a0dwp4" path="res://resources/items/Weapon_Slash_ExpandBaton.tres" id="6_wm8wn"]
-[ext_resource type="Resource" uid="uid://c85bfuwu0x3m8" path="res://resources/items/Weapon_Stab_umbrella.tres" id="8_hr7cg"]
-[ext_resource type="Resource" uid="uid://b7ehmydlvlir3" path="res://resources/items/Weapon_Stab_Corkscrew.tres" id="9_ohtm2"]
-[ext_resource type="Resource" uid="uid://vfuwscq2oq7b" path="res://resources/items/Weapon_Throw_ECore.tres" id="10_k46ub"]
-[ext_resource type="Resource" uid="uid://b0ftnaoboqxnr" path="res://resources/items/Weapon_Throw_Briefcase.tres" id="11_sjbma"]
-[ext_resource type="Resource" uid="uid://h3sll18tay3c" path="res://resources/items/Weapon_Throw_SmokeGrenade.tres" id="13_n2yp5"]
+[ext_resource type="Script" uid="uid://dpdpwmf4dwu8k" path="res://scripts/systems/loot/LootDropTable.cs" id="1_table"]
+[ext_resource type="Script" uid="uid://rko3kiwllmyj" path="res://scripts/systems/loot/LootDropPool.cs" id="2_pool"]
+[ext_resource type="Script" uid="uid://nd1f744icb05" path="res://scripts/systems/loot/LootDropEntry.cs" id="3_entry"]
+[ext_resource type="Script" uid="uid://b4w7x5635u6e7" path="res://scripts/systems/loot/ItemLootContent.cs" id="4_item"]
+[ext_resource type="Script" uid="uid://dwitogalrb01c" path="res://scripts/systems/loot/CoinLootContent.cs" id="5_coin"]
+[ext_resource type="Script" uid="uid://b88sk3tqub7ks" path="res://scripts/systems/loot/NoDropLootContent.cs" id="6_empty"]
+[ext_resource type="PackedScene" uid="uid://cb18akw16kvqe" path="res://resources/effects/Coin.tscn" id="7_coin_scene"]
+[ext_resource type="Resource" uid="uid://cvbjpy8h2m66d" path="res://resources/loot/DefaultDropPresentation.tres" id="drop_presentation"]
+[ext_resource type="Resource" uid="uid://dyyaj1hkexdcv" path="res://resources/items/Weapon_Brawl_DiscoBall.tres" id="weapon_0"]
+[ext_resource type="Resource" uid="uid://65e7jojgojs0" path="res://resources/items/Weapon_Brawl_RiotGlove.tres" id="weapon_1"]
+[ext_resource type="Resource" uid="uid://c2mb64mrv6u2s" path="res://resources/items/Weapon_Slash_Baguette.tres" id="weapon_2"]
+[ext_resource type="Resource" uid="uid://bht5edc6ccmuc" path="res://resources/items/Weapon_Slash_BarrierGate.tres" id="weapon_3"]
+[ext_resource type="Resource" uid="uid://cfnhsq5a0dwp4" path="res://resources/items/Weapon_Slash_ExpandBaton.tres" id="weapon_4"]
+[ext_resource type="Resource" uid="uid://dtqlsroybctj5" path="res://resources/items/Weapon_Stab_drill.tres" id="weapon_5"]
+[ext_resource type="Resource" uid="uid://c85bfuwu0x3m8" path="res://resources/items/Weapon_Stab_umbrella.tres" id="weapon_6"]
+[ext_resource type="Resource" uid="uid://b7ehmydlvlir3" path="res://resources/items/Weapon_Stab_Corkscrew.tres" id="weapon_7"]
+[ext_resource type="Resource" uid="uid://vfuwscq2oq7b" path="res://resources/items/Weapon_Throw_ECore.tres" id="weapon_8"]
+[ext_resource type="Resource" uid="uid://b0ftnaoboqxnr" path="res://resources/items/Weapon_Throw_Briefcase.tres" id="weapon_9"]
+[ext_resource type="Resource" uid="uid://7y3qrmtyscor" path="res://resources/items/Weapon_Throw_MetalSpike.tres" id="weapon_10"]
+[ext_resource type="Resource" uid="uid://h3sll18tay3c" path="res://resources/items/Weapon_Throw_SmokeGrenade.tres" id="weapon_11"]
 
-[sub_resource type="Resource" id="Resource_yl8i7"]
-script = ExtResource("2_mg1ct")
-Item = ExtResource("1_vo61e")
-metadata/_custom_type_script = "uid://nd1f744icb05"
+[sub_resource type="Resource" id="Content_weapon"]
+resource_name = "Common Weapon Candidates"
+script = ExtResource("4_item")
+Items = [ExtResource("weapon_0"), ExtResource("weapon_1"), ExtResource("weapon_2"), ExtResource("weapon_3"), ExtResource("weapon_4"), ExtResource("weapon_5"), ExtResource("weapon_6"), ExtResource("weapon_7"), ExtResource("weapon_8"), ExtResource("weapon_9"), ExtResource("weapon_10"), ExtResource("weapon_11")]
 
-[sub_resource type="Resource" id="Resource_6d5fu"]
-script = ExtResource("2_mg1ct")
-Item = ExtResource("3_mhrd3")
-metadata/_custom_type_script = "uid://nd1f744icb05"
+[sub_resource type="Resource" id="Entry_weapon"]
+resource_name = "Weapon (20%)"
+script = ExtResource("3_entry")
+Content = SubResource("Content_weapon")
+Weight = 20.0
 
-[sub_resource type="Resource" id="Resource_rhouh"]
-script = ExtResource("2_mg1ct")
-Item = ExtResource("4_28y15")
-metadata/_custom_type_script = "uid://nd1f744icb05"
+[sub_resource type="Resource" id="Content_coin"]
+resource_name = "Coin (Value: 1)"
+script = ExtResource("5_coin")
+Scene = ExtResource("7_coin_scene")
 
-[sub_resource type="Resource" id="Resource_mdap4"]
-script = ExtResource("2_mg1ct")
-Item = ExtResource("1_rbbbb")
-metadata/_custom_type_script = "uid://nd1f744icb05"
+[sub_resource type="Resource" id="Entry_coin"]
+resource_name = "Coin (30%, 1 Coin)"
+script = ExtResource("3_entry")
+Content = SubResource("Content_coin")
+Weight = 30.0
 
-[sub_resource type="Resource" id="Resource_l664v"]
-script = ExtResource("2_mg1ct")
-Item = ExtResource("6_wm8wn")
-metadata/_custom_type_script = "uid://nd1f744icb05"
+[sub_resource type="Resource" id="Content_empty"]
+resource_name = "No Drop"
+script = ExtResource("6_empty")
 
-[sub_resource type="Resource" id="Resource_0225d"]
-script = ExtResource("2_mg1ct")
-Item = ExtResource("4_u3x00")
-metadata/_custom_type_script = "uid://nd1f744icb05"
+[sub_resource type="Resource" id="Entry_empty"]
+resource_name = "No Drop (50%)"
+script = ExtResource("3_entry")
+Content = SubResource("Content_empty")
+Weight = 50.0
 
-[sub_resource type="Resource" id="Resource_8ip88"]
-script = ExtResource("2_mg1ct")
-Item = ExtResource("8_hr7cg")
-metadata/_custom_type_script = "uid://nd1f744icb05"
-
-[sub_resource type="Resource" id="Resource_8hoxe"]
-script = ExtResource("2_mg1ct")
-Item = ExtResource("9_ohtm2")
-metadata/_custom_type_script = "uid://nd1f744icb05"
-
-[sub_resource type="Resource" id="Resource_25nek"]
-script = ExtResource("2_mg1ct")
-Item = ExtResource("10_k46ub")
-metadata/_custom_type_script = "uid://nd1f744icb05"
-
-[sub_resource type="Resource" id="Resource_44tj7"]
-script = ExtResource("2_mg1ct")
-Item = ExtResource("11_sjbma")
-metadata/_custom_type_script = "uid://nd1f744icb05"
-
-[sub_resource type="Resource" id="Resource_w1bax"]
-script = ExtResource("2_mg1ct")
-Item = ExtResource("3_qlrw2")
-metadata/_custom_type_script = "uid://nd1f744icb05"
-
-[sub_resource type="Resource" id="Resource_ayers"]
-script = ExtResource("2_mg1ct")
-Item = ExtResource("13_n2yp5")
-metadata/_custom_type_script = "uid://nd1f744icb05"
+[sub_resource type="Resource" id="Pool_main"]
+resource_name = "Main Drop Pool (Pick One)"
+script = ExtResource("2_pool")
+Presentation = ExtResource("drop_presentation")
+Entries = [SubResource("Entry_weapon"), SubResource("Entry_coin"), SubResource("Entry_empty")]
 
 [resource]
-script = ExtResource("5_euow0")
-GlobalDropChance = 0.2
-MaxDrops = 1
-ScatterRadius = 48.0
-DefaultImpulse = 400.0
-Entries = [SubResource("Resource_yl8i7"), SubResource("Resource_6d5fu"), SubResource("Resource_rhouh"), SubResource("Resource_mdap4"), SubResource("Resource_l664v"), SubResource("Resource_0225d"), SubResource("Resource_8ip88"), SubResource("Resource_8hoxe"), SubResource("Resource_25nek"), SubResource("Resource_44tj7"), SubResource("Resource_w1bax"), SubResource("Resource_ayers")]
+resource_name = "Normal Enemy Drops"
+script = ExtResource("1_table")
+Pools = [SubResource("Pool_main")]
