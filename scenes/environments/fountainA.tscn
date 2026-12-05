@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3 uid="uid://c777iljtwbejv"]
+[gd_scene load_steps=14 format=3 uid="uid://c777iljtwbejv"]
 
 [ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="1_uae1x"]
 [ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="2_nrohr"]
@@ -6,11 +6,15 @@
 [ext_resource type="Texture2D" uid="uid://cdhgxufyd3d2c" path="res://assets/environments/scene_3_hotel/fountainA_sequence/FountainA_001.png" id="4_knspo"]
 [ext_resource type="Texture2D" uid="uid://utg6wlc23xg5" path="res://assets/environments/scene_3_hotel/fountainA_sequence/FountainA_002.png" id="5_xstnc"]
 [ext_resource type="Texture2D" uid="uid://b0dovm471462q" path="res://assets/environments/scene_3_hotel/fountainA_sequence/FountainA_003.png" id="6_wqmea"]
+[ext_resource type="Texture2D" uid="uid://bpecvr0kx3enl" path="res://assets/environments/scene_3_hotel/fountainA_sequence/FountainA_004.png" id="7_6ih7f"]
+[ext_resource type="Texture2D" uid="uid://dhbocp8k4kpph" path="res://assets/environments/scene_3_hotel/fountainA_sequence/FountainA_005.png" id="8_2bhia"]
+[ext_resource type="Texture2D" uid="uid://b82t1xwrvcm17" path="res://assets/environments/scene_3_hotel/fountainA_sequence/FountainA_006.png" id="9_tch4u"]
+[ext_resource type="Texture2D" uid="uid://c6jw70ckr1vb8" path="res://assets/environments/scene_3_hotel/fountainA_sequence/FountainA_007.png" id="10_adbpy"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_4do5r"]
 shader = ExtResource("1_uae1x")
 shader_parameter/softness = 0.5
-shader_parameter/alpha = 0.4
+shader_parameter/alpha = 0.7
 shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_6ih7f"]
@@ -27,10 +31,22 @@ animations = [{
 }, {
 "duration": 1.0,
 "texture": ExtResource("6_wqmea")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_6ih7f")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_2bhia")
+}, {
+"duration": 1.0,
+"texture": ExtResource("9_tch4u")
+}, {
+"duration": 1.0,
+"texture": ExtResource("10_adbpy")
 }],
 "loop": true,
 "name": &"default",
-"speed": 25.0
+"speed": 20.0
 }]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_2v3ts"]
@@ -50,15 +66,16 @@ freeze_mode = 1
 material = SubResource("ShaderMaterial_4do5r")
 scale = Vector2(20, 10)
 texture = ExtResource("2_nrohr")
-offset = Vector2(0, 10)
+offset = Vector2(0, 5)
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
 sprite_frames = SubResource("SpriteFrames_6ih7f")
 autoplay = "default"
-frame_progress = 0.43339497
+frame_progress = 0.31446132
 offset = Vector2(0, -180)
 
 [node name="StaticBody2D" type="StaticBody2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+visible = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D"]
 position = Vector2(0, 60)

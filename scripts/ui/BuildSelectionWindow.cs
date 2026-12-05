@@ -38,6 +38,9 @@ namespace Kuros.UI
         private int _rerollBaseCost;
         private float _rerollCostGrowth;
         private int _freeRerollCount; // 本窗口可用的免费刷新次数（含局外养成加成）
+        private Func<int>? _rewardRerollCount;
+        private Func<bool>? _consumeRewardReroll;
+        private int _usedRewardRerolls;
         private int _rerollCount; // 本窗口已刷新次数
         private Texture2D? _refreshIcon; // 刷新按钮的付费金币 icon（免费时隐藏）
         private int _selectedIndex;
@@ -75,7 +78,7 @@ namespace Kuros.UI
             Func<ICollection<string>, List<BuildEffectDefinition>?>? rerollProvider = null,
             Func<BuildEffectDefinition, BuildPickCardContext?>? pickContextProvider = null,
             int rerollBaseCost = 10, float rerollCostGrowth = 1.5f, int freeRerollCount = 1,
-            string? skipLabel = null)
+            string? skipLabel = null, Func<int>? rewardRerollCount = null, Func<bool>? consumeRewardReroll = null)
         {
             if (_isOpen) return;
 
@@ -89,6 +92,7 @@ namespace Kuros.UI
             _rerollBaseCost = rerollBaseCost;
             _rerollCostGrowth = rerollCostGrowth;
             _freeRerollCount = Math.Max(0, freeRerollCount);
+            _rewardRerollCount = rewardRerollCount; _consumeRewardReroll = consumeRewardReroll; _usedRewardRerolls = 0;
             _rerollCount = 0;
             _selectedIndex = -1;
 
@@ -443,8 +447,8 @@ namespace Kuros.UI
         /// <summary>本次刷新的费用：前 N 次免费（N = 免费次数，含局外养成加成），之后 cost = base × growth^付费次数。</summary>
         private int GetNextRerollCost()
         {
-            if (_rerollCount < _freeRerollCount) return 0;
-            int paidCount = _rerollCount - _freeRerollCount;
+            if (_rerollCount < _freeRerollCount || _rewardRerollCount?.Invoke() > 0) return 0;
+            int paidCount = _rerollCount - _freeRerollCount - _usedRewardRerolls;
             return Math.Max(1, Mathf.RoundToInt(_rerollBaseCost * Mathf.Pow(_rerollCostGrowth, paidCount)));
         }
 
@@ -462,6 +466,12 @@ namespace Kuros.UI
             {
                 var player = GetTree().GetFirstNodeInGroup("player") as SamplePlayer;
                 if (player == null || !player.TrySpendGold(cost)) return;
+            }
+
+            if (cost == 0 && _rerollCount >= _freeRerollCount)
+            {
+                if (_consumeRewardReroll?.Invoke() != true) return;
+                _usedRewardRerolls++;
             }
 
             _rerollCount++;

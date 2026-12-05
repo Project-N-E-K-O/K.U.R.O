@@ -26,10 +26,17 @@ func import_all() -> void:
 	import_items_from_csv()
 	import_loot_from_csv()
 	import_characters_from_csv()
+	if not import_reward_catalog_from_csv():
+		_log.warn("奖励表回写失败，未完成全部导入；请检查上方校验信息")
+		return
 	_log.info("=== 全部导入完成 ===")
 
 func import_room_catalog_from_csv() -> bool:
 	return RoomCatalogCsv.import_rooms()
+
+func import_reward_catalog_from_csv() -> bool:
+	var tool: RefCounted = load("res://scripts/tools/RewardCatalogCsv.cs").new()
+	return tool.ImportData("res://data", false)
 
 # ── SKILLS ────────────────────────────────────────────────────────────────────
 func import_skills_from_csv() -> void:

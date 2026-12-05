@@ -2730,8 +2730,12 @@ namespace Kuros.Items.World
 						if (node2D is Kuros.Fx.IThrowFlightDistance flightDistance
 							&& (OverrideThrowDistance > 0f || ItemDefinition?.ThrowHorizontalDistance > 0f))
 							flightDistance.SetThrowFlightDistance(GetEffectiveThrowHorizontalDistance());
-						GetParent()?.AddChild(node2D);
-						node2D.GlobalPosition = spawnPos;
+						var parent = GetParent();
+						if (parent == null) { node2D.Free(); continue; }
+						Kuros.Fx.DestructionVisuals.Configure(node2D, this,
+							HitFlashSpritePath.IsEmpty ? null : GetNodeOrNull<Node2D>(HitFlashSpritePath),
+							ItemDefinition is { IsFurniture: true } ? ItemDefinition.Tier : ThrowableTier.None);
+						Kuros.Fx.DestructionVisuals.PlaceAndAdd(node2D, parent, spawnPos);
 						node2D.SetMeta("source_weapon_item_id", ItemDefinition?.ItemId ?? "");
 					}
 					else
@@ -2861,8 +2865,11 @@ namespace Kuros.Items.World
 									attackerProvider.Attacker = LastDroppedBy;
 								var worldNode = GetTree().CurrentScene?.GetNodeOrNull<Node>("World")
 								?? GetTree().CurrentScene;
-							worldNode?.AddChild(node2D);
-							node2D.GlobalPosition = spawnPos;
+								if (worldNode == null) { node2D.Free(); continue; }
+								Kuros.Fx.DestructionVisuals.Configure(node2D, this,
+									HitFlashSpritePath.IsEmpty ? null : GetNodeOrNull<Node2D>(HitFlashSpritePath),
+									ItemDefinition is { IsFurniture: true } ? ItemDefinition.Tier : ThrowableTier.None);
+								Kuros.Fx.DestructionVisuals.PlaceAndAdd(node2D, worldNode, spawnPos);
 								node2D.SetMeta("source_weapon_item_id", ItemDefinition?.ItemId ?? "");
 						}
 						else if (node is Kuros.Core.Effects.ActorEffect actorEffect)

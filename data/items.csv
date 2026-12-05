@@ -16,6 +16,7 @@ Furniture_B_ChairA,Furniture_B_ChairA,白色座椅,一次性投掷道具：白�
 Furniture_B_ChairA_fwd,Furniture_B_ChairA_fwd,白色座椅(反),一次性投掷道具：白色座椅(反),Furniture,tag_throw|furniture|tier_1,1,true,false,false,false,0|-250,0.0,100.0,0.0,250.0,2.0,0,1,,
 Furniture_B_CoffeeMachineA,Furniture_B_CoffeeMachineA,咖啡机,一次性投掷道具：咖啡机,Furniture,tag_throw|furniture|tier_2,1,true,false,false,false,0|-250,0.0,100.0,0.0,250.0,2.0,0,2,,
 Furniture_B_CounterA,Furniture_B_CounterA,酒店吧台,一次性投掷道具：酒店吧台,Furniture,tag_throw|furniture|tier_3,1,true,false,false,false,0|-250,0.0,100.0,0.0,250.0,2.0,0,3,,
+Furniture_B_CounterA_fwd,Furniture_B_CounterA_fwd,酒店吧台(反),一次性投掷道具：酒店吧台(反),Furniture,tag_throw|furniture|tier_3,1,true,false,false,false,0|-250,0.0,100.0,0.0,250.0,2.0,0,3,,
 Furniture_B_CounterB,Furniture_B_CounterB,昂贵的酒店柜台,一次性投掷道具：昂贵的酒店柜台,Furniture,tag_throw|furniture|tier_3,1,true,false,false,false,0|-250,0.0,100.0,0.0,250.0,2.0,0,3,,
 Furniture_B_GarbageCanA,Furniture_B_GarbageCanA,大堂垃圾桶,一次性投掷道具：大堂垃圾桶,Furniture,tag_throw|furniture|tier_1,1,true,false,false,false,0|-250,0.0,100.0,0.0,250.0,2.0,0,1,,
 Furniture_B_Gate,Furniture_B_Gate,大门,一次性投掷道具：大门,Furniture,tag_throw|furniture|tier_2,1,true,false,false,false,0|-250,0.0,100.0,0.0,250.0,2.0,0,2,,

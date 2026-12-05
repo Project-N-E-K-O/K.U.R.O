@@ -36,6 +36,7 @@
 ## 2. 物品 / 背包 / 武器系统
 
 - 商店商品与奖励：`scripts/systems/shop/`、`scripts/systems/rewards/`，当前配置与实施规范见 [SHOP_SYSTEM.md](SHOP_SYSTEM.md)
+  - 2026-12-05已接入 [REWARD_SYSTEM.md](REWARD_SYSTEM.md) 的共享 RewardCatalog、四张奖励CSV、宝箱分档概率与来源策略。商店卡牌升级无目标时保留商品并锁定，条件恢复后开放；状态通知合并更新缓存、成交实时复查。替换资格查询不消费随机数。多词条清场结算、挑战子类型分组和配置入口见 [CHALLENGE_ROOM_SYSTEM.md](CHALLENGE_ROOM_SYSTEM.md)。钥匙和具体谜题仍未加入。
   - ShopOfferDefinition 配置 OfferId、Product、BasePrice、Stock、SelectionWeight，以及 IconOverride/NameOverride/DescriptionOverride。覆盖字段留空时读取奖励默认信息；没有任何图标时使用目录 FallbackIcon 或 Godot 占位图。售价属于商品条目，奖励和 ItemDefinition 不保存商店价格；同一奖励可以被不同商店以不同价格出售。
   - RewardDefinition 只负责内容展示、领取条件和实际发放，不维护售价或库存。ItemRewardDefinition 引用既有 ItemDefinition，其 Icon/DisplayName/Description 为默认来源；Quantity 独立于商店 Stock，表示每次购买发放数量。HealthRewardDefinition.Amount 同时用于说明模板 {Amount} 与实际治疗，满血不可购买；ExperienceRewardDefinition.Amount 同时用于说明与现有 SamplePlayer.AddScore 升级进度，不直接追加一次升级。BuildServiceRewardDefinition 将保底、升级、替换、预约、排除和体验服务委托给唯一的 BuildSelectionManager；宝箱专属的免费刷新、额外候选等暂不进入默认商店。
   - RandomItemRewardDefinition 仅在生成商品时从 Candidates 抽取一次，转换成具体 ItemRewardDefinition；ShopOfferInstance 保存本次解析出的奖励副本、图标、名称、说明、基础价及剩余库存。购买和重新展示不再抽取；修改定义资源的数值也不改变已经展示的奖励快照。模板可用参数由奖励类型提供，未知参数使商品解析失败并给出配置提示。

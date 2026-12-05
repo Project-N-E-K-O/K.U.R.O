@@ -1,0 +1,200 @@
+[gd_resource type="Resource" script_class="LootDropTable" load_steps=53 format=3 uid="uid://b8pyjt8qj0f4v"]
+
+[ext_resource type="PackedScene" uid="uid://cb18akw16kvqe" path="res://resources/effects/Coin.tscn" id="coin"]
+[ext_resource type="Script" uid="uid://dwitogalrb01c" path="res://scripts/systems/loot/CoinLootContent.cs" id="coin_content"]
+[ext_resource type="Script" uid="uid://nd1f744icb05" path="res://scripts/systems/loot/LootDropEntry.cs" id="entry"]
+[ext_resource type="PackedScene" path="res://scenes/environments/reward_pickup.tscn" id="pickup"]
+[ext_resource type="Script" uid="uid://rko3kiwllmyj" path="res://scripts/systems/loot/LootDropPool.cs" id="pool"]
+[ext_resource type="Resource" uid="uid://c0856shf6n8k6" path="res://resources/loot/ChestDropPresentation.tres" id="presentation"]
+[ext_resource type="Resource" path="res://resources/rewards/Build_GuaranteeRare.tres" id="reward_0"]
+[ext_resource type="Resource" path="res://resources/rewards/Build_GuaranteeEpic.tres" id="reward_1"]
+[ext_resource type="Resource" path="res://resources/rewards/Build_FreeReroll_1.tres" id="reward_2"]
+[ext_resource type="Resource" path="res://resources/rewards/Build_FreeReroll_2.tres" id="reward_3"]
+[ext_resource type="Resource" path="res://resources/rewards/Build_ExtraOptions_1.tres" id="reward_4"]
+[ext_resource type="Resource" path="res://resources/rewards/Build_ExtraOptions_2.tres" id="reward_5"]
+[ext_resource type="Resource" path="res://resources/rewards/Build_UpgradeRandom.tres" id="reward_6"]
+[ext_resource type="Resource" path="res://resources/rewards/Experience_500.tres" id="reward_7"]
+[ext_resource type="Resource" path="res://resources/rewards/Experience_1000.tres" id="reward_8"]
+[ext_resource type="Resource" path="res://resources/rewards/Build_Reserve.tres" id="reward_9"]
+[ext_resource type="Resource" path="res://resources/rewards/Build_Exclude.tres" id="reward_10"]
+[ext_resource type="Resource" path="res://resources/rewards/Build_TrialEpic.tres" id="reward_11"]
+[ext_resource type="Resource" path="res://resources/rewards/Shop_Coupon.tres" id="reward_12"]
+[ext_resource type="Script" uid="uid://dudqdfdcaklfw" path="res://scripts/systems/loot/RewardLootContent.cs" id="reward_content"]
+[ext_resource type="Script" uid="uid://dpdpwmf4dwu8k" path="res://scripts/systems/loot/LootDropTable.cs" id="table"]
+
+[sub_resource type="Resource" id="Content_0"]
+script = ExtResource("reward_content")
+Reward = ExtResource("reward_0")
+PickupScene = ExtResource("pickup")
+
+[sub_resource type="Resource" id="Entry_0"]
+resource_name = "Build_GuaranteeRare"
+script = ExtResource("entry")
+Content = SubResource("Content_0")
+Weight = 7.0
+
+[sub_resource type="Resource" id="Content_1"]
+script = ExtResource("reward_content")
+Reward = ExtResource("reward_1")
+PickupScene = ExtResource("pickup")
+
+[sub_resource type="Resource" id="Entry_1"]
+resource_name = "Build_GuaranteeEpic"
+script = ExtResource("entry")
+Content = SubResource("Content_1")
+Weight = 6.0
+
+[sub_resource type="Resource" id="Content_2"]
+script = ExtResource("reward_content")
+Reward = ExtResource("reward_2")
+PickupScene = ExtResource("pickup")
+
+[sub_resource type="Resource" id="Entry_2"]
+resource_name = "Build_FreeReroll_1"
+script = ExtResource("entry")
+Content = SubResource("Content_2")
+Weight = 7.0
+
+[sub_resource type="Resource" id="Content_3"]
+script = ExtResource("reward_content")
+Reward = ExtResource("reward_3")
+PickupScene = ExtResource("pickup")
+
+[sub_resource type="Resource" id="Entry_3"]
+resource_name = "Build_FreeReroll_2"
+script = ExtResource("entry")
+Content = SubResource("Content_3")
+Weight = 6.0
+
+[sub_resource type="Resource" id="Content_4"]
+script = ExtResource("reward_content")
+Reward = ExtResource("reward_4")
+PickupScene = ExtResource("pickup")
+
+[sub_resource type="Resource" id="Entry_4"]
+resource_name = "Build_ExtraOptions_1"
+script = ExtResource("entry")
+Content = SubResource("Content_4")
+Weight = 7.0
+
+[sub_resource type="Resource" id="Content_5"]
+script = ExtResource("reward_content")
+Reward = ExtResource("reward_5")
+PickupScene = ExtResource("pickup")
+
+[sub_resource type="Resource" id="Entry_5"]
+resource_name = "Build_ExtraOptions_2"
+script = ExtResource("entry")
+Content = SubResource("Content_5")
+Weight = 6.0
+
+[sub_resource type="Resource" id="Content_6"]
+script = ExtResource("reward_content")
+Reward = ExtResource("reward_6")
+PickupScene = ExtResource("pickup")
+
+[sub_resource type="Resource" id="Entry_6"]
+resource_name = "Build_UpgradeRandom"
+script = ExtResource("entry")
+Content = SubResource("Content_6")
+Weight = 7.0
+
+[sub_resource type="Resource" id="Content_7"]
+script = ExtResource("reward_content")
+Reward = ExtResource("reward_7")
+PickupScene = ExtResource("pickup")
+
+[sub_resource type="Resource" id="Entry_7"]
+resource_name = "Experience_500"
+script = ExtResource("entry")
+Content = SubResource("Content_7")
+Weight = 7.0
+
+[sub_resource type="Resource" id="Content_8"]
+script = ExtResource("reward_content")
+Reward = ExtResource("reward_8")
+PickupScene = ExtResource("pickup")
+
+[sub_resource type="Resource" id="Entry_8"]
+resource_name = "Experience_1000"
+script = ExtResource("entry")
+Content = SubResource("Content_8")
+Weight = 6.0
+
+[sub_resource type="Resource" id="Content_9"]
+script = ExtResource("reward_content")
+Reward = ExtResource("reward_9")
+PickupScene = ExtResource("pickup")
+
+[sub_resource type="Resource" id="Entry_9"]
+resource_name = "Build_Reserve"
+script = ExtResource("entry")
+Content = SubResource("Content_9")
+Weight = 7.0
+
+[sub_resource type="Resource" id="Content_10"]
+script = ExtResource("reward_content")
+Reward = ExtResource("reward_10")
+PickupScene = ExtResource("pickup")
+
+[sub_resource type="Resource" id="Entry_10"]
+resource_name = "Build_Exclude"
+script = ExtResource("entry")
+Content = SubResource("Content_10")
+Weight = 7.0
+
+[sub_resource type="Resource" id="Content_11"]
+script = ExtResource("reward_content")
+Reward = ExtResource("reward_11")
+PickupScene = ExtResource("pickup")
+
+[sub_resource type="Resource" id="Entry_11"]
+resource_name = "Build_TrialEpic"
+script = ExtResource("entry")
+Content = SubResource("Content_11")
+Weight = 7.0
+
+[sub_resource type="Resource" id="Content_12"]
+script = ExtResource("reward_content")
+Reward = ExtResource("reward_12")
+PickupScene = ExtResource("pickup")
+
+[sub_resource type="Resource" id="Entry_12"]
+resource_name = "Shop_Coupon"
+script = ExtResource("entry")
+Content = SubResource("Content_12")
+Weight = 7.0
+
+[sub_resource type="Resource" id="Coins_0"]
+script = ExtResource("coin_content")
+Scene = ExtResource("coin")
+
+[sub_resource type="Resource" id="CoinEntry_0"]
+resource_name = "Common 10 coins"
+script = ExtResource("entry")
+Content = SubResource("Coins_0")
+Weight = 7.0
+MinCount = 10
+MaxCount = 10
+
+[sub_resource type="Resource" id="Coins_1"]
+script = ExtResource("coin_content")
+Scene = ExtResource("coin")
+
+[sub_resource type="Resource" id="CoinEntry_1"]
+resource_name = "Rare 10-20 coins"
+script = ExtResource("entry")
+Content = SubResource("Coins_1")
+Weight = 6.0
+MinCount = 10
+MaxCount = 20
+
+[sub_resource type="Resource" id="MainPool"]
+resource_name = "Chest mutually exclusive rewards"
+script = ExtResource("pool")
+Presentation = ExtResource("presentation")
+Entries = [SubResource("Entry_0"), SubResource("Entry_1"), SubResource("Entry_2"), SubResource("Entry_3"), SubResource("Entry_4"), SubResource("Entry_5"), SubResource("Entry_6"), SubResource("Entry_7"), SubResource("Entry_8"), SubResource("Entry_9"), SubResource("Entry_10"), SubResource("Entry_11"), SubResource("Entry_12"), SubResource("CoinEntry_0"), SubResource("CoinEntry_1")]
+
+[resource]
+script = ExtResource("table")
+Pools = [SubResource("MainPool")]

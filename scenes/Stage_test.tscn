@@ -6,7 +6,6 @@
 [ext_resource type="PackedScene" uid="uid://b3icg7y2jonp4" path="res://scenes/levels/roomA_sample.tscn" id="4_room"]
 [ext_resource type="PackedScene" uid="uid://cgjrdwkemgrcy" path="res://scenes/actors/characters/P2.tscn" id="5_1v33c"]
 [ext_resource type="Script" uid="uid://b6qifqg0v8c6o" path="res://scripts/managers/CameraZoneManager.cs" id="5_zones"]
-[ext_resource type="PackedScene" uid="uid://bdx72vhkbqgaq" path="res://scenes/newlevels/C_combat_02.tscn" id="6_28ted"]
 [ext_resource type="Script" uid="uid://del8hgcg3sr4i" path="res://scripts/managers/CameraFollow.cs" id="6_follow"]
 [ext_resource type="PackedScene" path="res://scenes/levels/roomB_sample.tscn" id="7_large_room"]
 [ext_resource type="PackedScene" path="res://scenes/levels/roomC_sample.tscn" id="8_tall_room"]
@@ -16,12 +15,13 @@
 [ext_resource type="Script" uid="uid://b0qiaumw3ige7" path="res://scripts/systems/cutscene/CutsceneManager.cs" id="14_cutscene"]
 [ext_resource type="Resource" uid="uid://bcabx03v25wv" path="res://resources/stages/test_hidden_room_c.tres" id="16_hidden"]
 [ext_resource type="Resource" uid="uid://cfqfibxgsuw2y" path="res://resources/stages/hotel_room_catalog.tres" id="17_catalog"]
+[ext_resource type="PackedScene" path="res://scenes/newlevels/C_challenge_01.tscn" id="18_challenge"]
 
 [node name="Stage_test" type="Node2D"]
 script = ExtResource("1_stage")
 RoomTemplates = Array[PackedScene]([ExtResource("4_room"), ExtResource("7_large_room"), ExtResource("8_tall_room")])
 RoomCatalog = ExtResource("17_catalog")
-RoomContentScenes = Array[PackedScene]([ExtResource("6_28ted")])
+RoomContentScenes = Array[PackedScene]([ExtResource("18_challenge")])
 BeginRoomScene = ExtResource("12_begin")
 EndRoomScene = ExtResource("13_end")
 FloorWallSet = ExtResource("11_floor_walls")
@@ -52,7 +52,7 @@ AttackDamage = 100.0
 MaxHealth = 1200
 
 [node name="Camera2D" type="Camera2D" parent="World" node_paths=PackedStringArray("Target")]
-zoom = Vector2(0.43, 0.43)
+zoom = Vector2(0.9, 0.9)
 script = ExtResource("6_follow")
 Target = NodePath("../MainCharacter")
 

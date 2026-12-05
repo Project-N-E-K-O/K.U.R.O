@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ChallengeDefinition" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/systems/challenges/ChallengeDefinition.cs" id="script"]
+[resource]
+script = ExtResource("script")
+ChallengeId = "nodamage"
+DisplayName = "无伤清场"
+Objective = 1
+TargetCount = 3
+TimeLimit = 90.0
+ExtraWaves = 0

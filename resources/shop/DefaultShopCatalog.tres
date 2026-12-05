@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ShopCatalog" load_steps=17 format=3 uid="uid://cbyl4delf05dc"]
+[gd_resource type="Resource" script_class="ShopCatalog" load_steps=18 format=3 uid="uid://cbyl4delf05dc"]
 
 [ext_resource type="Script" uid="uid://c578hou6nyr3m" path="res://scripts/systems/shop/ShopCatalog.cs" id="catalog"]
 [ext_resource type="Texture2D" uid="uid://dabxdflvss2xs" path="res://assets/art/godot_icon.png" id="icon"]
@@ -15,20 +15,27 @@
 [ext_resource type="Script" uid="uid://d1pqa3180s60a" path="res://scripts/systems/shop/ShopOfferDefinition.cs" id="offer"]
 [ext_resource type="Script" uid="uid://cci4rr240hef6" path="res://scripts/systems/shop/ShopOfferPool.cs" id="pool"]
 
+[ext_resource type="Resource" path="res://resources/rewards/default_reward_catalog.tres" id="rewards"]
+
 [sub_resource type="Resource" id="WeaponPool"]
 resource_name = "Weapon Pool (70 Common / 30 Rare)"
 script = ExtResource("pool")
+PoolId = "weapons"
 Offers = Array[ExtResource("offer")]([ExtResource("o0"), ExtResource("o1")])
 AllowDuplicates = true
 
 [sub_resource type="Resource" id="ServicePool"]
 resource_name = "Card Service Pool"
 script = ExtResource("pool")
+PoolId = "services"
 Count = 2
 Offers = Array[ExtResource("offer")]([ExtResource("o2"), ExtResource("o3"), ExtResource("o4"), ExtResource("o5"), ExtResource("o6"), ExtResource("o7"), ExtResource("o8"), ExtResource("o9")])
+
 
 [resource]
 resource_name = "Default Shop Catalog"
 script = ExtResource("catalog")
 Pools = Array[ExtResource("pool")]([SubResource("WeaponPool"), SubResource("ServicePool")])
 FallbackIcon = ExtResource("icon")
+
+Rewards = ExtResource("rewards")

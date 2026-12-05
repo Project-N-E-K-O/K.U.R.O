@@ -1,4 +1,4 @@
-[gd_scene load_steps=32 format=3 uid="uid://bradsj7ehlbdl"]
+[gd_scene load_steps=33 format=3 uid="uid://bradsj7ehlbdl"]
 
 [ext_resource type="Script" uid="uid://dmqu7phxi8gbi" path="res://scripts/managers/BattleArena.cs" id="2_mjtxb"]
 [ext_resource type="Script" uid="uid://cko7j0qjy4k82" path="res://scripts/scenes/GridWallVisual.cs" id="2_vtgge"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" uid="uid://b3iq6dm2pc5y0" path="res://scripts/controllers/EnemySpawnManager.cs" id="4_cgp7l"]
 [ext_resource type="PackedScene" uid="uid://byi2utn347fwu" path="res://scenes/actors/characters/Enemy_Normal_guard1.tscn" id="5_hgsu6"]
 [ext_resource type="PackedScene" uid="uid://djio6ojcqw8yf" path="res://scenes/actors/characters/Enemy_Normal_guard2.tscn" id="6_t6kdv"]
+[ext_resource type="PackedScene" uid="uid://ba8fktvib2e1o" path="res://scenes/actors/characters/Enemy_C2_waiterA02.tscn" id="11_07upo"]
 [ext_resource type="Texture2D" uid="uid://dltdv5y6eqawb" path="res://assets/environments/scene_3_hotel/地面A.png" id="14_ave2d"]
 [ext_resource type="PackedScene" uid="uid://wrebd662va23" path="res://scenes/actors/characters/Enemy_B2_fat02.tscn" id="14_h8b6r"]
 [ext_resource type="PackedScene" uid="uid://bvps5t0s8owhw" path="res://scenes/actors/characters/Enemy_C1_waiterA.tscn" id="14_huhdx"]
@@ -88,7 +89,7 @@ debug_color = Color(1, 0, 0, 0.19607843)
 [node name="EnemySpawneManager" type="Node2D" parent="."]
 position = Vector2(-1400, 400)
 script = ExtResource("4_cgp7l")
-EnemyScenes = Array[PackedScene]([ExtResource("5_hgsu6"), ExtResource("6_t6kdv"), ExtResource("14_ym6vj"), ExtResource("14_h8b6r")])
+EnemyScenes = Array[PackedScene]([ExtResource("11_07upo")])
 MultiEnemySelectionMode = 1
 SpawnInterval = 0.0
 SpawnParentPath = NodePath("..")
@@ -105,7 +106,7 @@ DebugLineWidth = 8.0
 [node name="EnemySpawneManager2" type="Node2D" parent="."]
 position = Vector2(1370, -100)
 script = ExtResource("4_cgp7l")
-EnemyScenes = Array[PackedScene]([ExtResource("5_hgsu6"), ExtResource("6_t6kdv"), ExtResource("14_ym6vj"), ExtResource("14_h8b6r")])
+EnemyScenes = Array[PackedScene]([ExtResource("5_hgsu6"), ExtResource("6_t6kdv"), ExtResource("14_ym6vj"), ExtResource("14_h8b6r"), ExtResource("11_07upo")])
 MultiEnemySelectionMode = 1
 SpawnInterval = 0.0
 SpawnParentPath = NodePath("..")

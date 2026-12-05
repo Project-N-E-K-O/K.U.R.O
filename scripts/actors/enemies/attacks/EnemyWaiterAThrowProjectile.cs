@@ -130,13 +130,16 @@ namespace Kuros.Actors.Enemies.Attacks
                 if (fx is Kuros.Fx.IAttackerProvider attackerProvider)
                     attackerProvider.Attacker = Attacker;
 
-                GetParent()?.AddChild(fx);
                 if (fx is Node2D fx2d)
                 {
-                    fx2d.GlobalPosition = GlobalPosition;
+                    var parent = GetParent();
+                    if (parent == null) { fx2d.Free(); continue; }
+                    Kuros.Fx.DestructionVisuals.Configure(fx2d, this, GetNodeOrNull<Node2D>("Sprite2D"));
+                    Kuros.Fx.DestructionVisuals.PlaceAndAdd(fx2d, parent, GlobalPosition);
                 }
                 else
                 {
+                    GetParent()?.AddChild(fx);
                     foreach (var child in fx.GetChildren())
                     {
                         if (child is Node2D childNode2D)

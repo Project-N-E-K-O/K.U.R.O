@@ -29,6 +29,9 @@ func _initialize() -> void:
 
 func _run() -> int:
 	print("[ExportCsv] Starting export...")
+	var reward_tool: RefCounted = load("res://scripts/tools/RewardCatalogCsv.cs").new()
+	if not reward_tool.ExportData("res://data", ".tmp"):
+		return 1
 	var rooms := RoomCatalogCsv.export_rows()
 	if rooms.is_empty() or not _write_csv(RoomCatalogCsv.CSV_PATH, rooms):
 		return 1

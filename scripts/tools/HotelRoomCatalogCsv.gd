@@ -4,8 +4,9 @@ extends RefCounted
 const CATALOG_PATH := "res://resources/stages/hotel_room_catalog.tres"
 const CSV_PATH := "res://data/hotel_room_catalog.csv"
 const LAYOUT_COLUMN := "LayoutKind"
+const CHALLENGE_COLUMN := "ChallengeKind"
 const COLUMNS := ["ScenePath", "FloorTheme", "RoomType", "RouteTags",
-	"ElevatorPreviewName", "ElevatorPreviewIcon", LAYOUT_COLUMN]
+	"ElevatorPreviewName", "ElevatorPreviewIcon", LAYOUT_COLUMN, CHALLENGE_COLUMN]
 const EMBEDDED_ICON := "@embedded"
 const RETIRED_ROOM_TYPES := {
 	"AdvancedCombat": "Combat",
@@ -26,7 +27,8 @@ static func export_rows() -> Array:
 	var first_room: Resource = rooms.values()[0]
 	var types := _enum_values(first_room, "RoomType")
 	var layouts := _enum_values(first_room, LAYOUT_COLUMN)
-	if types.is_empty() or layouts.is_empty():
+	var challenge_kinds := _enum_values(first_room, CHALLENGE_COLUMN)
+	if types.is_empty() or layouts.is_empty() or challenge_kinds.is_empty():
 		return []
 	var rows: Array = [COLUMNS]
 	for path in rooms:
@@ -46,7 +48,8 @@ static func export_rows() -> Array:
 				return []
 		var icon: Texture2D = room.get("ElevatorPreviewIcon")
 		rows.append([path, room.get("FloorTheme"), type_name, "|".join(tags),
-			room.get("ElevatorPreviewName"), _icon_path(icon), layout_name])
+			room.get("ElevatorPreviewName"), _icon_path(icon), layout_name,
+			challenge_kinds.find_key(room.get(CHALLENGE_COLUMN)) if type_name == "Challenge" else ""])
 	return rows
 
 
@@ -62,9 +65,10 @@ static func import_rooms(csv_path: String = CSV_PATH, catalog_path: String = CAT
 			return _error("CSV 表头重复：%s" % header)
 		columns[header] = index
 	for column in COLUMNS:
-		if column != LAYOUT_COLUMN and not columns.has(column):
+		if column != LAYOUT_COLUMN and column != CHALLENGE_COLUMN and not columns.has(column):
 			return _error("CSV 缺少列：%s" % column)
 	var layout_column: int = columns.get(LAYOUT_COLUMN, -1)
+	var challenge_column: int = columns.get(CHALLENGE_COLUMN, -1)
 
 	var catalog := _load_catalog(catalog_path)
 	if catalog == null:
@@ -81,6 +85,9 @@ static func import_rooms(csv_path: String = CSV_PATH, catalog_path: String = CAT
 		layouts = _enum_values(first_room, LAYOUT_COLUMN)
 		if layouts.is_empty():
 			return false
+	var challenge_kinds := _enum_values(first_room, CHALLENGE_COLUMN)
+	if challenge_kinds.is_empty():
+		return false
 	var updates: Array[Dictionary] = []
 	var seen := {}
 	var row_number := 1
@@ -129,6 +136,12 @@ static func import_rooms(csv_path: String = CSV_PATH, catalog_path: String = CAT
 			if not layouts.has(layout_name):
 				return _error("第 %d 行 LayoutKind 无效：%s" % [row_number, layout_name])
 			fields[LAYOUT_COLUMN] = layouts[layout_name]
+		if challenge_column >= 0:
+			var kind_name := row[challenge_column].strip_edges()
+			if not kind_name.is_empty():
+				if not challenge_kinds.has(kind_name):
+					return _error("第 %d 行 ChallengeKind 无效：%s" % [row_number, kind_name])
+				fields[CHALLENGE_COLUMN] = challenge_kinds[kind_name]
 		for field in fields:
 			if room.get(field) != fields[field]:
 				updates.append({"room": room, "fields": fields})

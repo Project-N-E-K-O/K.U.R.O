@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://dh1qsbnf53ton" path="res://scripts/scenes/GridHiddenRoomSettings.cs" id="1_settings"]
 [ext_resource type="Script" uid="uid://dx3gies37sh67" path="res://scripts/scenes/GridHiddenAccessProfile.cs" id="2_access"]
-[ext_resource type="PackedScene" path="res://scenes/environments/HiddenRoomPortal.tscn" id="3_portal"]
+[ext_resource type="PackedScene" uid="uid://8wkf76wgjtkn" path="res://scenes/environments/HiddenRoomPortal.tscn" id="3_portal"]
 [ext_resource type="PackedScene" uid="uid://dnd4yojmot241" path="res://scenes/environments/HorIntWall_C_Destroyable.tscn" id="4_horizontal"]
 [ext_resource type="PackedScene" uid="uid://dd1hyy3hp10h6" path="res://scenes/environments/VerIntWall_C_Destroyable.tscn" id="5_vertical"]
 

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ChallengeSettings" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/systems/challenges/ChallengeSettings.cs" id="script"]
+[resource]
+script = ExtResource("script")
+DifficultyTier = 0
+MaximumObjectives = 3
+RequiredCompletedObjectives = 1
+SingleObjectiveWeight = 70.0
+TwoObjectiveWeight = 25.0
+ThreeObjectiveWeight = 5.0
+MultiObjectiveWeightPerTier = 5.0
+MinimumSecondsPerWave = 15.0

@@ -8,7 +8,7 @@ $ScriptDir   = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ProjectRoot = (Resolve-Path (Join-Path $ScriptDir "..\..")).Path
 $ProjectFile = Join-Path $ProjectRoot "project.godot"
 $ExportScript = "res://scripts/tools/ExportCsv.gd"
-$CsvFiles = @("items.csv", "skills.csv", "loot.csv", "characters.csv", "hotel_room_catalog.csv")
+$CsvFiles = @("items.csv", "skills.csv", "loot.csv", "characters.csv", "hotel_room_catalog.csv", "rewards.csv", "shop_offers.csv", "chest_rewards.csv", "chest_profiles.csv")
 
 # ── Pre-checks ──────────────────────────────────────────────────────────────
 if (-not (Test-Path $GodotPath)) {

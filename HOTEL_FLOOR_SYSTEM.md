@@ -1,6 +1,6 @@
 # 酒店楼层生成规范与节点职责
 
-更新日期：2026-12-04。本文件是 `Stage_hotel` 楼层、房间来源、网格地图与隐藏房生成的当前规范。`LEVEL_PROGRESSION_DESIGN.md` 保留历史设计背景；加载技术细节见 `LOADING_OPTIMIZATION.md`。新增功能和重构应以本文的所有权及调用方向为准。
+更新日期：2026-12-05。本文件是 `Stage_hotel` 楼层、房间来源、网格地图与隐藏房生成的当前规范。`LEVEL_PROGRESSION_DESIGN.md` 保留历史设计背景；加载技术细节见 `LOADING_OPTIMIZATION.md`。新增功能和重构应以本文的所有权及调用方向为准。第11节记录本次已接入的挑战分组、玩法上下文和统一奖励接口；钥匙仍只保留后续讨论。
 
 ## 1. 单一职责与所有权准则
 
@@ -90,6 +90,10 @@ BattleScene
 | DestructibleWall | 隔断的受击、动画与破坏通知 | 发出开放信号；配对隔断同步、通道状态由生成器管理 |
 | ShopInventoryController | 单个商店房的商品库存 | 从 ShopCatalog 初始化一次商品快照；保留本房售出状态，不选择房间、不操作楼层或电梯 |
 | ShopRoomDisplay / ShopProductDisplay | 商店地面商品展示与靠近购买 | 按本地 Marker2D 插槽展示 Offers，聚焦最近商品并提示当前交互键；购买调用 ShopPurchaseService，不自行扣钱、发奖或抽商品 |
+| ChallengeRoomController | 一个房间的一次挑战 | 固定兼容词条集合、记录本房战斗事实，清场后逐项结算并向指定宝箱传入完成数量/难度；调度波次与封锁，不选房、不直接发奖 |
+| ChallengeConsole / WorldActionInteractable | 本地装置交互 | 显示当前按键与目标状态，最近目标消费一次按键；不判断目标成败 |
+| RewardChest | 通用宝箱状态与掉落触发 | 管理解锁/打开一次，通过明确世界Marker调用LootDropSystem；不依赖挑战房或处理卡牌、金币规则 |
+| RewardPickup / RewardLootContent | 固定奖励的世界展示与领取适配 | 弹出运动复用LootDropMotion，领取复用RewardDefinition；选择后放弃消耗，不重抽类型 |
 | CollisionNavigationObstacle2D | 从实体碰撞形状同步导航阻挡 | 只维护自身导航轮廓与启停；重烘焙由 NavigationRebakeCoordinator 合并调度 |
 | DropDebug | 开发调试 | 不承担生产楼层生成流程 |
 | CanvasLayer / InitialLoadingCover | 过场黑边 / 首层加载显示 | 分别由过场与会话控制，不在 UI 节点内重做加载 |
@@ -99,6 +103,10 @@ BattleScene
 商店房仍由统一 RoomCatalog 选取。`C_shop_01/ShopInventory` 仅管理本房商品，引用的 ShopCatalog 是商品目录，与酒店房间目录无关。`ShopDisplay` 实例化通用 `shop_room_display.tscn`，其 Slots 下的 Marker2D 提供商品位置；商品不是免费拾取 WorldItem。显示模块只读取库存并调用 ShopPurchaseService，离开再进入不重抽；生成器不管理购买。现有地面、家具和其他锚点保持场景内的实际变换。
 
 商店资源、概率、价格、选择确认事务和卡牌奖励规则见 [SHOP_SYSTEM.md](SHOP_SYSTEM.md)。Stage_test 直接复用 project.godot 注册的 BuildSelectionManager，不再添加第二个实例；Stage_hotel 场景中的同名实例受重复保护，会退出，实际构筑状态属于 Autoload。体验卡到期只读取 StageSession.CurrentConfig 的身份变化，独立测试没有会话时读取当前场景身份，不接管楼层推进或生成。
+
+挑战与通用宝箱见 [CHALLENGE_ROOM_SYSTEM.md](CHALLENGE_ROOM_SYSTEM.md)。C_challenge_01 已在统一目录登记，正式网格和测试读取同一内容场景；其控制台、家具、波次、导航与宝箱由房间拥有，换层随内容子树释放。随机目标与奖励不会在进出房间时重置。钥匙暂不接入；谜题通过本地挑战的外部完成接口解锁同一种宝箱。
+
+统一奖励见 [REWARD_SYSTEM.md](REWARD_SYSTEM.md)。商店与宝箱共用 RewardCatalog/RewardDefinition，已接入四张奖励CSV、动态购买锁定、多词条清场结算与挑战子类型分组。钥匙暂未实现，不等于已否决该设计。不得在楼层生成器中复制本地玩法、购买事务或奖励发放。
 
 ## 4. 资源与统一房间来源
 
@@ -145,7 +153,7 @@ stage_2a.tres
 - Stage_test 存在且可独立运行，不是酒店的运行入口。
 - 它使用自己的 RoomCatalog 和 FloorTheme 调用同一个候选转换接口；目前 RoomCatalog 指向 hotel_room_catalog。
 - 显式非空的 RoomContentScenes 覆盖整个测试普通内容池；已登记的场景按 ScenePath 关联同一目录的 RoomDefinition，保留房型、名称与图标。未登记场景兼容原来的 Combat 默认类型；Hidden 始终由目录独立筛选。显式 Begin/End 定义或场景覆盖对应首尾池。
-- 当前测试普通内容池包含 C_shop_01，可直接测试地面商品；仍使用独立首尾场景、A/B/C 几何样板和 HiddenRoomCount = 5。测试数量作用于策略副本，不回写共享资源。测试普通内容按相同 Footprint 的候选轮转；需要稳定出现某个房间时将其放在该尺寸池首位。
+- 当前测试显式普通内容池为 C_challenge_01、C_combat_03；保留原战斗房并将挑战房置于同尺寸池首位。专用 scenes/tests/Stage_challenge_test.tscn 继承 Stage_test，仅覆盖为挑战内容池并关闭隐藏房，不复制生成脚本。其他目录房间可通过编辑 RoomContentScenes 或清空覆盖进行测试。独立首尾场景、A/B/C 几何样板和原网格参数保留。测试数量作用于策略副本，不回写共享资源。
 - StageTest 的 Debug/EnableBattleHUD 通过 UIManager 接入既有金币、快捷栏 HUD；StartingGold 默认 100，仅设置测试玩家初值，不记收入。测试退出时只卸载自己创建的 HUD，不承担正式 BattleSceneManager 的职责。
 - 改为完全使用目录时，清空对应测试覆盖字段即可。不得在测试脚本中新增第二套隐藏位置或墙体算法。
 
@@ -243,3 +251,21 @@ sequenceDiagram
 7. Stage_test 的显式测试覆盖保持有效；测试数量和权重不改变正式配置。
 8. C# 构建通过；涉及生成行为的改动还需运行 Godot 场景检查。将功能断言结果与引擎退出异常分别记录，不以“已打印成功”代替正常退出验证。
 9. 北外墙房使用对应反射地面，只有东西外墙及北侧留空的房间保留普通地面；普通房、隐藏房、大房间及固定首尾房均遵循同一判定，贴图切换不改变已有场景变换。
+
+## 11. 挑战分组与统一奖励接口（2026-12-05）
+
+本节接口已接入。业务细则分别在 CHALLENGE_ROOM_SYSTEM.md 第9节、SHOP_SYSTEM.md 第7节及 REWARD_SYSTEM.md 维护；不另加全局发奖或挑战节点。
+
+| 内容 | 当前负责方与边界 |
+|---|---|
+| 战斗/谜题子类型元数据 | RoomDefinition.ChallengeKind（Combat/Puzzle），仍属于 Challenge，不新增第二份房间目录 |
+| 子类型权重与房型限制 | StageConfig.CombatChallengeWeight/PuzzleChallengeWeight；先按有效候选选房型，再选子类型与具体场景，零权重子类型不进入候选；不由控制台或装配时重抽 |
+| 预览与实际内容 | 子类型及具体场景在 StagePlan 规划阶段固定；原主路预览、分支填充、几何适配和测试覆盖继续使用明确输入 |
+| 楼层难度上下文 | StageConfig.ChallengeSettings；Grid 规划保存副本，线性/网格装配前显式传给房间，留空使用房间自己的Settings；不由房间反查会话，负楼层不直接相乘 |
+| 多词条与一次挑战结果 | ChallengeRoomController 或其本地模型记录事实、清场后结算，消费难度上下文；StageSession/GridFloorGenerator 不处理玩家受伤、家具或反制判断 |
+| 奖励概率与来源策略 | 由统一奖励/宝箱配置及其结算入口负责；挑战传入完成数量和难度上下文，不自行复制奖励池或直接操作钱包 |
+| 动态商店购买资格 | 奖励提供只读条件，ShopRoomDisplay 负责通知缓存与显示，ShopPurchaseService 成交复查；楼层会话不遍历商品判断锁定 |
+| RewardCatalog | 只管理奖励定义和稳定 ID，与 StageGeneratorManager.Catalog 的房间目录分属不同业务；不持有房间或玩家运行状态 |
+| 可选钥匙 | 若之后接入，由玩家资源/交互模块管理余额和一次消耗，宝箱管理一次打开；不改变路径、探索或房间生成所有权 |
+
+候选接口继续传入完整房型集合。子类型筛选不得丢弃 Begin/End/Hidden 或其他新增房型，不改变1×1、2×1、1×2的模板与占格规则。主路和分支的挑战分组应消费同一份配置；独立 Stage_test 的显式内容覆盖仍是测试适配，不能复制一套正式抽取算法。

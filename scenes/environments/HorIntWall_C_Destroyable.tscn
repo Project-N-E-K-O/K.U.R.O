@@ -9,6 +9,9 @@
 
 [sub_resource type="Resource" id="Effect_destroy_smoke"]
 script = ExtResource("2_68wn7")
+PropertyOverrides = Dictionary[String, Variant]({
+"TierOverride": 3
+})
 Trigger = 4
 EffectScene = ExtResource("3_tk62p")
 

@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="CurrencyRewardDefinition" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/systems/rewards/CurrencyRewardDefinition.cs" id="script"]
+[resource]
+script = ExtResource("script")
+RewardId = "coins_10"
+MinimumAmount = 10
+MaximumAmount = 10

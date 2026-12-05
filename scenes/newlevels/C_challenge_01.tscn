@@ -1,9 +1,49 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=26 format=3]
 
 [ext_resource type="Script" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual_script"]
 [ext_resource type="Texture2D" path="res://assets/environments/scene_3_hotel/地面A_反射.png" id="floor_reflection_texture"]
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_content"]
 [ext_resource type="Texture2D" uid="uid://dltdv5y6eqawb" path="res://assets/environments/scene_3_hotel/地面A.png" id="2_floor"]
+
+[ext_resource type="Script" path="res://scripts/systems/challenges/ChallengeRoomController.cs" id="challenge"]
+[ext_resource type="Script" path="res://scripts/systems/challenges/ChallengeDefinition.cs" id="definition"]
+[ext_resource type="Script" path="res://scripts/controllers/WaveSpawnManager.cs" id="waves"]
+[ext_resource type="Script" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry"]
+[ext_resource type="Script" path="res://scripts/controllers/EnemySpawnManager.cs" id="spawner"]
+[ext_resource type="Script" path="res://scripts/managers/BattleArena.cs" id="arena"]
+[ext_resource type="PackedScene" path="res://scenes/environments/reward_chest.tscn" id="chest"]
+[ext_resource type="PackedScene" path="res://scenes/environments/challenge_console.tscn" id="console"]
+[ext_resource type="PackedScene" path="res://scenes/items/Furniture_B_garbageCanA.tscn" id="furniture"]
+[ext_resource type="PackedScene" path="res://scenes/actors/characters/Enemy_C1_waiterB.tscn" id="enemy_a"]
+[ext_resource type="PackedScene" path="res://scenes/actors/characters/Enemy_C2_waiterA02.tscn" id="enemy_b"]
+[ext_resource type="Resource" path="res://resources/challenges/ExtraWaves.tres" id="extra"]
+[ext_resource type="Resource" path="res://resources/challenges/NoDamage.tres" id="no_damage"]
+[ext_resource type="Resource" path="res://resources/challenges/TimedClear.tres" id="timed"]
+[ext_resource type="Resource" path="res://resources/challenges/ProtectFurniture.tres" id="protect"]
+[ext_resource type="Resource" path="res://resources/challenges/Counters.tres" id="counters"]
+
+[ext_resource type="Resource" path="res://resources/challenges/default_challenge_settings.tres" id="settings"]
+
+[sub_resource type="Resource" id="Wave1"]
+script = ExtResource("wave_entry")
+WaveName = "Challenge Wave 1"
+SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawnManager")])
+
+[sub_resource type="Resource" id="Wave2"]
+script = ExtResource("wave_entry")
+WaveName = "Challenge Wave 2"
+SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawnManager")])
+
+[sub_resource type="RectangleShape2D" id="ArenaShape"]
+size = Vector2(4800, 2100)
+
+[sub_resource type="NavigationPolygon" id="Navigation"]
+resource_local_to_scene = true
+vertices = PackedVector2Array(-2400, -700, 2400, -700, 2400, 1400, -2400, 1400)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3)])
+outlines = Array[PackedVector2Array]([PackedVector2Array(-2400, -700, 2400, -700, 2400, 1400, -2400, 1400)])
+source_geometry_mode = 2
+agent_radius = 80.0
 
 [node name="C_challenge_01" type="Node2D"]
 y_sort_enabled = true
@@ -16,3 +56,70 @@ z_index = -11
 texture = ExtResource("2_floor")
 script = ExtResource("floor_visual_script")
 NorthExteriorTexture = ExtResource("floor_reflection_texture")
+
+[node name="BattleArena" type="Area2D" parent="."]
+position = Vector2(0, 350)
+script = ExtResource("arena")
+ArenaSize = Vector2(4800, 2100)
+BoundaryCollisionLayer = 6
+BoundaryCollisionMask = 6
+EnemyDetectionMask = 2
+ManualTriggerMode = true
+ShowDebugOverlayInGame = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="BattleArena"]
+shape = SubResource("ArenaShape")
+
+[node name="WaveSpawnManager" type="Node2D" parent="."]
+script = ExtResource("waves")
+WavePaths = Array[ExtResource("wave_entry")]([SubResource("Wave1"), SubResource("Wave2")])
+WaveClearDelay = 1.0
+PollInterval = 0.2
+BattleArenaPath = NodePath("../BattleArena")
+
+[node name="EnemySpawnManager" type="Node2D" parent="."]
+position = Vector2(0, 650)
+script = ExtResource("spawner")
+EnemyScenes = Array[PackedScene]([ExtResource("enemy_a"), ExtResource("enemy_b")])
+MultiEnemySelectionMode = 1
+SpawnCount = 3
+SpawnParentPath = NodePath("..")
+SimultaneousSpawn = true
+EnableTrigger = false
+SpawnAreaExtents = Vector2(1700, 500)
+MinEnemySpacing = 180.0
+ObstacleCheckMask = 7
+EnemyAppearDelay = 0.3
+ShowDebugOverlayInGame = false
+
+[node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+navigation_polygon = SubResource("Navigation")
+
+[node name="ChallengeFurniture" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="Furniture1" parent="ChallengeFurniture" instance=ExtResource("furniture")]
+position = Vector2(-1700, 900)
+[node name="Furniture2" parent="ChallengeFurniture" instance=ExtResource("furniture")]
+position = Vector2(-800, 1100)
+[node name="Furniture3" parent="ChallengeFurniture" instance=ExtResource("furniture")]
+position = Vector2(0, 1000)
+[node name="Furniture4" parent="ChallengeFurniture" instance=ExtResource("furniture")]
+position = Vector2(800, 1100)
+[node name="Furniture5" parent="ChallengeFurniture" instance=ExtResource("furniture")]
+position = Vector2(1700, 900)
+[node name="Furniture6" parent="ChallengeFurniture" instance=ExtResource("furniture")]
+position = Vector2(0, 100)
+
+[node name="RewardChest" parent="." instance=ExtResource("chest")]
+position = Vector2(0, -250)
+
+[node name="ChallengeConsole" parent="." instance=ExtResource("console")]
+position = Vector2(-1750, -300)
+
+[node name="Challenge" type="Node2D" parent="."]
+script = ExtResource("challenge")
+Settings = ExtResource("settings")
+Definitions = Array[ExtResource("definition")]([ExtResource("extra"), ExtResource("no_damage"), ExtResource("timed"), ExtResource("protect"), ExtResource("counters")])
+BaseWaves = Array[ExtResource("wave_entry")]([SubResource("Wave1"), SubResource("Wave2")])
+SupportsCounterObjectives = true
