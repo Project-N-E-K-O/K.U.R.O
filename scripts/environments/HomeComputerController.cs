@@ -4,6 +4,9 @@ using Kuros.Managers;
 using Kuros.Scenes;
 using Kuros.Systems.Cutscene;
 using System.Threading.Tasks;
+using Kuros.Core.Interactions;
+using Kuros.UI;
+using Kuros.Utils;
 
 namespace Kuros.Environments;
 
@@ -21,6 +24,9 @@ public partial class HomeComputerController : Node2D
     [Export(PropertyHint.Range, "0,10,0.1,or_greater")] public float SnapshotHoldSeconds { get; set; } = 1f;
 
     private Area2D _interactionArea = null!;
+    private PlayerInteractionRange _interactionRange = null!;
+    private ProximityOutlineHighlight? _outline;
+    private Label? _hint;
     private Marker2D _screenCenter = null!;
     private Marker2D _topLeft = null!;
     private Marker2D _bottomRight = null!;
@@ -35,6 +41,11 @@ public partial class HomeComputerController : Node2D
     public override void _Ready()
     {
         _interactionArea = GetNode<Area2D>("InteractArea");
+        _interactionRange = PlayerInteractionRange.Attach(_interactionArea);
+        _outline = GetNodeOrNull<ProximityOutlineHighlight>("OutlineEffect");
+        _hint = GetNodeOrNull<Label>("HintLabel");
+        KeyHintPresenter.Attach(_hint, keyOnly: true, actionName: "interact");
+        SetInteractionFeedback(false);
         const string bounds = "Outline/Screen/ScreenBounds/";
         _screenCenter = GetNode<Marker2D>(bounds + "ScreenCenter");
         _topLeft = GetNode<Marker2D>(bounds + "TopLeft");
@@ -48,15 +59,24 @@ public partial class HomeComputerController : Node2D
 
     public override void _Process(double delta)
     {
-        if (_sessionRunning || PauseManager.Instance?.IsPaused == true || DialogueManager.Instance?.IsDialogueActive == true
-            || !SamplePlayer.IsActionJustPressedGlobal("interact")) return;
+        if (!_interactionRange.IsPlayerInRange || _sessionRunning || !IsVisibleInTree()
+            || PauseManager.Instance?.IsPaused == true || DialogueManager.Instance?.IsDialogueActive == true)
+        { SetInteractionFeedback(false); return; }
 
         var manager = GetTree().GetFirstNodeInGroup("cutscene_manager") as CutsceneManager;
-        if (manager == null || manager.IsPlaying || manager.Camera == null
-            || manager.Player is not SamplePlayer player || player.IsDeadOrDying || !player.CanProcess()
-            || !IsPlayerInRange(player)) return;
+        bool available = manager != null && !manager.IsPlaying && manager.Camera != null
+            && manager.Player is SamplePlayer player && !player.IsDeadOrDying && player.CanProcess()
+            && _interactionRange.ContainsPlayer(player);
+        SetInteractionFeedback(available);
+        if (!available || !SamplePlayer.IsActionJustPressedGlobal("interact")) return;
 
-        _ = PlayComputerAsync(manager);
+        _ = PlayComputerAsync(manager!);
+    }
+
+    private void SetInteractionFeedback(bool enabled)
+    {
+        if (_hint != null) _hint.Visible = enabled;
+        _outline?.SetFeedbackEnabled(enabled);
     }
 
     public override void _Input(InputEvent @event)
@@ -95,6 +115,7 @@ public partial class HomeComputerController : Node2D
         var previousCenter = camera.GetScreenCenterPosition();
         var roomZone = GetNodeOrNull<CameraZoneArea>(RoomCameraZonePath);
         _sessionRunning = true;
+        SetInteractionFeedback(false);
         _closeRequested = false;
         _activeManager = manager;
         SetProcessInput(true);
@@ -109,13 +130,6 @@ public partial class HomeComputerController : Node2D
             _sessionRunning = false;
             _activeManager = null;
         }
-    }
-
-    private bool IsPlayerInRange(SamplePlayer player)
-    {
-        foreach (var area in _interactionArea.GetOverlappingAreas())
-            if (player.IsAncestorOf(area)) return true;
-        return false;
     }
 
     private float GetScreenZoom(Camera2D camera)

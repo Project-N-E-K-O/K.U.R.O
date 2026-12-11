@@ -65,7 +65,8 @@ namespace Kuros.Actors.Enemies.States
 			}
 
 			// 玩家在检测范围但不在攻击范围内 ��� 追击
-			if (playerDetected && !playerInAttackRange)
+			// 无移动能力（Speed≈0）时保持 Idle 站桩，不切 Walk
+			if (playerDetected && !playerInAttackRange && Enemy.HasLocomotion)
 			{
 				ChangeState("Walk");
 			}

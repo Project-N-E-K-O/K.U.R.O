@@ -58,6 +58,7 @@ namespace Kuros.UI
 		private InventoryContainer? _quickBarContainer;
 		// 快捷栏面板（独立组件：槽位展示 + 金币显示）
 		private QuickBarPanel? _quickBarPanel;
+		public ChallengeHUD? ChallengeDisplay { get; private set; }
 
 		// 小地图相关
 		private Vector2 _mapSize = new Vector2(2000, 1500); // 地图总大小（可以根据实际地图调整）
@@ -147,6 +148,7 @@ namespace Kuros.UI
 
 			// 缓存快捷栏面板引用（独立组件：槽位展示 + 金币显示）
 			_quickBarPanel = GetNodeOrNull<QuickBarPanel>("QuickBarPanel");
+			ChallengeDisplay = GetNodeOrNull<ChallengeHUD>("ChallengeHUD");
 
 			// 应用可自定义样式（快捷物品栏、金币、暂停键）
 			ApplyCustomStyles();
@@ -495,6 +497,7 @@ namespace Kuros.UI
 		/// </summary>
 		public void AttachActor(GameActor actor)
 		{
+			ChallengeDisplay?.SetViewer(actor);
 			if (actor is SamplePlayer samplePlayer)
 			{
 				_player = samplePlayer;
@@ -632,6 +635,7 @@ namespace Kuros.UI
 		/// </summary>
 		public void SetPlayer(SamplePlayer playerRef)
 		{
+			ChallengeDisplay?.SetViewer(playerRef);
 			_player = playerRef;
 			if (_player != null)
 			{

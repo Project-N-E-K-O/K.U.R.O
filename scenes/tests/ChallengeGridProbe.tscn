@@ -1,8 +1,0 @@
-[gd_scene load_steps=4 format=3]
-[ext_resource type="PackedScene" path="res://scenes/Stage_test.tscn" id="stage"]
-[ext_resource type="Script" path="res://scripts/tests/ChallengeGridProbe.cs" id="script"]
-[ext_resource type="PackedScene" path="res://scenes/newlevels/C_challenge_01.tscn" id="challenge"]
-[node name="ChallengeGridProbe" instance=ExtResource("stage")]
-script = ExtResource("script")
-RoomContentScenes = Array[PackedScene]([ExtResource("challenge")])
-HiddenRoomCount = 0

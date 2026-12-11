@@ -15,6 +15,7 @@ public partial class ChallengeSettings : Resource
     [Export(PropertyHint.Range, "0,100,1")] public float ThreeObjectiveWeight { get; set; } = 5;
     [Export(PropertyHint.Range, "0,100,1")] public float MultiObjectiveWeightPerTier { get; set; } = 5;
     [Export(PropertyHint.Range, "0.1,2,0.05")] public float TimeLimitScalePerTier { get; set; } = 1;
+    /// <summary>仅增加反制目标次数；家具保护由FurniturePreserveRatio决定。</summary>
     [Export(PropertyHint.Range, "0,20,1")] public int TargetCountBonusPerTier { get; set; }
     [Export(PropertyHint.Range, "0,120,1")] public float MinimumSecondsPerWave { get; set; } = 15;
     public bool IsValid => DifficultyTier >= 0 && MaximumObjectives is >= 1 and <= 3
@@ -35,7 +36,7 @@ public partial class ChallengeSettings : Resource
     public ChallengeDefinition Scale(ChallengeDefinition source)
     {
         var copy = (ChallengeDefinition)source.Duplicate();
-        if (copy.Objective is ChallengeObjectiveKind.Counters or ChallengeObjectiveKind.PreserveFurniture)
+        if (copy.Objective == ChallengeObjectiveKind.Counters)
             copy.TargetCount = (int)Math.Min(9999, copy.TargetCount + (long)DifficultyTier * TargetCountBonusPerTier);
         if (copy.Objective == ChallengeObjectiveKind.TimedClear)
             copy.TimeLimit = (float)Math.Clamp(copy.TimeLimit * Math.Pow(TimeLimitScalePerTier, DifficultyTier), .001, 86400);

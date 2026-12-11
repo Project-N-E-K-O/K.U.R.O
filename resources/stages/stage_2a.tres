@@ -3,8 +3,7 @@
 [ext_resource type="Script" uid="uid://c8d3j0ojq43gv" path="res://scripts/systems/stage/RoomTypeRule.cs" id="1_pol6r"]
 [ext_resource type="Script" uid="uid://dim2ctx63qcxt" path="res://scripts/systems/stage/StageConfig.cs" id="3_5mb6o"]
 [ext_resource type="Resource" uid="uid://rgg5syptcvet" path="res://resources/stages/grid_floor_c.tres" id="4_grid"]
-
-[ext_resource type="Resource" path="res://resources/challenges/default_challenge_settings.tres" id="challenge_settings"]
+[ext_resource type="Resource" uid="uid://bavgdll34g38c" path="res://resources/challenges/default_challenge_settings.tres" id="challenge_settings"]
 
 [resource]
 script = ExtResource("3_5mb6o")
@@ -16,5 +15,4 @@ Floor = 2
 FloorTheme = "C"
 RouteMode = 2
 GridFloor = ExtResource("4_grid")
-
 ChallengeSettings = ExtResource("challenge_settings")

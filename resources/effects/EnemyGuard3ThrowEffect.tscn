@@ -11,6 +11,7 @@ script = ExtResource("1_rwgl4")
 Duration = 1.0
 PeakHeight = 600.0
 RotationDegreesPerSecond = 0.0
+ScatterRadius = 150.0
 ImpactEffectScenes = [ExtResource("2_hyunj")]
 LandingIndicatorPrefab = ExtResource("3_rwgl4")
 

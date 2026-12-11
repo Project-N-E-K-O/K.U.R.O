@@ -14,7 +14,22 @@ namespace Kuros.Managers
 		// 单例实例
 		public static UIManager Instance { get; private set; } = null!;
 		/// <summary>鼠标悬停在任何 UI 交互区域时为 true，游戏层应忽略攻击输入。/summary>
-		public static bool IsMouseOverUI { get; set; }
+		private static bool _mouseOverUI;
+		public static bool IsMouseOverUI { get => _mouseOverUI || InteractionBubblePresenter.IsPointerOverAny; set => _mouseOverUI=value; }
+		private readonly Dictionary<ulong, InteractionBubblePresenter> _worldBubbles = new();
+		/// <summary>说明UI由本管理器创建；子视口使用其自己的画布，避免世界坐标跨视口。</summary>
+		public InteractionBubblePresenter GetInteractionBubble(Viewport viewport)
+		{
+			ulong id=viewport.GetInstanceId();
+			if(_worldBubbles.TryGetValue(id,out var existing) && GodotObject.IsInstanceValid(existing) && !existing.IsQueuedForDeletion()) return existing;
+			Node parent=_gameUILayer;
+			if(viewport!=GetViewport())
+			{
+				var layer=new CanvasLayer{Name="WorldInteractionUI",Layer=2}; viewport.AddChild(layer); parent=layer;
+			}
+			var presenter=GD.Load<PackedScene>(InteractionBubblePresenter.ScenePath).Instantiate<InteractionBubblePresenter>();
+			parent.AddChild(presenter); _worldBubbles[id]=presenter; return presenter;
+		}
 
 		// UI场景路径
 		private const string BATTLE_HUD_PATH = "res://scenes/ui/hud/BattleHUD.tscn";

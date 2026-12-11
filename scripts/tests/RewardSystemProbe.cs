@@ -16,15 +16,18 @@ using Kuros.Tools;
 
 public partial class ChallengeRoomProbe
 {
-    private async Task RewardSystemRules()
+    private async Task RewardSystemRules(bool includeGridPlanning=true)
     {
-        MultiObjectiveRules(); SubtypeRules(); GridPlanningRules(); ProbabilityRules(); CsvRules();
+        MultiObjectiveRules(); SubtypeRules();
+        if(includeGridPlanning) GridPlanningRules();
+        ProbabilityRules(); CsvRules();
         await DynamicShopRules(); await FrozenChestRules();
         _build.ResetForNewRun(); await Frames(2);
     }
     private void MultiObjectiveRules()
     {
-        var terms = new[] { Definition(ChallengeObjectiveKind.NoDamage), Definition(ChallengeObjectiveKind.TimedClear), Definition(ChallengeObjectiveKind.Counters) };
+        var terms = new[] { Definition(ChallengeObjectiveKind.DamageLimit), Definition(ChallengeObjectiveKind.TimedClear), Definition(ChallengeObjectiveKind.Counters) };
+        terms[0].MaxDamageHits = 0;
         terms[1].TimeLimit = 1;
         var run = new ChallengeRun(terms); run.Start(); run.RecordDamage(1); run.Tick(2);
         for(int i=0;i<5;i++)run.RecordCounter();
@@ -62,6 +65,15 @@ public partial class ChallengeRoomProbe
         var profile=GD.Load<ChestRewardProfile>("res://resources/rewards/challenge_chest_profile.tres");
         Check(profile.Validate(out _) && profile.Catalog!.Validate(out _) && profile.Entries.Count==15,"unified catalog and new fifteen-entry chest profile load");
         Check(profile.Entries.All(entry=>ReferenceEquals(entry.Reward,profile.Catalog!.Find(entry.Reward!.RewardId))),"chest entries reference the shared reward definitions");
+        var invalidProfile=(ChestRewardProfile)profile.Duplicate();
+        invalidProfile.Entries=new(){new(){EntryId="missing_reward"}};
+        Check(!invalidProfile.Validate(out var entryError) && entryError.Contains("missing_reward") && entryError.Contains("Reward"),
+            "invalid entry diagnostics identify the exact missing reward reference");
+        invalidProfile.Entries=new(profile.Entries);invalidProfile.BaseRareChance=2;
+        Check(!invalidProfile.Validate(out var probabilityError) && probabilityError.Contains("BaseRareChance"),
+            "invalid probability diagnostics identify the field instead of blaming challenge completion");
+        invalidProfile.BaseRareChance=profile.BaseRareChance;invalidProfile.CoinScene=null;
+        Check(!invalidProfile.Validate(out var sceneError) && sceneError.Contains("CoinScene"),"missing coin scene has a distinct diagnostic");
         var fallbackEntry = new ChestRewardEntry { EntryId="fallback_probe", Reward=profile.Catalog!.Find("build_upgraderandom"),
             Fallback=profile.Catalog.Find("experience_500"),UnavailablePolicy=UnavailableRewardPolicy.UseFallback };
         Check(fallbackEntry.Applicable(_player)?.RewardId=="experience_500","chest source can configure a fallback without cloning the upgrade definition");
@@ -176,13 +188,19 @@ public partial class ChallengeRoomProbe
         var inventory=new ShopInventoryController{Name="ProbeInventory",Catalog=new ShopCatalog{Offers=new(){new(){OfferId="upgrade",Product=upgrade,Stock=2,BasePrice=15}},OfferCount=1}};
         _world.AddChild(inventory);
         var display=GD.Load<PackedScene>("res://scenes/environments/shop_room_display.tscn").Instantiate<ShopRoomDisplay>();
-        display.InventoryPath=new NodePath("../ProbeInventory");_world.AddChild(display);
+        display.InventoryPath=new NodePath("../ProbeInventory");display.Position=new Vector2(100000,12000);_world.AddChild(display);
         _player.GlobalPosition=display.Products[0].InteractionPosition;await Frames(3);
         var product=display.Products[0];var offer=product.Offer;
         Check(!display.CanPurchaseFocused && product.Visible && display.PurchaseLockReason.Length>0,"ineligible upgrade remains visible and locked with a reason");
+        await Delay(.4);
+        var bubble=Kuros.UI.InteractionBubblePresenter.For(display)!;
+        Check(bubble.Source==display && bubble.View.IsOpen && bubble.View.ConfirmButton.Disabled
+            && !display.GetNode<Control>("Overlay/Info").Visible,"ineligible shop product keeps a readable bubble with a disabled purchase button, without the duplicate legacy panel");
         int gold=_player.GetGold();Check(!display.TryPurchaseFocused(_player).Success && _player.GetGold()==gold && offer.RemainingStock==2,"locked purchase spends neither money nor stock");
         HiddenCall(_build,"ApplyEffectBonuses",_build.EffectPool[0]);await Frames(3);
         Check(display.CanPurchaseFocused && ReferenceEquals(offer,display.Products[0].Offer),"new card unlocks the same offer without leaving its interaction range");
+        await Delay(.3);
+        Check(!bubble.View.ConfirmButton.Disabled,"the same shop bubble unlocks after eligibility changes without leaving the range");
         int checks=display.EligibilityCheckCount;await Frames(12);
         Check(display.EligibilityCheckCount==checks,"idle display reuses eligibility cache across frames");
         _player.SetGold(0);await Frames(3);
@@ -192,7 +210,7 @@ public partial class ChallengeRoomProbe
         var random=new Random(913);typeof(BuildSelectionManager).GetField("_rng",PrivateMembers)!.SetValue(_build,random);
         for(int i=0;i<20;i++){_build.CanUseReward(BuildServiceKind.ReplaceOne,_player,out _);_build.CanUseReward(BuildServiceKind.ReplaceAll,_player,out _);}
         Check(random.Next()==new Random(913).Next(),"replacement availability queries do not consume gameplay RNG");
-        Check(display.TryPurchaseFocused(_player).Success && offer.RemainingStock==1 && _player.GetGold()==88,"purchase rechecks latest state and applies coupon once");await Frames(3);
+        Check(bubble.TryConfirm(bubble.SessionVersion) && offer.RemainingStock==1 && _player.GetGold()==88,"bubble purchase rechecks latest state and applies coupon once");await Frames(3);
         Check(!display.CanPurchaseFocused && product.Visible && offer.RemainingStock==1,"upgrading last eligible card locks remaining stock instead of substituting a reward");
         HiddenCall(_build,"ApplyEffectBonuses",_build.EffectPool[1]);await Frames(3);
         Check(display.CanPurchaseFocused,"later eligible card unlocks remaining stock again");

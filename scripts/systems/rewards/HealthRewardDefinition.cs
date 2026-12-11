@@ -6,7 +6,7 @@ using Kuros.Core;
 
 namespace Kuros.Systems.Rewards;
 
-[GlobalClass]
+[Tool, GlobalClass]
 public partial class HealthRewardDefinition : RewardDefinition
 {
     /// <summary>回复的生命值，也是说明模板 {Amount} 的来源。</summary>

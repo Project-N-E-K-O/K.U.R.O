@@ -2,7 +2,7 @@ using Godot;
 using Kuros.Core;
 
 namespace Kuros.Systems.Rewards;
-[GlobalClass]
+[Tool, GlobalClass]
 public partial class ShopCouponRewardDefinition : RewardDefinition
 {
     [Export(PropertyHint.Range, "0.1,0.95,0.05")] public float PriceMultiplier { get; set; } = .8f;

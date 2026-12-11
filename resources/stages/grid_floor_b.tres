@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="GridFloorConfig" load_steps=5 format=3 uid="uid://cwxhuxj8t5c1k"]
+
+[ext_resource type="Resource" uid="uid://bbte3dyvim6jk" path="res://resources/stages/floor_c_wall_set.tres" id="1_1l5tf"]
+[ext_resource type="Resource" uid="uid://beqtkyypkbvon" path="res://resources/stages/hidden_room_TypeA.tres" id="2_jbcjv"]
+[ext_resource type="PackedScene" uid="uid://b3icg7y2jonp4" path="res://scenes/levels/roomA_sample.tscn" id="3_fhov3"]
+[ext_resource type="Script" uid="uid://dyya75hdwfgq8" path="res://scripts/systems/stage/GridFloorConfig.cs" id="5_1lcgg"]
+
+[resource]
+script = ExtResource("5_1lcgg")
+Columns = 3
+Rows = 3
+RoomTemplates = Array[PackedScene]([ExtResource("3_fhov3")])
+FloorWallSet = ExtResource("1_1l5tf")
+HiddenRooms = ExtResource("2_jbcjv")
+MainRouteRoomCount = 3

@@ -32,16 +32,27 @@ public partial class ChestRewardProfile : Resource
             + Math.Max(0,context.CompletedObjectives - 1) * RareBonusPerExtraObjective, 0, MaximumRareChance);
     public bool Validate(out string reason)
     {
-        reason = "宝箱概率或奖励池配置无效";
-        if (string.IsNullOrWhiteSpace(ProfileId) || !Enum.IsDefined(RarityMode) || !float.IsFinite(BaseRareChance)
-            || BaseRareChance < 0 || BaseRareChance > 1 || !float.IsFinite(MaximumRareChance) || MaximumRareChance < BaseRareChance
-            || MaximumRareChance > 1 || !float.IsFinite(RareBonusPerDifficultyTier) || RareBonusPerDifficultyTier < 0
-            || !float.IsFinite(RareBonusPerExtraObjective) || RareBonusPerExtraObjective < 0 || PickupScene == null || CoinScene == null) return false;
+        reason = "";
+        if (string.IsNullOrWhiteSpace(ProfileId)) reason = "宝箱缺少ProfileId";
+        else if (!Enum.IsDefined(RarityMode)) reason = "宝箱RarityMode无效";
+        else if (!float.IsFinite(BaseRareChance) || BaseRareChance < 0 || BaseRareChance > 1) reason = "宝箱BaseRareChance必须在0～1之间";
+        else if (!float.IsFinite(MaximumRareChance) || MaximumRareChance < BaseRareChance || MaximumRareChance > 1)
+            reason = "宝箱MaximumRareChance必须不低于BaseRareChance且不超过1";
+        else if (!float.IsFinite(RareBonusPerDifficultyTier) || RareBonusPerDifficultyTier < 0) reason = "宝箱RareBonusPerDifficultyTier无效";
+        else if (!float.IsFinite(RareBonusPerExtraObjective) || RareBonusPerExtraObjective < 0) reason = "宝箱RareBonusPerExtraObjective无效";
+        else if (PickupScene == null) reason = "宝箱缺少PickupScene";
+        else if (CoinScene == null) reason = "宝箱缺少CoinScene";
+        else if (Entries.Count == 0) reason = "宝箱Entries为空";
+        if (reason.Length > 0) return false;
         var ids = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var entry in Entries)
-            if (entry?.IsValid != true || !ids.Add(entry.EntryId)) return false;
-        if (Entries.Count == 0) return false;
-        reason = ""; return true;
+        for (int i = 0; i < Entries.Count; i++)
+        {
+            var entry = Entries[i];
+            if (entry == null) { reason = $"宝箱Entries[{i}]为空"; return false; }
+            if (!entry.Validate(out var detail)) { reason = $"宝箱条目{entry.EntryId}：{detail}"; return false; }
+            if (!ids.Add(entry.EntryId)) { reason = $"宝箱EntryId重复：{entry.EntryId}"; return false; }
+        }
+        return true;
     }
     public bool TrySelect(GameActor receiver, ChestRewardContext context, RandomNumberGenerator random,
         out ChestRewardSelection? selection, out string reason)

@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3 uid="uid://864vgt46e1of"]
+[gd_scene load_steps=3 format=3 uid="uid://864vgt46e1of"]
 
 [ext_resource type="Script" uid="uid://c83ow6hr731x" path="res://scripts/ui/SkillWindow.cs" id="1_skill_window_script"]
+[ext_resource type="PackedScene" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="key_hint_display"]
 
 [node name="SkillWindow" type="Control"]
 layout_mode = 3
@@ -80,3 +81,7 @@ theme_override_font_sizes/font_size = 18
 text = "TAB"
 icon_alignment = 1
 metadata/_edit_use_anchors_ = true
+
+[node name="KeyHintDisplay" parent="MainPanel/DetailButton" instance=ExtResource("key_hint_display")]
+KeyOnly = true
+PreviewKey = "TAB"

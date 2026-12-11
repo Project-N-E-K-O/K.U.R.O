@@ -15,6 +15,10 @@ public sealed class ChallengeRun
     public ChallengeState State { get; private set; }
     public double Elapsed { get; private set; }
     public int CounterCount { get; private set; }
+    /// <summary>家具保护开战时的有效家具数量，目标仅依据此快照解析一次。</summary>
+    public int FurnitureStartCount { get; private set; }
+    /// <summary>正数DamageTaken通知的次数；完全吸收不计，沿用角色已有的伤害合并结算。</summary>
+    public int DamageHitCount { get; private set; }
     public long DamageReceived { get; private set; }
     public int CompletedObjectives => Results.Count(result => result.Completed);
     public int ExtraWaves => Definitions.Sum(definition => definition.ExtraWaves);
@@ -27,18 +31,30 @@ public sealed class ChallengeRun
         Definitions = definitions.Select(definition => (ChallengeDefinition)definition.Duplicate()).ToArray();
         RequiredCompletedObjectives = requiredCompletedObjectives;
     }
-    public bool Start()
+    public bool Start(int furnitureCount = 0)
     {
         if (State != ChallengeState.Ready || Definitions.Count == 0 || Definitions.Any(d => !d.IsValid)
             || RequiredCompletedObjectives < 1 || RequiredCompletedObjectives > Definitions.Count
             || Definitions.Select(d => d.Objective).Distinct().Count() != Definitions.Count
             || Definitions.Count > 1 && Definitions.Any(d => d.Objective == ChallengeObjectiveKind.External)) return false;
+        var furnitureObjectives = Definitions.Where(d => d.Objective == ChallengeObjectiveKind.PreserveFurniture).ToArray();
+        if (furnitureObjectives.Length > 0)
+        {
+            if (furnitureCount <= 0) return false;
+            FurnitureStartCount = furnitureCount;
+            foreach (var definition in furnitureObjectives)
+                definition.TargetCount = definition.GetRequiredFurnitureCount(furnitureCount);
+        }
         State = ChallengeState.Running; return true;
     }
     public void Tick(double delta)
     { if (State == ChallengeState.Running && delta > 0 && double.IsFinite(delta)) Elapsed += delta; }
     public void RecordDamage(int amount)
-    { if (State == ChallengeState.Running && amount > 0) DamageReceived = Math.Min(long.MaxValue - amount, DamageReceived) + amount; }
+    {
+        if (State != ChallengeState.Running || amount <= 0) return;
+        DamageReceived = Math.Min(long.MaxValue - amount, DamageReceived) + amount;
+        if (DamageHitCount < int.MaxValue) DamageHitCount++;
+    }
     public void RecordCounter()
     { if (State == ChallengeState.Running && CounterCount < int.MaxValue) CounterCount++; }
     public bool CompleteWaves(int furnitureRemaining)
@@ -46,17 +62,17 @@ public sealed class ChallengeRun
         if (State != ChallengeState.Running || Definitions.Any(d => d.Objective == ChallengeObjectiveKind.External)) return false;
         Results = Definitions.Select(definition => Evaluate(definition, furnitureRemaining)).ToArray();
         State = CompletedObjectives >= RequiredCompletedObjectives ? ChallengeState.Succeeded : ChallengeState.Failed;
-        FailureReason = State == ChallengeState.Failed ? string.Join("；", Results.Where(r => !r.Completed).Select(r => r.Reason)) : "";
+        FailureReason = State == ChallengeState.Failed ? string.Join(ChallengeTexts.Get("join.reasons"), Results.Where(r => !r.Completed).Select(r => r.Reason)) : "";
         return State == ChallengeState.Succeeded;
     }
     private ChallengeObjectiveResult Evaluate(ChallengeDefinition definition, int furnitureRemaining)
     {
         string reason = definition.Objective switch
         {
-            ChallengeObjectiveKind.NoDamage when DamageReceived > 0 => "玩家受到了伤害",
-            ChallengeObjectiveKind.TimedClear when Elapsed >= definition.TimeLimit => "挑战超时",
-            ChallengeObjectiveKind.PreserveFurniture when furnitureRemaining < definition.TargetCount => $"保留家具不足{definition.TargetCount}件",
-            ChallengeObjectiveKind.Counters when CounterCount < definition.TargetCount => $"反制次数不足{definition.TargetCount}次",
+            ChallengeObjectiveKind.DamageLimit when DamageHitCount > definition.MaxDamageHits => ChallengeTexts.Get("failure.damage_limit", ("current", DamageHitCount), ("target", definition.MaxDamageHits)),
+            ChallengeObjectiveKind.TimedClear when Elapsed >= definition.TimeLimit => ChallengeTexts.Get("failure.timed_out"),
+            ChallengeObjectiveKind.PreserveFurniture when furnitureRemaining < definition.TargetCount => ChallengeTexts.Get("failure.furniture", ("target", definition.TargetCount)),
+            ChallengeObjectiveKind.Counters when CounterCount < definition.TargetCount => ChallengeTexts.Get("failure.counters", ("target", definition.TargetCount)),
             _ => ""
         };
         return new(definition, reason.Length == 0, reason);

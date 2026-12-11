@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3 uid="uid://item_obtained_popup"]
+[gd_scene load_steps=3 format=3 uid="uid://item_obtained_popup"]
 
 [ext_resource type="Script" path="res://scripts/ui/ItemObtainedPopup.cs" id="1_item_obtained_popup_script"]
+[ext_resource type="PackedScene" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="key_hint_display"]
 
 [node name="ItemObtainedPopup" type="Control"]
 layout_mode = 3
@@ -77,3 +78,6 @@ theme_override_font_sizes/font_size = 14
 text = "按 [Space] 或点击空白处关闭 | 按 [Esc] 打开菜单"
 horizontal_alignment = 1
 
+
+[node name="KeyHintDisplay" parent="BackgroundPanel/VBoxContainer/InstructionLabel" instance=ExtResource("key_hint_display")]
+PreviewKey = "Space"

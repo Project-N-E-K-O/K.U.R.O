@@ -1,26 +1,39 @@
-[gd_scene load_steps=5 format=3]
-[ext_resource type="Script" path="res://scripts/items/pickups/RewardPickup.cs" id="script"]
-[ext_resource type="FontFile" path="res://assets/fonts/NotoSansSC-VF.ttf" id="font"]
-[ext_resource type="Texture2D" path="res://assets/art/godot_icon.png" id="icon"]
+[gd_scene load_steps=6 format=3 uid="uid://8pun08r2dvfd"]
+
+[ext_resource type="FontFile" uid="uid://cum5d5o2xdkut" path="res://assets/fonts/NotoSansSC-VF.ttf" id="font"]
+[ext_resource type="Texture2D" uid="uid://dabxdflvss2xs" path="res://assets/art/godot_icon.png" id="icon"]
+[ext_resource type="PackedScene" uid="uid://c827qhlnkfo6p" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="key_hint_display"]
+[ext_resource type="Script" uid="uid://d0xphr2g4al1x" path="res://scripts/items/pickups/RewardPickup.cs" id="script"]
+
 [sub_resource type="CircleShape2D" id="InteractShape"]
 radius = 200.0
+
 [node name="RewardPickup" type="Node2D"]
 z_index = 2
 z_as_relative = false
 script = ExtResource("script")
+
 [node name="Visual" type="Node2D" parent="."]
+
 [node name="Icon" type="Sprite2D" parent="Visual"]
 position = Vector2(0, -70)
+scale = Vector2(0.33, 0.33)
 texture = ExtResource("icon")
+
 [node name="Shadow" type="Polygon2D" parent="."]
-polygon = PackedVector2Array(-35, -8, 35, -8, 45, 0, 35, 8, -35, 8, -45, 0)
 color = Color(0.05, 0.07, 0.1, 0.25)
+polygon = PackedVector2Array(-35, -8, 35, -8, 45, 0, 35, 8, -35, 8, -45, 0)
 
 [node name="InteractArea" type="Area2D" parent="."]
 collision_layer = 0
 collision_mask = 4
+
 [node name="CollisionShape2D" type="CollisionShape2D" parent="InteractArea"]
 shape = SubResource("InteractShape")
+
+[node name="BubbleAnchor" type="Marker2D" parent="."]
+position = Vector2(0, -65)
+
 [node name="HintLabel" type="Label" parent="."]
 visible = false
 z_index = 10
@@ -29,10 +42,15 @@ offset_left = -480.0
 offset_top = -340.0
 offset_right = 480.0
 offset_bottom = -150.0
-mouse_filter = 2
 theme_override_colors/font_outline_color = Color(0.04, 0.06, 0.09, 1)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("font")
 theme_override_font_sizes/font_size = 42
 horizontal_alignment = 1
 autowrap_mode = 3
+
+[node name="KeyHintDisplay" parent="HintLabel" instance=ExtResource("key_hint_display")]
+texture_filter = 2
+layout_mode = 1
+pivot_offset = Vector2(480, 95)
+ActionName = "interact"

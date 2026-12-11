@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="RewardCatalog" load_steps=24 format=3]
-[ext_resource type="Script" path="res://scripts/systems/rewards/RewardCatalog.cs" id="script"]
-[ext_resource type="Resource" path="res://resources/rewards/Build_Exclude.tres" id="r0"]
-[ext_resource type="Resource" path="res://resources/rewards/Build_ExtraOptions_1.tres" id="r1"]
+[gd_resource type="Resource" script_class="RewardCatalog" load_steps=25 format=3 uid="uid://bsun4207x8176"]
+
+[ext_resource type="Script" uid="uid://d3jnis4h180vn" path="res://scripts/systems/rewards/RewardDefinition.cs" id="1_10d3r"]
+[ext_resource type="Resource" uid="uid://bqf8skxgqkwy5" path="res://resources/rewards/Build_Exclude.tres" id="r0"]
+[ext_resource type="Resource" uid="uid://b13wuxn5sk85r" path="res://resources/rewards/Build_ExtraOptions_1.tres" id="r1"]
 [ext_resource type="Resource" path="res://resources/rewards/Build_ExtraOptions_2.tres" id="r2"]
 [ext_resource type="Resource" path="res://resources/rewards/Build_FreeReroll_1.tres" id="r3"]
 [ext_resource type="Resource" path="res://resources/rewards/Build_FreeReroll_2.tres" id="r4"]
@@ -14,14 +15,16 @@
 [ext_resource type="Resource" path="res://resources/rewards/Build_UpgradeRandom.tres" id="r11"]
 [ext_resource type="Resource" path="res://resources/rewards/Coins_10.tres" id="r12"]
 [ext_resource type="Resource" path="res://resources/rewards/Coins_10_20.tres" id="r13"]
-[ext_resource type="Resource" path="res://resources/rewards/Experience_1000.tres" id="r14"]
-[ext_resource type="Resource" path="res://resources/rewards/Experience_500.tres" id="r15"]
+[ext_resource type="Resource" path="res://resources/rewards/Experience_II.tres" id="r14"]
+[ext_resource type="Resource" path="res://resources/rewards/Experience_I.tres" id="r15"]
 [ext_resource type="Resource" path="res://resources/rewards/Health_100.tres" id="r16"]
 [ext_resource type="Resource" path="res://resources/rewards/Item_DiscoBall.tres" id="r17"]
 [ext_resource type="Resource" path="res://resources/rewards/Random_Weapon.tres" id="r18"]
-[ext_resource type="Resource" path="res://resources/rewards/Random_Weapon_Common.tres" id="r19"]
+[ext_resource type="Resource" uid="uid://0qn4ohb2r1lt" path="res://resources/rewards/Random_Weapon_Common.tres" id="r19"]
 [ext_resource type="Resource" path="res://resources/rewards/Random_Weapon_Rare.tres" id="r20"]
 [ext_resource type="Resource" path="res://resources/rewards/Shop_Coupon.tres" id="r21"]
+[ext_resource type="Script" uid="uid://mlc4bc0d8lxb" path="res://scripts/systems/rewards/RewardCatalog.cs" id="script"]
+
 [resource]
 script = ExtResource("script")
-Rewards = [ExtResource("r0"), ExtResource("r1"), ExtResource("r2"), ExtResource("r3"), ExtResource("r4"), ExtResource("r5"), ExtResource("r6"), ExtResource("r7"), ExtResource("r8"), ExtResource("r9"), ExtResource("r10"), ExtResource("r11"), ExtResource("r12"), ExtResource("r13"), ExtResource("r14"), ExtResource("r15"), ExtResource("r16"), ExtResource("r17"), ExtResource("r18"), ExtResource("r19"), ExtResource("r20"), ExtResource("r21")]
+Rewards = Array[ExtResource("1_10d3r")]([ExtResource("r0"), ExtResource("r1"), ExtResource("r2"), ExtResource("r3"), ExtResource("r4"), ExtResource("r5"), ExtResource("r6"), ExtResource("r7"), ExtResource("r8"), ExtResource("r9"), ExtResource("r10"), ExtResource("r11"), ExtResource("r12"), ExtResource("r13"), ExtResource("r14"), ExtResource("r15"), ExtResource("r16"), ExtResource("r17"), ExtResource("r18"), ExtResource("r19"), ExtResource("r20"), ExtResource("r21")])

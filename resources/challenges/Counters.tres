@@ -1,10 +1,10 @@
-[gd_resource type="Resource" script_class="ChallengeDefinition" load_steps=2 format=3]
-[ext_resource type="Script" path="res://scripts/systems/challenges/ChallengeDefinition.cs" id="script"]
+[gd_resource type="Resource" script_class="ChallengeDefinition" load_steps=2 format=3 uid="uid://dnilbirht1pdw"]
+
+[ext_resource type="Script" uid="uid://baky0opom00t1" path="res://scripts/systems/challenges/ChallengeDefinition.cs" id="script"]
+
 [resource]
 script = ExtResource("script")
 ChallengeId = "counters"
-DisplayName = "反制挑战"
+NameTextKey = "name.Counters"
 Objective = 4
 TargetCount = 5
-TimeLimit = 90.0
-ExtraWaves = 0

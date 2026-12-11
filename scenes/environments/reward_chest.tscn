@@ -1,60 +1,457 @@
-[gd_scene load_steps=6 format=3]
-[ext_resource type="Script" path="res://scripts/environments/RewardChest.cs" id="script"]
-[ext_resource type="FontFile" path="res://assets/fonts/NotoSansSC-VF.ttf" id="font"]
-[ext_resource type="Resource" path="res://resources/loot/ChallengeChestDrops.tres" id="loot"]
-[ext_resource type="Resource" path="res://resources/rewards/challenge_chest_profile.tres" id="profile"]
+[gd_scene load_steps=31 format=3 uid="uid://dljq0wjncyrhy"]
+
+[ext_resource type="Script" uid="uid://dq0vqwi52hgyp" path="res://scripts/utils/ProximityOutlineHighlight.cs" id="4_7nfyu"]
+[ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="4_8l6c3"]
+[ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="4_whwko"]
+[ext_resource type="Shader" uid="uid://cgt8onjsoqr12" path="res://shaders/materials/sprite_outline.gdshader" id="7_wbb67"]
+[ext_resource type="Texture2D" uid="uid://dc5reqqckkwtd" path="res://assets/objects/reward_chest/unlock_0012.png" id="17_etir4"]
+[ext_resource type="Texture2D" uid="uid://cobnafelpi6xd" path="res://assets/objects/reward_chest/unlock_0011.png" id="17_mx3gx"]
+[ext_resource type="Texture2D" uid="uid://irf1u2gfkrdu" path="res://assets/objects/reward_chest/unlock_0013.png" id="18_mx3gx"]
+[ext_resource type="Texture2D" uid="uid://b0dsa3p2pvi31" path="res://assets/objects/reward_chest/unlock_0014.png" id="20_8udo2"]
+[ext_resource type="FontFile" uid="uid://cum5d5o2xdkut" path="res://assets/fonts/NotoSansSC-VF.ttf" id="font"]
+[ext_resource type="Texture2D" uid="uid://c30uw24ajkyyj" path="res://assets/objects/reward_chest/unlock_0000.png" id="frame00"]
+[ext_resource type="Texture2D" uid="uid://bvt7bt58npmba" path="res://assets/objects/reward_chest/unlock_0001.png" id="frame01"]
+[ext_resource type="Texture2D" uid="uid://djp7w3nt187ay" path="res://assets/objects/reward_chest/unlock_0002.png" id="frame02"]
+[ext_resource type="Texture2D" uid="uid://duwknn4mu7kvt" path="res://assets/objects/reward_chest/unlock_0003.png" id="frame03"]
+[ext_resource type="Texture2D" uid="uid://bg01rjwr1erir" path="res://assets/objects/reward_chest/unlock_0004.png" id="frame04"]
+[ext_resource type="Texture2D" uid="uid://c6n2w8mf6aclm" path="res://assets/objects/reward_chest/unlock_0005.png" id="frame05"]
+[ext_resource type="Texture2D" uid="uid://bpc3jp4gnpkj0" path="res://assets/objects/reward_chest/unlock_0006.png" id="frame06"]
+[ext_resource type="Texture2D" uid="uid://ci6vfroo1k1kk" path="res://assets/objects/reward_chest/unlock_0007.png" id="frame07"]
+[ext_resource type="Texture2D" uid="uid://cmsgscpdumx55" path="res://assets/objects/reward_chest/unlock_0008.png" id="frame08"]
+[ext_resource type="Texture2D" uid="uid://dd3blobcksmyt" path="res://assets/objects/reward_chest/unlock_0009.png" id="frame09"]
+[ext_resource type="Texture2D" uid="uid://rmgiwr5e6fi7" path="res://assets/objects/reward_chest/unlock_0010.png" id="frame10"]
+[ext_resource type="PackedScene" uid="uid://c827qhlnkfo6p" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="key_hint_display"]
+[ext_resource type="Resource" uid="uid://b8pyjt8qj0f4v" path="res://resources/loot/ChallengeChestDrops.tres" id="loot"]
+[ext_resource type="Resource" uid="uid://hvh4y2vlshhc" path="res://resources/rewards/challenge_chest_profile.tres" id="profile"]
+[ext_resource type="Script" uid="uid://ctf0enc5bil6h" path="res://scripts/environments/RewardChest.cs" id="script"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_jcsxa"]
+shader = ExtResource("4_8l6c3")
+shader_parameter/softness = 0.6
+shader_parameter/alpha = 0.5
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_lcm2t"]
+shader = ExtResource("7_wbb67")
+shader_parameter/outline_color = Color(0.02, 0.02, 0.02, 0)
+shader_parameter/outline_size = 32.0
+shader_parameter/alpha_threshold = 0.5
+shader_parameter/edge_softness = 0.12
+shader_parameter/preserve_fill = true
+
+[sub_resource type="SpriteFrames" id="ChestOutlineFrames"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}],
+"loop": false,
+"name": &"idle",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}],
+"loop": true,
+"name": &"proximity",
+"speed": 20.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("17_mx3gx")
+}, {
+"duration": 1.0,
+"texture": ExtResource("17_etir4")
+}, {
+"duration": 1.0,
+"texture": ExtResource("18_mx3gx")
+}, {
+"duration": 1.0,
+"texture": ExtResource("20_8udo2")
+}],
+"loop": false,
+"name": &"unlock",
+"speed": 20.0
+}]
+
+[sub_resource type="SpriteFrames" id="ChestFrames"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}],
+"loop": false,
+"name": &"idle",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("frame00")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame00")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame00")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame00")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame00")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame00")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame00")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame00")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame00")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame00")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame00")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame00")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame00")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame00")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame00")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}],
+"loop": true,
+"name": &"proximity",
+"speed": 20.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("frame00")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame01")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame02")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame01")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame02")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame01")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame02")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame01")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame02")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame01")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame02")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame01")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame02")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame01")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame02")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame01")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame02")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame00")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame00")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame00")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame03")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame04")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame05")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame06")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame07")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame08")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame09")
+}, {
+"duration": 1.0,
+"texture": ExtResource("frame10")
+}, {
+"duration": 1.0,
+"texture": ExtResource("17_mx3gx")
+}, {
+"duration": 1.0,
+"texture": ExtResource("17_etir4")
+}, {
+"duration": 1.0,
+"texture": ExtResource("18_mx3gx")
+}, {
+"duration": 1.0,
+"texture": ExtResource("20_8udo2")
+}],
+"loop": false,
+"name": &"unlock",
+"speed": 20.0
+}]
+
 [sub_resource type="CircleShape2D" id="InteractShape"]
-radius = 240.0
+radius = 300.0
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_pkecw"]
+radius = 75.0
+height = 250.0
+
 [node name="RewardChest" type="Node2D"]
 z_index = 2
-z_as_relative = false
+y_sort_enabled = true
 script = ExtResource("script")
 LootTable = ExtResource("loot")
 RewardProfile = ExtResource("profile")
+
+[node name="OutlineEffect" type="Node" parent="."]
+script = ExtResource("4_7nfyu")
+OutlineSpritePath = NodePath("../Visual/Outline")
+
 [node name="Visual" type="Node2D" parent="."]
-[node name="Closed" type="Node2D" parent="Visual"]
-[node name="Body" type="Polygon2D" parent="Visual/Closed"]
-polygon = PackedVector2Array(-100, -115, 100, -115, 100, -12, -100, -12)
-color = Color(0.48, 0.27, 0.12, 1)
-[node name="Trim" type="Line2D" parent="Visual/Closed"]
-points = PackedVector2Array(-100, -65, 100, -65)
-width = 12.0
-default_color = Color(0.95, 0.76, 0.3, 1)
-[node name="Outline" type="Line2D" parent="Visual/Closed"]
-points = PackedVector2Array(-100, -115, 100, -115, 100, -12, -100, -12, -100, -115)
-width = 6.0
-default_color = Color(0.1, 0.08, 0.05, 1)
-[node name="Opened" type="Node2D" parent="Visual"]
-visible = false
-[node name="Lid" type="Polygon2D" parent="Visual/Opened"]
-polygon = PackedVector2Array(-100, -180, 100, -180, 100, -120, -100, -120)
-color = Color(0.75, 0.49, 0.2, 1)
-[node name="Inside" type="Polygon2D" parent="Visual/Opened"]
-polygon = PackedVector2Array(-100, -110, 100, -110, 100, -12, -100, -12)
-color = Color(0.23, 0.14, 0.08, 1)
-[node name="Lock" type="Polygon2D" parent="Visual"]
-polygon = PackedVector2Array(-18, -84, 18, -84, 18, -42, -18, -42)
-color = Color(1, 0.82, 0.35, 1)
+
+[node name="Shadow" type="Sprite2D" parent="Visual"]
+material = SubResource("ShaderMaterial_jcsxa")
+position = Vector2(0, -50)
+scale = Vector2(5, 3)
+texture = ExtResource("4_whwko")
+
+[node name="Outline" type="AnimatedSprite2D" parent="Visual"]
+material = SubResource("ShaderMaterial_lcm2t")
+scale = Vector2(0.33, 0.33)
+sprite_frames = SubResource("ChestOutlineFrames")
+animation = &"unlock"
+offset = Vector2(-33, 0)
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="Visual"]
+scale = Vector2(0.33, 0.33)
+sprite_frames = SubResource("ChestFrames")
+animation = &"unlock"
+offset = Vector2(-33, 0)
+
 [node name="RewardSpawn" type="Marker2D" parent="."]
-position = Vector2(0, -105)
+
+[node name="BubbleAnchor" type="Marker2D" parent="."]
+position = Vector2(0, -100)
 
 [node name="InteractArea" type="Area2D" parent="."]
 collision_layer = 0
 collision_mask = 4
+
 [node name="CollisionShape2D" type="CollisionShape2D" parent="InteractArea"]
+position = Vector2(0, 100)
 shape = SubResource("InteractShape")
+
 [node name="HintLabel" type="Label" parent="."]
-visible = false
 z_index = 10
 z_as_relative = false
 offset_left = -480.0
-offset_top = -340.0
+offset_top = -440.0
 offset_right = 480.0
-offset_bottom = -150.0
-mouse_filter = 2
+offset_bottom = -320.0
 theme_override_colors/font_outline_color = Color(0.04, 0.06, 0.09, 1)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("font")
 theme_override_font_sizes/font_size = 42
 horizontal_alignment = 1
 autowrap_mode = 3
+
+[node name="KeyHintDisplay" parent="HintLabel" instance=ExtResource("key_hint_display")]
+texture_filter = 2
+layout_mode = 1
+pivot_offset = Vector2(480, 60)
+ActionName = "interact"
+KeySize = 120.0
+GlyphFillAlpha = 50
+
+[node name="StaticBody2D" type="StaticBody2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D"]
+position = Vector2(0, -80)
+rotation = 1.5707964
+shape = SubResource("CapsuleShape2D_pkecw")

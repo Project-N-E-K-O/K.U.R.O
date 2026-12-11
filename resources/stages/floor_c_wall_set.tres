@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://g1g0lif8u4yv" path="res://scripts/scenes/GridFloorWallSet.cs" id="1_wall_set"]
 [ext_resource type="Script" uid="uid://cko7j0qjy4k82" path="res://scripts/scenes/GridWallVisual.cs" id="2_wall_visual"]
 [ext_resource type="Resource" uid="uid://ctov1nr1cfot5" path="res://resources/stages/hotel_dining_exterior_north_wall.tres" id="3_north_exterior"]
-[ext_resource type="Resource" path="res://resources/stages/hotel_dining_exterior_east_wall.tres" id="4_east_exterior"]
+[ext_resource type="Resource" path="res://resources/stages/floor_c_exterior_east_wall.tres" id="4_east_exterior"]
 [ext_resource type="Resource" path="res://resources/stages/hotel_dining_exterior_south_wall.tres" id="5_south_exterior"]
 [ext_resource type="Resource" uid="uid://eqlvwbppnls8" path="res://resources/stages/hotel_dining_exterior_west_wall.tres" id="6_west_exterior"]
 [ext_resource type="PackedScene" uid="uid://66hsp12fkqf4" path="res://scenes/environments/HorIntWall_C.tscn" id="7_horizontal"]

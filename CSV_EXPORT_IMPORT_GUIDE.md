@@ -1,33 +1,47 @@
 # CSV 数据导出与导入指南
 
-项目使用 CSV 批量查看和调整资源参数。游戏运行时读取资源和场景，编辑表格后要运行回写工具才会更新这些源文件。
+项目使用 CSV 批量查看和调整资源参数。参数类表格需要运行回写工具更新资源和场景。挑战文案表 `data/challenge_texts.csv` 是例外：它本身就是运行时源文件，保存后重新运行游戏即可生效，无需回写资源。
 
-2026-12-05：完整导出增加奖励、商品、宝箱条目和宝箱概率四表，合计九张。奖励四表的专用命令、字段与事务边界见 [REWARD_SYSTEM.md](REWARD_SYSTEM.md)。旧 loot.csv 仍只支持旧表结构，不能代替新宝箱维护表。
+2026-12-11：入口统一为一个编辑器窗口和一个命令行入口。完整导出和完整回写均包含九张表。奖励字段与事务边界见 [REWARD_SYSTEM.md](REWARD_SYSTEM.md)。旧 loot.csv 仍只支持旧表结构，不能代替新宝箱维护表。
 
 | 操作 | 入口 | 结果 |
 |---|---|---|
-| 导出项目数据 | [run_export.ps1](scripts/tools/run_export.ps1) 调用 [ExportCsv.gd](scripts/tools/ExportCsv.gd) | 从 .tres 和角色 .tscn 生成 data/ 下的九张 CSV |
-| 回写项目数据 | 在 Godot 编辑器运行 [RunImportCsv.gd](scripts/tools/RunImportCsv.gd) | [ImportCsv.gd](scripts/tools/ImportCsv.gd) 更新已有 .tres 和角色 .tscn |
-| 回写房间目录 | 在 Godot 编辑器运行 [RunImportRoomCatalogCsv.gd](scripts/tools/RunImportRoomCatalogCsv.gd) | 校验并更新已有房间记录 |
+| 编辑器操作 | 在 Godot 脚本编辑器运行 [RunCsvEditor.gd](scripts/tools/RunCsvEditor.gd) | 窗口选择“导出/回写/只校验奖励”和“全部/基础/房间/奖励”后执行，取消不改文件 |
+| 命令行操作 | [RunCsv.ps1](scripts/tools/RunCsv.ps1) 启动 [RunCsv.gd](scripts/tools/RunCsv.gd) | 与编辑器共用execute调度；用Mode和Scope选择操作与范围 |
+| 维护挑战文案 | 直接编辑 [challenge_texts.csv](data/challenge_texts.csv)，保存为UTF-8 CSV后重新运行游戏 | 名称、说明、HUD进度与失败提示共同读取；不属于九张参数导出表，不会被完整导出覆盖 |
 | Godot 文件系统中的「重新导入」 | [csv-data-importer](addons/csv-data-importer/import_plugin.gd) 的 CSV Data 导入器 | 从 CSV 或 TSV 生成可读取的 CsvData 资源，源 .tres 和 .tscn 保持原值 |
 
 ## 导出
 
+完整导出仍只生成九张参数表；不会生成或覆盖 `challenge_texts.csv`。文案列、占位符规则与检查入口统一见 [CHALLENGE_ROOM_SYSTEM.md 第23节](CHALLENGE_ROOM_SYSTEM.md)。
+
 在项目根目录运行：
 
 ~~~powershell
-powershell -ExecutionPolicy Bypass -File scripts\tools\run_export.ps1
+powershell -ExecutionPolicy Bypass -File scripts/tools/RunCsv.ps1 -Mode Export -Scope All
 ~~~
 
-脚本中的 Godot 可执行文件路径需要和本机一致。本地已配置 VS Code 任务时，也可以通过 **Ctrl+Shift+B** 运行 **ExportCsv: 导出全部数据**。
+脚本默认查找项目上一级的Godot .NET编辑器，可用 `-GodotPath` 覆盖。本地VS Code的 **Ctrl+Shift+B** 任务指向此统一入口。
 
-启动脚本会临时停用 CSV Data 插件并清理上次遗留的临时文件。ExportCsv.gd 读取源文件，将数据写到 .csv.tmp。Godot 成功退出后，PowerShell 用临时文件替换 CSV，恢复插件配置并检查输出。房间目录使用 Godot .NET 读取，修改 C# 后应先构建项目。表格中尚未回写的修改应在重新导出前处理。
+所选范围先生成 `.csv.tmp`，全部生成成功后由ExportCsv替换相应CSV，编辑器与命令行均能完成提交，不依赖PowerShell重命名，也不临时修改project.godot或插件列表。替换失败返回失败，已经成功替换的表可能已更新；多个文件的替换不构成跨文件原子事务。表格中尚未回写的修改应在重新导出前处理。
+
+Scope：`Base`为物品/技能/旧掉落/角色四表，`Rooms`为房间目录一表，`Rewards`为奖励四表，`All`为全部九表。`Validate`目前仅支持`Rewards`，其他范围明确拒绝，不假装提供尚未实现的全局校验。
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/tools/RunCsv.ps1 -Mode Export -Scope Rooms
+powershell -ExecutionPolicy Bypass -File scripts/tools/RunCsv.ps1 -Mode Validate -Scope Rewards
+powershell -ExecutionPolicy Bypass -File scripts/tools/RunCsv.ps1 -Mode Import -Scope All
+```
+
+可用 `-DataDirectory res://.godot/csv-review` 指定表格目录；资源定位仍由原工具负责。PowerShell默认构建C#并隔离引擎用户目录，可用`-SkipBuild`复用刚完成的构建。直接调用引擎的格式为 `godot --headless --path PROJECT -s res://scripts/tools/RunCsv.gd -- --mode=export --scope=all --data-dir=res://data`。裸命令只显示帮助，不执行导出；未知模式、未知范围、重复参数或操作失败均返回非零退出码。
 
 ## 导入并回写源文件
 
 1. 用最新导出表作为编辑起点。保留原表头，保存为 UTF-8、逗号分隔的 CSV。
-2. 通过文件系统打开 scripts/tools/RunImportCsv.gd，在 Godot 脚本编辑器的 **文件 → 运行** 执行该 EditorScript。
-3. 查看输出面板。工具按技能、物品、掉落、角色的顺序批量回写。运行后检查相应 .tres 和 .tscn 的差异。
+2. 打开 scripts/tools/RunCsvEditor.gd，在 Godot 脚本编辑器的 **文件 → 运行** 执行，窗口选择“回写”和所需范围。
+3. 查看输出面板。“全部”按技能、物品、掉落、角色、奖励、房间目录顺序处理，完成后检查相应 .tres 和 .tscn 的差异。
+
+回写先检查所需基础表的表头/列数，奖励表与房间目录先调用各自校验；BOM表头可正常识别。遇到读取、资源加载、保存或校验失败会报告失败并停止后续模块。“全部”是顺序调度，不能保证跨模块回滚：保存阶段失败时，前面已经保存的资源可能已更新。奖励四表内部仍保留原来的事务回滚，房间目录保持整表校验后保存。
 
 物品、技能和角色通过 file 列匹配文件名，掉落通过 table_file 和 entry_index 匹配。调整 ItemId 或 SkillId 时，对应的字符串字段也会被写回。
 
@@ -95,14 +109,22 @@ for row in table.records:
 | `LayoutKind` | `Linear` 用于横向楼层，`Grid` 用于网格楼层。旧表缺少这一列时保留目录中的布局 |
 | `ChallengeKind` | Challenge 房的 `Combat` / `Puzzle` 子类型。旧表缺列或空值时保留原值，其他房型导出为空 |
 
-先保存 Inspector 里对目录的修改，再编辑 [房间 CSV](data/hotel_room_catalog.csv) 并在 Godot 脚本编辑器运行 `RunImportRoomCatalogCsv.gd`。可以调整 CSV 行顺序，也可以仅回写部分房间。新增、删除和替换场景通过 Inspector 完成。
+先保存 Inspector 里对目录的修改，再编辑 [房间 CSV](data/hotel_room_catalog.csv)，运行 `RunCsvEditor.gd` 选择“回写 → 房间目录”，或命令行 `-Mode Import -Scope Rooms`。可以调整 CSV 行顺序，也可以仅回写部分房间。新增、删除和替换场景通过 Inspector 完成。
 
 回写前会将 `uid://` 和 `res://` 统一为同一场景身份。检测到重复房间、未登记的场景、无效类型、无效布局或无法读取的图标时，保留原目录。整表验证通过后才保存，资源 UID 和房间顺序保持原值。
 
 ## 奖励与投放四表
 
-四表已接入 [RunRewardCsv.ps1](scripts/tools/RunRewardCsv.ps1) 的 Export / Validate / Import；Godot编辑器专用入口为 [RunImportRewardCatalogCsv.gd](scripts/tools/RunImportRewardCatalogCsv.gd)。完整导出脚本也会生成四张 `.csv.tmp`，成功退出后替换；批量 ImportCsv 会在旧表处理后调用奖励导入，失败明确输出未完成。
+四表通过同一个 [RunCsv.ps1](scripts/tools/RunCsv.ps1) 的 `-Scope Rewards` 处理，Mode支持Export/Validate/Import；编辑器使用 [RunCsvEditor.gd](scripts/tools/RunCsvEditor.gd) 选择对应操作。“全部”同样包含四表，仍调用原RewardCatalogCsv，不复制奖励解析和提交逻辑。
 
 实际字段、适用类型、空值语义和配置入口以 [REWARD_SYSTEM.md](REWARD_SYSTEM.md) 第4～5节为准，不在多处维护不同表结构。英文枚举名保持可读，普通/稀有百分数使用0～100的数字。
 
 奖励四表先完成全量校验，再暂存并提交资源；失败回滚，保留已有外部引用和UID。可在专用命令中先用 Validate 检查，避免影响其他旧表；整套九表不是一个跨模块原子事务。武器属性仍属于 items.csv，商店临时锁定是运行状态，不能由CSV写成永久禁用。
+
+## 内部结构与验证（2026-12-11）
+
+核心脚本由八个收敛为六个：四个处理模块ExportCsv、ImportCsv、HotelRoomCatalogCsv、RewardCatalogCsv继续分别负责原有数据；两个入口为RunCsvEditor与RunCsv。编辑器窗口只收集操作/范围，并调用RunCsv.execute；命令行解析参数后调用同一方法。RunCsv.ps1仅负责构建、启动引擎、隔离用户目录和检查退出结果，不维护第二份表格清单，不处理CSV文件提交。旧的三个RunImport入口、奖励专用CLI和三个分散PowerShell启动脚本已移除；本地VS Code任务同步指向RunCsv.ps1。
+
+`powershell -ExecutionPolicy Bypass -File scripts/tests/RunCsvChecks.ps1`通过32项隔离检查（16项调度、9项资源结果、7项窗口交互），进程退出码0。临时最小项目位于`.godot/csv-check/project-*`，复用本次编译程序集，测试不会回写正式资源。覆盖四种范围的精确表数、九表实际回写、BOM/中文、Speed=0.0、缺表/非法房间预检、不支持操作与重复参数的失败退出码、奖励校验不保存，以及挑战文案不被覆盖。窗口使用同一create_dialog在独立离屏图形视口验证取消、房间/全部导出及奖励校验，截图为临时项目内csv-window.png；此项不等同于完整编辑器启动/退出回归。
+
+另外使用实际项目的新PowerShell入口完成全部九表临时导出（70物品、14技能、17旧掉落行、25角色、58房间、22奖励、10商品、15宝箱条目、1宝箱配置）、带空格输出路径的房间导出及奖励只读校验。未对正式资源执行批量回写。编译0错误、32条既有警告；未改动楼层生成、家具摆放和房间锚点。

@@ -1,11 +1,10 @@
 @tool
-extends SceneTree
+extends RefCounted
 
 ## ExportCsv.gd — 资源数据导出工具
 ## 将 resources/ 目录下的 .tres 文件导出为 data/*.csv
 ##
-## 运行方式（由 run_export.ps1 调用）:
-##   godot --headless --quit -s res://scripts/tools/ExportCsv.gd
+## 由 RunCsv.gd / RunCsvEditor.gd 调用，不自行启动引擎。
 
 # ── 源目录 ─────────────────────────────────────────────────────────────────────
 const ITEMS_DIR  := "res://resources/items"
@@ -19,29 +18,60 @@ const OUT_CHARACTERS := "res://data/characters.csv"
 const OUT_SKILLS := "res://data/skills.csv"
 const OUT_LOOT   := "res://data/loot.csv"
 const RoomCatalogCsv := preload("res://scripts/tools/HotelRoomCatalogCsv.gd")
+const BASE_FILES := ["items.csv", "skills.csv", "loot.csv", "characters.csv"]
+const REWARD_FILES := ["rewards.csv", "shop_offers.csv", "chest_rewards.csv", "chest_profiles.csv"]
+var _directory := "res://data"
+var _failed := false
 
 # ══════════════════════════════════════════════════════════════════════════════
 #  入口
 # ══════════════════════════════════════════════════════════════════════════════
 
-func _initialize() -> void:
-	quit(_run())
+static func files_for_scope(scope: String) -> Array:
+	match scope:
+		"base": return BASE_FILES.duplicate()
+		"rooms": return ["hotel_room_catalog.csv"]
+		"rewards": return REWARD_FILES.duplicate()
+		"all": return BASE_FILES + ["hotel_room_catalog.csv"] + REWARD_FILES
+	return []
 
-func _run() -> int:
+func export_data(scope: String = "all", directory: String = "res://data") -> bool:
+	var files := files_for_scope(scope)
+	if files.is_empty(): return false
+	_directory = directory
+	_failed = false
+	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory)) != OK:
+		push_error("[ExportCsv] Cannot create directory: " + directory)
+		return false
+	for filename in files:
+		var pending := ProjectSettings.globalize_path(directory.path_join(filename + ".tmp"))
+		if FileAccess.file_exists(pending) and DirAccess.remove_absolute(pending) != OK:
+			push_error("[ExportCsv] Cannot clear previous temporary file: " + pending)
+			return false
 	print("[ExportCsv] Starting export...")
-	var reward_tool: RefCounted = load("res://scripts/tools/RewardCatalogCsv.cs").new()
-	if not reward_tool.ExportData("res://data", ".tmp"):
-		return 1
-	var rooms := RoomCatalogCsv.export_rows()
-	if rooms.is_empty() or not _write_csv(RoomCatalogCsv.CSV_PATH, rooms):
-		return 1
-	print("[ExportCsv] hotel_room_catalog.csv -> %d rows" % (rooms.size() - 1))
-	_export_items()
-	_export_skills()
-	_export_loot()
-	_export_characters()
-	print("[ExportCsv] All exports completed.")
-	return 0
+	if scope in ["all", "rewards"]:
+		var reward_tool: RefCounted = load("res://scripts/tools/RewardCatalogCsv.cs").new()
+		if not reward_tool.ExportData(directory, ".tmp"): return false
+	if scope in ["all", "rooms"]:
+		var rooms := RoomCatalogCsv.export_rows()
+		if rooms.is_empty() or not _write_csv(RoomCatalogCsv.CSV_PATH, rooms): return false
+		print("[ExportCsv] hotel_room_catalog.csv -> %d rows" % (rooms.size() - 1))
+	if scope in ["all", "base"]:
+		_export_items()
+		_export_skills()
+		_export_loot()
+		_export_characters()
+	if _failed: return false
+	# 所有表生成成功后才替换目标CSV；不再依赖某个启动脚本重命名。
+	for filename in files:
+		if not FileAccess.file_exists(directory.path_join(filename + ".tmp")): return false
+	for filename in files:
+		var path := ProjectSettings.globalize_path(directory.path_join(filename))
+		if DirAccess.rename_absolute(path + ".tmp", path) != OK:
+			push_error("[ExportCsv] Cannot replace CSV: " + path)
+			return false
+	print("[ExportCsv] Completed %d tables (%s)." % [files.size(), scope])
+	return true
 # ══════════════════════════════════════════════════════════════════════════════
 #  ITEMS  (resources/items/*.tres  →  ItemDefinition)
 # ══════════════════════════════════════════════════════════════════════════════
@@ -293,6 +323,7 @@ func _export_characters() -> void:
 func _parse_tres(path: String) -> Dictionary:
 	var f := FileAccess.open(path, FileAccess.READ)
 	if not f:
+		_failed = true
 		push_error("[ExportCsv] Cannot read: " + path)
 		return {}
 
@@ -462,6 +493,7 @@ func _list_tscn(dir_path: String) -> Array:
 	var files: Array = []
 	var dir := DirAccess.open(dir_path)
 	if not dir:
+		_failed = true
 		push_error("[ExportCsv] Cannot open dir: " + dir_path)
 		return files
 	dir.list_dir_begin()
@@ -477,6 +509,7 @@ func _list_tscn(dir_path: String) -> Array:
 func _parse_tscn_root(path: String) -> Dictionary:
 	var f := FileAccess.open(path, FileAccess.READ)
 	if not f:
+		_failed = true
 		push_error("[ExportCsv] Cannot read: " + path)
 		return {}
 	var lines := f.get_as_text().split("\n")
@@ -513,6 +546,7 @@ func _list_tres(dir_path: String) -> Array:
 	var files: Array = []
 	var dir := DirAccess.open(dir_path)
 	if not dir:
+		_failed = true
 		push_error("[ExportCsv] Cannot open dir: " + dir_path)
 		return files
 	dir.list_dir_begin()
@@ -524,11 +558,9 @@ func _list_tres(dir_path: String) -> Array:
 	dir.list_dir_end()
 	return files
 
-## 将 rows 数组写入 CSV 文件（res:// 路径）
-## 实际写入 abs_path + ".tmp"，由 run_export.ps1 在 Godot 退出后重命名，
-## 从而避免目标文件被编辑器锁定时写入失败的问题。
+## 各表先写临时文件，export_data在所选范围全部生成成功后统一提交。
 func _write_csv(res_path: String, rows: Array) -> bool:
-	var abs_path := ProjectSettings.globalize_path(res_path)
+	var abs_path := ProjectSettings.globalize_path(_directory.path_join(res_path.get_file()))
 	var tmp_path := abs_path + ".tmp"
 	var dir_path := abs_path.get_base_dir()
 	if not DirAccess.dir_exists_absolute(dir_path):
@@ -543,12 +575,14 @@ func _write_csv(res_path: String, rows: Array) -> bool:
 
 	var f := FileAccess.open(tmp_path, FileAccess.WRITE)
 	if not f:
+		_failed = true
 		push_error("[ExportCsv] Cannot write: " + tmp_path)
 		return false
 	f.store_string(content)
 	var error := f.get_error()
 	f.close()
 	if error != OK:
+		_failed = true
 		push_error("[ExportCsv] Cannot write %s: %s" % [tmp_path, error_string(error)])
 		return false
 	return true

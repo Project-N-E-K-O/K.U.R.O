@@ -10,19 +10,19 @@ public partial class BattleExitGate : StaticBody2D
     public void SetClosed(bool closed)
     {
         CollisionLayer = closed ? PlayerBarrierLayer : 0u;
-        var sprite = GetNodeOrNull<Sprite2D>("GateSprite");
+        var sprite = GetNodeOrNull<CanvasItem>("GateSprite");
         if (sprite == null) return;
 
         _flashTween?.Kill();
         _flashTween = null;
         sprite.Visible = closed;
-        var color = sprite.SelfModulate;
+        var color = sprite.Modulate;
         color.A = 1f;
-        sprite.SelfModulate = color;
+        sprite.Modulate = color;
         if (!closed) return;
 
         _flashTween = CreateTween().SetLoops().SetIgnoreTimeScale(true);
-        _flashTween.TweenProperty(sprite, "self_modulate:a", 0.25f, 0.25f);
-        _flashTween.TweenProperty(sprite, "self_modulate:a", 1f, 0.25f);
+        _flashTween.TweenProperty(sprite, "modulate:a", 0.25f, 0.25f);
+        _flashTween.TweenProperty(sprite, "modulate:a", 1f, 0.25f);
     }
 }

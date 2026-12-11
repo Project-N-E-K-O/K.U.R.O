@@ -3,6 +3,8 @@ using Godot;
 using Kuros.Actors.Heroes;
 using Kuros.Managers;
 using Kuros.Systems.Inventory;
+using Kuros.Core.Interactions;
+using Kuros.UI;
 
 namespace Kuros.Systems.Shop;
 
@@ -41,8 +43,11 @@ public partial class ShopRoomDisplay : Node2D
         _name = _panel.GetNode<Label>("Margin/Rows/Name");
         _description = _panel.GetNode<Label>("Margin/Rows/Description");
         _prompt = _panel.GetNode<Label>("Margin/Rows/Prompt");
+        Kuros.UI.KeyHintPresenter.Attach(_prompt, actionName: ActionName);
         _status = _panel.GetNode<Label>("Margin/Rows/Status");
         _panel.Hide();
+        AddToGroup(WorldInteractionFocus.Group);
+        InteractionBubblePresenter.Ensure(this);
         var inventory = GetNodeOrNull<ShopInventoryController>(InventoryPath);
         if (inventory == null || ProductScene == null)
         { GD.PushWarning($"[ShopRoomDisplay] {GetPath()} 缺少库存或商品展示场景。"); SetProcess(false); return; }
@@ -69,7 +74,6 @@ public partial class ShopRoomDisplay : Node2D
         { _messageTime = Mathf.Max(0, _messageTime - (float)delta); if (_messageTime == 0) _infoDirty = true; }
         if (FocusedProduct == null || _player == null) return;
         RefreshInfo(_player);
-        if (CanPurchaseFocused && SamplePlayer.IsActionJustPressedGlobal(ActionName)) TryPurchaseFocused(_player);
     }
 
     private void BindSources()
@@ -169,13 +173,15 @@ public partial class ShopRoomDisplay : Node2D
             FocusedProduct?.SetFocused(false); FocusedProduct = nearest; nearest?.SetFocused(true);
             _messageTime = 0; InvalidateReward();
         }
-        _panel.Visible = nearest != null;
+        _panel.Hide(); // 已由统一说明气泡显示，保留旧节点用于兼容场景及状态缓存。
         if (nearest == null) { CanPurchaseFocused = false; PurchaseLockReason = ""; }
     }
 
-    public ShopPurchaseResult TryPurchaseFocused(SamplePlayer buyer)
+    public ShopPurchaseResult TryPurchaseFocused(SamplePlayer buyer, ShopOfferInstance? expectedOffer = null)
     {
         UpdateFocus(buyer);
+        if(expectedOffer!=null && !ReferenceEquals(FocusedProduct?.Offer,expectedOffer))
+            return new(ShopPurchaseStatus.Unavailable,"商品焦点已改变，请重新确认",0);
         if (FocusedProduct == null) return new(ShopPurchaseStatus.Unavailable, "请靠近商品", 0);
         // 显示缓存不能决定是否扣款；即使调用者绕过界面，也走服务的实时复查。
         var result = ShopPurchaseService.TryPurchase(FocusedProduct.Offer, buyer, completed: completed =>

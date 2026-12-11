@@ -12,6 +12,13 @@ namespace Kuros.Actors.Enemies.States
 
 		public override void PhysicsUpdate(double delta)
 		{
+			// 站桩单位（Speed≈0）不应处于 Walk：直接回 Idle，避免原地踏步。
+			if (!Enemy.HasLocomotion)
+			{
+				ChangeState("Idle");
+				return;
+			}
+
 			if (!Enemy.IsPlayerWithinDetectionRange())
 			{
 				ChangeState("Idle");

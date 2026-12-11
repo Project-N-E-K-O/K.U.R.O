@@ -4,6 +4,7 @@ using Kuros.Items.World;
 using Kuros.Managers;
 using Kuros.Systems.Stage;
 using Kuros.Utils;
+using Kuros.Core.Interactions;
 
 namespace Kuros.Environments
 {
@@ -43,6 +44,8 @@ namespace Kuros.Environments
         private ElevatorState _state = ElevatorState.Idle;
         private AnimationPlayer? _animPlayer;
         private Area2D?          _interactArea;
+        private PlayerInteractionRange? _interactionRange;
+        private ProximityOutlineHighlight? _outline;
         private Area2D?          _exitArea;
         private Label?           _hintLabel;
 
@@ -62,6 +65,8 @@ namespace Kuros.Environments
             _animPlayer   = GetNodeOrNull<AnimationPlayer>(AnimationPlayerPath);
             _interactArea = GetNodeOrNull<Area2D>(InteractAreaPath);
             _hintLabel    = GetNodeOrNull<Label>(HintLabelPath);
+            Kuros.UI.KeyHintPresenter.Attach(_hintLabel, actionName: "interact");
+            _outline = GetNodeOrNull<ProximityOutlineHighlight>("OutlineEffect");
             _exitArea     = GetNodeOrNull<Area2D>(ExitAreaPath);
 
             if (_animPlayer == null)
@@ -73,8 +78,9 @@ namespace Kuros.Environments
 
             if (_interactArea != null)
             {
-                _interactArea.BodyEntered += OnBodyEntered;
-                _interactArea.BodyExited  += OnBodyExited;
+                _interactionRange = PlayerInteractionRange.Attach(_interactArea);
+                _interactionRange.RangeChanged += OnRangeChanged;
+                _playerInRange = _interactionRange.IsPlayerInRange;
             }
             if (_exitArea != null)
                 _exitArea.BodyEntered += OnExitAreaBodyEntered;
@@ -100,11 +106,7 @@ namespace Kuros.Environments
 
         public override void _ExitTree()
         {
-            if (_interactArea != null)
-            {
-                _interactArea.BodyEntered -= OnBodyEntered;
-                _interactArea.BodyExited  -= OnBodyExited;
-            }
+            if (GodotObject.IsInstanceValid(_interactionRange)) _interactionRange!.RangeChanged -= OnRangeChanged;
             if (_exitArea != null)
                 _exitArea.BodyEntered -= OnExitAreaBodyEntered;
             if (_animPlayer != null)
@@ -340,12 +342,13 @@ namespace Kuros.Environments
 
         private void UpdateHintLabel()
         {
+            _outline?.SetFeedbackEnabled(_state == ElevatorState.Idle);
             if (_state != ElevatorState.Selecting) _selectionPanel?.Close();
             if (_hintLabel == null) return;
             switch (_state)
             {
                 case ElevatorState.Idle:
-                    _hintLabel.Text    = GameSettingsManager.Instance?.FormatActionPrompt("[{KEY}] 进入电梯", "interact") ?? "[{KEY}] 进入电梯";
+                    _hintLabel.Text    = GameSettingsManager.Instance?.FormatActionPrompt("[{KEY}]", "interact") ?? "[{KEY}]";
                     _hintLabel.Visible = _playerInRange;
                     break;
                 case ElevatorState.Selecting:
@@ -364,19 +367,11 @@ namespace Kuros.Environments
             }
         }
 
-        private void OnBodyEntered(Node2D body)
+        private void OnRangeChanged(bool inside)
         {
-            if (!body.IsInGroup("player")) return;
-            _playerInRange = true;
-            UpdateHintLabel();
-        }
-
-        private void OnBodyExited(Node2D body)
-        {
-            if (!body.IsInGroup("player")) return;
-            _playerInRange = false;
+            _playerInRange = inside;
             // 未选关就离开交互区 → 放弃选关会话
-            if (_state == ElevatorState.Selecting)
+            if (!inside && _state == ElevatorState.Selecting)
                 _state = ElevatorState.Idle;
             UpdateHintLabel();
         }

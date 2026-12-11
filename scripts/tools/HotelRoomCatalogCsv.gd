@@ -53,7 +53,7 @@ static func export_rows() -> Array:
 	return rows
 
 
-static func import_rooms(csv_path: String = CSV_PATH, catalog_path: String = CATALOG_PATH) -> bool:
+static func import_rooms(csv_path: String = CSV_PATH, catalog_path: String = CATALOG_PATH, validate_only: bool = false) -> bool:
 	var file := FileAccess.open(csv_path, FileAccess.READ)
 	if file == null:
 		return _error("无法读取 %s，请先导出房间表" % csv_path)
@@ -147,6 +147,9 @@ static func import_rooms(csv_path: String = CSV_PATH, catalog_path: String = CAT
 				updates.append({"room": room, "fields": fields})
 				break
 
+	if validate_only:
+		print("[HotelRoomCatalogCsv] 校验通过")
+		return true
 	if updates.is_empty():
 		print("[HotelRoomCatalogCsv] 房间目录没有变动")
 		return true

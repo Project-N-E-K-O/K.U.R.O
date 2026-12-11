@@ -1,5 +1,6 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 [ext_resource type="Script" path="res://scripts/environments/ChallengeConsole.cs" id="script"]
+[ext_resource type="PackedScene" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="key_hint_display"]
 [ext_resource type="FontFile" path="res://assets/fonts/NotoSansSC-VF.ttf" id="font"]
 [ext_resource type="Texture2D" path="res://assets/art/godot_icon.png" id="icon"]
 [sub_resource type="CircleShape2D" id="InteractShape"]
@@ -36,3 +37,6 @@ theme_override_fonts/font = ExtResource("font")
 theme_override_font_sizes/font_size = 42
 horizontal_alignment = 1
 autowrap_mode = 3
+
+[node name="KeyHintDisplay" parent="HintLabel" instance=ExtResource("key_hint_display")]
+ActionName = "interact"

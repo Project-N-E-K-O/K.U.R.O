@@ -5,7 +5,6 @@ using Godot;
 using Kuros.Controllers;
 using Kuros.Core;
 using Kuros.Core.Events;
-using Kuros.Environments;
 using Kuros.Items.World;
 using Kuros.Managers;
 
@@ -14,13 +13,16 @@ namespace Kuros.Systems.Challenges;
 /// <summary>房间本地挑战调度。世界生成、波次、封锁和奖励各自保留所有权。</summary>
 public partial class ChallengeRoomController : Node2D
 {
+    public const string ProgressGroup = "challenge_progress_sources";
     [Signal] public delegate void ChallengeSucceededEventHandler();
     [Signal] public delegate void ChallengeFailedEventHandler(string reason);
     [Export] public Godot.Collections.Array<ChallengeDefinition> Definitions { get; set; } = new();
+    /// <summary>所有战斗挑战共用的基础波次，按数组顺序执行。</summary>
     [Export] public Godot.Collections.Array<WaveSpawnEntry> BaseWaves { get; set; } = new();
+    /// <summary>加波时依次追加前N项，N由词条ExtraWaves决定；不足时配置不可用，不重复基础波次。</summary>
+    [Export] public Godot.Collections.Array<WaveSpawnEntry> ExtraWaveTemplates { get; set; } = new();
     [Export] public NodePath WaveManagerPath { get; set; } = new("../WaveSpawnManager");
     [Export] public NodePath ArenaPath { get; set; } = new("../BattleArena");
-    [Export] public NodePath ChestPath { get; set; } = new("../RewardChest");
     [Export] public bool SupportsCounterObjectives { get; set; }
     [Export] public ChallengeSettings Settings { get; set; } = new();
     /// <summary>装配前由楼层传入上下文，不自行查找 StageSession 或目录。</summary>
@@ -30,56 +32,76 @@ public partial class ChallengeRoomController : Node2D
     public ChallengeRun? Run { get; private set; }
     public string ConfigurationError { get; private set; } = "";
     public bool CombatActive { get; private set; }
+    public bool EntryClosed { get; private set; }
+    public bool CanStart => !EntryClosed && Run?.State == ChallengeState.Ready;
+    /// <summary>准备界面的只读校验；不改变Run、计时、随机数或家具目标。</summary>
+    public bool CanStartWithCurrentConfiguration(out string reason)
+    {
+        reason="";
+        if(!CanStart) { reason=Run==null?ConfigurationError:ChallengeTexts.Get(Run.State==ChallengeState.Failed?"error.cannot_retry":"error.cannot_start"); return false; }
+        if(!Run!.IsExternal && !TryBuildCombatWaves(Run.ExtraWaves,out _,out reason)) return false;
+        if(Run.Definitions.Any(d=>!Eligible(d))) { reason=ChallengeTexts.Get("error.conditions"); return false; }
+        return true;
+    }
+    public GameActor? ActivePlayer => GodotObject.IsInstanceValid(_player) && !_player!.IsQueuedForDeletion()
+        && _player.IsInsideTree() && !_player.IsDeadOrDying ? _player : null;
+    /// <summary>宝箱通过其他方式解锁后关闭尚未开始的入口；不伪造挑战成功或重置失败。</summary>
+    public void CloseEntry() { if (Run == null || Run.State == ChallengeState.Ready) EntryClosed = true; }
     public int CurrentWave { get; private set; }
     public int TotalWaves => BaseWaves.Count + (Run?.ExtraWaves ?? 0);
     private WaveSpawnManager? _waves;
     private BattleArena? _arena;
-    private RewardChest? _chest;
     private GameActor? _player;
-    private Label _hud = null!;
     private readonly HashSet<ulong> _ownedEnemies = new();
     private readonly List<EnemySpawnManager> _spawners = new();
     private bool _reported;
 
+    public override void _EnterTree() => AddToGroup(ProgressGroup);
     public override void _Ready() => Callable.From(Initialize).CallDeferred();
     private void Initialize()
     {
         if (!IsInsideTree() || IsQueuedForDeletion()) return;
         _waves = GetNodeOrNull<WaveSpawnManager>(WaveManagerPath);
         _arena = GetNodeOrNull<BattleArena>(ArenaPath);
-        _chest = GetNodeOrNull<RewardChest>(ChestPath);
         if (_waves != null)
         { _waves.AllWavesCleared += OnCleared; _waves.WaveFailed += OnWaveFailed; _waves.WaveStarted += OnWaveStarted; }
-        var layer = new CanvasLayer { Name = "ChallengeHUD", Layer = 5 }; AddChild(layer);
-        _hud = new Label { Position = new Vector2(32, 180), Size = new Vector2(850, 180),
-            AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = Control.MouseFilterEnum.Ignore };
-        _hud.AddThemeFontOverride("font", GD.Load<Font>("res://assets/fonts/NotoSansSC-VF.ttf"));
-        _hud.AddThemeFontSizeOverride("font_size", 26);
-        _hud.AddThemeConstantOverride("outline_size", 8); _hud.AddThemeColorOverride("font_outline_color", new Color(.05f,.07f,.1f));
-        layer.AddChild(_hud); _hud.Hide();
-        if (_arena == null || _chest == null) { ConfigurationError = "挑战缺少区域或宝箱"; return; }
-        if (!Settings.IsValid) { ConfigurationError = "挑战难度配置无效"; return; }
+        if (_arena == null) { ConfigurationError = ChallengeTexts.Get("error.no_arena"); return; }
+        if (!Settings.IsValid) { ConfigurationError = ChallengeTexts.Get("error.settings"); return; }
         var candidates = Definitions.Where(d => d?.IsValid == true).Select(Settings.Scale).Where(Eligible).ToList();
-        if (candidates.Count == 0) { ConfigurationError = "没有可行的挑战配置"; return; }
+        if (candidates.Count == 0) { ConfigurationError = ChallengeTexts.Get("error.no_configuration"); return; }
         var rng = new RandomNumberGenerator(); if (RandomSeed == 0) rng.Randomize(); else rng.Seed = (ulong)RandomSeed;
-        var selected = ChallengeObjectiveSelector.Select(candidates, Settings, BaseWaves.Count, rng, out var error);
+        int extraWaveCapacity = ExtraWaveTemplates.TakeWhile(IsUsableWave).Count();
+        var selected = ChallengeObjectiveSelector.Select(candidates, Settings, BaseWaves.Count, rng, out var error, extraWaveCapacity);
         if (selected == null) { ConfigurationError = error; return; }
         Run = new ChallengeRun(selected, Settings.RequiredCompletedObjectives);
     }
     private bool Eligible(ChallengeDefinition definition)
     {
         if (definition.Objective == ChallengeObjectiveKind.External) return true;
-        if (_waves == null || BaseWaves.Count == 0) return false;
-        if (_waves.SpawnOnReady || _waves.TriggerArea != null) return false;
-        if (BaseWaves.Any(w => w == null || w.SpawnerPaths.Count == 0
-            || w.SpawnerPaths.Any(path => path.IsEmpty || _waves.GetNodeOrNull<EnemySpawnManager>(path) == null))) return false;
-        if (BaseWaves.SelectMany(w => w.SpawnerPaths).Select(path => _waves.GetNode<EnemySpawnManager>(path))
-            .Any(s => s.SpawnOnReady || s.EnableTrigger || s.GetConfiguredEnemyScenes().Count == 0)) return false;
-        if (definition.Objective == ChallengeObjectiveKind.PreserveFurniture && CountFurniture() < definition.TargetCount) return false;
+        if (!TryBuildCombatWaves(definition.ExtraWaves, out var plan, out _)) return false;
+        if (definition.Objective == ChallengeObjectiveKind.PreserveFurniture && CountFurniture() == 0) return false;
         if (definition.Objective == ChallengeObjectiveKind.Counters)
         {
-            int opportunities = BaseWaves.Sum(w => w.SpawnerPaths.Sum(path => _waves.GetNode<EnemySpawnManager>(path).SpawnCount));
+            int opportunities = plan.Sum(w => w.SpawnerPaths.Distinct().Sum(path => _waves!.GetNode<EnemySpawnManager>(path).SpawnCount));
             if (!SupportsCounterObjectives || opportunities < definition.TargetCount) return false;
+        }
+        return true;
+    }
+    private bool IsUsableWave(WaveSpawnEntry entry) => _waves != null && entry != null && entry.SpawnerPaths.Count > 0
+        && entry.SpawnerPaths.All(path => !path.IsEmpty
+            && _waves.GetNodeOrNull<EnemySpawnManager>(path) is { SpawnOnReady: false, EnableTrigger: false } manager
+            && manager.GetConfiguredEnemyScenes().Count > 0);
+    private bool TryBuildCombatWaves(int extraWaves, out Godot.Collections.Array<WaveSpawnEntry> plan, out string error)
+    {
+        plan = new(); error = "";
+        if (_waves == null || BaseWaves.Count == 0 || _waves.SpawnOnReady || _waves.TriggerArea != null)
+        { error = ChallengeTexts.Get("error.base_waves"); return false; }
+        if (extraWaves < 0 || extraWaves > ExtraWaveTemplates.Count)
+        { error = ChallengeTexts.Get("error.extra_waves", ("required", extraWaves), ("available", ExtraWaveTemplates.Count)); return false; }
+        foreach (var entry in BaseWaves.Concat(ExtraWaveTemplates.Take(extraWaves)))
+        {
+            if (!IsUsableWave(entry)) { error = ChallengeTexts.Get("error.wave_configuration", ("wave", plan.Count + 1)); return false; }
+            plan.Add(entry);
         }
         return true;
     }
@@ -94,16 +116,19 @@ public partial class ChallengeRoomController : Node2D
     }
     public bool StartChallenge(GameActor player)
     {
-        if (Run?.State != ChallengeState.Ready || !GodotObject.IsInstanceValid(player) || player.IsDeadOrDying
+        if (Run == null || !CanStart || !GodotObject.IsInstanceValid(player) || player.IsDeadOrDying
             || !player.IsInGroup("player") || !ContainsWorldPoint(player.GlobalPosition)) return false;
-        if (Run.Definitions.Any(d => !Eligible(d))) { ConfigurationError = "当前家具或波次条件不足，无法启动"; return false; }
-        if (!Run.Start()) return false;
+        Godot.Collections.Array<WaveSpawnEntry> plan = new();
+        if (!Run.IsExternal && !TryBuildCombatWaves(Run.ExtraWaves, out plan, out var error))
+        { ConfigurationError = error; return false; }
+        if (Run.Definitions.Any(d => !Eligible(d))) { ConfigurationError = ChallengeTexts.Get("error.conditions"); return false; }
+        int furnitureCount = Run.Definitions.Any(d => d.Objective == ChallengeObjectiveKind.PreserveFurniture) ? CountFurniture() : 0;
+        if (!Run.Start(furnitureCount)) return false;
         ConfigurationError = "";
         _player = player; _player.DamageTaken += OnPlayerDamage;
         CombatChallengeEvents.CounterSucceeded += OnCounter;
         if (Run.IsExternal) return true;
-        _waves!.WavePaths = new Godot.Collections.Array<WaveSpawnEntry>(BaseWaves);
-        for (int i = 0; i < Run.ExtraWaves; i++) _waves.WavePaths.Add(BaseWaves[i % BaseWaves.Count]);
+        _waves!.WavePaths = plan;
         foreach (var manager in _waves.WavePaths.SelectMany(w => w.SpawnerPaths)
             .Select(path => _waves.GetNode<EnemySpawnManager>(path)).Distinct())
         { _spawners.Add(manager); manager.EnemySpawned += OnSpawned; }
@@ -128,7 +153,7 @@ public partial class ChallengeRoomController : Node2D
     }
     private void OnWaveFailed(int index, string reason)
     {
-        CombatActive = false; Run?.Fail("波次生成失败：" + reason);
+        CombatActive = false; Run?.Fail(ChallengeTexts.Get("failure.wave", ("reason", reason)));
         _arena?.SetForceLock(false); AnnounceResult(); UnsubscribeRun();
     }
     public void CompleteExternalObjective(string objectiveId)
@@ -141,40 +166,65 @@ public partial class ChallengeRoomController : Node2D
         if (Run.State == ChallengeState.Running)
         {
             Run.Tick(delta);
-            if (!GodotObject.IsInstanceValid(_player) || _player!.IsQueuedForDeletion() || _player.IsDeadOrDying) Run.Fail("玩家已倒下或离开");
+            if (!GodotObject.IsInstanceValid(_player) || _player!.IsQueuedForDeletion() || _player.IsDeadOrDying) Run.Fail(ChallengeTexts.Get("failure.player_unavailable"));
             AnnounceResult();
         }
-        if (GodotObject.IsInstanceValid(_hud))
-        {
-            _hud.Visible = _player != null && GodotObject.IsInstanceValid(_player) && ContainsWorldPoint(_player.GlobalPosition)
-                && (Run.State == ChallengeState.Running || CombatActive);
-            _hud.Text = StatusText;
-        }
     }
-    public string StatusText => Run == null || !string.IsNullOrEmpty(ConfigurationError) ? ConfigurationError :
-        string.Join(" / ", Run.Definitions.Select(d => d.DisplayName)) + "\n" + (Run.State switch
+
+    public bool CanDisplayProgressFor(GameActor actor) => IsInsideTree() && !IsQueuedForDeletion()
+        && IsVisibleInTree() && ActivePlayer == actor && Run != null
+        && (Run.State == ChallengeState.Running || CombatActive) && ContainsWorldPoint(actor.GlobalPosition);
+
+    public ChallengeProgressSnapshot? GetProgressSnapshot()
     {
-        ChallengeState.Ready => string.Join("\n", Run.Definitions.Select(d => d.Description)),
-        ChallengeState.Succeeded => $"完成{Run.CompletedObjectives}/{Run.Definitions.Count}项，宝箱已解锁",
-        ChallengeState.Failed => Run.FailureReason + (CombatActive ? "；清场后解除封锁" : ""),
-        _ => $"波次{CurrentWave}/{TotalWaves}  耗时{Run.Elapsed:0.0}秒\n" + string.Join("\n",Run.Definitions.Select(d => d.Objective switch
+        if (Run == null) return null;
+        int furniture = Run.Definitions.Any(d => d.Objective == ChallengeObjectiveKind.PreserveFurniture) ? CountFurniture() : 0;
+        var objectives = Run.Definitions.Select(d => new ChallengeObjectiveProgress(d.Objective, d.ResolvedDisplayName,
+            d.Objective switch {
+                ChallengeObjectiveKind.DamageLimit => Run.DamageHitCount,
+                ChallengeObjectiveKind.PreserveFurniture => furniture,
+                ChallengeObjectiveKind.Counters => Run.CounterCount,
+                _ => CurrentWave
+            }, d.Objective switch {
+                ChallengeObjectiveKind.DamageLimit => d.MaxDamageHits,
+                ChallengeObjectiveKind.PreserveFurniture or ChallengeObjectiveKind.Counters => d.TargetCount,
+                _ => TotalWaves
+            }, d.Description, d.ResolvedProgressTextKey)).ToArray();
+        var timed = Run.Definitions.FirstOrDefault(d => d.Objective == ChallengeObjectiveKind.TimedClear);
+        return new(ChallengeName, Run.State, CurrentWave, TotalWaves, Run.IsExternal, Run.Elapsed,
+            timed == null ? null : timed.TimeLimit, objectives, Run.FailureReason);
+    }
+    private string ReadyDescription()
+    {
+        int furnitureCount = Run!.Definitions.Any(d => d.Objective == ChallengeObjectiveKind.PreserveFurniture) ? CountFurniture() : 0;
+        return string.Join(ChallengeTexts.Get("join.objectives"), Run.Definitions.Select(d => d.GetDescription(furnitureCount)));
+    }
+    public string ChallengeName => Run == null ? ChallengeTexts.Get("status.unavailable") : string.Join(ChallengeTexts.Get("join.names"), Run.Definitions.Select(d => d.ResolvedDisplayName));
+    public string StatusDescription => EntryClosed ? ChallengeTexts.Get("status.entry_closed") : Run == null || !string.IsNullOrEmpty(ConfigurationError) ? ConfigurationError : Run.State switch
+    {
+        ChallengeState.Ready => ReadyDescription(),
+        ChallengeState.Succeeded => ChallengeTexts.Get("status.succeeded", ("completed", Run.CompletedObjectives), ("total", Run.Definitions.Count)),
+        ChallengeState.Failed => Run.FailureReason + (CombatActive ? ChallengeTexts.Get("status.clearing_suffix") : ""),
+        _ => ChallengeTexts.Get("status.running", ("wave", CurrentWave), ("waves", TotalWaves), ("elapsed", Run.Elapsed),
+            ("objectives", string.Join(ChallengeTexts.Get("join.objectives"), Run.Definitions.Select(d => d.Objective switch
         {
-            ChallengeObjectiveKind.NoDamage => $"累计受伤{Run.DamageReceived}",
-            ChallengeObjectiveKind.TimedClear => $"限时{d.TimeLimit:0.0}秒，清场后结算",
-            ChallengeObjectiveKind.PreserveFurniture => $"家具{CountFurniture()}/{d.TargetCount}",
-            ChallengeObjectiveKind.Counters => $"反制{Run.CounterCount}/{d.TargetCount}",
-            ChallengeObjectiveKind.External => "等待机关或谜题完成",
+            ChallengeObjectiveKind.DamageLimit => ChallengeTexts.Get("legacy.progress.DamageLimit", ("current", Run.DamageHitCount), ("target", d.MaxDamageHits)),
+            ChallengeObjectiveKind.TimedClear => ChallengeTexts.Get("legacy.progress.TimedClear", ("seconds", d.TimeLimit)),
+            ChallengeObjectiveKind.PreserveFurniture => ChallengeTexts.Get("legacy.progress.PreserveFurniture", ("current", CountFurniture()), ("target", d.TargetCount)),
+            ChallengeObjectiveKind.Counters => ChallengeTexts.Get("legacy.progress.Counters", ("current", Run.CounterCount), ("target", d.TargetCount)),
+            ChallengeObjectiveKind.External => ChallengeTexts.Get("legacy.progress.External"),
             _ => d.Description
-        }))
-    });
+        }))))
+    };
+    public string StatusText => EntryClosed || Run == null || !string.IsNullOrEmpty(ConfigurationError)
+        ? StatusDescription : ChallengeTexts.Get("status.with_name", ("name", ChallengeName), ("description", StatusDescription));
     private void AnnounceResult()
     {
         if (_reported || Run == null || Run.State is ChallengeState.Ready or ChallengeState.Running) return;
         _reported = true;
         if (Run.State == ChallengeState.Succeeded)
         {
-            _chest?.ConfigureRewardContext(Settings.DifficultyTier, Run.CompletedObjectives);
-            _chest?.Unlock(); EmitSignal(SignalName.ChallengeSucceeded);
+            EmitSignal(SignalName.ChallengeSucceeded);
         }
         else EmitSignal(SignalName.ChallengeFailed, Run.FailureReason);
     }

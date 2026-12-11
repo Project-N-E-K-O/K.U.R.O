@@ -27,6 +27,13 @@ namespace Kuros.Controllers
             Random
         }
 
+        /// <summary>生成队列条目：场景 + 入树前的属性覆盖。无变体配置时 Overrides=null，等价旧行为。</summary>
+        private sealed class SpawnEntry
+        {
+            public PackedScene Scene = null!;
+            public EnemyPropertyOverride[]? Overrides;
+        }
+
         [Signal] public delegate void SpawnStartedEventHandler();
         [Signal] public delegate void EnemySpawnedEventHandler(Node enemy, int index);
         [Signal] public delegate void SpawnCompletedEventHandler();
@@ -34,6 +41,9 @@ namespace Kuros.Controllers
         [ExportCategory("Enemy")]
         [Export] public PackedScene EnemyScene { get; set; } = null!;
         [Export] public Array<PackedScene> EnemyScenes { get; set; } = new();
+        /// <summary>生成变体（场景 + 根/子节点属性覆盖）。非空时优先于 EnemyScene/EnemyScenes；
+        /// 留空时完全沿用旧的场景列表行为。</summary>
+        [Export] public Array<EnemySpawnVariant> EnemyVariants { get; set; } = new();
         [Export] public EnemySelectionMode MultiEnemySelectionMode { get; set; } = EnemySelectionMode.Sequential;
         [Export] public bool SpawnCountPerEnemyType { get; set; } = false;
         [Export(PropertyHint.Range, "1,100,1")] public int SpawnCount { get; set; } = 1;
@@ -105,7 +115,7 @@ namespace Kuros.Controllers
 
         [ExportCategory("Debug")]
         [Export] public bool ShowDebugOverlay { get; set; } = true;
-        [Export] public bool ShowDebugOverlayInGame { get; set; } = true;
+        [Export] public bool ShowDebugOverlayInGame { get; set; } = false;
         /// <summary>生成时序/特效位置调试日志开关（默认关闭——所有关卡实例均已显式 false，调试时临时开启）。</summary>
         [Export] public bool LogSpawnEffectPositions { get; set; } = false;
         [Export] public Color TriggerDebugColor { get; set; } = new Color(0.2f, 0.8f, 1f, 0.9f);
@@ -120,6 +130,7 @@ namespace Kuros.Controllers
         private CollisionShape2D? _triggerShape;
         private bool _hasTriggered;
         private bool _isSpawning;
+        private bool _spawningStopped;
         private bool _triggerAreaAutoCreated;
         private CircleShape2D? _spawnCheckShape;
         /// <summary>本批已占用的生成锚点（智能采样避让用，StartSpawnSequence 时清空）。</summary>
@@ -193,6 +204,9 @@ namespace Kuros.Controllers
 
         public bool IsSpawning => _isSpawning;
 
+        /// <summary>永久停止本实例后续生成；所有等待出场/间隔中的任务在下一检查点退出。</summary>
+        public void StopSpawning() => _spawningStopped = true;
+
         public void StartSpawnSequence() => _ = TryStartSpawnSequenceAsync(false);
 
         /// <summary>由波次管理器调用：允许跨波复用 TriggerOnce 生成器，返回真实生成结果。</summary>
@@ -216,7 +230,7 @@ namespace Kuros.Controllers
             _hasTriggered = false;
         }
 
-        private bool CanContinueSpawning() => GodotObject.IsInstanceValid(this) && IsInsideTree() && !IsQueuedForDeletion();
+        private bool CanContinueSpawning() => !_spawningStopped && GodotObject.IsInstanceValid(this) && IsInsideTree() && !IsQueuedForDeletion();
 
         private async System.Threading.Tasks.Task<bool> SpawnSequenceAsync()
         {
@@ -226,7 +240,7 @@ namespace Kuros.Controllers
             try
             {
                 EmitSignal(SignalName.SpawnStarted);
-                List<PackedScene> spawnQueue = BuildSpawnQueue();
+                List<SpawnEntry> spawnQueue = BuildSpawnQueueEntries();
                 if (spawnQueue.Count == 0)
                 {
                     GD.PushWarning($"{Name}: 未设置可生成的敌人场景，无法开始生成。");
@@ -306,7 +320,7 @@ namespace Kuros.Controllers
             _runtimeFrontEffectScene = null;
         }
 
-        private async System.Threading.Tasks.Task<bool> SpawnSingleEnemyAsync(PackedScene enemyScene, int index, int spawnTotal)
+        private async System.Threading.Tasks.Task<bool> SpawnSingleEnemyAsync(SpawnEntry entry, int index, int spawnTotal)
         {
             if (!CanContinueSpawning()) return false;
             Vector2 spawnAnchorPosition = ResolveSpawnPosition(index, spawnTotal);
@@ -326,7 +340,7 @@ namespace Kuros.Controllers
                 GD.Print($"[{Name}] Spawn index={index + 1}/{spawnTotal}, gateMode={EnemyAppearGateMode}, actualWait={waitedMs}ms");
             }
 
-            var enemy = SpawnEnemy(enemyScene, enemySpawnPosition, index);
+            var enemy = SpawnEnemy(entry.Scene, enemySpawnPosition, index, entry.Overrides);
             if (enemy != null)
             {
                 if (LogSpawnEffectPositions)
@@ -345,6 +359,12 @@ namespace Kuros.Controllers
         }
 
         public Node? SpawnEnemy(PackedScene enemyScene, Vector2 spawnPosition, int spawnIndex)
+            => SpawnEnemy(enemyScene, spawnPosition, spawnIndex, null);
+
+        /// <summary>生成敌人；overrides 在 AddChild（_Ready）之前应用，保证依赖 _Ready 换算的值
+        /// （如 MaxHealth→CurrentHealth、缓存的速度等）使用覆盖后的数据。</summary>
+        public Node? SpawnEnemy(PackedScene enemyScene, Vector2 spawnPosition, int spawnIndex,
+            IReadOnlyList<EnemyPropertyOverride>? overrides)
         {
             if (enemyScene == null)
             {
@@ -358,6 +378,8 @@ namespace Kuros.Controllers
                 GD.PushWarning($"{Name}: 敌人场景实例化失败。scene={enemyScene.ResourcePath}");
                 return null;
             }
+
+            ApplyPropertyOverrides(instance, overrides);
 
             var parent = ResolveSpawnParent();
             parent.AddChild(instance);
@@ -388,6 +410,141 @@ namespace Kuros.Controllers
             }
 
             return instance;
+        }
+
+        /// <summary>入树前应用根/子节点属性覆盖；路径或属性不存在时告警跳过，不中断生成。</summary>
+        private void ApplyPropertyOverrides(Node instance, IReadOnlyList<EnemyPropertyOverride>? overrides)
+        {
+            if (overrides == null || overrides.Count == 0) return;
+
+            foreach (var entry in overrides)
+            {
+                if (entry == null || string.IsNullOrWhiteSpace(entry.Property)) continue;
+
+                Node? target = entry.TargetPath.IsEmpty
+                    ? instance
+                    : instance.GetNodeOrNull(entry.TargetPath);
+                if (target == null)
+                {
+                    GD.PushWarning($"{Name}: 变体覆盖失败，路径不存在 \"{entry.TargetPath}\"（{entry.Property}）");
+                    continue;
+                }
+
+                // "metadata/键名"：写节点元数据（如 attack_weight），走 SetMeta 而不是属性系统。
+                const string metaPrefix = "metadata/";
+                if (entry.Property.StartsWith(metaPrefix, StringComparison.Ordinal))
+                {
+                    string metaKey = entry.Property[metaPrefix.Length..];
+                    if (metaKey.Length == 0) continue;
+                    try
+                    {
+                        target.SetMeta(metaKey, entry.ResolveValue());
+                    }
+                    catch (Exception ex)
+                    {
+                        GD.PushWarning($"{Name}: 变体元数据覆盖失败，相对路径 \"{entry.TargetPath}\":{entry.Property} - {ex.Message}");
+                    }
+                    continue;
+                }
+
+                if (!HasProperty(target, entry.Property))
+                {
+                    GD.PushWarning($"{Name}: 变体覆盖失败，相对路径 \"{entry.TargetPath}\" 无属性 \"{entry.Property}\"");
+                    continue;
+                }
+
+                try
+                {
+                    target.Set(entry.Property, entry.ResolveValue());
+                }
+                catch (Exception ex)
+                {
+                    GD.PushWarning($"{Name}: 变体覆盖失败，相对路径 \"{entry.TargetPath}\":{entry.Property} - {ex.Message}");
+                }
+            }
+        }
+
+        private static bool HasProperty(GodotObject target, string property)
+        {
+            foreach (var info in target.GetPropertyList())
+                if (info.TryGetValue("name", out Variant name) && name.AsString() == property)
+                    return true;
+            return false;
+        }
+
+        /// <summary>生成队列：变体非空时按变体规则排队；否则走旧的 EnemyScene/EnemyScenes 路径，
+        /// 行为与改动前完全一致（Overrides=null）。</summary>
+        private List<SpawnEntry> BuildSpawnQueueEntries()
+        {
+            if (EnemyVariants != null && EnemyVariants.Count > 0)
+            {
+                if (EnemyScene != null || (EnemyScenes != null && EnemyScenes.Count > 0))
+                    GD.PushWarning($"{Name}: 同时配置了 EnemyVariants 与 EnemyScene(s)，将优先使用 Variants。");
+                return BuildVariantQueue();
+            }
+
+            List<PackedScene> legacyQueue = BuildSpawnQueue();
+            var entries = new List<SpawnEntry>(legacyQueue.Count);
+            foreach (PackedScene scene in legacyQueue)
+                entries.Add(new SpawnEntry { Scene = scene });
+            return entries;
+        }
+
+        /// <summary>变体队列：选择模式/每种生成数的语义与旧 BuildSpawnQueue 保持一致。</summary>
+        private List<SpawnEntry> BuildVariantQueue()
+        {
+            var variants = new List<EnemySpawnVariant>();
+            foreach (var variant in EnemyVariants)
+                if (variant?.Scene != null)
+                    variants.Add(variant);
+
+            var queue = new List<SpawnEntry>();
+            if (variants.Count == 0) return queue;
+
+            int clampedSpawnCount = Mathf.Max(1, SpawnCount);
+
+            if (SpawnCountPerEnemyType && variants.Count > 1)
+            {
+                foreach (EnemySpawnVariant variant in variants)
+                    for (int i = 0; i < clampedSpawnCount; i++)
+                        queue.Add(MakeSpawnEntry(variant));
+
+                if (MultiEnemySelectionMode == EnemySelectionMode.Random)
+                    ShuffleEntryQueue(queue);
+                return queue;
+            }
+
+            for (int i = 0; i < clampedSpawnCount; i++)
+            {
+                EnemySpawnVariant variant = MultiEnemySelectionMode == EnemySelectionMode.Random && variants.Count > 1
+                    ? variants[_rng.RandiRange(0, variants.Count - 1)]
+                    : variants[i % variants.Count];
+                queue.Add(MakeSpawnEntry(variant));
+            }
+
+            return queue;
+        }
+
+        private static SpawnEntry MakeSpawnEntry(EnemySpawnVariant variant)
+        {
+            EnemyPropertyOverride[]? overrides = null;
+            if (variant.Overrides is { Count: > 0 })
+            {
+                overrides = new EnemyPropertyOverride[variant.Overrides.Count];
+                for (int i = 0; i < overrides.Length; i++)
+                    overrides[i] = variant.Overrides[i];
+            }
+
+            return new SpawnEntry { Scene = variant.Scene!, Overrides = overrides };
+        }
+
+        private void ShuffleEntryQueue(List<SpawnEntry> queue)
+        {
+            for (int i = queue.Count - 1; i > 0; i--)
+            {
+                int swapIndex = _rng.RandiRange(0, i);
+                (queue[i], queue[swapIndex]) = (queue[swapIndex], queue[i]);
+            }
         }
 
         private List<PackedScene> BuildSpawnQueue()
@@ -439,6 +596,15 @@ namespace Kuros.Controllers
         public List<PackedScene> GetConfiguredEnemyScenes()
         {
             List<PackedScene> scenes = new();
+
+            // 与实际生成队列使用同一优先级，供挑战的波次有效性检查读取。
+            if (EnemyVariants is { Count: > 0 })
+            {
+                foreach (var variant in EnemyVariants)
+                    if (variant?.Scene != null)
+                        scenes.Add(variant.Scene);
+                return scenes;
+            }
 
             foreach (PackedScene scene in EnemyScenes)
             {

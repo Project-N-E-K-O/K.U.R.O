@@ -1,4 +1,4 @@
-param([string]$GodotPath = '')
+param([string]$GodotPath = '', [switch]$ObjectivesOnly, [switch]$ChestVisualsOnly, [switch]$EditorResourcesOnly, [switch]$RewardsOnly, [switch]$SpawnVariantsOnly, [switch]$RealPlayerChestOnly, [switch]$CombatTriggersOnly, [switch]$RoomCompletionOnly, [switch]$CorridorGatesOnly, [switch]$ChallengeHUDOnly, [switch]$ChallengeTextsOnly, [switch]$Rendered)
 $ErrorActionPreference = 'Stop'
 $challengeProject = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 if (!$GodotPath) {
@@ -15,9 +15,26 @@ try {
     $env:APPDATA = Join-Path $challengeReview 'roaming'
     $env:LOCALAPPDATA = Join-Path $challengeReview 'local'
     New-Item -ItemType Directory -Path $env:APPDATA,$env:LOCALAPPDATA -Force | Out-Null
+    if ($EditorResourcesOnly) {
+        & (Join-Path $PSScriptRoot 'RunRewardEditorChecks.ps1') -GodotPath $GodotPath -SkipBuild
+        return
+    }
     $challengeOutput = Join-Path $challengeReview 'runner-stdout.log'
     $challengeErrors = Join-Path $challengeReview 'runner-stderr.log'
-    $challengeArgs = @('--headless','--path',('"'+$challengeProject+'"'),'--audio-driver','Dummy','res://scenes/tests/ChallengeRoomProbe.tscn')
+    $challengeArgs = @('--path',('"'+$challengeProject+'"'),'--audio-driver','Dummy')
+    if ($Rendered) { $challengeArgs += @('--rendering-method','gl_compatibility','--position','-32000,-32000','--resolution','960x640') }
+    else { $challengeArgs += '--headless' }
+    $challengeArgs += 'res://scenes/tests/ChallengeRoomProbe.tscn'
+    if ($ChallengeTextsOnly) { $challengeArgs += @('--','--challenge-texts-only') }
+    elseif ($CorridorGatesOnly) { $challengeArgs += @('--','--corridor-gates-only') }
+    elseif ($ChallengeHUDOnly) { $challengeArgs += @('--','--challenge-hud-only') }
+    elseif ($RoomCompletionOnly) { $challengeArgs += @('--','--room-completion-only') }
+    elseif ($CombatTriggersOnly) { $challengeArgs += @('--','--combat-triggers-only') }
+    elseif ($RealPlayerChestOnly) { $challengeArgs += @('--','--real-player-chest-only') }
+    elseif ($SpawnVariantsOnly) { $challengeArgs += @('--','--spawn-variants-only') }
+    elseif ($ChestVisualsOnly) { $challengeArgs += @('--','--chest-visuals-only') }
+    elseif ($RewardsOnly) { $challengeArgs += @('--','--rewards-only') }
+    elseif ($ObjectivesOnly) { $challengeArgs += @('--','--objectives-only') }
     $challengeProcess = Start-Process -FilePath $GodotPath -ArgumentList $challengeArgs -WorkingDirectory $challengeProject -WindowStyle Hidden -RedirectStandardOutput $challengeOutput -RedirectStandardError $challengeErrors -PassThru
     $challengeProcessHandle = $challengeProcess.Handle # Retain the native handle before a short-lived process exits.
     if (!$challengeProcess.WaitForExit(90000)) { $challengeProcess.Kill(); throw 'Challenge probe timed out.' }

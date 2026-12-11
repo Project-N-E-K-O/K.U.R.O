@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Kuros.Core;
 using Kuros.Managers;
 using Kuros.Systems.Stage;
 using Kuros.Systems.Cutscene;
@@ -383,11 +384,11 @@ internal sealed partial class GridFloorGenerator
         _cameraZones.TargetCamera?.ForceUpdateScroll();
     }
 
-    internal void UpdatePlayerRoom()
+    internal void UpdatePlayerRoom(bool committedPortalTransfer = false)
     {
         bool cutscenePlaying = _cutscenes?.IsPlaying == true;
         if (_ownsMinimap) _minimap.Visible = !cutscenePlaying;
-        if (cutscenePlaying) return;
+        if (cutscenePlaying && !committedPortalTransfer) return;
 
         Vector2 gridPosition = _player.Position / _cellSize;
         var cell = new Vector2I(Mathf.FloorToInt(gridPosition.X), Mathf.FloorToInt(gridPosition.Y));
@@ -441,6 +442,7 @@ internal sealed partial class GridFloorGenerator
         {
             _roomContainer = _world.GetNode<Node2D>("Rooms");
             _walls = _world.GetNode<StaticBody2D>("Walls");
+            _walls.AddToGroup(ThrowWallCollision.GroupName);
             _wallVisuals = _world.GetNode<Node2D>("WallVisuals");
             _interiorWallVisuals = _world.GetNode<Node2D>("InteriorWallVisuals");
             _debugWallFills = _wallVisuals.GetNode<Node2D>("DebugWallFills");
@@ -450,6 +452,7 @@ internal sealed partial class GridFloorGenerator
 
         _roomContainer = AddRoot(_world, new Node2D { Name = "Rooms", YSortEnabled = true });
         _walls = AddRoot(_world, new StaticBody2D { Name = "Walls", CollisionMask = 0 });
+        _walls.AddToGroup(ThrowWallCollision.GroupName);
         _wallVisuals = AddRoot(_world, new Node2D { Name = "WallVisuals", YSortEnabled = true });
         _interiorWallVisuals = AddRoot(_world, new Node2D { Name = "InteriorWallVisuals", YSortEnabled = true });
         _debugWallFills = new Node2D { Name = "DebugWallFills", Visible = false };

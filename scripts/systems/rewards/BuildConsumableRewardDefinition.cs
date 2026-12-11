@@ -5,7 +5,7 @@ using Kuros.Managers;
 namespace Kuros.Systems.Rewards;
 public enum BuildConsumableKind { FreeRerolls, ExtraOptions }
 
-[GlobalClass]
+[Tool, GlobalClass]
 public partial class BuildConsumableRewardDefinition : RewardDefinition
 {
     [Export] public BuildConsumableKind Kind { get; set; }

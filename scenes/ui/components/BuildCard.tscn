@@ -1,6 +1,7 @@
-[gd_scene load_steps=8 format=3 uid="uid://c8ft7n6uj1fja"]
+[gd_scene load_steps=9 format=3 uid="uid://c8ft7n6uj1fja"]
 
 [ext_resource type="Script" uid="uid://dm6j0sg78twg8" path="res://scripts/ui/BuildCard.cs" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="key_hint_display"]
 [ext_resource type="Shader" uid="uid://dwi65rioev5hr" path="res://shaders/materials/pseudo_3d_card.gdshader" id="2_shader"]
 [ext_resource type="Texture2D" uid="uid://5800lr7nn0st" path="res://assets/ui/card/蓝卡.png" id="2_xkq11"]
 [ext_resource type="Texture2D" uid="uid://vjqxn41e0iee" path="res://assets/ui/card/紫卡.png" id="3_ea2q4"]
@@ -187,3 +188,7 @@ offset_bottom = 14.0
 theme_override_colors/font_color = Color(0.45, 0.45, 0.55, 1)
 theme_override_font_sizes/font_size = 10
 horizontal_alignment = 1
+
+[node name="KeyHintDisplay" parent="CardInner/KeyLabel" instance=ExtResource("key_hint_display")]
+KeyOnly = true
+PreviewKey = "1"

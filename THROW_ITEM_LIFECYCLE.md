@@ -44,7 +44,7 @@ spawn → ApplyThrowImpulse(方向 × ThrowImpulse)
   ▼
 飞行（脚本抛物线，非物理；水平速度 = 距离 / 时长，时长取档位 ThrowDuration）
   ├─ 命中敌人（StopOnHit 且未携带 B_008 穿透）→ 结算伤害段 → 停止
-  ├─ 撞 AirWall（CheckWallHit，按名 "AirWall"）→ 停止
+  ├─ 撞永久空气墙（CheckWallHit，共用 throw_blocking_wall 标记并兼容旧 AirWall）→ 停止
   └─ 飞尽（phase ≥ 1）→ 落点 AoE 伤害（一次性道具）→ 停止
   ▼
 停止收尾（三个等价入口：落地 / 命中停止 / 回弹自然停止）
@@ -69,6 +69,10 @@ _landingHideTimer = LandingHideDelay
 
 **图层**：出手时 `ZIndex` 被覆写为 `ThrowZIndex`（默认 3，"飞行途中在最上层"）；
 家具场景根节点是 2。**落地后仍活着的实体必须还原**（见 §5）。
+
+**永久空气墙**：`ThrowWallCollision` 供实体飞行、回弹及轨迹预览共用。GridFloorGenerator 给实际 `Walls` 碰撞体添加 `throw_blocking_wall` 组，旧场景 `AirWall` 无需修改。保留原有视觉位置上的水平射线、前视距离和碰撞层；遇到非墙物理体时按 RID 排除后继续查墙，普通家具本身不因此成为永久阻挡。`StopOnHit=false` 仅放行伤害目标，永久墙仍阻挡。撞墙后的停止、回弹、销毁和武器归还继续使用原有流程；本改动不新增碰撞层，也不改变房间临时战斗封锁的语义。
+
+验证入口：`scripts/tests/RunThrowWallChecks.ps1`。隔离存档，覆盖正式/测试容器绑定、CounterA/CounterB/公文包左右飞行、墙体重命名、旧 AirWall、非墙遮挡、开放通道、预览与 StopOnHit=false 的实际撞墙收尾。销毁美术仅在测试副本中禁用，本专项不替代完整楼层战斗验收。
 
 ---
 
@@ -120,3 +124,11 @@ B_006 让投掷件落地保留后，收尾时才补入脉冲组（见 §5）。
 - [ ] 落地后仍存活的实体：root 位置、`ZIndex`、碰撞、影子/判定盒投影 是否都还原了？
 - [ ] 组：该实例此刻应该在"件身份"组，还是"脉冲"组（在场件）？
 - [ ] 销毁路径（`DestroyItemAtLanding` / `RequestDestroy` / 攻击破坏）是否与 A_004、B_007 的过滤条件一致？
+
+## 7. 命中击退方向（2026-12-08）
+
+- 飞行中直接撞击和贯穿扫描命中，沿本次命中前的水平速度击退；速度接近零时回退到该实体记录的`_throwHorizontalVelocity`。仅取X轴，不把视觉抛物线的Y分量作为击退，也不读取玩家出手后可能改变的朝向。两种速度都为零时不强制向右推。
+- 根节点可能仍停在`ComputeDropPosition`按家具半宽偏移后的生成位置，实际飞行的是内部RigidBody2D。不得使用“敌人X－实体根节点X”决定飞行击退；这会使近距离CounterA/CounterB等大体积物品反向击退。
+- 落地范围伤害单独传入`knockbackOrigin`，取实际AttackArea/Hitbox的地面投影位置，从该落点向两侧水平推；目标与落点X重合时沿该次投掷方向。贯穿扫描的形状中心不是离心中心，不能混用。
+- `DealDamageOnLanding`提供落点中心，`DealDamageInScanShape`/`DealImpactToActor`传递这一命中上下文，统一由`ApplyKnockback`解析方向。伤害仍走DamageDispatcher，击退仍走GameActor.ApplyKnockbackDisplacement，由既有ForcedMovement等门控处理；距离、时长、伤害值、扫描范围与拾取/归还生命周期保持原有规则。
+- 验证入口：`scripts/tests/RunThrowKnockbackChecks.ps1`，使用隔离APPDATA/LOCALAPPDATA。CounterA、CounterB及公文包的真实实体场景完成146项检查，覆盖左右近距离与远侧目标、速度归零回退、速度优先于旧方向、玩家反向朝向、贯穿命中、落点左右/中心目标、距离与时长及位移免疫。构建0错误，测试进程退出码0。测试副本清空销毁美术EffectEntries以隔离与本项无关的开箱预热，未写回正式资源，也不将此专项描述为销毁特效或完整战斗关卡验收。

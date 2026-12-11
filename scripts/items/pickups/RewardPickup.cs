@@ -16,6 +16,16 @@ public partial class RewardPickup : WorldActionInteractable
     public bool IsClaiming { get; private set; }
     private GameActor? _receiver;
     private string _message = "";
+    public override bool AutoOpenBubble => true;
+    public override bool HasInteractionBubble(GameActor actor) => !IsClaimed && !IsClaiming;
+    public override InteractionBubbleData DescribeBubble(GameActor actor)
+    {
+        string reason="奖励配置无效";
+        bool can=CanActivate(actor) && Reward!.CanGrant(actor,out reason);
+        return new(Reward?.GetDisplayName()??"奖励",Reward?.GetDescription()??"","领取",can,can?_message:reason,Reward);
+    }
+    public override bool ConfirmBubble(GameActor actor, InteractionBubbleData expected)
+        => IsInteractionAvailable(actor) && ReferenceEquals(expected.Identity,Reward) && TryClaim(actor);
 
     public override void _Ready()
     {

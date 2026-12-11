@@ -114,6 +114,7 @@ namespace Kuros.UI
 			if (InstructionLabel != null)
 			{
 				InstructionLabel.Text = "按 [Space] 继续 / [Esc] 跳过";
+                KeyHintPresenter.Attach(InstructionLabel);
 			}
 			
 			// 设置处理模式，确保在暂停时也能接收输入

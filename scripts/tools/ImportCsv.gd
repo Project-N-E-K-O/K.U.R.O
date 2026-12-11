@@ -4,7 +4,7 @@ extends RefCounted
 class_name ImportCsv
 
 # 从 data/*.csv 读取数据并回写对应的 .tres 资源文件
-# 入口：RunImportCsv.gd 中调用 import_all()
+# 入口：RunCsv.gd / RunCsvEditor.gd
 
 const ITEMS_CSV_PATH  = "res://data/items.csv"
 const SKILLS_CSV_PATH = "res://data/skills.csv"
@@ -18,25 +18,44 @@ const CHARACTERS_DIR = "res://scenes/actors/characters/"
 const RoomCatalogCsv := preload("res://scripts/tools/HotelRoomCatalogCsv.gd")
 
 var _log := CsvLogger.new()
+var _directory := "res://data"
 
 # ── 主入口 ────────────────────────────────────────────────────────────────────
-func import_all() -> void:
-	_log.info("=== 开始批量导入 CSV → .tres ===")
-	import_skills_from_csv()
-	import_items_from_csv()
-	import_loot_from_csv()
-	import_characters_from_csv()
-	if not import_reward_catalog_from_csv():
-		_log.warn("奖励表回写失败，未完成全部导入；请检查上方校验信息")
-		return
-	_log.info("=== 全部导入完成 ===")
+func import_data(scope: String = "all", directory: String = "res://data") -> bool:
+	if scope not in ["base", "rooms", "rewards", "all"]: return false
+	_directory = directory
+	_log.failed = false
+	# 先检查文件，避免漏表时仍宣布“全部完成”。跨模块回写保持顺序执行。
+	if scope in ["all", "base"]:
+		for filename in [ITEMS_CSV_PATH, SKILLS_CSV_PATH, LOOT_CSV_PATH, CHARACTERS_CSV_PATH]:
+			if _read_csv(filename).is_empty(): return false
+	if scope in ["all", "rewards"]:
+		var tool: RefCounted = load("res://scripts/tools/RewardCatalogCsv.cs").new()
+		if not tool.ImportData(directory, true): return false
+	if scope in ["all", "rooms"]:
+		if not RoomCatalogCsv.import_rooms(directory.path_join("hotel_room_catalog.csv"), RoomCatalogCsv.CATALOG_PATH, true):
+			return false
+	_log.info("=== 开始回写：%s ===" % scope)
+	if scope in ["all", "base"]:
+		import_skills_from_csv()
+		if _log.failed: return false
+		import_items_from_csv()
+		if _log.failed: return false
+		import_loot_from_csv()
+		if _log.failed: return false
+		import_characters_from_csv()
+		if _log.failed: return false
+	if scope in ["all", "rewards"] and not import_reward_catalog_from_csv(): return false
+	if scope in ["all", "rooms"] and not import_room_catalog_from_csv(): return false
+	_log.info("=== 回写完成：%s ===" % scope)
+	return true
 
 func import_room_catalog_from_csv() -> bool:
-	return RoomCatalogCsv.import_rooms()
+	return RoomCatalogCsv.import_rooms(_directory.path_join("hotel_room_catalog.csv"))
 
 func import_reward_catalog_from_csv() -> bool:
 	var tool: RefCounted = load("res://scripts/tools/RewardCatalogCsv.cs").new()
-	return tool.ImportData("res://data", false)
+	return tool.ImportData(_directory, false)
 
 # ── SKILLS ────────────────────────────────────────────────────────────────────
 func import_skills_from_csv() -> void:
@@ -170,7 +189,7 @@ func import_loot_from_csv() -> void:
 				if idx_str == "": continue
 				var idx = int(idx_str) - 1  # 转为 0-based
 				if idx < 0 or idx >= entries.size():
-					_log.warn("%s entry_index %d 越界（共 %d 条）" % [tname, idx + 1, entries.size()])
+					_log.error("%s entry_index %d 越界（共 %d 条）" % [tname, idx + 1, entries.size()])
 					continue
 				var entry = entries[idx]
 				_s_float(entry, "DropChance",          row, hm, "DropChance")
@@ -205,6 +224,7 @@ func import_characters_from_csv() -> void:
 
 # ── 工具函数 ──────────────────────────────────────────────────────────────────
 func _read_csv(path: String) -> Array:
+	path = _directory.path_join(path.get_file())
 	var f = FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		_log.error("无法打开：%s" % path)
@@ -214,6 +234,19 @@ func _read_csv(path: String) -> Array:
 		var line = f.get_csv_line(",")
 		if line.size() > 0 and line[0].strip_edges() != "":
 			rows.append(line)
+	if rows.is_empty():
+		_log.error("CSV没有表头：%s" % path)
+		return []
+	rows[0][0] = str(rows[0][0]).trim_prefix("\ufeff")
+	var identity := "table_file" if path.get_file() == "loot.csv" else "file"
+	var headers := _hmap(rows[0])
+	if not headers.has(identity) or headers.size() != rows[0].size():
+		_log.error("CSV缺少定位列或存在重复表头：%s" % path)
+		return []
+	for row in rows.slice(1):
+		if row.size() != rows[0].size():
+			_log.error("CSV行列数与表头不符：%s" % path)
+			return []
 	return rows
 
 func _hmap(header_row: Array) -> Dictionary:
@@ -229,9 +262,11 @@ func _col(row: Array, hm: Dictionary, key: String) -> String:
 
 func _load(path: String) -> Resource:
 	if not ResourceLoader.exists(path):
-		_log.warn("找不到：%s" % path)
+		_log.error("找不到：%s" % path)
 		return null
-	return ResourceLoader.load(path)
+	var resource := ResourceLoader.load(path)
+	if resource == null: _log.error("资源无法加载：%s" % path)
+	return resource
 
 func _save(res: Resource, path: String) -> bool:
 	var err = ResourceSaver.save(res, path)
@@ -292,7 +327,7 @@ func _set_attribute(res: Resource, attr_id: String, value: float) -> void:
 func _read_text(path: String) -> String:
 	var f = FileAccess.open(path, FileAccess.READ)
 	if f == null:
-		_log.warn("无法打开：%s" % path)
+		_log.error("无法打开：%s" % path)
 		return ""
 	var content = f.get_as_text()
 	f.close()
@@ -304,7 +339,11 @@ func _write_text(path: String, content: String) -> bool:
 		_log.error("无法写入：%s" % path)
 		return false
 	f.store_string(content)
+	var error := f.get_error()
 	f.close()
+	if error != OK:
+		_log.error("无法写入：%s（%s）" % [path, error_string(error)])
+		return false
 	_log.info("已更新：%s" % path.get_file())
 	return true
 
@@ -369,9 +408,11 @@ func _set_tscn_root_prop(content: String, prop: String, value: String, quote: bo
 
 	return "\n".join(new_lines)
 class CsvLogger:
+	var failed := false
 	func info(msg: String) -> void:
 		print("[ImportCsv] %s" % msg)
 	func warn(msg: String) -> void:
 		push_warning("[ImportCsv] %s" % msg)
 	func error(msg: String) -> void:
+		failed = true
 		push_error("[ImportCsv] %s" % msg)

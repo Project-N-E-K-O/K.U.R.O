@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -10,6 +11,7 @@ using Kuros.Core.Events;
 using Kuros.Environments;
 using Kuros.Fx;
 using Kuros.Items.Pickups;
+using Kuros.Items.World;
 using Kuros.Managers;
 using Kuros.Systems;
 using Kuros.Systems.Challenges;
@@ -54,39 +56,179 @@ public partial class ChallengeRoomProbe : Node2D
                 BuildClass="Normal",Rarity=i<4?BuildRarity.Common:i<8?BuildRarity.Rare:BuildRarity.Epic,MaxStacks=2});
             GD.Print("[ChallengeProbe] awaiting player binding");
             await Frames(2);
+            if(OS.GetCmdlineUserArgs().Contains("--corridor-gates-only"))
+            {
+                await CorridorGateRules();await AuthoredTraversalRoomRules();_build.ResetForNewRun();await Frames(4);
+                GD.Print($"[ChallengeProbe] COMPLETE {_checks} checks");GetTree().Quit();return;
+            }
+            if(OS.GetCmdlineUserArgs().Contains("--challenge-texts-only"))
+            {
+                await ChallengeTextRules();_build.ResetForNewRun();await Frames(4);
+                GD.Print($"[ChallengeProbe] COMPLETE {_checks} checks");GetTree().Quit();return;
+            }
+            if(OS.GetCmdlineUserArgs().Contains("--challenge-hud-only"))
+            {
+                await ChallengeHUDRules();_build.ResetForNewRun();await Frames(4);
+                GD.Print($"[ChallengeProbe] COMPLETE {_checks} checks");GetTree().Quit();return;
+            }
+            if(OS.GetCmdlineUserArgs().Contains("--room-completion-only"))
+            {
+                await RoomCompletionRules();_build.ResetForNewRun();await Frames(4);
+                GD.Print($"[ChallengeProbe] COMPLETE {_checks} checks");GetTree().Quit();return;
+            }
+            if(OS.GetCmdlineUserArgs().Contains("--combat-triggers-only"))
+            {
+                await CombatTriggerIsolationRules();await BattleBoundaryAdmissionRules();_build.ResetForNewRun();await Frames(4);
+                GD.Print($"[ChallengeProbe] COMPLETE {_checks} checks");GetTree().Quit();return;
+            }
+            if(OS.GetCmdlineUserArgs().Contains("--real-player-chest-only"))
+            {
+                await RealPlayerChestRules();_build.ResetForNewRun();await Frames(4);
+                GD.Print($"[ChallengeProbe] COMPLETE {_checks} checks");GetTree().Quit();return;
+            }
+            if(OS.GetCmdlineUserArgs().Contains("--spawn-variants-only"))
+            {
+                await SpawnVariantRules();_build.ResetForNewRun();await Frames(4);
+                GD.Print($"[ChallengeProbe] COMPLETE {_checks} checks");GetTree().Quit();return;
+            }
+            if(OS.GetCmdlineUserArgs().Contains("--chest-visuals-only"))
+            {
+                await StandaloneChestRules();await ChestVisualRules();await ChestAccessRules();await BubbleRules();_build.ResetForNewRun();await Frames(4);
+                GD.Print($"[ChallengeProbe] COMPLETE {_checks} checks");GetTree().Quit();return;
+            }
             if(OS.GetCmdlineUserArgs().Contains("--capture")) { await Capture(); GetTree().Quit(); return; }
-            StateRules(); Resources(); Coupons(); await RewardClaims(); await BuildConsumables(); await RewardSystemRules();
+            if(OS.GetCmdlineUserArgs().Contains("--rewards-only"))
+            {
+                Resources(); Coupons(); await RewardClaims(); await BuildConsumables(); await RewardSystemRules(false);
+                await Chest(); await ChestAccessRules(); await ChestVisualRules();
+                _build.ResetForNewRun();await Frames(4);
+                GD.Print($"[ChallengeProbe] COMPLETE {_checks} checks");GetTree().Quit();return;
+            }
+            bool objectivesOnly=OS.GetCmdlineUserArgs().Contains("--objectives-only");
+            StateRules(); await WaveConfigurationRules();
+            if(!objectivesOnly) { Resources(); Coupons(); await RewardClaims(); await BuildConsumables(); await RewardSystemRules(); }
             foreach(var kind in Enum.GetValues<ChallengeObjectiveKind>()) await RoomFlow(kind,false);
-            await RoomFlow(ChallengeObjectiveKind.NoDamage,true);
+            await RoomFlow(ChallengeObjectiveKind.ClearWaves,false,baseWaveCount:1);
+            await RoomFlow(ChallengeObjectiveKind.ClearWaves,false,baseWaveCount:3,extraWaveCount:1);
+            await RoomFlow(ChallengeObjectiveKind.ClearWaves,false,mixedExtra:true);
+            await RoomFlow(ChallengeObjectiveKind.DamageLimit,true);
             await RoomFlow(ChallengeObjectiveKind.TimedClear,true);
             await RoomFlow(ChallengeObjectiveKind.PreserveFurniture,true);
+            await RoomFlow(ChallengeObjectiveKind.PreserveFurniture,false,roomNumber:2);
+            await RoomFlow(ChallengeObjectiveKind.PreserveFurniture,true,roomNumber:2,furnitureRatio:.9f);
             await RoomFlow(ChallengeObjectiveKind.Counters,true);
-            await Chest(); _build.ResetForNewRun(); await Frames(4);
+            if(!objectivesOnly) { await Chest(); await ChestAccessRules(); await ChestVisualRules(); }
+            _build.ResetForNewRun(); await Frames(4);
             GD.Print($"[ChallengeProbe] COMPLETE {_checks} checks"); GetTree().Quit();
         }
         catch(Exception error) { GD.PushError("[ChallengeProbe] FAIL "+error); GetTree().Paused=false; GetTree().Quit(1); }
     }
     private void Check(bool condition,string message)
     { if(!condition) throw new Exception(message); _checks++; GD.Print("[ChallengeProbe] PASS "+message); }
-    private static ChallengeDefinition Definition(ChallengeObjectiveKind kind) => new(){ChallengeId="test",DisplayName="Test challenge",Objective=kind,TargetCount=kind==ChallengeObjectiveKind.Counters?5:3};
+    private static ChallengeDefinition Definition(ChallengeObjectiveKind kind) => new(){ChallengeId="test",DisplayName="Test challenge",Objective=kind,
+        TargetCount=kind==ChallengeObjectiveKind.Counters?5:3,TimeLimit=kind==ChallengeObjectiveKind.TimedClear?90:0};
     private void StateRules()
     {
         foreach(var kind in Enum.GetValues<ChallengeObjectiveKind>())
         {
-            var run=new ChallengeRun(Definition(kind)); Check(run.Start() && !run.Start(),kind+" cannot start twice");
+            var run=new ChallengeRun(Definition(kind)); Check(run.Start(3) && !run.Start(3),kind+" cannot start twice");
             if(kind==ChallengeObjectiveKind.Counters) for(int i=0;i<5;i++) run.RecordCounter();
             if(kind==ChallengeObjectiveKind.External) Check(!run.CompleteExternal("wrong") && run.CompleteExternal("puzzle_complete"),"external objective requires matching ID");
             else Check(run.CompleteWaves(3),kind+" success path");
             Check(!run.Start() && !run.CompleteWaves(3),kind+" terminal state cannot reward twice");
         }
-        var noDamage=new ChallengeRun(Definition(ChallengeObjectiveKind.NoDamage)); noDamage.Start(); noDamage.RecordDamage(0);
-        Check(noDamage.State==ChallengeState.Running,"absorbed/zero damage does not fail no-hit");
-        noDamage.RecordDamage(1); Check(noDamage.State==ChallengeState.Running,"damage only records facts before clearing"); Check(!noDamage.CompleteWaves(9) && noDamage.State==ChallengeState.Failed,"actual damage permanently fails no-hit");
+        DamageLimitRules(); TimeLimitRules(); FurnitureProtectionRules();
         var timed=Definition(ChallengeObjectiveKind.TimedClear); timed.TimeLimit=1;
         var clock=new ChallengeRun(timed); clock.Start(); clock.Tick(0); Check(clock.Elapsed==0,"zero/paused time does not advance");
         clock.Tick(1); Check(clock.State==ChallengeState.Running && !clock.CompleteWaves(3),"deadline records time and fails only after clearing");
         foreach(var kind in new[]{ChallengeObjectiveKind.Counters,ChallengeObjectiveKind.PreserveFurniture})
-        {var run=new ChallengeRun(Definition(kind));run.Start();Check(!run.CompleteWaves(2),kind+" insufficient objective fails");}
+        {var run=new ChallengeRun(Definition(kind));run.Start(3);Check(!run.CompleteWaves(2),kind+" insufficient objective fails");}
+    }
+    private void FurnitureProtectionRules()
+    {
+        var source=GD.Load<ChallengeDefinition>("res://resources/challenges/ProtectFurniture.tres");
+        Check(source.IsValid && Math.Abs(source.FurniturePreserveRatio-.7f)<.0001f,
+            "furniture protection resource defaults to configurable 70 percent");
+        foreach(var (count,ratio,required) in new[]{(21,.7f,15),(23,.7f,17),(22,.7f,16),(10,.7f,7),
+            (30,.7f,21),(5,.8f,4),(23,.9f,21),(23,1f,23),(1,.01f,1)})
+        {
+            var definition=(ChallengeDefinition)source.Duplicate();definition.FurniturePreserveRatio=ratio;
+            var run=new ChallengeRun(definition);
+            Check(run.Start(count) && run.FurnitureStartCount==count && run.Definition.TargetCount==required,
+                $"{count} furniture at ratio {ratio}: ceiling target is {required}");
+            Check(!run.Start(1) && run.Definition.TargetCount==required,
+                "running furniture target cannot shrink when furniture count changes");
+            Check(run.CompleteWaves(required) && !new ChallengeRun(definition).CompleteWaves(required),
+                "exact furniture threshold succeeds only after a started run clears");
+            var failed=new ChallengeRun(definition);failed.Start(count);
+            Check(!failed.CompleteWaves(required-1) && failed.State==ChallengeState.Failed,
+                "one furniture below the rounded threshold fails on clearing");
+            Check(definition.TargetCount==source.TargetCount && definition.GetDescription(count).Contains($"至少保留{required}件")
+                && !definition.GetDescription(count).Contains('%') && !run.Definition.Description.Contains('%'),
+                "shared configuration stays unchanged and both descriptions show counts instead of percentages");
+        }
+        foreach(float invalidRatio in new[]{0f,-.1f,1.01f,float.NaN,float.PositiveInfinity})
+        {
+            var invalid=Definition(ChallengeObjectiveKind.PreserveFurniture);invalid.FurniturePreserveRatio=invalidRatio;
+            Check(!invalid.IsValid && !new ChallengeRun(invalid).Start(23),"invalid preservation ratio cannot start");
+        }
+        var empty=new ChallengeRun(source);
+        Check(!empty.Start(0) && empty.State==ChallengeState.Ready && empty.Start(23),
+            "empty room does not create a free objective or consume the unstarted attempt");
+        var settings=new ChallengeSettings{DifficultyTier=3,TargetCountBonusPerTier=20};
+        var scaled=settings.Scale(source);var scaledRun=new ChallengeRun(scaled);scaledRun.Start(23);
+        Check(scaledRun.Definition.TargetCount==17 && scaled.FurniturePreserveRatio==source.FurniturePreserveRatio
+            && settings.Scale(Definition(ChallengeObjectiveKind.Counters)).TargetCount==65,
+            "counter tier bonuses do not alter furniture ratio or add hidden furniture requirements");
+        var combo=new ChallengeRun(new[]{source,Definition(ChallengeObjectiveKind.DamageLimit)},2);
+        Check(combo.Start(23) && combo.CompleteWaves(17) && combo.CompletedObjectives==2,
+            "furniture ratio resolves inside multi-objective challenges without changing the other term");
+    }
+    private void DamageLimitRules()
+    {
+        foreach(int limit in new[]{3,2,1,0})
+        {
+            var definition=Definition(ChallengeObjectiveKind.DamageLimit);definition.MaxDamageHits=limit;
+            var run=new ChallengeRun(definition);
+            run.RecordDamage(100);run.Start();run.RecordDamage(0);run.RecordDamage(-1);
+            Check(run.DamageHitCount==0 && run.DamageReceived==0,$"limit {limit}: inactive, zero and negative damage do not count");
+            for(int i=0;i<limit;i++)run.RecordDamage(100);
+            Check(run.DamageHitCount==limit && run.DamageReceived==100L*limit && run.CompleteWaves(3),$"limit {limit}: exactly the allowed number succeeds regardless of damage amount");
+            run.RecordDamage(1);Check(run.DamageHitCount==limit,$"limit {limit}: completed result cannot change");
+            run=new ChallengeRun(definition);run.Start();
+            for(int i=0;i<=limit;i++)run.RecordDamage(1);
+            Check(run.State==ChallengeState.Running && run.Results.Count==0,$"limit {limit}: exceeding hit count does not end combat early");
+            Check(!run.CompleteWaves(3) && run.State==ChallengeState.Failed && !run.Start(),$"limit {limit}: one hit over the inclusive limit fails only after clearing and cannot retry");
+        }
+        var invalid=Definition(ChallengeObjectiveKind.DamageLimit);invalid.MaxDamageHits=-1;
+        Check(!invalid.IsValid && !new ChallengeRun(invalid).Start(),"negative damage hit limit is invalid");
+        var authored=GD.Load<ChallengeDefinition>("res://resources/challenges/DamageLimit.tres");
+        Check(authored.Objective==ChallengeObjectiveKind.DamageLimit && authored.MaxDamageHits==3 && authored.IsValid,
+            "renamed damage-limit resource retains objective number 1 and defaults to three hits");
+    }
+    private void TimeLimitRules()
+    {
+        foreach(var kind in Enum.GetValues<ChallengeObjectiveKind>().Where(k=>k!=ChallengeObjectiveKind.TimedClear))
+        {
+            foreach(float ignoredLimit in new[]{0f,90f})
+            {
+                var definition=Definition(kind);definition.TimeLimit=ignoredLimit;
+                var run=new ChallengeRun(definition);run.Start(3);run.Tick(3600);
+                for(int i=0;i<5;i++)run.RecordCounter();
+                Check(kind==ChallengeObjectiveKind.External?run.CompleteExternal("puzzle_complete"):run.CompleteWaves(3),
+                    $"{kind}: TimeLimit={ignoredLimit} imposes no deadline even after an hour");
+            }
+        }
+        var timed=Definition(ChallengeObjectiveKind.TimedClear);timed.TimeLimit=0;
+        Check(!timed.IsValid && !new ChallengeRun(timed).Start(),"TimedClear requires positive seconds; zero does not create an unlimited timed objective");
+        var settings=new ChallengeSettings{DifficultyTier=2,TimeLimitScalePerTier=.5f};
+        Check(settings.Scale(Definition(ChallengeObjectiveKind.DamageLimit)).TimeLimit==0,"difficulty scaling leaves non-timed objectives unlimited");
+        foreach(string name in new[]{"DamageLimit","ExtraWaves","ProtectFurniture","Counters","Puzzle","TimedClear"})
+        {
+            var definition=GD.Load<ChallengeDefinition>($"res://resources/challenges/{name}.tres");
+            Check(definition.IsValid && (definition.Objective==ChallengeObjectiveKind.TimedClear?definition.TimeLimit>0:definition.TimeLimit==0),
+                name+": authored resource has an explicit deadline only for TimedClear");
+        }
     }
     private void Resources()
     {
@@ -166,26 +308,88 @@ public partial class ChallengeRoomProbe : Node2D
         Check(((System.Collections.ICollection)typeof(BuildSelectionWindow).GetField("_options",PrivateMembers)!.GetValue(window)!).Count==3,"extra candidates are not permanent");
         window.SkipButton!.EmitSignal(BaseButton.SignalName.Pressed);await Delay(.3);
     }
-    private async Task RoomFlow(ChallengeObjectiveKind kind,bool fail)
+    private async Task WaveConfigurationRules()
     {
         var scene=GD.Load<PackedScene>("res://scenes/newlevels/C_challenge_01.tscn");
+        var room=scene.Instantiate<Node2D>();var controller=room.GetNode<ChallengeRoomController>("Challenge");
+        var waves=room.GetNode<WaveSpawnManager>("WaveSpawnManager");
+        Check(controller.BaseWaves.Count>0 && controller.ExtraWaveTemplates.Count>0 && waves.WavePaths.Count==0,
+            "authored room keeps base/extra wave templates with one configuration owner");
+        var authored=controller.BaseWaves.Concat(controller.ExtraWaveTemplates)
+            .SelectMany(w=>w.SpawnerPaths.Select(path=>waves.GetNode<EnemySpawnManager>(path))).ToArray();
+        Check(authored.Distinct().Count()>=3 && authored.All(s=>s.SpawnCount>0 && s.GetConfiguredEnemyScenes().Count>0),
+            "authored per-wave spawners retain the scene's current enemy pools and counts");
+        room.Free();
+
+        var extra=Definition(ChallengeObjectiveKind.ClearWaves);extra.ExtraWaves=2;
+        var other=Definition(ChallengeObjectiveKind.DamageLimit);other.ExtraWaves=1;
+        var settings=new ChallengeSettings{MaximumObjectives=2,SingleObjectiveWeight=0,TwoObjectiveWeight=1,ThreeObjectiveWeight=0,MinimumSecondsPerWave=0};
+        var rng=new RandomNumberGenerator{Seed=37};
+        Check(ChallengeObjectiveSelector.Select(new[]{extra,other},settings,2,rng,out _,extraWaveCapacity:2)==null
+            && ChallengeObjectiveSelector.Select(new[]{extra,other},settings,2,rng,out _,extraWaveCapacity:3)?.Count==2,
+            "combined objectives require enough independent extra templates for their summed extra waves");
+
+        room=scene.Instantiate<Node2D>();controller=room.GetNode<ChallengeRoomController>("Challenge");
+        waves=room.GetNode<WaveSpawnManager>("WaveSpawnManager");controller.Definitions=new(){extra};
+        controller.ExtraWaveTemplates=new(controller.ExtraWaveTemplates.Take(1));
+        _world.AddChild(room);await Frames(3);
+        Check(controller.Run==null && !controller.StartChallenge(_player) && !waves.IsRunning && controller.ConfigurationError.Length>0,
+            "insufficient extra templates cannot start or silently repeat the base waves");
+        room.QueueFree();await Frames(4);
+
+        room=scene.Instantiate<Node2D>();controller=room.GetNode<ChallengeRoomController>("Challenge");
+        controller.Definitions=new(){extra,Definition(ChallengeObjectiveKind.DamageLimit)};
+        controller.Settings=new ChallengeSettings{MaximumObjectives=1};
+        controller.ExtraWaveTemplates=new(){new WaveSpawnEntry{SpawnerPaths=new(){new NodePath("../MissingSpawner")}}};
+        _world.AddChild(room);await Frames(3);
+        Check(controller.Run?.Definition.Objective==ChallengeObjectiveKind.DamageLimit,
+            "invalid unused extra templates exclude only the extra-wave objective, not common challenges");
+        room.QueueFree();await Frames(4);
+
+        room=scene.Instantiate<Node2D>();controller=room.GetNode<ChallengeRoomController>("Challenge");
+        waves=room.GetNode<WaveSpawnManager>("WaveSpawnManager");controller.Definitions=new(){extra};
+        while(controller.ExtraWaveTemplates.Count<extra.ExtraWaves)
+            controller.ExtraWaveTemplates.Add((WaveSpawnEntry)controller.ExtraWaveTemplates[0].Duplicate());
+        _world.AddChild(room);_player.GlobalPosition=new Vector2(-1750,-300);await Frames(3);
+        controller.ExtraWaveTemplates=new();
+        Check(!controller.StartChallenge(_player) && controller.Run?.State==ChallengeState.Ready && !waves.IsRunning
+            && controller.ConfigurationError.Contains("额外波次"),"start revalidates changed extra templates before consuming the attempt");
+        room.QueueFree();await Frames(4);
+    }
+    private async Task RoomFlow(ChallengeObjectiveKind kind,bool fail,int baseWaveCount=2,int extraWaveCount=2,bool mixedExtra=false,
+        int roomNumber=1,float furnitureRatio=.7f)
+    {
+        var scene=GD.Load<PackedScene>($"res://scenes/newlevels/C_challenge_{roomNumber:00}.tscn");
         var room=scene.Instantiate<Node2D>();room.ProcessMode=ProcessModeEnum.Pausable;
         var controller=room.GetNode<ChallengeRoomController>("Challenge");
-        var definition=Definition(kind); if(kind==ChallengeObjectiveKind.ClearWaves) definition.ExtraWaves=2;
+        var definition=Definition(kind); if(kind==ChallengeObjectiveKind.ClearWaves) definition.ExtraWaves=extraWaveCount;
+        var authoredSpawners=room.GetChildren().OfType<EnemySpawnManager>().ToArray();
+        WaveSpawnEntry ProbeWave(params EnemySpawnManager[] managers) => new(){SpawnerPaths=new(managers.Select(s=>new NodePath("../"+s.Name)))};
+        controller.BaseWaves=new(Enumerable.Range(0,baseWaveCount).Select(i=>ProbeWave(authoredSpawners[i%2])));
+        controller.ExtraWaveTemplates=new(){ProbeWave(authoredSpawners[2]),ProbeWave(authoredSpawners[3])};
+        if(mixedExtra)controller.ExtraWaveTemplates[0].SpawnerPaths.Add(new NodePath("../"+authoredSpawners[3].Name));
+        definition.FurniturePreserveRatio=furnitureRatio;
         if(kind==ChallengeObjectiveKind.TimedClear && fail) definition.TimeLimit=.001f;
         controller.Definitions=new(){definition};
         controller.Settings=new ChallengeSettings { MinimumSecondsPerWave=0 };
         var waves=room.GetNode<WaveSpawnManager>("WaveSpawnManager");waves.PollInterval=.01f;waves.WaveClearDelay=0;waves.LogWaveEvents=false;
         bool arenaEnded=false;room.GetNode<Kuros.Managers.BattleArena>("BattleArena").BattleEnded+=()=>arenaEnded=true;
-        var spawner=room.GetNode<EnemySpawnManager>("EnemySpawnManager");
-        spawner.EnemyScenes=new(){GD.Load<PackedScene>("res://scenes/tests/ChallengeProbeEnemy.tscn")};spawner.SpawnCount=3;
-        spawner.ObstacleCheckMask=0;spawner.EnemyAppearDelay=.02f;
-        var blank=new PackedScene();var fx=new Node2D();blank.Pack(fx);fx.Free();spawner.SpawnBackEffectScene=blank;spawner.SpawnFrontEffectScene=blank;
+        var blank=new PackedScene();var fx=new Node2D();blank.Pack(fx);fx.Free();
+        var actual=new System.Collections.Generic.Dictionary<(int Wave,string Spawner),int>();
+        var started=new System.Collections.Generic.List<int>();waves.WaveStarted+=i=>started.Add(i);
         int spawned=0; bool damageSent=false;
+        for(int spawnerIndex=0;spawnerIndex<authoredSpawners.Length;spawnerIndex++)
+        {
+        var spawner=authoredSpawners[spawnerIndex];
+        spawner.EnemyScenes=new(){GD.Load<PackedScene>("res://scenes/tests/ChallengeProbeEnemy.tscn")};
+        spawner.SpawnCount=spawnerIndex+3;
+        spawner.ObstacleCheckMask=0;spawner.EnemyAppearDelay=.02f;
+        spawner.SpawnBackEffectScene=blank;spawner.SpawnFrontEffectScene=blank;
         spawner.EnemySpawned += (enemy,index) => Callable.From(()=>
         {
             if(!GodotObject.IsInstanceValid(enemy)) return;
             spawned++;
+            var key=(controller.CurrentWave,spawner.Name.ToString());actual[key]=actual.GetValueOrDefault(key)+1;
             if(kind==ChallengeObjectiveKind.Counters && !fail)
             {
                 int before=controller.Run!.CounterCount;
@@ -194,15 +398,41 @@ public partial class ChallengeRoomProbe : Node2D
                 Check(controller.Run.CounterCount==before,"foreign target or non-player source cannot count toward counters");
                 CombatChallengeEvents.ReportCounter((GameActor)enemy,_player);
             }
-            if(kind==ChallengeObjectiveKind.NoDamage && fail && !damageSent) {damageSent=true;_player.TakeDamage(1,bypassMergeWindow:true);}
+            if(kind==ChallengeObjectiveKind.DamageLimit && !damageSent)
+            {
+                damageSent=true;int hits=definition.MaxDamageHits+(fail?1:0);
+                for(int i=0;i<hits;i++)_player.TakeDamage(1,bypassMergeWindow:true);
+                Check(controller.Run!.DamageHitCount==hits && controller.Run.State==ChallengeState.Running,
+                    $"actual player damage records {hits} hits and waits for all waves");
+            }
             enemy.QueueFree();
         }).CallDeferred();
+        }
+        var plan=kind==ChallengeObjectiveKind.External?Array.Empty<WaveSpawnEntry>():controller.BaseWaves.Concat(controller.ExtraWaveTemplates.Take(definition.ExtraWaves)).ToArray();
+        var expected=plan.SelectMany((w,i)=>w.SpawnerPaths.Distinct().Select(path=>(Wave:i+1,Spawner:waves.GetNode<EnemySpawnManager>(path))))
+            .ToDictionary(e=>(e.Wave,e.Spawner.Name.ToString()),e=>e.Spawner.SpawnCount);
         _world.AddChild(room);_player.GlobalPosition=new Vector2(-1750,-300);await Frames(3);
         Check(controller.Run?.Definition.Objective==kind,$"{kind}/{fail} selects fixed viable definition");
+        int furnitureBeforeStart=controller.CountFurniture();
+        if(kind==ChallengeObjectiveKind.PreserveFurniture)
+            Check(controller.StatusText.Contains($"至少保留{definition.GetRequiredFurnitureCount(furnitureBeforeStart)}件")
+                && !controller.StatusText.Contains('%'),"ready challenge description previews a concrete room-specific furniture count");
         var chest=room.GetNode<RewardChest>("RewardChest");Check(!chest.TryOpen(_player),"challenge chest starts locked");
-        Check(controller.StartChallenge(_player) && !controller.StartChallenge(_player),"console starts challenge only once");
-        if(kind==ChallengeObjectiveKind.PreserveFurniture && fail)
-            foreach(var item in room.GetNode("ChallengeFurniture").GetChildren().Take(4)) item.QueueFree();
+        Check(controller.StartChallenge(_player) && !controller.StartChallenge(_player),"challenge starts only once");
+        if(kind==ChallengeObjectiveKind.PreserveFurniture)
+        {
+            int target=definition.GetRequiredFurnitureCount(furnitureBeforeStart);
+            Check(controller.Run!.FurnitureStartCount==furnitureBeforeStart && controller.Run.Definition.TargetCount==target,
+                $"C_challenge_{roomNumber:00} snapshots {furnitureBeforeStart} furniture and requires {target}");
+            int removeCount=furnitureBeforeStart-target+(fail?1:0);
+            foreach(var item in room.FindChildren("*","",true,false).OfType<RigidBodyWorldItemEntity>()
+                .Where(item=>item.ItemDefinition?.IsFurniture==true && controller.ContainsWorldPoint(item.PlatformGroundPosition))
+                .Take(removeCount)) item.QueueFree();
+            await Frames(1);
+            Check(controller.Run.Definition.TargetCount==target && controller.Run.State==ChallengeState.Running
+                && controller.StatusText.Contains($"至少保留{target}件") && !controller.StatusText.Contains('%'),
+                "furniture loss leaves the numeric HUD threshold fixed and does not settle combat early");
+        }
         if(kind==ChallengeObjectiveKind.External)
         {
             controller.CompleteExternalObjective("wrong");Check(controller.Run!.State==ChallengeState.Running && spawned==0,"puzzle does not spawn enemies or accept wrong signal");
@@ -217,8 +447,19 @@ public partial class ChallengeRoomProbe : Node2D
             for(int wait=0;wait<30 && !arenaEnded;wait++)await Delay(.05);
             Check(arenaEnded,"actual BattleArena boundaries are removed after clearing");
         }
-        Check(spawned==(kind==ChallengeObjectiveKind.External?0:kind==ChallengeObjectiveKind.ClearWaves?12:6),"only authored waves are spawned, extra-wave challenge adds two");
+        Check(started.SequenceEqual(Enumerable.Range(0,plan.Length)) && actual.Count==expected.Count
+            && expected.All(e=>actual.GetValueOrDefault(e.Key)==e.Value) && spawned==expected.Values.Sum(),
+            $"{kind}: {baseWaveCount} base + {definition.ExtraWaves} extra waves preserve per-wave spawner counts and order (mixed={mixedExtra})");
+        if(kind!=ChallengeObjectiveKind.External)Check(controller.TotalWaves==plan.Length,"HUD total counts base and extra waves rather than spawners");
         Check(!controller.StartChallenge(_player),"finished challenge cannot farm waves again");
+        if(!fail)
+        {
+            for(int i=0;i<200 && !chest.IsOpened;i++)await Delay(.02);
+            Check(chest.IsOpened && chest.SelectedReward!=null,
+                $"{kind}: completed combat or puzzle actually opens the chest and resolves a reward after its animation");
+        }
+        if(fail) Check(chest.TryUnlockAndOpen(_player) && controller.Run.State==ChallengeState.Failed && !controller.StartChallenge(_player),
+            "after failed combat has cleared, an external unlock can open the reward without resetting the failed challenge");
         room.QueueFree();await Frames(4);
     }
     private async Task Chest()

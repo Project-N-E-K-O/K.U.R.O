@@ -7,12 +7,12 @@ namespace Kuros.Systems.Challenges;
 
 public static class ChallengeObjectiveSelector
 {
-    /// <summary>先按数量权重选档，再抽可行组合；谜题独占，限时预算覆盖额外波次。</summary>
+    /// <summary>先按数量权重选档，再抽可行组合；谜题独占，限时预算和额外配置容量覆盖完整波次。</summary>
     public static IReadOnlyList<ChallengeDefinition>? Select(IReadOnlyList<ChallengeDefinition> candidates,
-        ChallengeSettings settings, int baseWaves, RandomNumberGenerator random, out string reason)
+        ChallengeSettings settings, int baseWaves, RandomNumberGenerator random, out string reason, int extraWaveCapacity = int.MaxValue)
     {
-        reason = "没有可行的挑战组合";
-        if (!settings.IsValid) { reason = "挑战数量或难度配置无效"; return null; }
+        reason = ChallengeTexts.Get("error.no_combination");
+        if (!settings.IsValid) { reason = ChallengeTexts.Get("error.selection_settings"); return null; }
         var groups = new Dictionary<int,List<(ChallengeDefinition[] Terms,double Weight)>>();
         var chosen = new List<ChallengeDefinition>(); int visited = 0; bool exhausted = false;
         void Search(int start)
@@ -21,7 +21,9 @@ public static class ChallengeObjectiveSelector
             if (chosen.Count >= settings.RequiredCompletedObjectives)
             {
                 var timed = chosen.FirstOrDefault(d => d.Objective == ChallengeObjectiveKind.TimedClear);
-                bool valid = timed == null || timed.TimeLimit >= (baseWaves + chosen.Sum(d => d.ExtraWaves)) * settings.MinimumSecondsPerWave;
+                int extraWaves = chosen.Sum(d => d.ExtraWaves);
+                bool valid = extraWaves <= extraWaveCapacity
+                    && (timed == null || timed.TimeLimit >= (baseWaves + extraWaves) * settings.MinimumSecondsPerWave);
                 if (valid && settings.CountWeight(chosen.Count) > 0)
                 {
                     if (!groups.TryGetValue(chosen.Count,out var group)) groups[chosen.Count] = group = new();
@@ -37,7 +39,7 @@ public static class ChallengeObjectiveSelector
             }
         }
         Search(0);
-        if (exhausted) { reason = "挑战组合数量过多，请减少重复目标配置"; return null; }
+        if (exhausted) { reason = ChallengeTexts.Get("error.too_many_combinations"); return null; }
         if (groups.Count == 0) return null;
         double roll = random.Randf() * groups.Keys.Sum(settings.CountWeight); int count = groups.Keys.Last();
         foreach (int key in groups.Keys) { roll -= settings.CountWeight(key); if (roll < 0) { count = key; break; } }

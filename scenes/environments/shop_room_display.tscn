@@ -1,6 +1,7 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/systems/shop/ShopRoomDisplay.cs" id="1_display"]
+[ext_resource type="PackedScene" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="key_hint_display"]
 [ext_resource type="PackedScene" path="res://scenes/environments/shop_product_display.tscn" id="2_product"]
 [ext_resource type="FontFile" path="res://assets/fonts/NotoSansSC-VF.ttf" id="3_font"]
 
@@ -97,3 +98,6 @@ text = "[E] 购买"
 custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 mouse_filter = 2
+
+[node name="KeyHintDisplay" parent="Overlay/Info/Margin/Rows/Prompt" instance=ExtResource("key_hint_display")]
+ActionName = "interact"

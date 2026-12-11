@@ -19,6 +19,8 @@ namespace Kuros.Actors.NPC
 		[Export] public bool ShowInteractionPrompt { get; set; } = true;	
 		
 		[ExportCategory("Visual")]
+		/// <summary>动态提示使用的按键场景，可指定自定义或继承的 InteractionKeyHint 场景。</summary>
+		[Export] public PackedScene? KeyHintScene { get; set; }
 		[Export] public NodePath? PromptLabelPath { get; set; }
 		[Export] public string InteractionPromptText { get; set; } = "[{KEY}] 交互"; // {KEY} 由当前 interact 绑定键替换
 		
@@ -81,6 +83,7 @@ namespace Kuros.Actors.NPC
 			}
 			
 			// 初始化提示可见性
+            Kuros.UI.KeyHintPresenter.Attach(_promptLabel, actionName: "interact", hintScene: KeyHintScene);
 			UpdatePromptVisibility();
 		}
 		

@@ -202,6 +202,31 @@
 
 - 工具与日志：`scripts/utils/GameLogger.cs` 等提供调试输出、通用辅助函数。
 
+## 7. 测试场景与运行入口
+
+`scenes/tests/` 当前保留12个场景（清理后11个，新增独立气泡预览1个）。未被正式场景引用不等于无用：手动预览使用F6，自动Probe由隔离运行脚本启动，辅助场景由Probe实例化。
+
+| 场景 | 用途 | 入口 |
+|---|---|---|
+| `KeyHintPreview.tscn` | 交互按键样式、镂空及背景对比预览 | F6 |
+| `InteractionBubblePreview.tscn` | 独立气泡背景、尾巴、说明和真实按钮预览；不启动挑战或Dialogic | F6，点击开始计数，交互键重新打开 |
+| `DestroySmokePreview.tscn` | 破坏特效各尺寸等级预览 | F6，可用 `--sparks-only` 单看小粒子 |
+| `Stage_challenge_test.tscn` | 真实网格中的挑战房手动游玩 | F6，继承Stage_test并只覆盖内容池与隐藏房数量 |
+| `PlayerFallTest.tscn` | 玩家坠落与救援流程手动验证 | F6 |
+| `KeyHintProbe.tscn` | 按键组件及相机缩放回归 | `scripts/tests/RunKeyHintChecks.ps1`；加 `-Editor` 检查编辑器 |
+| `ChallengeRoomProbe.tscn` | 挑战、宝箱、共享奖励、商店事务及网格规划回归 | `scripts/tests/RunChallengeChecks.ps1`；`-RealPlayerChestOnly -Rendered`使用正式玩家与战斗UI检查宝箱及模态阻断；其余参数选择对应专项 |
+| `HiddenPortalProbe.tscn` | 隐藏房传送罐、清障与过场回归 | `scripts/tests/RunHiddenPortalChecks.ps1` |
+| `ThrowKnockbackProbe.tscn` | 近距离投掷击退方向回归 | `scripts/tests/RunThrowKnockbackChecks.ps1` |
+| `ThrowWallProbe.tscn` | 投掷物与楼层空气墙碰撞回归 | `scripts/tests/RunThrowWallChecks.ps1` |
+| `DestroySmokeProbe.tscn` | 破坏特效数量、尺寸档与碎片轨迹自动断言 | Godot命令行运行该场景，输出 `COMPLETE` / `FAIL` |
+| `ChallengeProbeEnemy.tscn` | 隔离敌人AI的挑战测试辅助场景 | 由ChallengeRoomProbe加载，不单独游玩 |
+
+自动回归优先使用现有 `Run*Checks.ps1` 隔离存档；`RewardSystemProbe`、`RewardChestVisualProbe`、`ChallengeChestInteractionProbe` 由挑战入口调用，不需要额外包装场景。奖励编辑器资源另用 `RunRewardEditorChecks.ps1`。
+
+目录外的 `scenes/Stage_test.tscn`、`scenes/levels/Test_begin.tscn` 和 `shaders/shader_test.tscn` 仍用于楼层生成、综合玩法与Shader预览，保留作者的实际摆放。`StageTestMinimap` 也被正式楼层使用，不按名称清理。插件自带的测试不属于项目临时场景。
+
+2026-12-09移除旧完整网格探针 `ChallengeGridProbe`、一次性 `TempGeishaDodgeLauncher` / `TempGeishaDodgeProbe` 和无场景或代码引用的 `LoadingTestManager`，同时删除对应脚本UID。旧完整场景关闭问题仍见 `CHALLENGE_ROOM_SYSTEM.md`，不作为当前专项已通过的覆盖范围。
+
 ---
 
 ### 使用建议

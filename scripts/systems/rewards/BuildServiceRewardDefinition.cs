@@ -9,7 +9,7 @@ namespace Kuros.Systems.Rewards;
 public enum BuildServiceKind { GuaranteeRare, GuaranteeEpic, UpgradeRandom, ReplaceOne, ReplaceAll, Reserve, Exclude, TrialEpic }
 
 /// <summary>卡牌服务奖励的资源适配；构筑规则与状态仍只由 BuildSelectionManager 管理。</summary>
-[GlobalClass]
+[Tool, GlobalClass]
 public partial class BuildServiceRewardDefinition : RewardDefinition, IInteractiveReward
 {
     [Export] public BuildServiceKind Service { get; set; }
