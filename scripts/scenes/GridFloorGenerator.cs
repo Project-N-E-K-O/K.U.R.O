@@ -28,7 +28,7 @@ internal sealed partial class GridFloorGenerator
     private readonly Dictionary<(Vector2I Cell, Vector2I Side), Vector2> _interiorWallArtRanges = new();
     private readonly List<(Vector2 Start, Vector2 End, Vector2I FirstRoom, Vector2I SecondRoom)> _mapWalls = new();
     private readonly Dictionary<Vector2I, GridRoomContent> _contents = new();
-    private readonly Dictionary<Vector2I, CameraZoneArea> _roomCameraAreas = new();
+    private readonly Dictionary<Vector2I, IReadOnlyList<CameraZoneArea>> _roomCameraAreas = new();
     private readonly HashSet<(Vector2I Cell, Vector2I Direction)> _fixedWallFaces = new();
     private readonly HashSet<(Vector2I Cell, Vector2I Direction)> _drawnExteriorSideWalls = new();
 
@@ -411,8 +411,10 @@ internal sealed partial class GridFloorGenerator
     {
         if (GodotObject.IsInstanceValid(_cameraZones))
         {
-            foreach (var zone in _roomCameraAreas.Values)
-                _cameraZones.UnregisterZone(zone.ZoneName);
+            _cameraZones.ClearRoomCameraAreas();
+            foreach (var areas in _roomCameraAreas.Values)
+                foreach (var zone in areas)
+                    _cameraZones.UnregisterZone(zone.ZoneName);
             _cameraZones.UnregisterZone("Stage_Global");
         }
 
@@ -627,11 +629,25 @@ internal sealed partial class GridFloorGenerator
         room.Name = name;
         room.Position = CellCenter(cell) + Vector2.Right * (_cellSize.X * (eastDoor ? 0.5f : -0.5f)) - geometry.Anchor;
         var zone = room.GetNode<CameraZoneArea>("CameraZone");
-        zone.UseLocalVerticalLimits = true;
-        zone.ZoneName = GetZoneName(cell);
-        zone.Monitoring = false;
+        var areas = new List<CameraZoneArea> { zone };
+        CollectCameraAreas(room);
+        void CollectCameraAreas(Node parent)
+        {
+            foreach (Node child in parent.GetChildren())
+            {
+                if (child is CameraZoneArea area && area != zone) areas.Add(area);
+                CollectCameraAreas(child);
+            }
+        }
+        for (int i = 0; i < areas.Count; i++)
+        {
+            areas[i].UseLocalVerticalLimits = true;
+            areas[i].ZoneName = i == 0 ? GetZoneName(cell) : $"{GetZoneName(cell)}_Sub{i}";
+            areas[i].IsRoomManaged = true;
+            areas[i].Monitoring = false;
+        }
         AddRoot(_world, room);
-        RegisterRoomCamera(cell, zone);
+        RegisterRoomCameras(cell, areas);
         return room;
     }
 
@@ -658,16 +674,20 @@ internal sealed partial class GridFloorGenerator
 
     private void RegisterRoomCamera(Vector2I cell, CameraZoneArea zone)
     {
-        _roomCameraAreas.Add(cell, zone);
-        _cameraZones.RegisterZone(zone.ZoneName, zone.ComputeWorldBounds(), zone.ZoomLevel);
+        zone.IsRoomManaged = true;
+        RegisterRoomCameras(cell, new[] { zone });
+    }
+
+    private void RegisterRoomCameras(Vector2I cell, IReadOnlyList<CameraZoneArea> areas)
+    {
+        _roomCameraAreas.Add(cell, areas);
+        foreach (var zone in areas)
+            _cameraZones.RegisterZone(zone.ZoneName, zone.ComputeWorldBounds(), zone.ZoomLevel);
     }
 
     private void SwitchRoomCamera(Vector2I cell)
     {
-        // 网格房停用了区域监测，过场和电梯退出时使用当前格的相机边界作为回退。
-        var zone = _roomCameraAreas[cell];
-        _cameraZones.RegisterZone("Stage_Global", zone.ComputeWorldBounds(), zone.ZoomLevel);
-        _cameraZones.SwitchToZone(zone.ZoneName, zoomDuration: 0f);
+        _cameraZones.ActivateRoomCameraAreas(_roomCameraAreas[cell]);
     }
 
     private Dictionary<Vector2I, GridRoomTemplate> BuildRooms()

@@ -1,4 +1,4 @@
-ScenePath,FloorTheme,RoomType,RouteTags,ElevatorPreviewName,ElevatorPreviewIcon,LayoutKind,ChallengeKind
+﻿ScenePath,FloorTheme,RoomType,RouteTags,ElevatorPreviewName,ElevatorPreviewIcon,LayoutKind,ChallengeKind
 res://scenes/levels/B_begin.tscn,B,Begin,,,,Linear,
 res://scenes/levels/B_end.tscn,B,End,,Boss,,Linear,
 res://scenes/levels/B1.tscn,B,Combat,,,,Linear,
@@ -42,6 +42,9 @@ res://scenes/levels/A_begin.tscn,A,Begin,,,,Linear,
 res://scenes/levels/A1.tscn,A,Combat,,,,Linear,
 res://scenes/levels/A_end.tscn,A,End,,,,Linear,
 res://scenes/levels/Z_Begin.tscn,Z,Begin,,,,Linear,
+res://scenes/newlevels/B_begin_01.tscn,B,Begin,,,,Grid,
+res://scenes/newlevels/B_combat_01.tscn,B,Combat,,,,Grid,
+res://scenes/newlevels/B_end_01.tscn,B,End,,,,Grid,
 res://scenes/newlevels/C_begin_01.tscn,C,Begin,,,,Grid,
 res://scenes/newlevels/C_combat_01.tscn,C,Combat,,,,Grid,
 res://scenes/newlevels/C_combat_02.tscn,C,Combat,,,,Grid,
@@ -53,6 +56,8 @@ res://scenes/newlevels/C_combat_07.tscn,C,Combat,,,,Grid,
 res://scenes/newlevels/C_combat_08.tscn,C,Combat,,,,Grid,
 res://scenes/newlevels/C_combat_09.tscn,C,Combat,,,,Grid,
 res://scenes/newlevels/C_challenge_01.tscn,C,Challenge,,,,Grid,Combat
+res://scenes/newlevels/C_challenge_02.tscn,C,Challenge,,,,Grid,Combat
+res://scenes/newlevels/C_challenge_03.tscn,C,Challenge,,,,Grid,Puzzle
 res://scenes/newlevels/C_shop_01.tscn,C,Shop,,,,Grid,
 res://scenes/newlevels/C_healing_01.tscn,C,Healing,,,,Grid,
 res://scenes/newlevels/C_hidden_01.tscn,C,Hidden,,,,Grid,

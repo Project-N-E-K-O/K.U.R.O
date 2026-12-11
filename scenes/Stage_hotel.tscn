@@ -63,7 +63,7 @@ MaxHealth = 1200
 
 [node name="Camera2D" type="Camera2D" parent="World" node_paths=PackedStringArray("Target")]
 ignore_rotation = false
-zoom = Vector2(0.044, 0.044)
+zoom = Vector2(0.03, 0.03)
 position_smoothing_enabled = true
 rotation_smoothing_enabled = true
 drag_horizontal_enabled = true

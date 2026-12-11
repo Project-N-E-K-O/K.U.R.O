@@ -17,7 +17,7 @@ function Write-CsvFixture([string]$Path, [object[]]$Rows) {
     $lines = $Rows | ConvertTo-Csv -NoTypeInformation -WarningAction SilentlyContinue
     [IO.File]::WriteAllText($Path,($lines -join "`r`n")+"`r`n",[Text.UTF8Encoding]::new($true))
 }
-function Invoke-CsvCheck([string]$Script, [string[]]$Arguments = @(), [int]$ExpectedExit = 0, [switch]$Rendered) {
+function Invoke-CsvCheck([string]$Script, [string[]]$Arguments = @(), [int]$ExpectedExit = 0, [switch]$Rendered, [switch]$AllowRoomValidationErrors) {
     $sequence = [Guid]::NewGuid().ToString('N')
     $stdout = Join-Path $csvCheckRoot ($sequence + '-stdout.log')
     $stderr = Join-Path $csvCheckRoot ($sequence + '-stderr.log')
@@ -31,7 +31,9 @@ function Invoke-CsvCheck([string]$Script, [string[]]$Arguments = @(), [int]$Expe
     $process.Refresh()
     $output = Get-Content -LiteralPath $stdout -Raw
     $errors = Get-Content -LiteralPath $stderr -Raw
-    if ($process.ExitCode -ne $ExpectedExit -or ($ExpectedExit -eq 0 -and $errors -match '(?m)^(ERROR:|SCRIPT ERROR)')) {
+    $unexpectedErrors = $errors
+    if ($AllowRoomValidationErrors) { $unexpectedErrors = $errors -replace '(?m)^ERROR: \[HotelRoomCatalogCsv\][^\r\n]*', '' }
+    if ($process.ExitCode -ne $ExpectedExit -or ($ExpectedExit -eq 0 -and $unexpectedErrors -match '(?m)^(ERROR:|SCRIPT ERROR)')) {
         Write-Host (($output -split "`n" | Where-Object { $_ -match '^\[(Csv|Export|Import|Hotel|Reward)' }) -join "`n")
         Write-Host (($errors -split "`n" | Select-Object -Last 35) -join "`n")
         throw ('Unexpected result: ' + $Script + ', exit ' + $process.ExitCode)
@@ -114,10 +116,14 @@ try {
     Check-Csv ($result.Output.Contains('COMPLETE import all')) 'all import reports success only after all nine tables finish'
     $result = Invoke-CsvCheck 'res://scripts/tests/CsvToolDriver.gd' @('--verify')
     Check-Csv ($result.Output.Contains('COMPLETE 9 checks')) 'all nine resource results and untouched direct-read texts verified'
+    $result = Invoke-CsvCheck 'res://scripts/tests/CsvRoomImportProbe.gd' -AllowRoomValidationErrors
+    $roomProbeMatch = [regex]::Match($result.Output,'\[CsvRoomImport\] COMPLETE (\d+) checks')
+    Check-Csv ($roomProbeMatch.Success -and $result.Output -notmatch '\[CsvRoomImport\] FAIL') 'room additions, validation, partial updates and export verified in isolation'
+    $roomImportChecks = [int]$roomProbeMatch.Groups[1].Value
     $beforeEditor = Get-CsvResourceHash $csvCheckRoot
     $result = Invoke-CsvCheck 'res://scripts/tests/CsvEditorProbe.gd' @() 0 -Rendered
     Check-Csv ($result.Output.Contains('COMPLETE 7 checks') -and (Get-CsvResourceHash $csvCheckRoot) -eq $beforeEditor) 'editor window selection, cancellation, exports and validation share CLI behavior'
-    Write-Output ('[CsvChecks] COMPLETE ' + $csvCheckCount + ' orchestration checks + 9 resource checks + 7 window checks')
+    Write-Output ('[CsvChecks] COMPLETE ' + $csvCheckCount + ' orchestration checks + 9 resource checks + 7 window checks + ' + $roomImportChecks + ' room import checks')
     Write-Output ('[CsvChecks] Logs: ' + $csvCheckRoot)
 } finally {
     $env:APPDATA = $csvOldAppData

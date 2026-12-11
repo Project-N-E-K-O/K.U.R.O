@@ -74,7 +74,7 @@ BattleScene
 | RoomRoutePlanner / GridRoomRoute | 房型排列与图路径计算 | 处理数据并返回结果；不访问 UI 或创建游戏节点 |
 | ElevatorController | 电梯交互与动画状态 | 展示会话提供的选项、请求选择/刷新、等待加载、出舱提交；酒店模式不自行生成另一份方案或切换场景 |
 | ElevatorSelectionPanel | 路线预览及选择界面 | 读取 StagePlan 并回传选择；不选择具体房间或计算网格 |
-| CameraZoneManager | 相机区域、边界与目标缩放 | 接受区域注册和切换请求；不生成房间 |
+| CameraZoneManager | 相机区域、边界与目标缩放 | 接受区域注册和当前房间区域组，按玩家位置选择区域并维护战斗/过场优先级；不生成房间 |
 | World/Camera2D / CameraFollow | 镜头跟随及镜头效果 | 按当前边界跟随目标，处理抖动/顿帧等镜头效果；不决定玩家处于哪个网格房 |
 | CutsceneManager | 过场步骤的执行与接管 | 临时控制输入、相机、动画、黑边；不重写楼层方案，结束后归还控制 |
 | BuildSelectionManager | 构筑卡牌与卡牌奖励状态 | Autoload 为唯一运行实例；监听升级、管理永久记录/保底/预约/排除/体验及选择窗口；房间只通过奖励接口调用，不参与生成 |
@@ -135,7 +135,7 @@ BattleScene
 
 正式来源链：
 
-离线房间目录表使用统一CSV入口：Godot脚本编辑器运行`RunCsvEditor.gd`选择操作与“房间目录”，或`RunCsv.ps1 -Mode Export/Import -Scope Rooms`。`All`导出/回写均包含房间目录；RunCsv仅调度HotelRoomCatalogCsv，后者继续校验并维护同一个`hotel_room_catalog.tres`，不增设目录、不修改房间场景变换。回写前保存Inspector改动，字段与失败语义见[CSV指南](CSV_EXPORT_IMPORT_GUIDE.md)。
+离线房间目录表使用统一CSV入口：Godot脚本编辑器运行`RunCsvEditor.gd`选择操作与“房间目录”，或`RunCsv.ps1 -Mode Export/Import -Scope Rooms`。`All`导出/回写均包含房间目录；RunCsv仅调度HotelRoomCatalogCsv，后者继续校验并维护同一个`hotel_room_catalog.tres`，不增设目录、不修改房间场景变换。CSV已登记ScenePath更新并复用原定义，未登记但有效的PackedScene路径创建RoomDefinition；整表校验通过后，已有和新增房间统一按CSV行顺序写入，未列出的旧房间按原相对顺序保留在尾部，不按缺行删除。仅顺序变化也需保存，相同内容和顺序重复导入不写盘。导入负责目录登记，不接管场景制作或网格几何校验。回写前保存Inspector改动，字段与失败语义见[CSV指南](CSV_EXPORT_IMPORT_GUIDE.md)。
 
 ```text
 StageGeneratorManager.Catalog
@@ -200,6 +200,9 @@ sequenceDiagram
 - `StageSession.LoadPlanAsync` 负责后台 PackedScene 加载与帧轮询；`Instantiate`、入树、物理和 UI 变更留在主线程。
 - Grid 的 RoomPaths 是样板、房间内容及首尾房等所需场景的去重加载清单；RoomTypes/RoomNames/RoomIcons 是主路预览。两者不保证一一对应，禁止按同一索引互相配对。
 - Grid 装配依次创建几何样板和内容实例、装配 Begin/End、配置固定墙、生成墙体/遮掩、配置地面状态，再挂载普通/隐藏房内容与传送装置。地面状态复用同一套墙体边界分类，不参与规划或改变墙体。
+- 网格相机由生成器登记并移交当前房间的区域组，CameraZoneManager负责实际选区；普通样板保留一个默认CameraZone，固定Begin/End递归登记全部CameraZoneArea（包含CameraZone2及独立子场景内的电梯区域），默认CameraZone排在首位。固定房区域统一使用本地上下限，按各区域实际GlobalPosition.Y计算，不移动节点、碰撞或家具；实例区域名称由网格实例/占格和子区域序号唯一化。
+- 跨房立即根据玩家世界位置选择覆盖区域，房内每帧只检查当前组；重叠时保持已选区域，其他情况按场景顺序选择，空隙使用默认区域。覆盖判断读取实际矩形碰撞的世界变换，镜头X边界读取变换后的矩形，镜头Y边界仍使用该区域的CameraLimitTop/Bottom配置。原物理区域自动切换在受管理组中停用，普通内容中的独立骨架信号不能覆盖网格选区。Stage_Global同步当前所选区域，电梯离开网格后继续按所在固定房区域组选择，回到格内会重新激活对应组。
+- 战斗临时区域与过场锁定优先于普通选区；锁定期间允许更新普通区域候选，但不写相机，战斗结束/过场解锁恢复当前候选。卸载网格先解除当前组，再注销全部生成区域。横向楼层继续使用原AreaEntered/AreaExited流程，生成器不复制相机区域选择算法。
 - 隐藏房在形成加载清单之前规划，加入 RoomPaths，但不加入电梯主路预览。
 - `StageSession` 负责调度清场；实际生成物由 StageGeneratorManager/GridFloorGenerator 清理。网格换层须释放生成的区域、墙体、装置与 GridFloorHUD。
 - WorldItemSpawner 清理本层世界物品；CutsceneManager 生成组清理过场对象。不要为新功能再新增一轮遍历删除房间。
@@ -282,6 +285,8 @@ sequenceDiagram
 10. 战斗封锁准入回归：`RunChallengeChecks.ps1 -CombatTriggersOnly -Rendered` 已通过39项（重复房间触发隔离、四边/门槛/斜向入场、入场锁定、敌人封锁、多房间例外隔离、传送重入、清场清理与关闭选项）；`-ObjectivesOnly -Rendered` 已通过307项挑战/波次检查，两项进程均正常退出。日志分别保留在 `.godot/challenge-check/combat-admission-*.log` 与最近的 `runner-*.log`。
 11. `RunHiddenPortalChecks.ps1 -ConfiguredPool` 专项读取 Stage_test 当前候选池，以固定种子和仅传送方案验证装配及入罐传送，不替换其房间候选。此前图形运行完成过19项功能断言和到站截图，完整进程退出仍有原生引擎崩溃，未计为整项回归通过；最近真实候选池检查也未完整通过，因此本轮双向安全规则以第12项专项结果为验证依据。图形日志保留在 `.godot/hidden-portal-check/configured-grid-*.log`，既有现身截图为 `arrival-grid-reveal.png`。原基础罐体检查仍有旧接近位置对应的提示显隐断言失败，专项不会将其计为通过；正式素材的交互区及盖板范围应按当前碰撞形状读取。
 12. `RunHiddenPortalChecks.ps1 -ArrivalOnly` 使用正式罐体时间线及按实际缩放还原的玩家碰撞，288项检查通过且进程正常退出。覆盖入罐立即锁定操作、down播放至DepartureHideTime才隐藏、0.3秒前暂停不提前隐藏、跳帧与超出片长配置、中断前后恢复原显隐与操作，以及双向入罐复查、升起待机未入罐即显示障碍警告、正式街机碰撞与提示层级、玩家/同伴不误报、移走家具自动清除提示、离开取消请求但保留真实障碍提示、清障自动续传、提交时源/目标新增障碍、出发前返程落点检查、首次到达不得跳过动画、仅已成功离开端点允许返程兜底、返回落点也被堵时继续等待，以及现身即移动、独立收尾、新过场控制权、节点删除和动画超时恢复。日志为 `.godot/hidden-portal-check/arrival-*.log`。
+13. `RunCameraRoomChecks.ps1`通过25项隔离检查、进程退出码0且无引擎ERROR；日志在`.godot/camera-zone-check/project-2369b8f8c1ef46c8bdbd781418f203b4`。从当前B_begin_01与Loading_elevator文本读取真实区域形状/变换/参数，移除玩法依赖后打包测试样本，通过正式MountFixedRoom登记与CameraZoneManager验证跨房返回、房内切区、世界Y偏移、独立子场景、实例唯一名、重叠/空隙、战斗/过场优先级和普通区域兼容。该专项不等同于完整Stage_hotel游玩回归；未修改正式房间摆放或场景参数。
+    额外重跑`RunHiddenPortalChecks.ps1 -ArrivalOnly -SkipBuild`未通过：在`HiddenPortalHideTimingProbe.cs`的“delay preserves an originally hidden companion before and after the hide point”断言处退出1。此基础样本未创建CameraZoneManager，不属于网格相机组检查；保留为未解决的额外回归结果，不能沿用第12项历史288项结果宣称本轮通过。日志为`.godot/hidden-portal-check/arrival-stdout.log`与`arrival-stderr.log`，本次未修改传送实现。
 
 ## 11. 挑战分组与统一奖励接口（2026-12-05）
 

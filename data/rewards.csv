@@ -13,8 +13,8 @@ res://resources/rewards/Build_TrialEpic.tres,build_trialepic,BuildService,,,,Tri
 res://resources/rewards/Build_UpgradeRandom.tres,build_upgraderandom,BuildService,,,,UpgradeRandom,3,,,,,,,,
 res://resources/rewards/Coins_10.tres,coins_10,Currency,,,,,,,,10,10,,,,
 res://resources/rewards/Coins_10_20.tres,coins_10_20,Currency,,,,,,,,10,20,,,,
-res://resources/rewards/Experience_1000.tres,experience_1000,Experience,,,,,,,1000,,,,,,
-res://resources/rewards/Experience_500.tres,experience_500,Experience,经验奖励,,获得{Amount}点经验。,,,,500,,,,,,
+res://resources/rewards/Experience_II.tres,experience_II,Experience,数据模块II,,获得{Amount}点数据。,,,,100,,,,,,
+res://resources/rewards/Experience_I.tres,experience_I,Experience,数据模块I,,获得{Amount}点数据。,,,,50,,,,,,
 res://resources/rewards/Health_100.tres,health_100,Health,生命恢复,res://assets/ui/生命值.png,回复{Amount}点生命。,,,,100,,,,,,
 res://resources/rewards/Item_DiscoBall.tres,item_disco_ball,Item,,,,,,,,,,,res://resources/items/Weapon_Brawl_DiscoBall.tres,1,
 res://resources/rewards/Random_Weapon.tres,random_weapon,RandomItem,,,,,,,,,,,,1,res://resources/items/Weapon_Brawl_DiscoBall.tres|res://resources/items/Weapon_Throw_SmokeGrenade.tres

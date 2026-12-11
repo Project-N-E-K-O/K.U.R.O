@@ -2,10 +2,10 @@
 
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_jvbn3"]
 [ext_resource type="Script" uid="uid://cko7j0qjy4k82" path="res://scripts/scenes/GridWallVisual.cs" id="2_imk8g"]
-[ext_resource type="Resource" uid="uid://ctov1nr1cfot5" path="res://resources/stages/hotel_dining_exterior_north_wall.tres" id="3_81jdq"]
+[ext_resource type="Resource" uid="uid://ctov1nr1cfot5" path="res://resources/stages/floor_c_exterior_north_wall.tres" id="3_81jdq"]
 [ext_resource type="Resource" path="res://resources/stages/floor_c_exterior_east_wall.tres" id="4_wghej"]
-[ext_resource type="Resource" path="res://resources/stages/hotel_dining_exterior_south_wall.tres" id="5_3fa42"]
-[ext_resource type="Resource" uid="uid://eqlvwbppnls8" path="res://resources/stages/hotel_dining_exterior_west_wall.tres" id="6_j3nxe"]
+[ext_resource type="Resource" path="res://resources/stages/floor_normal_exterior_south_wall.tres" id="5_3fa42"]
+[ext_resource type="Resource" uid="uid://eqlvwbppnls8" path="res://resources/stages/floor_c_exterior_west_wall.tres" id="6_j3nxe"]
 [ext_resource type="Script" uid="uid://d4besm4khxgx2" path="res://scripts/controllers/WaveSpawnEntry.cs" id="14_brrmf"]
 [ext_resource type="Texture2D" uid="uid://dltdv5y6eqawb" path="res://assets/environments/scene_3_hotel/地面A.png" id="16_gemlf"]
 [ext_resource type="Script" uid="uid://d1rj05i2ikhu2" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="17_qsk1t"]

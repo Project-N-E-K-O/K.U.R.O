@@ -306,7 +306,7 @@ public partial class HiddenPortalProbe : Node2D
         var cellSize = Field<Vector2>(grid, "_cellSize");
         var arrivalLocal = stage.GetNode<Node2D>("World").ToLocal(target.GetNode<Marker2D>("ArrivalPoint").GlobalPosition);
         var hiddenCell = new Vector2I(Mathf.FloorToInt(arrivalLocal.X / cellSize.X), Mathf.FloorToInt(arrivalLocal.Y / cellSize.Y));
-        var zones = Field<System.Collections.Generic.Dictionary<Vector2I, CameraZoneArea>>(grid, "_roomCameraAreas");
+        var zones = Field<System.Collections.Generic.Dictionary<Vector2I, System.Collections.Generic.IReadOnlyList<CameraZoneArea>>>(grid, "_roomCameraAreas");
         Check(!Field<System.Collections.Generic.HashSet<Vector2I>>(map, "_visited").Contains(hiddenCell),
             "mounting and pairing leave hidden room unexplored");
         player.GlobalPosition = source.GetNode<CollisionShape2D>("InteractArea/CollisionShape2D").GlobalPosition; await Settle();
@@ -340,7 +340,7 @@ public partial class HiddenPortalProbe : Node2D
         {
             bool hidden = !actor.Visible && cutscene.IsPlaying;
             mapCommittedHidden = hidden && Field<Rect2I>(map, "_activeRoom").Position == hiddenCell;
-            cameraCommittedHidden = hidden && cameraZones.CurrentZoneName == zones[hiddenCell].ZoneName;
+            cameraCommittedHidden = hidden && cameraZones.CurrentZoneName == zones[hiddenCell][0].ZoneName;
         };
         player.GlobalPosition = Cabin(source);
         await Until(() => source.Phase == HiddenRoomPortal.PortalPhase.Sinking, "grid entry starts local cutscene");
