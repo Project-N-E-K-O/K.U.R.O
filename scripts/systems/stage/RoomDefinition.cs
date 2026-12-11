@@ -21,6 +21,7 @@ namespace Kuros.Systems.Stage
             set => _roomType = value.Normalize();
         }
         [Export] public string ElevatorPreviewName { get; set; } = "";
+        [Export] public ChallengeKind ChallengeKind { get; set; }
         [Export] public Texture2D? ElevatorPreviewIcon { get; set; }
         [Export] public string[] RouteTags { get; set; } = System.Array.Empty<string>();
         [Export(PropertyHint.File, "*.tscn,*.scn")] public string ScenePath { get; set; } = "";

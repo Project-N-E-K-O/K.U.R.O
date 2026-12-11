@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="LootDropPresentation" load_steps=5 format=3 uid="uid://c0856shf6n8k6"]
+
+[ext_resource type="Script" uid="uid://r0v00f187o4h" path="res://scripts/systems/loot/LootSpawnEffect.cs" id="effect"]
+[ext_resource type="Script" uid="uid://k5k7tnggcng7" path="res://scripts/systems/loot/LootDropPresentation.cs" id="script"]
+[ext_resource type="PackedScene" uid="uid://c8bjxileqi1ri" path="res://shaders/smoke_drop.tscn" id="smoke"]
+
+[sub_resource type="Resource" id="Smoke"]
+script = ExtResource("effect")
+Scene = ExtResource("smoke")
+Lifetime = 1.2
+
+[resource]
+script = ExtResource("script")
+HeightRange = Vector2(260, 320)
+DurationRange = Vector2(0.4, 0.6)
+StartDelayRange = Vector2(0, 0.3)
+LandingXRange = Vector2(-180, 180)
+LandingYRange = Vector2(160, 230)
+SpawnEffects = Array[ExtResource("effect")]([SubResource("Smoke")])

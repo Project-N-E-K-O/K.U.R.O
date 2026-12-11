@@ -62,6 +62,7 @@ namespace Kuros.UI
             PassiveSkillsContainer ??= GetNodeOrNull<VBoxContainer>("MainPanel/Body/SkillsVBox/PassiveSkillsSection/PassiveSkillsScroll/PassiveSkillsContainer");
             PassiveSkillsTitle ??= GetNodeOrNull<Label>("MainPanel/Body/SkillsVBox/PassiveSkillsSection/PassiveSkillsTitle");
             DetailButton ??= GetNodeOrNull<Button>("MainPanel/DetailButton");
+            KeyHintPresenter.Attach(DetailButton, keyOnly: true);
             if (DetailButton != null) DetailButton.FocusMode = Control.FocusModeEnum.None;
             ConnectButtonSignal(CloseButton, nameof(HideWindow));
             ConnectButtonSignal(DetailButton, nameof(OnDetailButtonPressed));

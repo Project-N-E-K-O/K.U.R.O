@@ -1,0 +1,45 @@
+[gd_scene load_steps=6 format=3 uid="uid://c6utv5iecwj8x"]
+
+[ext_resource type="Script" uid="uid://cl5s51qty8p58" path="res://scripts/managers/BattleExitGate.cs" id="gate"]
+[ext_resource type="Shader" uid="uid://33ra4ty3whq3" path="res://shaders/materials/pseudo_3d_rotate.gdshader" id="perspective_shader"]
+[ext_resource type="PackedScene" uid="uid://eh14o5h1x2oo" path="res://scenes/actors/etc/WarmingC.tscn" id="warning"]
+
+[sub_resource type="RectangleShape2D" id="blocker"]
+resource_local_to_scene = true
+size = Vector2(100, 820)
+
+[sub_resource type="ShaderMaterial" id="perspective"]
+resource_local_to_scene = true
+shader = ExtResource("perspective_shader")
+shader_parameter/isInRadians = false
+shader_parameter/xDegrees = 0.0
+shader_parameter/yDegrees = 80.0000038
+shader_parameter/zDegrees = 45.0000021375
+shader_parameter/xRadians = 0.0
+shader_parameter/yRadians = 0.0
+shader_parameter/zRadians = 0.0
+
+[node name="HologramExitGate" type="StaticBody2D"]
+z_index = 12
+collision_layer = 0
+collision_mask = 0
+script = ExtResource("gate")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("blocker")
+
+[node name="GateSprite" type="Node2D" parent="."]
+position = Vector2(0, -150)
+
+[node name="Hologram" parent="GateSprite" instance=ExtResource("warning")]
+position = Vector2(0, 10)
+Duration = 0.0
+
+[node name="ObstructionWarning" parent="GateSprite/Hologram" index="0"]
+material = SubResource("perspective")
+position = Vector2(0, 0)
+scale = Vector2(1.25, 1.5)
+autoplay = "blocked"
+frame_progress = 0.0
+
+[editable path="GateSprite/Hologram"]

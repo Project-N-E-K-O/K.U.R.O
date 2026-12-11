@@ -2,6 +2,8 @@
 using Kuros.Actors.Heroes;
 using Kuros.Managers;
 using Kuros.Systems.Cutscene;
+using Kuros.Core.Interactions;
+using Kuros.Utils;
 
 namespace Kuros.Environments
 {
@@ -34,6 +36,8 @@ namespace Kuros.Environments
         private AnimationPlayer? _animPlayer;
         private Label?           _hintLabel;
         private Area2D?          _interactionArea;
+        private PlayerInteractionRange? _interactionRange;
+        private ProximityOutlineHighlight? _outline;
         private bool             _playerInRange;
         private bool             _sceneReady;
         private PackedScene?     _loadedScene;
@@ -51,6 +55,7 @@ namespace Kuros.Environments
         {
             _animPlayer = GetNodeOrNull<AnimationPlayer>(AnimationPlayerPath);
             _hintLabel  = GetNodeOrNull<Label>(HintLabelPath);
+            Kuros.UI.KeyHintPresenter.Attach(_hintLabel, actionName: "interact");
 
             if (_animPlayer == null)
                 GD.PushWarning($"[TaxiController] AnimationPlayer not found: {AnimationPlayerPath}");
@@ -60,8 +65,11 @@ namespace Kuros.Environments
                 : GetNodeOrNull<Area2D>(InteractionAreaPath);
             if (_interactionArea != null)
             {
-                _interactionArea.AreaEntered += OnAreaEntered;
-                _interactionArea.AreaExited  += OnAreaExited;
+                _interactionRange = PlayerInteractionRange.Attach(_interactionArea, PlayerGroup);
+                _interactionRange.RangeChanged += OnRangeChanged;
+                // 出租车控制器在房间中，提示与描边属于 InteractionAreaPath 指向的路牌。
+                _outline = _interactionArea.GetParent().GetNodeOrNull<ProximityOutlineHighlight>("OutlineEffect");
+                _playerInRange = _interactionRange.IsPlayerInRange;
             }
             else
             {
@@ -75,15 +83,12 @@ namespace Kuros.Environments
 
             // 改键后实时刷新提示文本
             GameSettingsManager.Instance.InputBindingsChanged += OnInputBindingsChanged;
+            OnRangeChanged(_playerInRange);
         }
 
         public override void _ExitTree()
         {
-            if (IsInstanceValid(_interactionArea))
-            {
-                _interactionArea!.AreaEntered -= OnAreaEntered;
-                _interactionArea.AreaExited  -= OnAreaExited;
-            }
+            if (IsInstanceValid(_interactionRange)) _interactionRange!.RangeChanged -= OnRangeChanged;
 
             if (_animPlayer != null)
                 _animPlayer.AnimationFinished -= OnAnimationFinished;
@@ -126,6 +131,7 @@ namespace Kuros.Environments
             }
 
             _state      = TaxiState.Calling;
+            _outline?.SetFeedbackEnabled(false);
             _sceneReady = false;
             _loadedScene = null;
             _hintLabel?.Hide();
@@ -154,6 +160,7 @@ namespace Kuros.Environments
         private void EnterCalledState()
         {
             _state = TaxiState.Called;
+            _outline?.SetFeedbackEnabled(true);
 
             if (_animPlayer != null && _animPlayer.HasAnimation(IdleAnimName))
             {
@@ -173,6 +180,7 @@ namespace Kuros.Environments
         private void StartTriggering()
         {
             _state = TaxiState.Triggered;
+            _outline?.SetFeedbackEnabled(false);
 
             GD.Print("[TaxiController] Player confirmed departure");
 
@@ -281,10 +289,14 @@ namespace Kuros.Environments
             EnterCalledState();
         }
 
-        private void OnAreaEntered(Area2D area)
+        private void OnRangeChanged(bool inside)
         {
-            if (!IsPlayerArea(area)) return;
-            _playerInRange = true;
+            _playerInRange = inside;
+            if (!inside)
+            {
+                if (_state == TaxiState.Idle || _state == TaxiState.Called) _hintLabel?.Hide();
+                return;
+            }
 
             switch (_state)
             {
@@ -299,22 +311,5 @@ namespace Kuros.Environments
             }
         }
 
-        private void OnAreaExited(Area2D area)
-        {
-            if (!IsPlayerArea(area)) return;
-            _playerInRange = false;
-
-            if (_state == TaxiState.Idle || _state == TaxiState.Called)
-                _hintLabel?.Hide();
-        }
-
-        private bool IsPlayerArea(Area2D area)
-        {
-            var player = GetTree().GetFirstNodeInGroup(PlayerGroup) as Node2D;
-            if (player == null) return false;
-            var hitArea = player.GetNodeOrNull<Area2D>("HitArea");
-            if (hitArea != null && area == hitArea) return true;
-            return player.IsAncestorOf(area);
-        }
     }
 }

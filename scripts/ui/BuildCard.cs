@@ -301,6 +301,7 @@ namespace Kuros.UI
             RarityGlow ??= GetNodeOrNull<TextureRect>("CardInner/RarityGlow");
             Icon ??= GetNodeOrNull<TextureRect>("CardInner/Icon");
             KeyLabel ??= GetNodeOrNull<Label>("CardInner/KeyLabel");
+            KeyHintPresenter.Attach(KeyLabel, keyOnly: true);
             NameLabel ??= GetNodeOrNull<Label>("CardInner/NameLabel");
             BuildClassLabel ??= GetNodeOrNull<Label>("CardInner/BuildClassLabel");
             DescLabel ??= GetNodeOrNull<RichTextLabel>("CardInner/DescLabel");

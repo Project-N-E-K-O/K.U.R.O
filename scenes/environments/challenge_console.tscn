@@ -1,0 +1,42 @@
+[gd_scene load_steps=6 format=3]
+[ext_resource type="Script" path="res://scripts/environments/ChallengeConsole.cs" id="script"]
+[ext_resource type="PackedScene" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="key_hint_display"]
+[ext_resource type="FontFile" path="res://assets/fonts/NotoSansSC-VF.ttf" id="font"]
+[ext_resource type="Texture2D" path="res://assets/art/godot_icon.png" id="icon"]
+[sub_resource type="CircleShape2D" id="InteractShape"]
+radius = 240.0
+[node name="ChallengeConsole" type="Node2D"]
+z_index = 2
+z_as_relative = false
+script = ExtResource("script")
+[node name="Stand" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(-80, -90, 80, -90, 60, 0, -60, 0)
+color = Color(0.2, 0.35, 0.5, 1)
+[node name="Icon" type="Sprite2D" parent="."]
+position = Vector2(0, -105)
+scale = Vector2(0.25, 0.25)
+texture = ExtResource("icon")
+
+[node name="InteractArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 4
+[node name="CollisionShape2D" type="CollisionShape2D" parent="InteractArea"]
+shape = SubResource("InteractShape")
+[node name="HintLabel" type="Label" parent="."]
+visible = false
+z_index = 10
+z_as_relative = false
+offset_left = -480.0
+offset_top = -340.0
+offset_right = 480.0
+offset_bottom = -150.0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0.04, 0.06, 0.09, 1)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("font")
+theme_override_font_sizes/font_size = 42
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="KeyHintDisplay" parent="HintLabel" instance=ExtResource("key_hint_display")]
+ActionName = "interact"

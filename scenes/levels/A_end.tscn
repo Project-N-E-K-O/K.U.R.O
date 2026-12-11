@@ -50,6 +50,7 @@ shape = SubResource("RectangleShape2D_245md")
 debug_color = Color(0.6428762, 0.52304673, 0.06685588, 0.41960785)
 
 [node name="CameraZone" type="Area2D" parent="."]
+visible = false
 collision_layer = 0
 collision_mask = 4
 script = ExtResource("1_t2ifw")
@@ -74,6 +75,9 @@ Sequence = ExtResource("3_ggdpc")
 AnimationPlayerPath = NodePath("../AnimationTaxi/AnimationPlayer")
 HintLabelPath = NodePath("../TaxiSign/HintLabel")
 InteractionAreaPath = NodePath("../TaxiSign/InteractArea")
+CallHintText = "[{KEY}]"
+BoardHintText = "[{KEY}] "
+LoadingHintText = ""
 
 [node name="Environments" type="Node2D" parent="."]
 
@@ -144,7 +148,6 @@ position = Vector2(-2077, -454)
 
 [node name="AnimationCharacterReturn" parent="." instance=ExtResource("11_245md")]
 position = Vector2(-1677, -454)
-scale = Vector2(-1, 1)
 
 [node name="AnimationTaxi" parent="." instance=ExtResource("11_3uxt7")]
 position = Vector2(-1466, -2080)

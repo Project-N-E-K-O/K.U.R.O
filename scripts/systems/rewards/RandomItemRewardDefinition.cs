@@ -5,7 +5,7 @@ using Kuros.Items;
 namespace Kuros.Systems.Rewards;
 
 /// <summary>只在生成商品时抽一次物品，随后使用具体 ItemRewardDefinition 展示与发放。</summary>
-[GlobalClass]
+[Tool, GlobalClass]
 public partial class RandomItemRewardDefinition : RewardDefinition
 {
     [Export] public Godot.Collections.Array<ItemDefinition> Candidates { get; set; } = new();

@@ -4,7 +4,7 @@ using Kuros.Core;
 namespace Kuros.Systems.Loot;
 
 /// <summary>掉落出生点、抛物线与落点的可复用配置；运行时随机结果保存在每个实例的计划中。</summary>
-[GlobalClass]
+[Tool, GlobalClass]
 public partial class LootDropPresentation : Resource
 {
     /// <summary>相对于掉落来源的 Marker2D 路径；留空使用来源根节点，未找到时也回退到根节点。</summary>

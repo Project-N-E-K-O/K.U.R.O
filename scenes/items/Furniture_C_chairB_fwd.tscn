@@ -1,20 +1,20 @@
 [gd_scene load_steps=15 format=3 uid="uid://dnq70gu3rymcb"]
 
-[ext_resource type="Script" uid="uid://dysumllfdydys" path="res://scripts/environments/GroundObjectController.cs" id="ground_object_ctrl"]
-
 [ext_resource type="Script" uid="uid://dhfq2rrha0awm" path="res://scripts/items/world/RigidBodyWorldItemEntity.cs" id="1_ekpjf"]
-[ext_resource type="Resource" uid="uid://c2vgospbrqgcs" path="res://resources/items/Furniture_C_ChairB_fwd.tres" id="2_ekpjf"]
+[ext_resource type="Resource" uid="uid://ch74ri6rwmyfb" path="res://resources/items/Furniture_C_ChairB_fwd.tres" id="2_ekpjf"]
 [ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="3_srqbr"]
 [ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="4_2at6c"]
 [ext_resource type="Shader" uid="uid://cgt8onjsoqr12" path="res://shaders/materials/sprite_outline.gdshader" id="5_v0cok"]
 [ext_resource type="Texture2D" uid="uid://b1lk8aqi1r1l7" path="res://assets/furnitures/hotel_scene3/ChairB_fwd.png" id="6_ekpjf"]
 [ext_resource type="PackedScene" uid="uid://dby51i7slqvd5" path="res://scenes/objects/Animation_item.tscn" id="fall_anim_item"]
+[ext_resource type="Script" uid="uid://dysumllfdydys" path="res://scripts/environments/GroundObjectController.cs" id="ground_object_ctrl"]
 [ext_resource type="Script" uid="uid://bp7k64w3rc75b" path="res://scripts/controllers/ShadowGroundController.cs" id="shadow_ground_ctrl"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_aa7cv"]
 shader = ExtResource("3_srqbr")
 shader_parameter/softness = 0.5
 shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_5sin4"]
 resource_local_to_scene = true
@@ -26,13 +26,13 @@ shader_parameter/edge_softness = 0.12
 shader_parameter/preserve_fill = true
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_2omr6"]
-size = Vector2(150, 100)
+size = Vector2(130, 100)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_gy46y"]
 size = Vector2(10, 260)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_jyvv2"]
-size = Vector2(300, 250)
+size = Vector2(280, 250)
 
 [node name="FurnitureChairB_fwd" type="Node2D"]
 z_index = 2
@@ -61,6 +61,9 @@ material = SubResource("ShaderMaterial_aa7cv")
 position = Vector2(-5.9999995, 71)
 scale = Vector2(5, 3)
 texture = ExtResource("4_2at6c")
+
+[node name="ShadowGroundController" type="Node" parent="RigidBody2D/Shadow"]
+script = ExtResource("shadow_ground_ctrl")
 
 [node name="Outline" type="Sprite2D" parent="RigidBody2D"]
 material = SubResource("ShaderMaterial_5sin4")
@@ -91,6 +94,3 @@ shape = SubResource("RectangleShape2D_jyvv2")
 script = ExtResource("ground_object_ctrl")
 FallEffectScene = ExtResource("fall_anim_item")
 FallAnimationName = "fall_chair_b"
-
-[node name="ShadowGroundController" type="Node" parent="RigidBody2D/Shadow"]
-script = ExtResource("shadow_ground_ctrl")

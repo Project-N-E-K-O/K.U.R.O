@@ -25,7 +25,7 @@ namespace Kuros.Items.Attributes
     /// <summary>
     /// 可在 Godot 编辑器中配置的物品属性条目。
     /// </summary>
-    [GlobalClass]
+    [Tool, GlobalClass]
     public partial class ItemAttributeEntry : Resource
     {
         [Export]

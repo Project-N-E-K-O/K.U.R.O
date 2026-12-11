@@ -44,3 +44,5 @@ vertical_alignment = 1
 
 [node name="InteractionAnchor" type="Marker2D" parent="."]
 position = Vector2(0, 160)
+
+[node name="BubbleAnchor" type="Marker2D" parent="."]

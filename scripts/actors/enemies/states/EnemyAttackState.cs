@@ -136,8 +136,9 @@ namespace Kuros.Actors.Enemies.States
             }
             else
             {
-                // 玩家在检测范围内但不在攻击范围：追击（Walk 同样检查 CanStartAttack()）
-                ChangeState("Walk");
+                // 玩家在检测范围内但不在攻击范围：追击（Walk 同样检查 CanStartAttack()）；
+                // 站桩单位（Speed≈0）没有移动能力，直接回 Idle 等 CD。
+                ChangeState(Enemy.HasLocomotion ? "Walk" : "Idle");
             }
         }
     }

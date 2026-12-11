@@ -449,6 +449,7 @@ namespace Kuros.Actors.Enemies.Attacks
             }
 
             // 子类追加行为（如恢复攻击期间移动的节点位置）
+            CombatChallengeEvents.ReportCounter(Enemy, attacker);
             OnDamageTakenInterrupt();
         }
 
@@ -1172,6 +1173,7 @@ namespace Kuros.Actors.Enemies.Attacks
                         effectParent ??= GetTree()?.GetFirstNodeInGroup("player")?.GetParent();
                     }
                     effectParent ??= ResolveEffectParent(entry, node2D) ?? Enemy.GetParent();
+                    Kuros.Fx.EnemyAttackLifetime.Track(node2D, Enemy);
                     effectParent?.AddChild(node2D);
                     node2D.GlobalPosition = spawnPos;
                     OnAttackEffectSpawned(node2D, entry);

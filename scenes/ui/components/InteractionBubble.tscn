@@ -1,0 +1,103 @@
+[gd_scene load_steps=10 format=3 uid="uid://b4njg830p80ye"]
+
+[ext_resource type="FontFile" uid="uid://c5ndcyxwtktv1" path="res://assets/fonts/TsangerYuMoW04.ttf" id="3_nt4v1"]
+[ext_resource type="FontFile" uid="uid://dt3oc85l6hqrr" path="res://assets/fonts/TsangerYuMoW03.ttf" id="4_nt4v1"]
+[ext_resource type="PackedScene" uid="uid://d35r8vuvdc50v" path="res://scenes/ui/components/InteractionKeyButton.tscn" id="confirm_button"]
+[ext_resource type="Script" uid="uid://brftvb015r533" path="res://scripts/ui/InteractionBubble.cs" id="script"]
+[ext_resource type="Shader" uid="uid://byskpb7ypvuab" path="res://addons/dialogic/Modules/DefaultLayoutParts/Layer_Textbubble/text_bubble.gdshader" id="shader"]
+
+[sub_resource type="Curve" id="tail_curve"]
+_data = [Vector2(0, 1), 0.0, -1.0, 0, 1, Vector2(1, 0), -1.0, 0.0, 1, 0]
+point_count = 2
+
+[sub_resource type="FastNoiseLite" id="noise"]
+noise_type = 0
+
+[sub_resource type="NoiseTexture2D" id="texture"]
+noise = SubResource("noise")
+seamless = true
+
+[sub_resource type="ShaderMaterial" id="material"]
+resource_local_to_scene = true
+shader = ExtResource("shader")
+shader_parameter/deformation_sampler = SubResource("texture")
+shader_parameter/radius = 25.0
+shader_parameter/box_size = Vector2(100, 100)
+shader_parameter/box_padding = 15.0
+shader_parameter/wobble_amount = 0.5
+shader_parameter/wobble_speed = 1.0
+shader_parameter/wobble_detail = 0.5
+
+[node name="InteractionBubble" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("script")
+ScreenOffset = Vector2(-210, -60)
+TailCurvature = 1.0
+
+[node name="Surface" type="CanvasGroup" parent="."]
+
+[node name="Tail" type="Line2D" parent="Surface"]
+width = 18.0
+width_curve = SubResource("tail_curve")
+antialiased = true
+
+[node name="Background" type="ColorRect" parent="Surface"]
+material = SubResource("material")
+offset_right = 420.0
+offset_bottom = 200.0
+mouse_filter = 2
+
+[node name="Body" type="Control" parent="."]
+anchors_preset = 0
+offset_right = 420.0
+offset_bottom = 200.0
+
+[node name="Rows" type="VBoxContainer" parent="Body"]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 400.0
+offset_bottom = 180.0
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Body/Rows"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.08, 0.08, 0.1, 1)
+theme_override_fonts/font = ExtResource("3_nt4v1")
+theme_override_font_sizes/font_size = 25
+autowrap_mode = 3
+
+[node name="Description" type="RichTextLabel" parent="Body/Rows"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/default_color = Color(0.08, 0.08, 0.1, 1)
+theme_override_fonts/normal_font = ExtResource("4_nt4v1")
+theme_override_font_sizes/normal_font_size = 22
+fit_content = true
+scroll_active = false
+
+[node name="Reason" type="Label" parent="Body/Rows"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.16, 0.13, 1)
+theme_override_fonts/font = ExtResource("4_nt4v1")
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+
+[node name="Actions" type="HBoxContainer" parent="Body/Rows"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+alignment = 2
+
+[node name="Confirm" parent="Body/Rows/Actions" instance=ExtResource("confirm_button")]
+layout_mode = 2
+focus_mode = 0
+KeySize = 36.0
+GlyphStrokeRatio = 0.25

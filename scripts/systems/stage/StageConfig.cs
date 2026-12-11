@@ -45,6 +45,11 @@ namespace Kuros.Systems.Stage
         [Export] public StageRouteMode RouteMode { get; set; }
         [Export] public Godot.Collections.Array<RoomType> RoomSequence { get; set; } = new();
         [Export] public GridFloorConfig? GridFloor { get; set; }
+        [ExportGroup("Challenge Rooms")]
+        [Export(PropertyHint.Range, "0,100,1")] public float CombatChallengeWeight { get; set; } = 1;
+        [Export(PropertyHint.Range, "0,100,1")] public float PuzzleChallengeWeight { get; set; } = 1;
+        /// <summary>留空使用房间自身设置；显式 DifficultyTier 与原始 Floor 编号分离。</summary>
+        [Export] public Kuros.Systems.Challenges.ChallengeSettings? ChallengeSettings { get; set; }
 
         [ExportGroup("Random Middle Rooms")]
         /// <summary>留空时使用当前主题的所有可随机中间房。</summary>

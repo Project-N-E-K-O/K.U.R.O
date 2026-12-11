@@ -1,6 +1,6 @@
-[gd_scene load_steps=21 format=3 uid="uid://ciwlpetibguab"]
+[gd_scene load_steps=33 format=3 uid="uid://ciwlpetibguab"]
 
-[ext_resource type="Script" uid="uid://cur7ohvi004bi" path="res://scripts/fx/RandomLitterPartDisplay.cs" id="1_50drn"]
+[ext_resource type="Script" uid="uid://b0wuqpuef0occ" path="res://scripts/fx/DestroySmokeEffect.cs" id="1_50drn"]
 [ext_resource type="Texture2D" uid="uid://bk0ipufx3kn76" path="res://assets/environments/26.3.17 烟.png" id="1_smoke"]
 [ext_resource type="Texture2D" uid="uid://djwpndlb3ggb" path="res://assets/effect/AttackEffect/item_broken_effect/MetalA.png" id="3_50drn"]
 [ext_resource type="Texture2D" uid="uid://undrxhl85nk5" path="res://assets/effect/AttackEffect/item_broken_effect/NailA.png" id="4_0p68k"]
@@ -10,6 +10,57 @@
 [ext_resource type="Texture2D" uid="uid://6nc4lmjgiend" path="res://assets/effect/AttackEffect/item_broken_effect/NailB.png" id="6_piy5f"]
 [ext_resource type="Texture2D" uid="uid://cch3g32umpcvm" path="res://assets/effect/AttackEffect/item_broken_effect/WoodC.png" id="8_7ftuu"]
 [ext_resource type="Texture2D" uid="uid://j3pb4tr7nx6o" path="res://assets/effect/AttackEffect/item_broken_effect/SpringB.png" id="10_3pm0g"]
+[ext_resource type="Texture2D" uid="uid://dcxyf8n6pajrn" path="res://assets/effect/AttackEffect/item_broken_effect/destruction_flash.png" id="11_flash"]
+[ext_resource type="Script" uid="uid://dbqi73fwuwjq8" path="res://scripts/fx/DestroySmokeTierProfile.cs" id="12_profile"]
+
+[sub_resource type="Resource" id="Tier_small"]
+resource_name = "Small"
+script = ExtResource("12_profile")
+DebrisCount = 3
+DebrisSpeedRange = Vector2(420, 600)
+DebrisGravity = 1500.0
+DebrisLifetime = 1.0
+SmokeCount = 3
+SmokeSpread = Vector2(120, 90)
+SmokeSpeedRange = Vector2(80, 150)
+SmokeLifetime = 0.35
+SmokeSpawnDuration = 0.02
+SmokeSizeRange = Vector2(80, 130)
+SparkCount = 3
+SparkSpread = Vector2(70, 50)
+SparkSpeedRange = Vector2(160, 240)
+SparkLifetime = 0.35
+FlashSize = 150.0
+
+[sub_resource type="Resource" id="Tier_medium"]
+resource_name = "Medium"
+script = ExtResource("12_profile")
+SparkCount = 5
+SparkSpread = Vector2(120, 80)
+SparkSpeedRange = Vector2(200, 300)
+SparkLifetime = 0.4
+DebrisLifetime = 1.2
+SmokeLifetime = 0.6
+SmokeSpawnDuration = 0.05
+
+[sub_resource type="Resource" id="Tier_large"]
+resource_name = "Large"
+script = ExtResource("12_profile")
+DebrisCount = 7
+DebrisSpeedRange = Vector2(620, 900)
+DebrisGravity = 1600.0
+DebrisLifetime = 1.35
+SmokeCount = 5
+SmokeSpread = Vector2(390, 240)
+SmokeSpeedRange = Vector2(140, 260)
+SmokeLifetime = 0.9
+SmokeSpawnDuration = 0.1
+SmokeSizeRange = Vector2(150, 230)
+SparkCount = 7
+SparkSpread = Vector2(180, 120)
+SparkSpeedRange = Vector2(240, 360)
+SparkLifetime = 0.45
+FlashSize = 300.0
 
 [sub_resource type="Gradient" id="Gradient_large"]
 offsets = PackedFloat32Array(0, 0.2, 1)
@@ -62,13 +113,13 @@ curve = SubResource("Curve_small_scale")
 particle_flag_disable_z = true
 angle_min = -179.99998
 angle_max = 180.00002
-direction = Vector3(0, 0, 0)
-spread = 180.0
-initial_velocity_min = 40.0
-initial_velocity_max = 80.0
+direction = Vector3(0, -1, 0)
+spread = 65.0
+initial_velocity_min = 52.0
+initial_velocity_max = 76.0
 angular_velocity_min = 434.93997
 angular_velocity_max = 719.99994
-gravity = Vector3(0, 2000, 0)
+gravity = Vector3(0, 1550, 0)
 damping_min = 30.0
 damping_max = 50.0
 scale_min = 0.0
@@ -76,10 +127,52 @@ scale_max = 0.5
 scale_curve = SubResource("CurveTex_small_scale")
 color_ramp = SubResource("GradientTex_small")
 
+[sub_resource type="Gradient" id="Gradient_spark_texture"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="Texture_spark"]
+gradient = SubResource("Gradient_spark_texture")
+width = 8
+height = 32
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="Gradient" id="Gradient_sparks"]
+offsets = PackedFloat32Array(0, 0.55, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture_sparks"]
+gradient = SubResource("Gradient_sparks")
+
+[sub_resource type="Curve" id="Curve_sparks"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.3, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.12), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_sparks"]
+curve = SubResource("Curve_sparks")
+
+[sub_resource type="ParticleProcessMaterial" id="Particles_sparks"]
+particle_flag_align_y = true
+particle_flag_disable_z = true
+spread = 180.0
+initial_velocity_min = 0.0
+initial_velocity_max = 0.0
+radial_velocity_min = 200.0
+radial_velocity_max = 300.0
+gravity = Vector3(0, 0, 0)
+scale_min = 0.8
+scale_max = 2.0
+scale_curve = SubResource("CurveTexture_sparks")
+color_ramp = SubResource("GradientTexture_sparks")
+
 [node name="DestroySomke" type="Node2D" node_paths=PackedStringArray("SelectedLitterParts")]
 script = ExtResource("1_50drn")
+SmallProfile = SubResource("Tier_small")
+MediumProfile = SubResource("Tier_medium")
+LargeProfile = SubResource("Tier_large")
 SelectedLitterParts = [NodePath("LitterPartA"), NodePath("LitterPartA2"), NodePath("LitterPartB"), NodePath("LitterPartB2"), NodePath("LitterPartC"), NodePath("LitterPartC2"), NodePath("LitterPartD"), NodePath("LitterPartD2")]
-DisplayCount = 2
+SmokeSizeMultiplier = 1.5
 
 [node name="LargeSmoke" type="GPUParticles2D" parent="."]
 z_index = 3
@@ -91,8 +184,8 @@ texture = ExtResource("1_smoke")
 one_shot = true
 explosiveness = 0.95
 randomness = 0.2
-process_material = SubResource("PPMat_large")
 visibility_rect = Rect2(-300, -300, 600, 600)
+process_material = SubResource("PPMat_large")
 
 [node name="LitterPartA" type="GPUParticles2D" parent="."]
 z_index = 3
@@ -104,8 +197,8 @@ texture = ExtResource("3_50drn")
 one_shot = true
 explosiveness = 0.95
 randomness = 0.25
-process_material = SubResource("PPMat_small")
 visibility_rect = Rect2(-300, -300, 600, 600)
+process_material = SubResource("PPMat_small")
 
 [node name="LitterPartA2" type="GPUParticles2D" parent="."]
 z_index = 3
@@ -117,8 +210,8 @@ texture = ExtResource("4_cklsf")
 one_shot = true
 explosiveness = 0.95
 randomness = 0.25
-process_material = SubResource("PPMat_small")
 visibility_rect = Rect2(-300, -300, 600, 600)
+process_material = SubResource("PPMat_small")
 
 [node name="LitterPartB" type="GPUParticles2D" parent="."]
 z_index = 3
@@ -130,8 +223,8 @@ texture = ExtResource("4_0p68k")
 one_shot = true
 explosiveness = 0.95
 randomness = 0.25
-process_material = SubResource("PPMat_small")
 visibility_rect = Rect2(-300, -300, 600, 600)
+process_material = SubResource("PPMat_small")
 
 [node name="LitterPartB2" type="GPUParticles2D" parent="."]
 z_index = 3
@@ -143,8 +236,8 @@ texture = ExtResource("6_piy5f")
 one_shot = true
 explosiveness = 0.95
 randomness = 0.25
-process_material = SubResource("PPMat_small")
 visibility_rect = Rect2(-300, -300, 600, 600)
+process_material = SubResource("PPMat_small")
 
 [node name="LitterPartC" type="GPUParticles2D" parent="."]
 z_index = 3
@@ -156,8 +249,8 @@ texture = ExtResource("5_gi07o")
 one_shot = true
 explosiveness = 0.95
 randomness = 0.25
-process_material = SubResource("PPMat_small")
 visibility_rect = Rect2(-300, -300, 600, 600)
+process_material = SubResource("PPMat_small")
 
 [node name="LitterPartC2" type="GPUParticles2D" parent="."]
 z_index = 3
@@ -169,8 +262,8 @@ texture = ExtResource("8_7ftuu")
 one_shot = true
 explosiveness = 0.95
 randomness = 0.25
-process_material = SubResource("PPMat_small")
 visibility_rect = Rect2(-300, -300, 600, 600)
+process_material = SubResource("PPMat_small")
 
 [node name="LitterPartD" type="GPUParticles2D" parent="."]
 z_index = 3
@@ -182,8 +275,8 @@ texture = ExtResource("6_hangd")
 one_shot = true
 explosiveness = 0.95
 randomness = 0.25
-process_material = SubResource("PPMat_small")
 visibility_rect = Rect2(-300, -300, 600, 600)
+process_material = SubResource("PPMat_small")
 
 [node name="LitterPartD2" type="GPUParticles2D" parent="."]
 z_index = 3
@@ -195,5 +288,23 @@ texture = ExtResource("10_3pm0g")
 one_shot = true
 explosiveness = 0.95
 randomness = 0.25
-process_material = SubResource("PPMat_small")
 visibility_rect = Rect2(-300, -300, 600, 600)
+process_material = SubResource("PPMat_small")
+
+[node name="Sparks" type="GPUParticles2D" parent="."]
+z_index = 3
+scale = Vector2(10, 9)
+emitting = true
+amount = 5
+texture = SubResource("Texture_spark")
+lifetime = 0.4
+one_shot = true
+explosiveness = 1.0
+randomness = 0.55
+visibility_rect = Rect2(-600, -600, 1200, 1200)
+process_material = SubResource("Particles_sparks")
+
+[node name="ImpactFlash" type="Sprite2D" parent="."]
+visible = false
+z_index = 3
+texture = ExtResource("11_flash")

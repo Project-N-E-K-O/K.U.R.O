@@ -41,7 +41,7 @@ namespace Kuros.Items.World
 
         // ─── 飞行阻挡预测 ─────────────────────────────────────────────────────────
         [ExportGroup("Block Prediction")]
-        /// <summary>预测飞行途中阻挡(墙 AirWall / 敌人)并截断落点;投掷即效果武器与 StopOnHit=false 道具自动跳过。</summary>
+        /// <summary>预测永久空气墙与伤害目标并截断落点；StopOnHit=false 仅跳过伤害目标，投掷即效果武器不扫描。</summary>
         [Export] public bool BlockScanEnabled { get; set; } = true;
         /// <summary>阻挡重扫最小间隔(秒;敌人会移动故需周期重扫,蓄力期亦受此节流)。</summary>
         [Export(PropertyHint.Range, "0.03,0.5,0.01")] public float BlockScanInterval { get; set; } = 0.1f;
@@ -352,7 +352,7 @@ namespace Kuros.Items.World
         // ═══════════════════ 飞行阻挡预测(镜像实体两套碰撞) ═══════════════════
 
         /// <summary>阻挡预测节流入口(逐枚独立):道具切换立即重扫;同道具按 BlockScanInterval 周期重扫(敌人会移动)。
-        /// 投掷即效果武器、StopOnHit=false 道具、编辑器环境一律不扫描(全部相位恒 1)。</summary>
+        /// 投掷即效果武器与编辑器环境不扫描；StopOnHit=false 仍预测永久空气墙。</summary>
         private void UpdateBlockPhases(ItemDefinition? item, List<float> offsets, float baseLandingY, float scaleComp,
             float totalDX, float worldSpeed, float startLocalX, float startLocalY,
             float peakH, float duration, float distanceMultiplier)
@@ -373,7 +373,7 @@ namespace Kuros.Items.World
             _lastBlockScanMs = now;
 
             var profile = ResolveBlockProfile(item);
-            if (profile == null || !profile.StopOnHit || profile.Shape == null)
+            if (profile == null)
             {
                 SetAllPhasesUnblocked(offsets.Count);
                 return;
@@ -397,7 +397,7 @@ namespace Kuros.Items.World
 
         /// <summary>沿单枚的"绘制路径"(与画出的轨迹点同坐标)扫描最早阻挡,返回该枚阻挡相位(0-1;无阻挡 = 1)。
         /// 镜像实体侧:<br/>
-        /// ① 墙 = CheckWallHit 同款前视射线(|v|×0.05+20px,只认名 AirWall,排除 GameActor)——按该枚弧线(视觉位);<br/>
+        /// ① 墙 = CheckWallHit 同款前视射线(|v|×0.05+20px,共用永久空气墙识别)——按该枚弧线(视觉位);<br/>
         /// ② 敌人/障碍 = 判定盒形状查询(mask=1)按该枚判定行(投掷者站位 Y + 该枚偏移×phase,镜像实体漂移)——绝不用弧线 y;<br/>
         /// 敌人受 B_008 穿透门控(镜像实体命中停留门控),障碍(IBarrier)恒阻挡(方向性屏障无法预览,近似)。</summary>
         private float ScanBlockPhase(BlockProfile profile, ItemDefinition item, float offsetWorld,
@@ -406,7 +406,7 @@ namespace Kuros.Items.World
             float peakH, float duration, float distanceMultiplier)
         {
             var space = GetWorld2D()?.DirectSpaceState;
-            if (space == null || _player == null || profile.Shape == null) return 1f;
+            if (space == null || _player == null) return 1f;
 
             float travelSign = totalDX >= 0f ? 1f : -1f;
             float lookAhead = worldSpeed * 0.05f + 20f; // 复刻 CheckWallHit 的提前量
@@ -423,22 +423,12 @@ namespace Kuros.Items.World
                 float ly = Mathf.Lerp(startLocalY, landingYLocal, phase) - Mathf.Sin(phase * Mathf.Pi) * peakH;
                 Vector2 worldPoint = ToGlobal(new Vector2(lx, ly));
 
-                // ① 墙:前视射线(视觉弧位),镜像 CheckWallHit 过滤
-                var ray = new PhysicsRayQueryParameters2D
-                {
-                    From = worldPoint,
-                    To = worldPoint + new Vector2(travelSign * lookAhead, 0f),
-                    CollideWithBodies = true,
-                    CollideWithAreas = false
-                };
-                var rayHit = space.IntersectRay(ray);
-                if (rayHit.Count > 0 && rayHit.TryGetValue("collider", out var wallVariant)
-                    && wallVariant.As<GodotObject>() is not GameActor)
-                {
-                    if (wallVariant.As<GodotObject>() is Node wallNode
-                        && string.Equals(wallNode.Name.ToString(), "AirWall", System.StringComparison.OrdinalIgnoreCase))
-                        return phase;
-                }
+                // ① 墙:沿原有视觉弧线前视，与实体共用识别及非墙排除规则。
+                if (ThrowWallCollision.Intersects(space, worldPoint,
+                    worldPoint + new Vector2(travelSign * lookAhead, 0f)))
+                    return phase;
+
+                if (!profile.StopOnHit || profile.Shape == null) continue;
 
                 // ② 敌人/障碍:判定盒形状查询(层1)——判定行逐枚漂移(rowBase + 该枚偏移×phase,
                 // 镜像实体 _throwJudgmentY + LandingOffsetYDelta×phase)+ 形状局部偏移

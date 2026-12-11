@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="StageConfig" load_steps=5 format=3 uid="uid://dt7o58j7kualn"]
+
+[ext_resource type="Resource" uid="uid://bavgdll34g38c" path="res://resources/challenges/default_challenge_settings.tres" id="1_84ed8"]
+[ext_resource type="Resource" uid="uid://cwxhuxj8t5c1k" path="res://resources/stages/grid_floor_b.tres" id="2_84ed8"]
+[ext_resource type="Script" uid="uid://c8d3j0ojq43gv" path="res://scripts/systems/stage/RoomTypeRule.cs" id="3_2cwfa"]
+[ext_resource type="Script" uid="uid://dim2ctx63qcxt" path="res://scripts/systems/stage/StageConfig.cs" id="4_icui3"]
+
+[resource]
+script = ExtResource("4_icui3")
+StageId = "stage_1a"
+DisplayName = "大堂北区"
+ElevatorLabel = "大堂北区"
+LevelDescription = "博士委托我们调查的酒店一层大厅，在故障的管理型AI影响的影响下目前整个楼层受到管制，被复制人保安和各种自动化机械把守，拒绝一切人员进入。"
+Floor = 1
+DownFloorTarget = -1
+FloorTheme = "B"
+RouteMode = 2
+GridFloor = ExtResource("2_84ed8")
+ChallengeSettings = ExtResource("1_84ed8")

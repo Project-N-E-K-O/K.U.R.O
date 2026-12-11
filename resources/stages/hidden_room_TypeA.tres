@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="GridHiddenRoomSettings" load_steps=8 format=3 uid="uid://beqtkyypkbvon"]
+
+[ext_resource type="Script" uid="uid://dx3gies37sh67" path="res://scripts/scenes/GridHiddenAccessProfile.cs" id="1_pbaj8"]
+[ext_resource type="PackedScene" uid="uid://8wkf76wgjtkn" path="res://scenes/environments/HiddenRoomPortal.tscn" id="2_1ytp1"]
+[ext_resource type="PackedScene" uid="uid://dnd4yojmot241" path="res://scenes/environments/HorIntWall_C_Destroyable.tscn" id="3_yqq0s"]
+[ext_resource type="PackedScene" uid="uid://dd1hyy3hp10h6" path="res://scenes/environments/VerIntWall_C_Destroyable.tscn" id="4_hstvy"]
+[ext_resource type="Script" uid="uid://dh1qsbnf53ton" path="res://scripts/scenes/GridHiddenRoomSettings.cs" id="5_ksrmr"]
+
+[sub_resource type="Resource" id="Access_destroyable"]
+script = ExtResource("1_pbaj8")
+
+[sub_resource type="Resource" id="Access_teleport"]
+script = ExtResource("1_pbaj8")
+Connection = 1
+Unlock = 1
+PortalScene = ExtResource("2_1ytp1")
+
+[resource]
+script = ExtResource("5_ksrmr")
+AccessProfiles = Array[ExtResource("1_pbaj8")]([SubResource("Access_destroyable"), SubResource("Access_teleport")])
+HorizontalWallScene = ExtResource("3_yqq0s")
+VerticalWallScene = ExtResource("4_hstvy")

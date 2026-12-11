@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ExperienceRewardDefinition" load_steps=2 format=3 uid="uid://d3ber6l186ikp"]
+
+[ext_resource type="Script" uid="uid://da5uansf0by5n" path="res://scripts/systems/rewards/ExperienceRewardDefinition.cs" id="1_ukgta"]
+
+[resource]
+script = ExtResource("1_ukgta")
+Amount = 100
+RewardId = "experience_II"
+DisplayName = "数据模块II"
+DescriptionTemplate = "获得{Amount}点数据。"

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
@@ -43,12 +44,28 @@ public partial class WaveSpawnManager : Node2D
     private readonly List<EnemySpawnManager> _activeManagers = new();
     private readonly List<Node> _currentWaveEnemies = new();
     private readonly HashSet<ulong> _currentWaveEnemyIds = new();
+    private readonly List<GameActor> _spawnedEnemies = new();
+    private readonly HashSet<ulong> _spawnedEnemyIds = new();
     private CancellationTokenSource? _runCancellation;
     private bool _isRunning;
     private bool _hasTriggered;
     private Kuros.Managers.BattleArena? _battleArena;
 
     public bool IsRunning => _isRunning;
+    public bool IsEncounterCompleted { get; private set; }
+    public IReadOnlyList<GameActor> SpawnedEnemies => _spawnedEnemies;
+    public IReadOnlyCollection<ulong> SpawnedEnemyIds => _spawnedEnemyIds;
+
+    /// <summary>终点达成：取消后续波次及在途生成，不伪造逐波清场或挑战成功。</summary>
+    public void CompleteEncounter()
+    {
+        if (IsEncounterCompleted) return;
+        IsEncounterCompleted = true;
+        foreach (var manager in _waves.SelectMany(w => w.Spawners).Distinct())
+            if (GodotObject.IsInstanceValid(manager)) manager.StopSpawning();
+        _runCancellation?.Cancel();
+        SetArenaLock(false);
+    }
 
     public override void _Ready()
     {
@@ -71,7 +88,7 @@ public partial class WaveSpawnManager : Node2D
 
     public void StartWaves()
     {
-        if (_isRunning || (TriggerOnce && _hasTriggered) || !IsInsideTree()) return;
+        if (IsEncounterCompleted || _isRunning || (TriggerOnce && _hasTriggered) || !IsInsideTree()) return;
         if (!BuildWaves(out string error))
         {
             ReportFailure(-1, error);
@@ -80,6 +97,8 @@ public partial class WaveSpawnManager : Node2D
 
         _hasTriggered = true;
         _isRunning = true;
+        _spawnedEnemies.Clear();
+        _spawnedEnemyIds.Clear();
         var cancellation = new CancellationTokenSource();
         _runCancellation = cancellation;
         _ = RunWavesAsync(cancellation);
@@ -178,6 +197,7 @@ public partial class WaveSpawnManager : Node2D
     {
         if (GodotObject.IsInstanceValid(enemy) && _currentWaveEnemyIds.Add(enemy.GetInstanceId()))
             _currentWaveEnemies.Add(enemy);
+        if (enemy is GameActor actor && _spawnedEnemyIds.Add(actor.GetInstanceId())) _spawnedEnemies.Add(actor);
     }
 
     private void DetachActiveManagers()

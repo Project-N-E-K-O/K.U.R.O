@@ -70,8 +70,8 @@ public partial class DestructibleWall : DestructibleStageController
                     if (effect is IAttackerProvider provider) provider.Attacker = attacker;
                     if (attacker != null && effect is IFacingDirectional facing) facing.FacingRight = attacker.FacingRight;
                     // 先设置位置和属性再入树，让烟尘、震屏等 _Ready 读取到最终配置。
-                    effect.Position = parent is Node2D world ? world.ToLocal(position) : position;
-                    parent.AddChild(effect);
+                    DestructionVisuals.Configure(effect, this, GetNodeOrNull<Node2D>("Visuals/Wall"));
+                    DestructionVisuals.PlaceAndAdd(effect, parent, position);
                 }
                 else
                 {

@@ -37,7 +37,17 @@ namespace Kuros.Actors.Enemies.Attacks
         /// <summary>落点指示器预制体（可选）。设置后会在目标位置提前显示落点警告。</summary>
         [Export] public PackedScene? LandingIndicatorPrefab = null;
 
+        /// <summary>落点相对玩家当前位置的随机散布半径（像素）：0 = 精确落在玩家位置（旧行为）。
+        /// 多个敌人同时投掷时避免所有投掷物叠在同一个落点；落点指示器跟随散布后的真实落点。</summary>
+        [Export(PropertyHint.Range, "0,600,1")] public float ScatterRadius { get; set; } = 0f;
+
+        /// <summary>散布的最小半径（像素）：&gt;0 时落点至少离玩家这么远（环形分布）；0 = 允许砸在玩家脚下。</summary>
+        [Export(PropertyHint.Range, "0,600,1")] public float ScatterMinRadius { get; set; } = 0f;
+
         public GameActor? Attacker { get; set; }
+
+        /// <summary>本次投掷的最终落点（散布后），供调试/探针读取。</summary>
+        public Vector2 TargetPosition => _targetPos;
 
         private Vector2 _startPos;
         private Vector2 _targetPos;
@@ -51,6 +61,15 @@ namespace Kuros.Actors.Enemies.Attacks
             var player = GetTree().GetFirstNodeInGroup("player") as Node2D;
             _targetPos = player?.GlobalPosition ?? Vector2.Zero;
 
+            // 随机散布：多投掷同一帧触发时避免全部落在同一个点。
+            if (ScatterRadius > 0f && player != null)
+            {
+                float radius = Mathf.Sqrt(GD.Randf()) * ScatterRadius; // 圆内面积均匀
+                radius = Mathf.Max(radius, ScatterMinRadius);
+                float angle = GD.Randf() * Mathf.Tau;
+                _targetPos += new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+            }
+
             SpawnLandingIndicator();
 
             SetPhysicsProcess(true);
@@ -61,6 +80,7 @@ namespace Kuros.Actors.Enemies.Attacks
             if (LandingIndicatorPrefab == null) return;
 
             var indicator = LandingIndicatorPrefab.Instantiate<Node>();
+            Kuros.Fx.EnemyAttackLifetime.Inherit(indicator, this);
             _landingIndicator = indicator;
             GetParent()?.AddChild(indicator);
 
@@ -110,12 +130,14 @@ namespace Kuros.Actors.Enemies.Attacks
 
         private void OnArrived()
         {
+            if (Kuros.Fx.EnemyAttackLifetime.IsCancelled(this)) return;
             SetPhysicsProcess(false);
 
             foreach (var scene in ImpactEffectScenes)
             {
                 if (scene == null) continue;
                 var fx = scene.Instantiate<Node>();
+                Kuros.Fx.EnemyAttackLifetime.Inherit(fx, this);
 
                 // ActorEffect（如 EmojiBoomEffect）：通过 ApplyEffect 启动生命周期
                 if (fx is ActorEffect actorEffect && Attacker?.EffectController != null)
@@ -130,13 +152,16 @@ namespace Kuros.Actors.Enemies.Attacks
                 if (fx is Kuros.Fx.IAttackerProvider attackerProvider)
                     attackerProvider.Attacker = Attacker;
 
-                GetParent()?.AddChild(fx);
                 if (fx is Node2D fx2d)
                 {
-                    fx2d.GlobalPosition = GlobalPosition;
+                    var parent = GetParent();
+                    if (parent == null) { fx2d.Free(); continue; }
+                    Kuros.Fx.DestructionVisuals.Configure(fx2d, this, GetNodeOrNull<Node2D>("Sprite2D"));
+                    Kuros.Fx.DestructionVisuals.PlaceAndAdd(fx2d, parent, GlobalPosition);
                 }
                 else
                 {
+                    GetParent()?.AddChild(fx);
                     foreach (var child in fx.GetChildren())
                     {
                         if (child is Node2D childNode2D)
@@ -148,13 +173,13 @@ namespace Kuros.Actors.Enemies.Attacks
                 }
             }
 
-            _landingIndicator?.QueueFree();
+            if (GodotObject.IsInstanceValid(_landingIndicator)) _landingIndicator!.QueueFree();
             QueueFree();
         }
 
         public override void _ExitTree()
         {
-            _landingIndicator?.QueueFree();
+            if (GodotObject.IsInstanceValid(_landingIndicator)) _landingIndicator!.QueueFree();
             base._ExitTree();
         }
     }

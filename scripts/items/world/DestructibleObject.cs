@@ -161,8 +161,13 @@ namespace Kuros.Items.World
 					var effect = DestroyEffectScene.Instantiate();
 					if (effect is Node2D node2D)
 					{
-						GetParent()?.AddChild(node2D);
-						node2D.GlobalPosition = spawnPos;
+						var parent = GetParent();
+						if (parent != null)
+						{
+							Kuros.Fx.DestructionVisuals.Configure(node2D, this, _hitFlashTarget);
+							Kuros.Fx.DestructionVisuals.PlaceAndAdd(node2D, parent, spawnPos);
+						}
+						else node2D.Free();
 					}
 					else
 					{

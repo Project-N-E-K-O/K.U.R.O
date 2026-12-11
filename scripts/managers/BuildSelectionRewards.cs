@@ -13,10 +13,44 @@ namespace Kuros.Managers;
 
 public partial class BuildSelectionManager
 {
+    /// <summary>奖励资格相关状态改变；商店只标记缓存失效，不在回调中执行交易。</summary>
+    public event Action? RewardAvailabilityChanged;
+    public void NotifyRewardAvailabilityChanged()
+    {
+        if (RewardAvailabilityChanged == null) return;
+        foreach (Action listener in RewardAvailabilityChanged.GetInvocationList())
+            try { listener(); } catch (Exception error) { GD.PushWarning($"[BuildSelectionManager] Observer: {error.Message}"); }
+    }
+    private void SetSelectionActive(bool active)
+    {
+        if (_isSelectionActive == active) return;
+        _isSelectionActive = active;
+        NotifyRewardAvailabilityChanged();
+    }
     private readonly Queue<BuildRarity> _guarantees = new();
     private readonly Queue<string> _reservations = new();
     private readonly HashSet<string> _excludedCards = new();
     private readonly HashSet<string> _trialCards = new();
+    private readonly Queue<int> _extraOptionRewards = new();
+    public int ConsumableFreeRerolls { get; private set; }
+    public int PendingExtraOptionRewards => _extraOptionRewards.Count;
+    public bool CanUseConsumableReward(GameActor receiver, out string reason)
+    {
+        reason = "";
+        if (receiver == _boundPlayer && _boundPlayer?.EffectController != null) return true;
+        reason = "构筑尚未绑定当前玩家"; return false;
+    }
+    public void AddConsumableReward(BuildConsumableKind kind, int amount)
+    {
+        if (amount <= 0) return;
+        if (kind == BuildConsumableKind.FreeRerolls) ConsumableFreeRerolls = (int)Math.Min(int.MaxValue, (long)ConsumableFreeRerolls + amount);
+        else _extraOptionRewards.Enqueue(Math.Clamp(amount, 1, 7));
+    }
+    public bool TryConsumeRewardReroll()
+    {
+        if (ConsumableFreeRerolls <= 0) return false;
+        ConsumableFreeRerolls--; return true;
+    }
     private BuildEffectDefinition? _upgradeReserved, _upgradeGuaranteed;
     private Action<RewardChoiceResult>? _rewardChoiceCompleted;
     // 正式酒店使用已提交的 StageConfig；独立测试没有 StageSession 时使用当前场景身份。
@@ -24,6 +58,7 @@ public partial class BuildSelectionManager
     private object? RewardFloorIdentity => (object?)StageSession.Current?.CurrentConfig ?? GetTree().CurrentScene;
     private void NotifyPickedEffectsChanged()
     {
+        NotifyRewardAvailabilityChanged();
         if(PickedEffectsChanged==null) return;
         foreach(Action listener in PickedEffectsChanged.GetInvocationList())
             try { listener(); } catch(Exception error) { GD.PushWarning($"[BuildSelectionManager] Observer: {error.Message}"); }
@@ -32,7 +67,8 @@ public partial class BuildSelectionManager
     public int PendingReservations => _reservations.Count;
     public IReadOnlyCollection<string> ExcludedCards => _excludedCards;
     public IReadOnlyCollection<string> TrialCards => _trialCards;
-    public bool HasUpgradeableCard => UpgradeableCards().Count > 0;
+    public bool HasUpgradeableCard => _pickedEffectIds.Keys.Any(id => FindEffectById(id) is { } effect
+        && ActiveStacksOf(id) < StackLimit(effect));
     private static int StackLimit(BuildEffectDefinition effect) => Math.Max(1, effect.MaxStacks);
 
     private List<BuildEffectDefinition> RewardCandidates(BuildRarity? rarity = null, ISet<string>? removed = null)
@@ -109,7 +145,7 @@ public partial class BuildSelectionManager
 
     public bool CanUseReward(BuildServiceKind kind, GameActor receiver, out string reason)
     {
-        TryBindPlayer(); reason="";
+        reason="";
         if (receiver != _boundPlayer || _boundPlayer?.EffectController == null) { reason="构筑尚未绑定当前玩家"; return false; }
         if (_isSelectionActive) { reason="请先完成当前选牌"; return false; }
         bool available = kind switch
@@ -118,7 +154,7 @@ public partial class BuildSelectionManager
             BuildServiceKind.GuaranteeEpic => RewardCandidates(BuildRarity.Epic).Count > 0,
             BuildServiceKind.UpgradeRandom => HasUpgradeableCard,
             BuildServiceKind.ReplaceOne => ReplacementTargets().Count > 0,
-            BuildServiceKind.ReplaceAll => TryReplacementPlan(_pickedEffectIds.Keys.ToArray(), out _),
+            BuildServiceKind.ReplaceAll => TryReplacementPlan(_pickedEffectIds.Keys.ToArray(), out _, randomize:false),
             BuildServiceKind.TrialEpic => TrialCandidates().Count > 0,
             _ => RewardCandidates().Count > 0
         };
@@ -158,10 +194,10 @@ public partial class BuildSelectionManager
             window=_windowScene.Instantiate<BuildSelectionWindow>();
             layer=new CanvasLayer { Layer=2 };
             GetTree().Root.AddChild(layer);layer.AddChild(window);
-            _activeWindow=window;_isSelectionActive=true;_rewardChoiceCompleted=completed;
+            _activeWindow=window;SetSelectionActive(true);_rewardChoiceCompleted=completed;
             window.ShowWindow(candidates, selected =>
             {
-                var callback=_rewardChoiceCompleted;_rewardChoiceCompleted=null;_activeWindow=null;_isSelectionActive=false;
+                var callback=_rewardChoiceCompleted;_rewardChoiceCompleted=null;_activeWindow=null;SetSelectionActive(false);
                 callback?.Invoke(new(RewardChoiceOutcome.Selected,CreateRewardChoice(kind, selected, receiver)));
                 ResumeUpgradeQueue();
             }, _pickedEffectIds, onSkipped: () => CancelRewardChoice(abandoned:true), skipLabel:"放弃");
@@ -169,7 +205,7 @@ public partial class BuildSelectionManager
         }
         catch(Exception error)
         {
-            _rewardChoiceCompleted=null;_activeWindow=null;_isSelectionActive=false;
+            _rewardChoiceCompleted=null;_activeWindow=null;SetSelectionActive(false);
             if(IsInstanceValid(window)) window!.CloseWindow(immediate:true);
             if(IsInstanceValid(layer) && !layer!.IsQueuedForDeletion()) layer.QueueFree();
             else if(IsInstanceValid(window) && !window!.IsQueuedForDeletion()) window.QueueFree();
@@ -192,7 +228,7 @@ public partial class BuildSelectionManager
             switch(kind)
             {
                 case BuildServiceKind.Reserve: _reservations.Enqueue(selected.EffectId); return new(true);
-                case BuildServiceKind.Exclude: _excludedCards.Add(selected.EffectId); return new(true);
+                case BuildServiceKind.Exclude: _excludedCards.Add(selected.EffectId); NotifyRewardAvailabilityChanged(); return new(true);
                 case BuildServiceKind.TrialEpic:
                     ApplyTrial(selected); return new(true);
                 case BuildServiceKind.ReplaceOne:
@@ -208,7 +244,7 @@ public partial class BuildSelectionManager
     {
         if(IsInstanceValid(_activeWindow) && !_activeWindow!.IsQueuedForDeletion()) _activeWindow.CloseWindow(immediate:true);
         var callback=_rewardChoiceCompleted;_rewardChoiceCompleted=null;
-        _activeWindow=null;_isSelectionActive=false;
+        _activeWindow=null;SetSelectionActive(false);
         callback?.Invoke(new(abandoned ? RewardChoiceOutcome.Abandoned : RewardChoiceOutcome.Cancelled));
         ResumeUpgradeQueue();
     }
@@ -230,9 +266,9 @@ public partial class BuildSelectionManager
 
     private sealed record Replacement(string OldId, BuildEffectDefinition NewCard, int OldStacks);
     private List<BuildEffectDefinition> ReplacementTargets() => _pickedEffectIds.Keys
-        .Where(id=>TryReplacementPlan(new[]{id},out _)).Select(FindEffectById).OfType<BuildEffectDefinition>().ToList();
+        .Where(id=>TryReplacementPlan(new[]{id},out _, randomize:false)).Select(FindEffectById).OfType<BuildEffectDefinition>().ToList();
 
-    private bool TryReplacementPlan(string[] targets, out List<Replacement> plan)
+    private bool TryReplacementPlan(string[] targets, out List<Replacement> plan, bool randomize = true)
     {
         plan=new(); if(targets.Length==0) return false;
         var removed=new HashSet<string>(targets);
@@ -248,7 +284,8 @@ public partial class BuildSelectionManager
             if(index==targets.Length) return true;
             if(--budget<0) return false;
             var old=FindEffectById(targets[index]);if(old==null) return false;
-            foreach(var candidate in available.Where(card=>card.Rarity==old.Rarity).OrderBy(_=>_rng.Next()))
+            var matching = available.Where(card=>card.Rarity==old.Rarity);
+            foreach(var candidate in randomize ? matching.OrderBy(_=>_rng.Next()) : matching.OrderBy(card=>card.EffectId, StringComparer.Ordinal))
             {
                 if(result.Any(item=>item.NewCard.EffectId==candidate.EffectId) || candidate.FamilyKey is { } family && families.Contains(family)) continue;
                 bool added=candidate.FamilyKey is { Length:>0 } key && families.Add(key);
@@ -334,5 +371,6 @@ public partial class BuildSelectionManager
         if(_rewardChoiceCompleted!=null) CancelRewardChoice();
         ExpireTrialRewards();_guarantees.Clear();_reservations.Clear();_excludedCards.Clear();
         _upgradeReserved=_upgradeGuaranteed=null;_rewardFloor=null;
+        _extraOptionRewards.Clear(); ConsumableFreeRerolls = 0;
     }
 }

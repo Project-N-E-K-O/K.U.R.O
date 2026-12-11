@@ -1,25 +1,44 @@
-[gd_scene load_steps=16 format=3 uid="uid://d1xkisxrw7rys"]
+[gd_scene load_steps=24 format=3 uid="uid://d1xkisxrw7rys"]
 
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_content"]
+[ext_resource type="Script" uid="uid://cko7j0qjy4k82" path="res://scripts/scenes/GridWallVisual.cs" id="2_64psh"]
 [ext_resource type="Texture2D" uid="uid://dltdv5y6eqawb" path="res://assets/environments/scene_3_hotel/地面A.png" id="2_floor"]
+[ext_resource type="Resource" uid="uid://b0s205sssp4hg" path="res://resources/stages/floor_normal_interior_south_wall.tres" id="3_gpt54"]
+[ext_resource type="Resource" uid="uid://cu3oxbo0j5jnm" path="res://resources/stages/floor_normal_interior_north_wall.tres" id="4_xnllp"]
+[ext_resource type="Resource" uid="uid://dkbikq6p54py8" path="res://resources/stages/floor_normal_interior_west_wall.tres" id="5_ebrig"]
 [ext_resource type="PackedScene" uid="uid://b8twfkaisp0mt" path="res://scenes/items/Furniture_C_tableRoundC.tscn" id="5_k1c8i"]
 [ext_resource type="PackedScene" uid="uid://c0oyd0psq7fe1" path="res://scenes/items/Furniture_B_cautionTape_fwd.tscn" id="6_2omwa"]
+[ext_resource type="Resource" uid="uid://d4ihd2e7k3rbv" path="res://resources/stages/floor_normal_interior_east_wall.tres" id="6_10eqp"]
 [ext_resource type="PackedScene" uid="uid://ddi1sshkssyq" path="res://scenes/items/Furniture_B_cautionTape_side.tscn" id="7_muxlh"]
 [ext_resource type="PackedScene" uid="uid://c5bi1g6rymvgo" path="res://scenes/items/Furniture_B_vendingMachineA.tscn" id="8_f4x2v"]
-[ext_resource type="PackedScene" uid="uid://dmg1hgmpmsc05" path="res://scenes/items/Furniture_B_coffeeMachineA.tscn" id="9_kl8jp"]
 [ext_resource type="PackedScene" uid="uid://dqrmlh3reek3f" path="res://scenes/items/Furniture_B_garbageCanA.tscn" id="10_2omwa"]
 [ext_resource type="PackedScene" uid="uid://dsfadn8x6iwkh" path="res://scenes/items/Furniture_B_plantA.tscn" id="11_muxlh"]
-[ext_resource type="PackedScene" uid="uid://3c5l27vhvwni" path="res://scenes/items/Furniture_B_sofaA.tscn" id="12_kl8jp"]
 [ext_resource type="PackedScene" uid="uid://bkswj210r68h2" path="res://scenes/items/Furniture_B_sofaA_bwd.tscn" id="13_6g3sq"]
 [ext_resource type="PackedScene" uid="uid://1mc4twnj45va" path="res://scenes/items/Furniture_B_tableRoundB.tscn" id="14_6g3sq"]
 [ext_resource type="Script" uid="uid://6kgychoa52xv" path="res://scripts/scenes/HiddenPortalAnchor.cs" id="15_pso2r"]
+[ext_resource type="PackedScene" uid="uid://d6s5qlsaacwc" path="res://scenes/items/Furniture_C_arcadeMachineA.tscn" id="20_xnllp"]
+[ext_resource type="PackedScene" path="res://scenes/items/Furniture_C_arcadeMachineB.tscn" id="21_ebrig"]
+[ext_resource type="PackedScene" uid="uid://b3nchooduj32w" path="res://scenes/items/Furniture_C_arcadeMachineA_bwd.tscn" id="22_10eqp"]
+[ext_resource type="PackedScene" path="res://scenes/items/Furniture_C_arcadeMachineB_bwd.tscn" id="23_bcxcq"]
+[ext_resource type="PackedScene" uid="uid://ddorhljtetljs" path="res://scenes/items/Furniture_C_FoodCartA.tscn" id="24_cilqp"]
 [ext_resource type="Texture2D" uid="uid://dbhcl6rl5ft0t" path="res://assets/environments/scene_3_hotel/地面A_反射.png" id="floor_reflection_texture"]
 [ext_resource type="Script" uid="uid://d1rj05i2ikhu2" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual_script"]
 
 [node name="C_healing_01" type="Node2D"]
 y_sort_enabled = true
 script = ExtResource("1_content")
+WallVisuals = Array[ExtResource("2_64psh")]([ExtResource("3_gpt54"), ExtResource("4_xnllp"), ExtResource("5_ebrig"), ExtResource("6_10eqp")])
 HiddenPortalAnchors = [NodePath("HiddenEntrances/TeleportAnchor")]
+
+[node name="HiddenEntrances" type="Node2D" parent="."]
+y_sort_enabled = true
+position = Vector2(1690, 600)
+
+[node name="TeleportAnchor" type="Marker2D" parent="HiddenEntrances"]
+script = ExtResource("15_pso2r")
+
+[node name="ArrivalPoint" type="Marker2D" parent="HiddenEntrances/TeleportAnchor"]
+position = Vector2(0, 300)
 
 [node name="Environments" type="Node2D" parent="."]
 
@@ -30,13 +49,14 @@ script = ExtResource("floor_visual_script")
 NorthExteriorTexture = ExtResource("floor_reflection_texture")
 
 [node name="FurnitureTableRoundC" parent="." instance=ExtResource("5_k1c8i")]
-position = Vector2(5, 16)
+position = Vector2(0, 16)
 
 [node name="FurnitureCautionTape_fwd" parent="." instance=ExtResource("6_2omwa")]
-position = Vector2(-617, 104)
+position = Vector2(-567, 31)
+scale = Vector2(-1, 1)
 
 [node name="FurnitureCautionTape_fwd2" parent="." instance=ExtResource("6_2omwa")]
-position = Vector2(650, 80)
+position = Vector2(570, 17)
 
 [node name="FurnitureCautionTape_side" parent="." instance=ExtResource("7_muxlh")]
 position = Vector2(12, 632)
@@ -45,36 +65,40 @@ position = Vector2(12, 632)
 position = Vector2(5, -197)
 
 [node name="FurnitureVendingMachineA" parent="." instance=ExtResource("8_f4x2v")]
-position = Vector2(1450, -532)
-
-[node name="FurnitureCoffeeMachineA" parent="." instance=ExtResource("9_kl8jp")]
-position = Vector2(1888, -530)
+position = Vector2(1847, -539)
 
 [node name="FurnitureGarbageCanA" parent="." instance=ExtResource("10_2omwa")]
-position = Vector2(1097, -407)
+position = Vector2(1453, -514)
 
 [node name="FurniturePlantA" parent="." instance=ExtResource("11_muxlh")]
-position = Vector2(-2198, 912)
+position = Vector2(-2181, 660)
 
 [node name="FurniturePlantA2" parent="." instance=ExtResource("11_muxlh")]
-position = Vector2(-2217, -514)
-
-[node name="FurnitureSofaA" parent="." instance=ExtResource("12_kl8jp")]
-position = Vector2(-1472, -565)
+position = Vector2(-2178, -92)
 
 [node name="FurnitureSofaA_bwd" parent="." instance=ExtResource("13_6g3sq")]
 position = Vector2(1679, 904)
 
 [node name="FurnitureTableRoundB" parent="." instance=ExtResource("14_6g3sq")]
-position = Vector2(-1457, 165)
+position = Vector2(1695, 635)
 
-[node name="HiddenEntrances" type="Node2D" parent="."]
-y_sort_enabled = true
-position = Vector2(-1461, 80)
+[node name="FurnitureArcadeMachineA" parent="." instance=ExtResource("20_xnllp")]
+position = Vector2(-1906, -592)
 
-[node name="TeleportAnchor" type="Marker2D" parent="HiddenEntrances"]
-y_sort_enabled = true
-script = ExtResource("15_pso2r")
+[node name="FurnitureArcadeMachineB" parent="." instance=ExtResource("21_ebrig")]
+position = Vector2(-1565, -592)
 
-[node name="ArrivalPoint" type="Marker2D" parent="HiddenEntrances/TeleportAnchor"]
-position = Vector2(0, 300)
+[node name="FurnitureArcadeMachineA2" parent="." instance=ExtResource("20_xnllp")]
+position = Vector2(-1226, -594)
+
+[node name="FurnitureArcadeMachineA_bwd" parent="." instance=ExtResource("22_10eqp")]
+position = Vector2(-1929, 1095)
+
+[node name="FurnitureArcadeMachineA_bwd2" parent="." instance=ExtResource("22_10eqp")]
+position = Vector2(-1259, 1097)
+
+[node name="FurnitureArcadeMachineB_bwd" parent="." instance=ExtResource("23_bcxcq")]
+position = Vector2(-1591, 1093)
+
+[node name="FurnitureFoodCartA" parent="." instance=ExtResource("24_cilqp")]
+position = Vector2(-943, -204)

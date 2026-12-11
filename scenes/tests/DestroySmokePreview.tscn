@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/tests/DestroySmokePreview.cs" id="1_preview"]
+
+[node name="DestroySmokePreview" type="Node2D"]
+script = ExtResource("1_preview")
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(640, 360)

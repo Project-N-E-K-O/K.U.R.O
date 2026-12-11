@@ -38,6 +38,11 @@ namespace Kuros.UI
 			_rightButton = GetNodeOrNull<Button>("Overlay/CenterContainer/Panel/VBox/HBox/RightBox/ButtonRight");
 			_leftCounter = GetNodeOrNull<Label>("Overlay/CenterContainer/Panel/VBox/HBox/LeftBox/LeftCounter");
 			_rightCounter = GetNodeOrNull<Label>("Overlay/CenterContainer/Panel/VBox/HBox/RightBox/RightCounter");
+            var instruction = GetNodeOrNull<Label>("Overlay/CenterContainer/Panel/VBox/Instruction");
+            if (instruction != null) instruction.Text = "按 [action:move_left] 和 [action:move_right] 挣脱";
+            KeyHintPresenter.Attach(instruction);
+            KeyHintPresenter.Attach(_leftButton, keyOnly: true, actionName: "move_left");
+            KeyHintPresenter.Attach(_rightButton, keyOnly: true, actionName: "move_right");
 
 			_leftBaseColor = _leftButton?.Modulate ?? Colors.White;
 			_rightBaseColor = _rightButton?.Modulate ?? Colors.White;

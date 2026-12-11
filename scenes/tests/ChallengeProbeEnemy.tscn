@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/core/GameActor.cs" id="script"]
+[node name="ChallengeProbeEnemy" type="CharacterBody2D" groups=["enemies"]]
+script = ExtResource("script")
+collision_layer = 2
+collision_mask = 0
+MaxHealth = 100

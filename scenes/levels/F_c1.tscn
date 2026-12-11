@@ -160,8 +160,8 @@ collision_layer = 0
 collision_mask = 4
 script = ExtResource("2_s4dnd")
 Sequence = ExtResource("3_h2apx")
-StartsDisarmed = true
 ExecutionMode = 1
+StartsDisarmed = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="CutsceneTrigger"]
 shape = SubResource("RectangleShape2D_1d5w0")

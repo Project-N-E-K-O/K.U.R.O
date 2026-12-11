@@ -1,0 +1,42 @@
+[gd_scene load_steps=4 format=3 uid="uid://d35r8vuvdc50v"]
+
+[ext_resource type="PackedScene" uid="uid://c827qhlnkfo6p" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="hint"]
+[ext_resource type="Script" uid="uid://daa2qxveducxe" path="res://scripts/ui/InteractionKeyButton.cs" id="script"]
+
+[sub_resource type="StyleBoxEmpty" id="empty"]
+
+[node name="InteractionKeyButton" type="Button"]
+custom_minimum_size = Vector2(70, 70)
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("empty")
+theme_override_styles/pressed = SubResource("empty")
+theme_override_styles/hover = SubResource("empty")
+theme_override_styles/hover_pressed = SubResource("empty")
+theme_override_styles/disabled = SubResource("empty")
+theme_override_styles/focus = SubResource("empty")
+script = ExtResource("script")
+Roughness = 0.1
+GlyphStrokeRatio = 0.2
+NormalPlateColor = Color(0, 0, 0, 1)
+
+[node name="Content" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="KeyHintDisplay" parent="Content" instance=ExtResource("hint")]
+texture_filter = 2
+layout_mode = 1
+pivot_offset = Vector2(35, 35)
+KeyOnly = true
+ActionName = "interact"
+KeySize = 64.0
+PlateColor = Color(0, 0, 0, 1)
+GlyphColor = Color(1, 1, 1, 1)
+GlyphStrokeRatio = 0.2
+GlyphFillAlpha = 255
+EnablePopAnimation = false

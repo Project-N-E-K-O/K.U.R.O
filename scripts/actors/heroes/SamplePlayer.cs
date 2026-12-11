@@ -729,6 +729,8 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 	/// 从 player 组解析玩家走仲裁器；玩家不可用时回退 Input 直读。</summary>
 	public static bool IsActionJustPressedGlobal(string actionName)
 	{
+		if (Godot.Engine.GetMainLoop() is SceneTree interactionTree
+			&& Kuros.Core.Interactions.WorldInteractionFocus.BlocksWorldInput(interactionTree.Root, actionName)) return false;
 		if (Godot.Engine.GetMainLoop() is SceneTree tree
 			&& tree.GetFirstNodeInGroup("player") is SamplePlayer player)
 		{

@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+[ext_resource type="Script" path="res://scripts/tests/InteractionBubblePreview.cs" id="script"]
+[ext_resource type="PackedScene" path="res://scenes/ui/components/InteractionBubble.tscn" id="bubble"]
+[node name="InteractionBubblePreview" type="Control"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("script")
+[node name="Background" type="ColorRect" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.28, 0.35, 0.32, 1)
+mouse_filter = 2
+[node name="Bubble" parent="." instance=ExtResource("bubble")]

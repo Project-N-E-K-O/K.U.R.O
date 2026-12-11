@@ -1,25 +1,33 @@
-[gd_scene load_steps=15 format=3 uid="uid://ddorhljtetljs"]
-
-[ext_resource type="Script" uid="uid://dysumllfdydys" path="res://scripts/environments/GroundObjectController.cs" id="ground_object_ctrl"]
+[gd_scene load_steps=16 format=3 uid="uid://ddorhljtetljs"]
 
 [ext_resource type="Script" uid="uid://dhfq2rrha0awm" path="res://scripts/items/world/RigidBodyWorldItemEntity.cs" id="1_p5wfd"]
-[ext_resource type="Resource" uid="uid://cpm7ew2qthkkj" path="res://resources/items/Furniture_C_FoodCartA.tres" id="2_p5wfd"]
+[ext_resource type="Resource" uid="uid://cmnxjqo0wesit" path="res://resources/items/Furniture_C_FoodCartA.tres" id="2_p5wfd"]
 [ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="3_ii6l3"]
 [ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="4_gyrfd"]
 [ext_resource type="Shader" uid="uid://cgt8onjsoqr12" path="res://shaders/materials/sprite_outline.gdshader" id="5_yr5q1"]
 [ext_resource type="Texture2D" uid="uid://b3ipocumrfmc3" path="res://assets/furnitures/hotel_scene3/FoodCartA.png" id="6_p5wfd"]
 [ext_resource type="PackedScene" uid="uid://dby51i7slqvd5" path="res://scenes/objects/Animation_item.tscn" id="fall_anim_item"]
+[ext_resource type="Script" uid="uid://dysumllfdydys" path="res://scripts/environments/GroundObjectController.cs" id="ground_object_ctrl"]
 [ext_resource type="Script" uid="uid://bp7k64w3rc75b" path="res://scripts/controllers/ShadowGroundController.cs" id="shadow_ground_ctrl"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_ukya5"]
 shader = ExtResource("3_ii6l3")
 shader_parameter/softness = 0.5
 shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_5sin4"]
 shader = ExtResource("5_yr5q1")
 shader_parameter/outline_color = Color(0.02, 0.02, 0.02, 0)
 shader_parameter/outline_size = 32.0
+shader_parameter/alpha_threshold = 0.5
+shader_parameter/edge_softness = 0.12
+shader_parameter/preserve_fill = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_gyrfd"]
+shader = ExtResource("5_yr5q1")
+shader_parameter/outline_color = Color(0.019607844, 0.019607844, 0.019607844, 1)
+shader_parameter/outline_size = 10.000000149012
 shader_parameter/alpha_threshold = 0.5
 shader_parameter/edge_softness = 0.12
 shader_parameter/preserve_fill = true
@@ -61,12 +69,19 @@ position = Vector2(0, 135)
 scale = Vector2(8, 3)
 texture = ExtResource("4_gyrfd")
 
+[node name="ShadowGroundController" type="Node" parent="RigidBody2D/Shadow"]
+script = ExtResource("shadow_ground_ctrl")
+
 [node name="Outline" type="Sprite2D" parent="RigidBody2D"]
 material = SubResource("ShaderMaterial_5sin4")
 scale = Vector2(0.33, 0.33)
 texture = ExtResource("6_p5wfd")
 
 [node name="Sprite2D" type="Sprite2D" parent="RigidBody2D/Outline"]
+material = SubResource("ShaderMaterial_gyrfd")
+texture = ExtResource("6_p5wfd")
+
+[node name="Sprite2D2" type="Sprite2D" parent="RigidBody2D/Outline"]
 texture = ExtResource("6_p5wfd")
 
 [node name="CollisionArea" type="Area2D" parent="RigidBody2D"]
@@ -90,6 +105,3 @@ shape = SubResource("RectangleShape2D_jyvv2")
 script = ExtResource("ground_object_ctrl")
 FallEffectScene = ExtResource("fall_anim_item")
 FallAnimationName = "fall_food_cart_a"
-
-[node name="ShadowGroundController" type="Node" parent="RigidBody2D/Shadow"]
-script = ExtResource("shadow_ground_ctrl")

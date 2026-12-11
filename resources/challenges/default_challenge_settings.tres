@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ChallengeSettings" load_steps=2 format=3 uid="uid://bavgdll34g38c"]
+
+[ext_resource type="Script" uid="uid://scassum2c0k0" path="res://scripts/systems/challenges/ChallengeSettings.cs" id="script"]
+
+[resource]
+script = ExtResource("script")
+MaximumObjectives = 1
+SingleObjectiveWeight = 80.0
+TwoObjectiveWeight = 20.0
+ThreeObjectiveWeight = 0.0
