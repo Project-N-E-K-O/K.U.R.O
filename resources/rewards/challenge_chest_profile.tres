@@ -1,0 +1,116 @@
+[gd_resource type="Resource" script_class="ChestRewardProfile" load_steps=37 format=3 uid="uid://hvh4y2vlshhc"]
+
+[ext_resource type="Resource" uid="uid://bsun4207x8176" path="res://resources/rewards/default_reward_catalog.tres" id="catalog"]
+[ext_resource type="PackedScene" uid="uid://cb18akw16kvqe" path="res://resources/effects/Coin.tscn" id="coin"]
+[ext_resource type="Script" uid="uid://deu6jh36fp034" path="res://scripts/systems/rewards/ChestRewardEntry.cs" id="entry"]
+[ext_resource type="PackedScene" uid="uid://8pun08r2dvfd" path="res://scenes/environments/reward_pickup.tscn" id="pickup"]
+[ext_resource type="Resource" uid="uid://c0856shf6n8k6" path="res://resources/loot/ChestDropPresentation.tres" id="presentation"]
+[ext_resource type="Resource" path="res://resources/rewards/Build_GuaranteeRare.tres" id="r0"]
+[ext_resource type="Resource" path="res://resources/rewards/Build_GuaranteeEpic.tres" id="r1"]
+[ext_resource type="Resource" path="res://resources/rewards/Build_FreeReroll_1.tres" id="r2"]
+[ext_resource type="Resource" path="res://resources/rewards/Build_FreeReroll_2.tres" id="r3"]
+[ext_resource type="Resource" uid="uid://b13wuxn5sk85r" path="res://resources/rewards/Build_ExtraOptions_1.tres" id="r4"]
+[ext_resource type="Resource" path="res://resources/rewards/Build_ExtraOptions_2.tres" id="r5"]
+[ext_resource type="Resource" path="res://resources/rewards/Build_UpgradeRandom.tres" id="r6"]
+[ext_resource type="Resource" uid="uid://nhwdvuo7ahkf" path="res://resources/rewards/Experience_I.tres" id="r7"]
+[ext_resource type="Resource" uid="uid://d3ber6l186ikp" path="res://resources/rewards/Experience_II.tres" id="r8"]
+[ext_resource type="Resource" path="res://resources/rewards/Build_Reserve.tres" id="r9"]
+[ext_resource type="Resource" uid="uid://bqf8skxgqkwy5" path="res://resources/rewards/Build_Exclude.tres" id="r10"]
+[ext_resource type="Resource" path="res://resources/rewards/Build_TrialEpic.tres" id="r11"]
+[ext_resource type="Resource" path="res://resources/rewards/Shop_Coupon.tres" id="r12"]
+[ext_resource type="Resource" path="res://resources/rewards/Coins_10.tres" id="r13"]
+[ext_resource type="Resource" path="res://resources/rewards/Coins_10_20.tres" id="r14"]
+[ext_resource type="Script" uid="uid://ciju7nrirj5ks" path="res://scripts/systems/rewards/ChestRewardProfile.cs" id="script"]
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("entry")
+EntryId = "build_guaranteerare"
+Reward = ExtResource("r0")
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("entry")
+EntryId = "build_guaranteeepic"
+Reward = ExtResource("r1")
+Rarity = 1
+
+[sub_resource type="Resource" id="e2"]
+script = ExtResource("entry")
+EntryId = "build_freereroll_1"
+Reward = ExtResource("r2")
+
+[sub_resource type="Resource" id="e3"]
+script = ExtResource("entry")
+EntryId = "build_freereroll_2"
+Reward = ExtResource("r3")
+Rarity = 1
+
+[sub_resource type="Resource" id="e4"]
+script = ExtResource("entry")
+EntryId = "build_extraoptions_1"
+Reward = ExtResource("r4")
+
+[sub_resource type="Resource" id="e5"]
+script = ExtResource("entry")
+EntryId = "build_extraoptions_2"
+Reward = ExtResource("r5")
+Rarity = 1
+
+[sub_resource type="Resource" id="e6"]
+script = ExtResource("entry")
+EntryId = "build_upgraderandom"
+Reward = ExtResource("r6")
+
+[sub_resource type="Resource" id="e7"]
+script = ExtResource("entry")
+EntryId = "experience_500"
+Reward = ExtResource("r7")
+
+[sub_resource type="Resource" id="e8"]
+script = ExtResource("entry")
+EntryId = "experience_1000"
+Reward = ExtResource("r8")
+Rarity = 1
+
+[sub_resource type="Resource" id="e9"]
+script = ExtResource("entry")
+EntryId = "build_reserve"
+Reward = ExtResource("r9")
+
+[sub_resource type="Resource" id="e10"]
+script = ExtResource("entry")
+EntryId = "build_exclude"
+Reward = ExtResource("r10")
+
+[sub_resource type="Resource" id="e11"]
+script = ExtResource("entry")
+EntryId = "build_trialepic"
+Reward = ExtResource("r11")
+
+[sub_resource type="Resource" id="e12"]
+script = ExtResource("entry")
+EntryId = "shop_coupon"
+Reward = ExtResource("r12")
+
+[sub_resource type="Resource" id="e13"]
+script = ExtResource("entry")
+EntryId = "coins_10"
+Reward = ExtResource("r13")
+
+[sub_resource type="Resource" id="e14"]
+script = ExtResource("entry")
+EntryId = "coins_10_20"
+Reward = ExtResource("r14")
+Rarity = 1
+
+[resource]
+script = ExtResource("script")
+ProfileId = "challenge_default"
+Catalog = ExtResource("catalog")
+Entries = Array[ExtResource("entry")]([SubResource("e0"), SubResource("e1"), SubResource("e2"), SubResource("e3"), SubResource("e4"), SubResource("e5"), SubResource("e6"), SubResource("e7"), SubResource("e8"), SubResource("e9"), SubResource("e10"), SubResource("e11"), SubResource("e12"), SubResource("e13"), SubResource("e14")])
+RareBonusPerDifficultyTier = 0.02
+RareBonusPerExtraObjective = 0.1
+CommonFallback = ExtResource("r13")
+RareFallback = ExtResource("r14")
+Presentation = ExtResource("presentation")
+PickupScene = ExtResource("pickup")
+CoinScene = ExtResource("coin")

@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="BuildConsumableRewardDefinition" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/systems/rewards/BuildConsumableRewardDefinition.cs" id="script"]
+[resource]
+script = ExtResource("script")
+RewardId = "build_extraoptions_2"
+Kind = 1
+Amount = 2

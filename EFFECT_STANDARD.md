@@ -182,6 +182,23 @@ area.BodyEntered += OnBodyEntered;
 - Actor 牵引走 `GameActor.ApplyGravityPull`，检查生死门和 `ForcedMovement` 免疫；家具通过自身入口同步根节点与冻结刚体，并扫掠环境碰撞。
 - 黑洞伤害继续通过 `DamageDispatcher`，关闭吸引不阻止伤害；不改变 WorldItem 的基础判定规则。
 
+### 可破坏物的分档反馈
+
+- `shaders/destroy_somke.tscn` 使用 `DestroySmokeEffect`，保留原场景路径、UID、`SelectedLitterParts` 和 `ShowLargeSmoke`。碎片从候选池逐块随机抽取，可重复同一种，总数由档位唯一决定；旧嵌入场景的 `DisplayCount` 仅保留读取兼容，不再参与计数。玻璃变体继续沿用原脚本。
+- 该场景只提供视觉反馈：烟雾、随机主体碎块、短促的通用 `Sparks`、可选的 `ImpactFlash`。不包含伤害、碰撞、掉落、震屏或暂停逻辑；震屏继续单独通过既有效果条目配置。
+- 破坏闪形使用独立的 `destruction_flash.png`。`SmashEffect.png` 是震地攻击后的地板破裂素材，禁止用于通用物体破坏闪形。
+- `IDestructionVisualEffect.ConfigureDestruction(Rect2)` 接收来源的世界美术范围；`DestructionVisuals` 优先使用指定主体 Sprite（家具的 HitFlashSprite、墙体的 Visuals/Wall），兜底合并普通美术，排除影子、描边自身和粒子。必须读取当前全局变换，包含偏移、父级缩放、翻转及投掷刚体位置；不改变物体摆放。
+- 家具的投掷销毁与受损销毁、DestructibleObject、DestructibleWall、服务员投掷物均在入树前注入范围并设置最终位置。未实现该接口的效果不读取物体范围；TopLevel 效果直接使用世界坐标。
+- 家具通过 `IDestructionTierEffect` 传入原始 `ItemDefinition.Tier`（编辑器中的 ThrowTier），不读取构筑修饰后的有效投掷档位。`TierOverride` 优先于来源档位；没有档位的对象使用 `FallbackTier`，默认 Medium。可破坏隔断通过效果条目显式指定 Large。
+- 根节点的 `SmallProfile/MediumProfile/LargeProfile` 分别配置三档：碎片 **3/5/7** 块，烟雾 **3/4/5** 团；烟雾寿命 **0.35/0.6/0.9** 秒，生成持续时间 **0.02/0.05/0.1** 秒。低档分布更集中、烟团更小、消散更快；数量和范围不从贴图面积推算。
+- 烟雾的 `SmokeSpread` 默认120×90 / 240×150 / 390×240像素；`SmokeSpeedRange` 默认80–150 / 110–200 / 140–260像素/秒，以径向速度持续向外扩散，避免随机运动反而挤回中心。扩散范围、速度与单团烟雾尺寸分开设置。
+- 碎片保留原节点 Scale=(10,10)、原材质 ScaleMin=0/ScaleMax=0.5、尺寸曲线及随机旋转，不按贴图宽度或家具等级缩小。碎片集中从 `DebrisLaunchArea`（默认12×8像素）发射，方向朝世界上方，在 `DebrisSpreadAngle` 内随机偏向左右，并按 `DebrisSpeedRange` 随机初速度；`DebrisGravity` 向下、不施加阻尼，形成先上抛再散开下落的抛物线。初速度抵消发射器缩放，避免原 Scale=10 使速度放大十倍；`DebrisLifetime` 留出上升与下落时间，三档默认1/1.2/1.35秒。
+- `AutoFitSource` 只从来源范围读取中心与横纵方向；横纵方向只影响发射区域形状，不旋转世界向上的抛出方向。`SizeOverride`（两个轴均大于0）覆盖发射区域，`CenterOffset` 修正中心，不改变计数或碎片尺寸。无来源时使用根节点位置和所选档位的范围。Sprite.GetRect 包含贴图透明留白，有大量留白时可手动修正中心。
+- `SmokeSizeMultiplier/SmokeDelay`、`ShowDebris/BurstStrength`、`ShowSparks/SparkCount/SparkSizeRange/SparkSizeMultiplier/SparkLifetime/SparkColor`、`ShowImpactFlash/FlashDuration/FlashSizeMultiplier` 可在根节点或 `ItemEffectEntry.PropertyOverrides` 配置；档位资源单独控制烟雾尺寸、分布与寿命。
+- Sparks 三档分别3/5/7条、寿命0.35/0.4/0.45秒，发射范围70×50 / 120×80 / 180×120像素，径向速度160–240 / 200–300 / 240–360像素/秒；避免初速度随节点Scale放大。保留场景的节点缩放，三档统一使用材质尺寸区间0.8–2.0，乘以 `SparkSizeMultiplier`；前段保留尺寸与不透明度，再缩小淡出。根节点 `SparkCount/SparkLifetime` 为0时使用档位配置，大于0时显式覆盖；关闭通过 `ShowSparks`。使用普通透明混合，不默认表现为发光金属火星。
+- 每个实例修改前复制粒子材质；关闭的层同时关闭发射。等待实际参与播放的粒子完成及闪形结束后释放根节点，按最长粒子寿命保留超时兜底；`AutoFree=false` 可保留实例并用 `ReRandomizeDisplay()` 重播。
+- 独立对照预览：`scenes/tests/DestroySmokePreview.tscn`，空格重播，用户命令行参数 `--sparks-only` 仅显示Sparks；回归检查：`scenes/tests/DestroySmokeProbe.tscn`。测试入口不挂载到正式关卡。
+
 ## 三、伤害：只走 DamageDispatcher
 
 ### 禁止

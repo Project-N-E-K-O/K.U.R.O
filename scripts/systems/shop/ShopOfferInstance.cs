@@ -30,7 +30,8 @@ public sealed class ShopOfferInstance
     {
         if (!float.IsFinite(priceMultiplier) || priceMultiplier < 0 || priceMultiplier > 1)
             throw new ArgumentOutOfRangeException(nameof(priceMultiplier));
-        return (int)Math.Ceiling(BasePrice * (double)priceMultiplier);
+        // float 的0.8转double可能成为0.8000000119，避免10金币八折被Ceiling成9。
+        return (int)Math.Ceiling(BasePrice * (decimal)priceMultiplier);
     }
 
     internal void CommitPurchase()

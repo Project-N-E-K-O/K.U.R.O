@@ -1,13 +1,86 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=42 format=3 uid="uid://ccs5qev5k8ax7"]
 
-[ext_resource type="Script" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual_script"]
-[ext_resource type="Texture2D" path="res://assets/environments/scene_3_hotel/地面A_反射.png" id="floor_reflection_texture"]
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_content"]
 [ext_resource type="Texture2D" uid="uid://dltdv5y6eqawb" path="res://assets/environments/scene_3_hotel/地面A.png" id="2_floor"]
+[ext_resource type="Script" uid="uid://cko7j0qjy4k82" path="res://scripts/scenes/GridWallVisual.cs" id="2_j5q3u"]
+[ext_resource type="Resource" uid="uid://ctov1nr1cfot5" path="res://resources/stages/floor_c_exterior_north_wall.tres" id="3_4nc67"]
+[ext_resource type="Resource" path="res://resources/stages/floor_c_exterior_east_wall.tres" id="4_u1j2q"]
+[ext_resource type="Resource" path="res://resources/stages/floor_normal_exterior_south_wall.tres" id="5_4ghkt"]
+[ext_resource type="Resource" uid="uid://eqlvwbppnls8" path="res://resources/stages/floor_c_exterior_west_wall.tres" id="6_r6ajs"]
+[ext_resource type="PackedScene" uid="uid://byi2utn347fwu" path="res://scenes/actors/characters/Enemy_Normal_guard1.tscn" id="9_r23o8"]
+[ext_resource type="PackedScene" uid="uid://djio6ojcqw8yf" path="res://scenes/actors/characters/Enemy_Normal_guard2.tscn" id="10_kpyrt"]
+[ext_resource type="PackedScene" uid="uid://cofm45kotvgto" path="res://scenes/actors/characters/Enemy_B1_fat.tscn" id="10_pywcl"]
+[ext_resource type="PackedScene" uid="uid://wrebd662va23" path="res://scenes/actors/characters/Enemy_B2_fat02.tscn" id="11_2cogf"]
+[ext_resource type="PackedScene" uid="uid://bvps5t0s8owhw" path="res://scenes/actors/characters/Enemy_C1_waiterA.tscn" id="11_pywcl"]
+[ext_resource type="PackedScene" uid="uid://bj81vpm6lg1b8" path="res://scenes/actors/characters/Enemy_Normal_guard3.tscn" id="14_58dho"]
+[ext_resource type="Script" uid="uid://6kgychoa52xv" path="res://scripts/scenes/HiddenPortalAnchor.cs" id="16_w3aqm"]
+[ext_resource type="PackedScene" uid="uid://ddi1sshkssyq" path="res://scenes/items/Furniture_B_cautionTape_side.tscn" id="36_n8o53"]
+[ext_resource type="Script" uid="uid://dmqu7phxi8gbi" path="res://scripts/managers/BattleArena.cs" id="arena"]
+[ext_resource type="PackedScene" uid="uid://ddorhljtetljs" path="res://scenes/items/Furniture_C_FoodCartA.tscn" id="banquet_cart"]
+[ext_resource type="PackedScene" uid="uid://dtnlow2ek5g46" path="res://scenes/items/Furniture_C_chairB.tscn" id="banquet_chair"]
+[ext_resource type="PackedScene" uid="uid://dnq70gu3rymcb" path="res://scenes/items/Furniture_C_chairB_fwd.tscn" id="banquet_chair_fwd"]
+[ext_resource type="PackedScene" uid="uid://dsfadn8x6iwkh" path="res://scenes/items/Furniture_B_plantA.tscn" id="banquet_plant"]
+[ext_resource type="PackedScene" uid="uid://bjjo7k06e4sqb" path="res://scenes/items/Furniture_C_tableSquareA.tscn" id="banquet_table"]
+[ext_resource type="Script" uid="uid://bl05fuyg85qpw" path="res://scripts/systems/challenges/ChallengeRoomController.cs" id="challenge"]
+[ext_resource type="PackedScene" uid="uid://dljq0wjncyrhy" path="res://scenes/environments/reward_chest.tscn" id="chest"]
+[ext_resource type="Script" uid="uid://s1n2lr45llwd" path="res://scripts/environments/ChallengeChestAccess.cs" id="chest_access"]
+[ext_resource type="Resource" uid="uid://dnilbirht1pdw" path="res://resources/challenges/Counters.tres" id="counters"]
+[ext_resource type="Resource" path="res://resources/challenges/DamageLimit.tres" id="damage_limit"]
+[ext_resource type="Script" uid="uid://baky0opom00t1" path="res://scripts/systems/challenges/ChallengeDefinition.cs" id="definition"]
+[ext_resource type="Resource" uid="uid://b8wy8lid87bdo" path="res://resources/challenges/ExtraWaves.tres" id="extra"]
+[ext_resource type="PackedScene" uid="uid://ba8fktvib2e1o" path="res://scenes/actors/characters/Enemy_C2_waiterA02.tscn" id="extra_enemy_2"]
+[ext_resource type="Texture2D" uid="uid://dbhcl6rl5ft0t" path="res://assets/environments/scene_3_hotel/地面A_反射.png" id="floor_reflection_texture"]
+[ext_resource type="Script" uid="uid://d1rj05i2ikhu2" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual_script"]
+[ext_resource type="Resource" uid="uid://dr7qtcu3dir8j" path="res://resources/challenges/ProtectFurniture.tres" id="protect"]
+[ext_resource type="Resource" uid="uid://bavgdll34g38c" path="res://resources/challenges/default_challenge_settings.tres" id="settings"]
+[ext_resource type="Script" uid="uid://b3iq6dm2pc5y0" path="res://scripts/controllers/EnemySpawnManager.cs" id="spawner"]
+[ext_resource type="Resource" uid="uid://cvhal8lkhgm7c" path="res://resources/challenges/TimedClear.tres" id="timed"]
+[ext_resource type="Script" uid="uid://orymlwdqv2xq" path="res://scripts/controllers/WaveSpawnManager.cs" id="waves"]
+[ext_resource type="Script" uid="uid://d4besm4khxgx2" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry"]
+
+[sub_resource type="Resource" id="Wave1"]
+script = ExtResource("wave_entry")
+WaveName = "BaseWave 1"
+SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawnManager_BaseWave1_type1"), NodePath("../EnemySpawnManager_BaseWave1_type2")])
+
+[sub_resource type="Resource" id="Wave2"]
+script = ExtResource("wave_entry")
+WaveName = "ExtraWave1"
+SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawnManager_ExtraWave1_type1"), NodePath("../EnemySpawnManager_ExtraWave1_type2")])
+
+[sub_resource type="RectangleShape2D" id="ArenaShape"]
+size = Vector2(5000, 3000)
+
+[sub_resource type="NavigationPolygon" id="Navigation"]
+resource_local_to_scene = true
+vertices = PackedVector2Array(-1560, 1320, -1840, 1320, -1840, 1305, -1560, 1305, 1840, 1320, 1560, 1320, 1560, 1305, 1840, 1305, 2285, 320, 2300, -225, 2320, -620, 2320, 1320, 2300, 935, 2285, 490, 982, 1252, 1100, 1320, -1100, 1320, 72, 1252, -83, 1248, -993, 1248, 1100, -620, 1100, -225, 1003, -315, 1003, -555, -1100, -620, 93, -555, -79, -559, -1100, 935, -993, 1008, 1100, 935, 982, 1012, -186.67188, 141.09375, -207.82031, 220, -1133, 149, -1133, -201, -1100, -225, -186.67188, 298.90625, -1915, 320, -1893, 149, -1915, 40, -1893, -201, 2285, 770, 1990, 935, 1990, 845, 1925, 770, 1410, 845, 1925, 490, -1915, 770, -1915, 490, -60.53125, 375, 60.53125, 375, 1840, -225, 1925, 40, 1925, 320, 186.67188, 298.90625, 207.82031, 220, 1560, -225, 72, 1012, -83, 1008, -79, -319, 93, -315, 60.53125, 65, -60.53125, 65, -989, -559, -989, -319, -1840, -225, -1840, -265, -1560, -265, -1560, -225, 1560, -265, 1840, -265, 2300, -620, 2285, 40, 186.67188, 141.09375, 128.90625, 83.328125, 2300, 1320, 1410, 935, -1410, 845, -1410, 935, -1990, 845, -1990, 935, -2300, 935, -2275, 770, -2300, 1320, -2320, 1320, -2320, -620, -2300, -620, -2300, -225, -128.90625, 83.328125, -2275, 40, -2275, 320, -128.90625, 356.67188, 128.90625, 356.67188, -2275, 490)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Array(4, 5, 6, 7), PackedInt32Array(8, 9, 10, 11, 12, 13), PackedInt32Array(14, 15, 16, 17), PackedInt32Array(18, 17, 16, 19), PackedInt32Array(20, 21, 22, 23), PackedInt32Array(24, 20, 23, 25, 26), PackedInt32Array(19, 16, 27, 28), PackedInt32Array(29, 15, 14, 30), PackedInt32Array(31, 32, 33, 34, 35), PackedInt32Array(33, 32, 36, 37, 38), PackedInt32Array(38, 37, 39, 40), PackedInt32Array(41, 12, 42, 43), PackedInt32Array(44, 41, 43, 45), PackedInt32Array(46, 44, 45, 47, 48, 49, 50), PackedInt32Array(51, 52, 53, 54, 55, 56), PackedInt32Array(57, 17, 18, 58), PackedInt32Array(59, 26, 25, 60, 61, 62), PackedInt32Array(24, 26, 63), PackedInt32Array(35, 24, 63, 64), PackedInt32Array(65, 66, 67, 68), PackedInt32Array(56, 69, 70, 51), PackedInt32Array(9, 71, 10), PackedInt32Array(9, 8, 72), PackedInt32Array(51, 9, 72, 52), PackedInt32Array(21, 56, 55), PackedInt32Array(60, 22, 21, 55, 73), PackedInt32Array(60, 73, 74), PackedInt32Array(60, 74, 61), PackedInt32Array(11, 75, 12), PackedInt32Array(45, 76, 29, 47), PackedInt32Array(47, 29, 30, 57, 58, 77), PackedInt32Array(27, 78, 77), PackedInt32Array(79, 80, 81, 82), PackedInt32Array(81, 83, 84, 85), PackedInt32Array(85, 86, 87), PackedInt32Array(81, 85, 87), PackedInt32Array(64, 59, 62, 88), PackedInt32Array(64, 88, 31, 35), PackedInt32Array(40, 39, 89, 87), PackedInt32Array(68, 35, 34, 40), PackedInt32Array(65, 68, 40), PackedInt32Array(87, 65, 40), PackedInt32Array(81, 87, 89, 90), PackedInt32Array(37, 36, 91), PackedInt32Array(92, 54, 53), PackedInt32Array(58, 28, 27), PackedInt32Array(46, 50, 92, 53, 8, 13), PackedInt32Array(37, 91, 49, 48, 93, 90), PackedInt32Array(58, 27, 77), PackedInt32Array(47, 77, 79, 82), PackedInt32Array(93, 82, 81), PackedInt32Array(93, 81, 90), PackedInt32Array(13, 12, 41)])
+outlines = Array[PackedVector2Array]([PackedVector2Array(-2400, -700, 2400, -700, 2400, 1400, -2400, 1400)])
+source_geometry_mode = 2
+agent_radius = 80.0
 
 [node name="C_challenge_01" type="Node2D"]
 y_sort_enabled = true
 script = ExtResource("1_content")
+WallVisuals = Array[ExtResource("2_j5q3u")]([ExtResource("3_4nc67"), ExtResource("4_u1j2q"), ExtResource("5_4ghkt"), ExtResource("6_r6ajs")])
+HiddenPortalAnchors = [NodePath("HiddenEntrances/TeleportAnchor")]
+
+[node name="Challenge" type="Node2D" parent="."]
+script = ExtResource("challenge")
+Definitions = Array[ExtResource("definition")]([ExtResource("extra"), ExtResource("damage_limit"), ExtResource("timed"), ExtResource("protect"), ExtResource("counters")])
+BaseWaves = Array[ExtResource("wave_entry")]([SubResource("Wave1")])
+ExtraWaveTemplates = Array[ExtResource("wave_entry")]([SubResource("Wave2")])
+SupportsCounterObjectives = true
+Settings = ExtResource("settings")
+
+[node name="HiddenEntrances" type="Node2D" parent="."]
+position = Vector2(-1700, -560)
+
+[node name="TeleportAnchor" type="Marker2D" parent="HiddenEntrances"]
+script = ExtResource("16_w3aqm")
+
+[node name="ArrivalPoint" type="Marker2D" parent="HiddenEntrances/TeleportAnchor"]
+position = Vector2(0, 150)
 
 [node name="Environments" type="Node2D" parent="."]
 
@@ -16,3 +89,170 @@ z_index = -11
 texture = ExtResource("2_floor")
 script = ExtResource("floor_visual_script")
 NorthExteriorTexture = ExtResource("floor_reflection_texture")
+
+[node name="BattleArena" type="Area2D" parent="."]
+visible = false
+script = ExtResource("arena")
+ArenaSize = Vector2(5000, 3000)
+BoundaryCollisionLayer = 6
+BoundaryCollisionMask = 6
+EnemyDetectionMask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="BattleArena"]
+shape = SubResource("ArenaShape")
+
+[node name="WaveSpawnManager" type="Node2D" parent="."]
+script = ExtResource("waves")
+WaveClearDelay = 1.0
+PollInterval = 0.2
+BattleArenaPath = NodePath("../BattleArena")
+
+[node name="EnemySpawnManager_BaseWave1_type1" type="Node2D" parent="."]
+position = Vector2(1800, 300)
+script = ExtResource("spawner")
+EnemyScenes = Array[PackedScene]([ExtResource("9_r23o8"), ExtResource("10_kpyrt"), ExtResource("extra_enemy_2")])
+MultiEnemySelectionMode = 1
+SpawnCount = 3
+SpawnParentPath = NodePath("..")
+SimultaneousSpawn = true
+EnableTrigger = false
+SpawnAreaExtents = Vector2(100, 600)
+EnemySpawnOffset = Vector2(0, 100)
+ObstacleCheckMask = 7
+MinEnemySpacing = 180.0
+EnemyAppearDelay = 0.3
+DebugLineWidth = 8.0
+
+[node name="EnemySpawnManager_BaseWave1_type2" type="Node2D" parent="."]
+position = Vector2(-1800, 300)
+script = ExtResource("spawner")
+EnemyScenes = Array[PackedScene]([ExtResource("14_58dho")])
+MultiEnemySelectionMode = 1
+SpawnCount = 2
+SpawnParentPath = NodePath("..")
+SimultaneousSpawn = true
+EnableTrigger = false
+SpawnAreaExtents = Vector2(100, 600)
+EnemySpawnOffset = Vector2(0, 100)
+ObstacleCheckMask = 7
+MinEnemySpacing = 180.0
+EnemyAppearDelay = 0.3
+DebugLineWidth = 8.0
+
+[node name="EnemySpawnManager_ExtraWave1_type1" type="Node2D" parent="."]
+position = Vector2(0, -200)
+script = ExtResource("spawner")
+EnemyScenes = Array[PackedScene]([ExtResource("10_pywcl"), ExtResource("11_2cogf")])
+SpawnCount = 2
+SpawnParentPath = NodePath("..")
+SimultaneousSpawn = true
+EnableTrigger = false
+SpawnAreaExtents = Vector2(1900, 100)
+EnemySpawnOffset = Vector2(0, 100)
+ObstacleCheckMask = 7
+MinEnemySpacing = 180.0
+EnemyAppearDelay = 0.3
+DebugLineWidth = 8.0
+
+[node name="EnemySpawnManager_ExtraWave1_type2" type="Node2D" parent="."]
+position = Vector2(3, 797)
+script = ExtResource("spawner")
+EnemyScenes = Array[PackedScene]([ExtResource("11_pywcl")])
+SpawnCount = 2
+SpawnParentPath = NodePath("..")
+SimultaneousSpawn = true
+EnableTrigger = false
+SpawnAreaExtents = Vector2(1900, 100)
+ObstacleCheckMask = 7
+MinEnemySpacing = 180.0
+EnemyAppearDelay = 0.3
+DebugLineWidth = 8.0
+
+[node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+navigation_polygon = SubResource("Navigation")
+
+[node name="RewardChest" parent="." instance=ExtResource("chest")]
+position = Vector2(0, 300)
+
+[node name="AccessPolicy" type="Node" parent="RewardChest"]
+script = ExtResource("chest_access")
+
+[node name="Table" parent="." instance=ExtResource("banquet_table")]
+z_as_relative = false
+position = Vector2(-1700, -373)
+
+[node name="LeftChair" parent="." instance=ExtResource("banquet_chair_fwd")]
+z_as_relative = false
+position = Vector2(-2068, -499)
+
+[node name="RightChair" parent="." instance=ExtResource("banquet_chair")]
+z_as_relative = false
+position = Vector2(-1332, -540)
+
+[node name="Table2" parent="." instance=ExtResource("banquet_table")]
+z_as_relative = false
+position = Vector2(1700, -450)
+
+[node name="LeftChair2" parent="." instance=ExtResource("banquet_chair_fwd")]
+z_as_relative = false
+position = Vector2(1320, -500)
+
+[node name="RightChair2" parent="." instance=ExtResource("banquet_chair")]
+z_as_relative = false
+position = Vector2(2080, -500)
+
+[node name="Table3" parent="." instance=ExtResource("banquet_table")]
+z_as_relative = false
+position = Vector2(-1700, 1120)
+
+[node name="LeftChair3" parent="." instance=ExtResource("banquet_chair_fwd")]
+z_as_relative = false
+position = Vector2(-2080, 1070)
+
+[node name="RightChair3" parent="." instance=ExtResource("banquet_chair")]
+z_as_relative = false
+position = Vector2(-1320, 1070)
+
+[node name="Table4" parent="." instance=ExtResource("banquet_table")]
+z_as_relative = false
+position = Vector2(1700, 1120)
+
+[node name="LeftChair4" parent="." instance=ExtResource("banquet_chair_fwd")]
+z_as_relative = false
+position = Vector2(1320, 1070)
+
+[node name="RightChair4" parent="." instance=ExtResource("banquet_chair")]
+z_as_relative = false
+position = Vector2(2080, 1070)
+
+[node name="LeftCart" parent="." instance=ExtResource("banquet_cart")]
+z_as_relative = false
+position = Vector2(-1513, -111)
+
+[node name="WestPlantUpper" parent="." instance=ExtResource("banquet_plant")]
+z_as_relative = false
+position = Vector2(-2100, 150)
+
+[node name="WestPlantLower" parent="." instance=ExtResource("banquet_plant")]
+z_as_relative = false
+position = Vector2(-2100, 600)
+
+[node name="EastPlantUpper" parent="." instance=ExtResource("banquet_plant")]
+z_as_relative = false
+position = Vector2(2100, 150)
+
+[node name="EastPlantLower" parent="." instance=ExtResource("banquet_plant")]
+z_as_relative = false
+position = Vector2(2100, 600)
+
+[node name="FurnitureCautionTape_side" parent="." instance=ExtResource("36_n8o53")]
+position = Vector2(-528, 1088)
+
+[node name="FurnitureCautionTape_side2" parent="." instance=ExtResource("36_n8o53")]
+position = Vector2(537, 1092)
+
+[node name="FurnitureCautionTape_side3" parent="." instance=ExtResource("36_n8o53")]
+position = Vector2(-524, -479)
+
+[node name="FurnitureCautionTape_side4" parent="." instance=ExtResource("36_n8o53")]
+position = Vector2(558, -475)

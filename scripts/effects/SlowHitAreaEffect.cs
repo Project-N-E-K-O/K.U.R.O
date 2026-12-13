@@ -42,7 +42,8 @@ namespace Kuros.Effects
         public uint TargetCollisionMask { get; set; } = 2u;
 
         // ── 视觉 ─────────────────────────────────────────────────────────────
-        /// <summary>到期前淡出时长（秒）。0 = 不淡出。</summary>
+        /// <summary>到期前淡出时长（秒）。0 = 不淡出。淡出作用在整个效果的根 Modulate 上
+        /// （贴图、蒸汽、粒子等子视觉一起淡出，保留根原有 RGB 着色）。</summary>
         [Export(PropertyHint.Range, "0,30,0.1")]
         public float FadeOutDuration { get; set; } = 0f;
 
@@ -57,7 +58,6 @@ namespace Kuros.Effects
 
         // ── 私有状态 ─────────────────────────────────────────────────────────
         private Area2D? _area;
-        private Sprite2D? _sprite;
         private float _speedMultiplier;
         private bool _initialized;
         private bool _areaSignalsConnected;
@@ -107,8 +107,6 @@ namespace Kuros.Effects
 
             _area = GetNodeOrNull<Area2D>("Area2D");
             if (_area == null) return;
-
-            _sprite = _area.GetNodeOrNull<Sprite2D>("Sprite2D");
 
             // 根已由投掷系统定位到落点，Area2D 相对根自动就位
             _area.CollisionMask = TargetCollisionMask;
@@ -193,13 +191,14 @@ namespace Kuros.Effects
         // ── 视觉 ─────────────────────────────────────────────────────────────
         private void UpdateFade(float remaining)
         {
-            if (_sprite == null || !IsInstanceValid(_sprite)) return;
             if (FadeOutDuration <= 0f || Duration <= 0f) return;
 
             float alpha = remaining <= FadeOutDuration
                 ? remaining / FadeOutDuration
                 : 1f;
-            _sprite.Modulate = new Color(1f, 1f, 1f, alpha);
+            // 淡出整个效果根：贴图/蒸汽/粒子等子视觉一起淡（保留根原有 RGB）。
+            Color tint = Modulate;
+            Modulate = new Color(tint.R, tint.G, tint.B, alpha);
         }
 
         // ── 清理 ─────────────────────────────────────────────────────────────

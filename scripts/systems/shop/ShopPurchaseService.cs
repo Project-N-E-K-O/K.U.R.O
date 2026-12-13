@@ -29,6 +29,12 @@ public static class ShopPurchaseService
         if (offer.IsPurchasing || !Buyers.Add(buyerId)) return new(ShopPurchaseStatus.Busy,"正在处理购买",0);
         offer.IsPurchasing=true;
         int price=0;
+        float coupon=1;
+        void RestoreCoupon()
+        {
+            float value=coupon; coupon=1;
+            if(value<1 && GodotObject.IsInstanceValid(buyer)) buyer.RestoreShopCoupon(value);
+        }
         bool pending=false, released=false;
         void Release()
         {
@@ -37,23 +43,31 @@ public static class ShopPurchaseService
         }
         try
         {
-            price=offer.GetPrice(priceMultiplier);
+            price=offer.GetPrice(priceMultiplier * buyer.NextShopPriceMultiplier);
             if (!offer.Product.CanGrant(buyer,out string reason)) return new(ShopPurchaseStatus.RewardUnavailable,reason,price);
             if (buyer.GetGold()<price) return new(ShopPurchaseStatus.InsufficientGold,"金币不足",price);
+            coupon=buyer.ReserveShopCoupon();
             if (offer.Product is IInteractiveReward { RequiresChoice:true } interactive)
             {
-                var result=BeginPaidChoice(offer,buyer,price,interactive,Release,completed);
+                var result=BeginPaidChoice(offer,buyer,price,interactive,Release, result =>
+                {
+                    if(result.Status is ShopPurchaseStatus.Success or ShopPurchaseStatus.Abandoned) coupon=1;
+                    else RestoreCoupon();
+                    completed?.Invoke(result);
+                });
                 pending=result.Status==ShopPurchaseStatus.Pending;
                 return result;
             }
-            return Commit(offer,buyer,price);
+            var committed=Commit(offer,buyer,price);
+            if(committed.Success) coupon=1;
+            return committed;
         }
         catch(Exception error)
         {
             GD.PushWarning($"[ShopPurchaseService] Purchase failed: {error.Message}");
             return new(ShopPurchaseStatus.GrantFailed,"购买失败",price);
         }
-        finally { if(!pending) Release(); }
+        finally { if(!pending) { RestoreCoupon(); Release(); } }
     }
 
     private static ShopPurchaseResult BeginPaidChoice(ShopOfferInstance offer, SamplePlayer buyer, int price,

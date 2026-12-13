@@ -14,6 +14,7 @@ PeakHeight = 1000.0
 RotationDegreesPerSecond = 720.0
 ImpactEffectScenes = [ExtResource("2_5wm8k"), ExtResource("3_h75qg")]
 LandingIndicatorPrefab = ExtResource("4_5lwcx")
+ScatterRadius = 250.0
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 scale = Vector2(0.66, 0.66)

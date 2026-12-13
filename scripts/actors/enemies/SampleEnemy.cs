@@ -42,6 +42,18 @@ public partial class SampleEnemy : GameActor
 	/// <summary>死亡时是否给玩家加分数。测试控制台（EnemySpawnConsole）生成的敌人置 false——清场/击杀不应获得分数。</summary>
 	public bool GrantsScore { get; set; } = true;
 
+	/// <summary>终点自动清场只影响尚存活的实例；玩家已击杀/已进入死亡流程的收益保持原样。</summary>
+	public override void DefeatForRoomCompletion(bool dropLoot = false, bool grantExperience = false)
+	{
+		if (IsDeadOrDying || IsDead || IsQueuedForDeletion()) return;
+		GrantsScore &= grantExperience;
+		BeginScriptedDeath(dropLoot);
+	}
+
+	/// <summary>是否具备移动能力：Speed≈0 视为站桩单位（如挑战里 Speed=0 的远程敌人），
+	/// Walk/移动组件/攻击收尾都不应进入移动状态。</summary>
+	public bool HasLocomotion => Speed > 0.01f;
+
 	private SamplePlayer? _player;
 	private bool _scoreGranted;
 	private string _debugOverlayText = string.Empty;

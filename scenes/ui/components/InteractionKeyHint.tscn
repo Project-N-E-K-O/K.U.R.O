@@ -1,0 +1,17 @@
+[gd_scene load_steps=2 format=3 uid="uid://c827qhlnkfo6p"]
+
+[ext_resource type="Script" uid="uid://cj44e5t81up4p" path="res://scripts/ui/InteractionKeyHint.cs" id="1_hint"]
+
+[node name="InteractionKeyHint" type="Control"]
+texture_filter = 1
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+pivot_offset = Vector2(960, 540)
+mouse_filter = 2
+script = ExtResource("1_hint")
+Roughness = 0.1
+GlyphStrokeRatio = 0.3

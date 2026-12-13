@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="ShopOfferDefinition" load_steps=3 format=3 uid="uid://b0nvr6v7xgxru"]
 
 [ext_resource type="Script" uid="uid://d1pqa3180s60a" path="res://scripts/systems/shop/ShopOfferDefinition.cs" id="1"]
-[ext_resource type="Resource" path="res://resources/rewards/Experience_500.tres" id="2"]
+[ext_resource type="Resource" path="res://resources/rewards/Experience_I.tres" id="2"]
 
 [resource]
 resource_name = "Experience Offer"

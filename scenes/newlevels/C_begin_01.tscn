@@ -1,7 +1,5 @@
 [gd_scene load_steps=37 format=3 uid="uid://c8vybjepi2mam"]
 
-[ext_resource type="Script" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual_script"]
-[ext_resource type="Texture2D" path="res://assets/environments/scene_3_hotel/地面B_反射.png" id="floor_reflection_texture"]
 [ext_resource type="Texture2D" uid="uid://brjaqxel52a2o" path="res://assets/BuildIcon/icon.svg" id="1_sd8aq"]
 [ext_resource type="Script" uid="uid://cra7y7mt0x1j8" path="res://scripts/managers/CameraZoneArea.cs" id="1_un2cb"]
 [ext_resource type="Script" uid="uid://cbui22isww64v" path="res://scripts/systems/cutscene/CutsceneTrigger.cs" id="2_kesgd"]
@@ -25,7 +23,9 @@
 [ext_resource type="PackedScene" uid="uid://dva26mfp5yohw" path="res://scenes/objects/Animation_character.tscn" id="20_ek8v6"]
 [ext_resource type="PackedScene" uid="uid://c777iljtwbejv" path="res://scenes/environments/fountainA.tscn" id="21_epmym"]
 [ext_resource type="Script" uid="uid://6vucclod55q6" path="res://scripts/scenes/GridFixedWall.cs" id="22_fixed_wall"]
-[ext_resource type="Script" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry_config"]
+[ext_resource type="Texture2D" uid="uid://rdkxsi015v7m" path="res://assets/environments/scene_3_hotel/地面B_反射.png" id="floor_reflection_texture"]
+[ext_resource type="Script" uid="uid://d1rj05i2ikhu2" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual_script"]
+[ext_resource type="Script" uid="uid://d4besm4khxgx2" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry_config"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1mlw7"]
 size = Vector2(5750, 3250)
@@ -39,8 +39,13 @@ size = Vector2(1000, 1000)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_mxkb7"]
 size = Vector2(5200, 3000)
 
+[sub_resource type="Resource" id="WaveSpawnEntry_migrated_01"]
+script = ExtResource("wave_entry_config")
+WaveName = "Wave 1"
+SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawneManager")])
+
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_7mqiy"]
-size = Vector2(400, 2500)
+size = Vector2(3500, 2500)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ainwx"]
 size = Vector2(5750, 900)
@@ -52,16 +57,11 @@ size = Vector2(5750, 150)
 size = Vector2(450, 3250)
 
 [sub_resource type="NavigationPolygon" id="NavigationPolygon_ka7vx"]
-vertices = PackedVector2Array(-1145, 212, -690.9297, 212, -725.52344, 246.59375, -1255, 1173, -776.8203, 438, -1135, 1004, -1255, 1183, 1680, -96, 1680, -438, 2405.7422, -438, 2405.0469, 1616, 1724, 1266, -1751, -207, -1447, -207, -1447, -192, -1715, 1173, -1426, -192, -1426, 12, -1145, 12, 116.53125, 58, -385, 58, -385, -138, -43, -316, 317, -316, -1066, -138, -1066, -192, -1015, -192, -1015, -176, -555, -176, -555, -438, -43, -438, 446, -123, 297.40625, 106.47656, 446, -438, 317, -438, 838, -123, 838, -25, 437.52344, 246.59375, 1198, -25, 1198, -208, 1220, -208, 1220, -96, 1724, 1616, 1450, 1266, 1450, 1019, 1090, 1019, 488.8203, 438, 1090, 1170, 828, 1170, 437.52344, 629.40625, 828, 1196, 515, 1196, 297.40625, 769.52344, 515, 1606, 828, 1606, 828, 1616, 363, 1616, 363, 1379, 17, 1379, 17, 821, 116.53125, 818, -263, 1561, 3, 1561, 3, 1616, -826, 1616, -513, 1563, -826, 1563, -263, 821, -513, 1153, -404.53125, 818, -585.40625, 769.52344, -775, 1153, -775, 1004, -725.52344, 629.40625, -1135, 1183, -1715, 1583, -1406, 1583, -1406, 1616, -2402, 1616, -2402, -438, -1751, -438)
-polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2), PackedInt32Array(3, 0, 2, 4, 5, 6), PackedInt32Array(7, 8, 9, 10, 11), PackedInt32Array(12, 13, 14, 15), PackedInt32Array(14, 16, 17, 15), PackedInt32Array(15, 17, 18, 0, 3), PackedInt32Array(19, 20, 21, 22, 23), PackedInt32Array(24, 25, 26, 27), PackedInt32Array(21, 24, 27, 28), PackedInt32Array(21, 28, 29, 30, 22), PackedInt32Array(31, 32, 19, 23, 33), PackedInt32Array(23, 34, 33), PackedInt32Array(31, 35, 36, 37, 32), PackedInt32Array(38, 39, 40, 41), PackedInt32Array(10, 42, 11), PackedInt32Array(7, 11, 43, 44), PackedInt32Array(38, 41, 7, 44, 45), PackedInt32Array(37, 36, 38, 45, 46), PackedInt32Array(45, 47, 48, 49, 46), PackedInt32Array(49, 48, 50, 51, 52), PackedInt32Array(53, 54, 55, 56), PackedInt32Array(53, 56, 57, 51), PackedInt32Array(51, 57, 58, 59, 60), PackedInt32Array(61, 62, 63, 64, 65), PackedInt32Array(64, 66, 65), PackedInt32Array(67, 61, 65, 68, 69), PackedInt32Array(70, 68, 71, 72, 73), PackedInt32Array(5, 74, 6), PackedInt32Array(75, 76, 77, 78), PackedInt32Array(15, 75, 78, 79, 12), PackedInt32Array(79, 80, 12), PackedInt32Array(5, 4, 73, 72), PackedInt32Array(68, 70, 69), PackedInt32Array(67, 69, 60, 59), PackedInt32Array(51, 60, 52)])
+vertices = PackedVector2Array(-1145, 212, -698.27344, 212, -722.8594, 236.59375, -1255, 1173, -776.8203, 438, -1135, 1004, -1255, 1183, -1751, -207, -1447, -207, -1447, -192, -1715, 1173, -1426, -192, -1426, 12, -1145, 12, -384.53125, 838, -263, 838, -263, 1561, -513, 1563, -513, 1153, 3, 1561, 3, 1591, -826, 1591, -826, 1563, -575.40625, 786.8594, -775, 1153, -775, 1004, -1135, 1183, -1715, 1583, -1406, 1583, -1406, 1591, -2467, 1591, -2467, -449, -1751, -449, -722.8594, 639.40625, -384.53125, 38, -385, 38.117188, -385, -138, 1680, -96, 1680, -449, 2405.7422, -449, 2405.0625, 1591, 1724, 1266, 317, -316, 317, -449, 446, -449, 446, -123, 838, -123, 838, -25, 434.85938, 236.59375, 287.40625, 89.14844, 1198, -25, 1198, -208, 1220, -208, 1220, -96, 1724, 1591, 1450, 1266, 1450, 1019, 1090, 1019, 488.8203, 438, 1090, 1170, 828, 1170, 434.85938, 639.40625, 828, 1196, 515, 1196, 287.40625, 786.8594, 515, 1591, 363, 1591, 363, 1379, 17, 1379, 17, 838, 96.53125, 838, -1066, -138, -1066, -192, -1015, -192, -1015, -176, -555, -176, -555, -449, -43, -449, -43, -316, 96.53125, 38)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2), PackedInt32Array(3, 0, 2, 4, 5, 6), PackedInt32Array(7, 8, 9, 10), PackedInt32Array(9, 11, 12, 10), PackedInt32Array(10, 12, 13, 0, 3), PackedInt32Array(14, 15, 16, 17, 18), PackedInt32Array(16, 19, 20, 21, 17), PackedInt32Array(21, 22, 17), PackedInt32Array(23, 14, 18, 24, 25), PackedInt32Array(5, 26, 6), PackedInt32Array(27, 28, 29, 30), PackedInt32Array(10, 27, 30, 31, 7), PackedInt32Array(31, 32, 7), PackedInt32Array(5, 4, 33, 25), PackedInt32Array(25, 33, 23), PackedInt32Array(34, 35, 36), PackedInt32Array(37, 38, 39, 40, 41), PackedInt32Array(42, 43, 44, 45), PackedInt32Array(45, 46, 47, 48, 49), PackedInt32Array(50, 51, 52, 53), PackedInt32Array(40, 54, 41), PackedInt32Array(37, 41, 55, 56), PackedInt32Array(50, 53, 37, 56, 57), PackedInt32Array(48, 47, 50, 57, 58), PackedInt32Array(57, 59, 60, 61, 58), PackedInt32Array(61, 60, 62, 63, 64), PackedInt32Array(63, 65, 66, 67), PackedInt32Array(67, 68, 69, 70, 63), PackedInt32Array(63, 70, 64), PackedInt32Array(71, 72, 73, 74), PackedInt32Array(36, 71, 74, 75), PackedInt32Array(36, 75, 76, 77, 78), PackedInt32Array(79, 34, 36, 78, 42, 45), PackedInt32Array(49, 79, 45)])
 outlines = Array[PackedVector2Array]([PackedVector2Array(-2769, -1183, 2486, -1224, 2485, 1762, -2791, 1767)])
 source_geometry_mode = 2
 agent_radius = 80.0
-
-[sub_resource type="Resource" id="WaveSpawnEntry_migrated_01"]
-script = ExtResource("wave_entry_config")
-WaveName = "Wave 1"
-SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawneManager")])
 
 [node name="C_begin_01" type="Node2D"]
 y_sort_enabled = true
@@ -137,10 +137,8 @@ ShowDebugOverlayInGame = true
 shape = SubResource("RectangleShape2D_mxkb7")
 
 [node name="WaveSpawnManager" type="Node2D" parent="." node_paths=PackedStringArray("TriggerArea")]
-visible = false
 script = ExtResource("5_n4wc1")
 WavePaths = Array[ExtResource("wave_entry_config")]([SubResource("WaveSpawnEntry_migrated_01")])
-
 WaveClearDelay = 0.0
 PollInterval = 0.30000000000000004
 TriggerArea = NodePath("TriggerArea")
@@ -148,10 +146,10 @@ BattleArenaPath = NodePath("../BattleArena")
 LogWaveEvents = false
 
 [node name="TriggerArea" type="Area2D" parent="WaveSpawnManager"]
-position = Vector2(-1500, 350)
 collision_mask = 4
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="WaveSpawnManager/TriggerArea"]
+position = Vector2(0, 200)
 shape = SubResource("RectangleShape2D_7mqiy")
 debug_color = Color(1, 0, 0, 0.19607843)
 
@@ -171,25 +169,6 @@ ObstacleCheckMask = 7
 EnemyAppearDelay = 1.0
 AutoLowerFrontEffectAfterEnemySpawn = true
 ShowDebugOverlay = false
-ShowDebugOverlayInGame = false
-DebugLineWidth = 8.0
-
-[node name="EnemySpawneManager2" type="Node2D" parent="."]
-position = Vector2(0, 356)
-script = ExtResource("6_byyxl")
-MultiEnemySelectionMode = 1
-SpawnInterval = 0.0
-SpawnParentPath = NodePath("..")
-SimultaneousSpawn = true
-EnableTrigger = false
-SpawnAreaExtents = Vector2(2400, 1000)
-EnemySpawnOffset = Vector2(0, 100)
-ObstacleCheckMask = 7
-EnemyAppearDelay = 1.0
-AutoLowerFrontEffectAfterEnemySpawn = true
-ShowDebugOverlay = false
-ShowDebugOverlayInGame = false
-SpawnDebugColor = Color(1, 0.8509804, 0.2509804, 0)
 DebugLineWidth = 8.0
 
 [node name="Environments" type="Node2D" parent="."]
@@ -249,7 +228,6 @@ shape = SubResource("RectangleShape2D_qm83g")
 debug_color = Color(0, 0, 0, 0.21568628)
 
 [node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
-visible = false
 position = Vector2(122, -196)
 navigation_polygon = SubResource("NavigationPolygon_ka7vx")
 

@@ -188,6 +188,10 @@ namespace Kuros.UI
             }
 
             // 处理Return键（Enter）和ui_cancel（ESC）来打开/关闭菜单
+            if (!_isOpen && isEscKey && InteractionBubblePresenter.TryDismissFor(this))
+            { GetViewport().SetInputAsHandled(); return; }
+            if (!_isOpen && @event.IsActionPressed("ui_accept") && (InteractionBubblePresenter.OwnsAccept(this)
+                || Kuros.Core.Interactions.WorldInteractionFocus.EventBelongsToFocusedAction(this,@event))) return;
             if (@event.IsActionPressed("Return") || isEscKey)
             {
                 ToggleMenu();

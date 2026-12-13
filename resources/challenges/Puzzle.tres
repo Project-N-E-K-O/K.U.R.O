@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="ChallengeDefinition" load_steps=2 format=3 uid="uid://c8qves6exvxng"]
+
+[ext_resource type="Script" uid="uid://baky0opom00t1" path="res://scripts/systems/challenges/ChallengeDefinition.cs" id="script"]
+
+[resource]
+script = ExtResource("script")
+ChallengeId = "puzzle"
+NameTextKey = "name.External"
+Objective = 5

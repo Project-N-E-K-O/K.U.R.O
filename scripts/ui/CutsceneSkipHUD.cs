@@ -39,6 +39,7 @@ namespace Kuros.UI
                 GD.PushWarning("[CutsceneSkipHUD] 未找到 CutsceneManager（组 cutscene_manager），跳过按钮不会显示");
 
             SubscribeBindingsChanged();
+            KeyHintPresenter.Attach(KeyHintLabel, keyOnly: true, actionName: _manager?.SkipActionName ?? "cutscene_skip");
             RefreshKeyHint();
 
             Visible = false;

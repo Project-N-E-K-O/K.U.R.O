@@ -1,0 +1,50 @@
+[gd_scene load_steps=8 format=3 uid="uid://b2e7k31ar0h13"]
+
+[ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="1_l4j5b"]
+[ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="2_23vnj"]
+[ext_resource type="Texture2D" uid="uid://dcc2rl06b2mqo" path="res://assets/furnitures/hotel_scene2/PlantPartitionA_short.png" id="3_l4j5b"]
+[ext_resource type="Script" uid="uid://ch3pldopfd7tr" path="res://scripts/effects/AreaSpriteFadeTrigger.cs" id="4_xxfbq"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_4do5r"]
+shader = ExtResource("1_l4j5b")
+shader_parameter/softness = 0.5
+shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_87lfk"]
+size = Vector2(250, 50)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_3yw8j"]
+size = Vector2(450, 420)
+
+[node name="partitionA_short" type="Node2D"]
+z_index = 2
+y_sort_enabled = true
+scale = Vector2(1, 0.95)
+
+[node name="Shadow" type="Sprite2D" parent="."]
+material = SubResource("ShaderMaterial_4do5r")
+scale = Vector2(8.5, 6.5)
+texture = ExtResource("2_23vnj")
+offset = Vector2(0, 35)
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("3_l4j5b")
+script = ExtResource("4_xxfbq")
+TriggerAreaPath = NodePath("../Area2D")
+TargetPath = NodePath(".")
+ActorGroupNames = PackedStringArray("player", "enemies")
+
+[node name="Area2D" type="Area2D" parent="."]
+visible = false
+collision_mask = 6
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D"]
+position = Vector2(0, -90)
+shape = SubResource("RectangleShape2D_87lfk")
+
+[node name="StaticBody2D" type="StaticBody2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D"]
+position = Vector2(0, 150)
+shape = SubResource("RectangleShape2D_3yw8j")

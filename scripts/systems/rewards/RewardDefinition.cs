@@ -7,7 +7,7 @@ using Kuros.Core;
 namespace Kuros.Systems.Rewards;
 
 /// <summary>可复用的奖励内容。负责自身展示参数和发放，不包含售价、商店库存或房间生成。</summary>
-[GlobalClass]
+[Tool, GlobalClass]
 public abstract partial class RewardDefinition : Resource
 {
     [ExportGroup("Identity")]

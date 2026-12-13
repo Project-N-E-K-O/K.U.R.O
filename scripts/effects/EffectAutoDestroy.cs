@@ -72,6 +72,7 @@ namespace Kuros.Fx
 		/// <summary>在自身当前位置生成所有衍生特效。</summary>
 		private void SpawnEffects()
 		{
+			if (Kuros.Fx.EnemyAttackLifetime.IsCancelled(this)) return;
 			// 预热（ParticleEffectWarmer 全透明）时不生成衍生特效：
 			// 衍生脚本（如 FadeInOutDestroy）会每帧驱动 modulate:a 覆盖继承的透明，导致预热时左上角闪现
 			if (Modulate.A <= 0f) return;
@@ -101,6 +102,7 @@ namespace Kuros.Fx
 					? new Vector2(-authoredOffset.X, authoredOffset.Y)
 					: authoredOffset;
 
+				Kuros.Fx.EnemyAttackLifetime.Inherit(fx, this);
 				spawnParent?.AddChild(fx);
 
 				// 自身是"世界锚定"的（TopLevel，如落在滑槽机械旁的爆炸）→ 衍生特效同样锚定：

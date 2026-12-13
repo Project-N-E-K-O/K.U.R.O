@@ -50,7 +50,7 @@ shader_parameter/shadow_color = Color(0, 0, 0, 1)
 radius = 20000.0
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_gvrrx"]
-radius = 8000.0
+radius = 15000.0
 
 [sub_resource type="RectangleShape2D" id="2"]
 size = Vector2(4000, 600)
@@ -114,7 +114,7 @@ DetectionArea = NodePath("Sprite2D/ControllerDetectionArea")
 AttackArea = NodePath("Sprite2D/AttackArea")
 Speed = 250.0
 AttackDamage = 10.0
-AttackCooldown = 2.0
+AttackCooldown = 1.0
 MaxHealth = 120
 AiDescription = "酒店复制人，普通敌人，处理酒店的杂物，接收了错误的指令，使用手枪攻击客户，会朝客户投掷炸弹，建议优先击破"
 StateMachine = NodePath("StateMachine")

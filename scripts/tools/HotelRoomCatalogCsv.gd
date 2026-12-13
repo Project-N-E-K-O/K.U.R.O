@@ -3,9 +3,11 @@ extends RefCounted
 
 const CATALOG_PATH := "res://resources/stages/hotel_room_catalog.tres"
 const CSV_PATH := "res://data/hotel_room_catalog.csv"
+const RoomDefinitionScript := preload("res://scripts/systems/stage/RoomDefinition.cs")
 const LAYOUT_COLUMN := "LayoutKind"
+const CHALLENGE_COLUMN := "ChallengeKind"
 const COLUMNS := ["ScenePath", "FloorTheme", "RoomType", "RouteTags",
-	"ElevatorPreviewName", "ElevatorPreviewIcon", LAYOUT_COLUMN]
+	"ElevatorPreviewName", "ElevatorPreviewIcon", LAYOUT_COLUMN, CHALLENGE_COLUMN]
 const EMBEDDED_ICON := "@embedded"
 const RETIRED_ROOM_TYPES := {
 	"AdvancedCombat": "Combat",
@@ -21,12 +23,13 @@ static func export_rows() -> Array:
 	if catalog == null:
 		return []
 	var rooms := _index_rooms(catalog)
-	if rooms.is_empty():
+	if rooms.size() != catalog.get("Rooms").size():
 		return []
-	var first_room: Resource = rooms.values()[0]
+	var first_room: Resource = RoomDefinitionScript.new()
 	var types := _enum_values(first_room, "RoomType")
 	var layouts := _enum_values(first_room, LAYOUT_COLUMN)
-	if types.is_empty() or layouts.is_empty():
+	var challenge_kinds := _enum_values(first_room, CHALLENGE_COLUMN)
+	if types.is_empty() or layouts.is_empty() or challenge_kinds.is_empty():
 		return []
 	var rows: Array = [COLUMNS]
 	for path in rooms:
@@ -46,11 +49,12 @@ static func export_rows() -> Array:
 				return []
 		var icon: Texture2D = room.get("ElevatorPreviewIcon")
 		rows.append([path, room.get("FloorTheme"), type_name, "|".join(tags),
-			room.get("ElevatorPreviewName"), _icon_path(icon), layout_name])
+			room.get("ElevatorPreviewName"), _icon_path(icon), layout_name,
+			challenge_kinds.find_key(room.get(CHALLENGE_COLUMN)) if type_name == "Challenge" else ""])
 	return rows
 
 
-static func import_rooms(csv_path: String = CSV_PATH, catalog_path: String = CATALOG_PATH) -> bool:
+static func import_rooms(csv_path: String = CSV_PATH, catalog_path: String = CATALOG_PATH, validate_only: bool = false) -> bool:
 	var file := FileAccess.open(csv_path, FileAccess.READ)
 	if file == null:
 		return _error("无法读取 %s，请先导出房间表" % csv_path)
@@ -62,17 +66,18 @@ static func import_rooms(csv_path: String = CSV_PATH, catalog_path: String = CAT
 			return _error("CSV 表头重复：%s" % header)
 		columns[header] = index
 	for column in COLUMNS:
-		if column != LAYOUT_COLUMN and not columns.has(column):
+		if column != LAYOUT_COLUMN and column != CHALLENGE_COLUMN and not columns.has(column):
 			return _error("CSV 缺少列：%s" % column)
 	var layout_column: int = columns.get(LAYOUT_COLUMN, -1)
+	var challenge_column: int = columns.get(CHALLENGE_COLUMN, -1)
 
 	var catalog := _load_catalog(catalog_path)
 	if catalog == null:
 		return false
 	var rooms := _index_rooms(catalog)
-	if rooms.is_empty():
+	if rooms.size() != catalog.get("Rooms").size():
 		return false
-	var first_room: Resource = rooms.values()[0]
+	var first_room: Resource = RoomDefinitionScript.new()
 	var types := _enum_values(first_room, "RoomType")
 	if types.is_empty():
 		return false
@@ -81,7 +86,13 @@ static func import_rooms(csv_path: String = CSV_PATH, catalog_path: String = CAT
 		layouts = _enum_values(first_room, LAYOUT_COLUMN)
 		if layouts.is_empty():
 			return false
+	var challenge_kinds := _enum_values(first_room, CHALLENGE_COLUMN)
+	if challenge_kinds.is_empty():
+		return false
 	var updates: Array[Dictionary] = []
+	var additions: Array[Resource] = []
+	var ordered_rooms: Array = catalog.get("Rooms").duplicate()
+	ordered_rooms.clear()
 	var seen := {}
 	var row_number := 1
 	while file.get_position() < file.get_length():
@@ -92,8 +103,9 @@ static func import_rooms(csv_path: String = CSV_PATH, catalog_path: String = CAT
 		if row.size() != headers.size():
 			return _error("第 %d 行列数与表头不符" % row_number)
 		var path := _resource_path(row[columns["ScenePath"]])
-		if not rooms.has(path):
-			return _error("第 %d 行场景无效或未在目录登记：%s" % [row_number, row[columns["ScenePath"]]])
+		if path.is_empty() or not path.get_extension() in ["tscn", "scn"] \
+				or not ResourceLoader.exists(path, "PackedScene"):
+			return _error("第 %d 行场景无效：%s" % [row_number, row[columns["ScenePath"]]])
 		if seen.has(path):
 			return _error("第 %d 行重复引用房间：%s" % [row_number, path])
 		seen[path] = true
@@ -107,7 +119,16 @@ static func import_rooms(csv_path: String = CSV_PATH, catalog_path: String = CAT
 			var trimmed := tag.strip_edges()
 			if not trimmed.is_empty():
 				tags.append(trimmed)
-		var room: Resource = rooms[path]
+		var is_new := not rooms.has(path)
+		var room: Resource
+		if is_new:
+			var scene := ResourceLoader.load(path, "PackedScene") as PackedScene
+			if scene == null or not scene.can_instantiate():
+				return _error("第 %d 行场景无法加载为有效 PackedScene：%s" % [row_number, path])
+			room = RoomDefinitionScript.new()
+			room.set("ScenePath", path)
+		else:
+			room = rooms[path]
 		var icon: Texture2D = null
 		var icon_path := row[columns["ElevatorPreviewIcon"]].strip_edges()
 		if icon_path == EMBEDDED_ICON:
@@ -129,20 +150,42 @@ static func import_rooms(csv_path: String = CSV_PATH, catalog_path: String = CAT
 			if not layouts.has(layout_name):
 				return _error("第 %d 行 LayoutKind 无效：%s" % [row_number, layout_name])
 			fields[LAYOUT_COLUMN] = layouts[layout_name]
-		for field in fields:
-			if room.get(field) != fields[field]:
-				updates.append({"room": room, "fields": fields})
-				break
+		if challenge_column >= 0:
+			var kind_name := row[challenge_column].strip_edges()
+			if not kind_name.is_empty():
+				if not challenge_kinds.has(kind_name):
+					return _error("第 %d 行 ChallengeKind 无效：%s" % [row_number, kind_name])
+				fields[CHALLENGE_COLUMN] = challenge_kinds[kind_name]
+		if is_new:
+			for field in fields:
+				room.set(field, fields[field])
+			additions.append(room)
+		else:
+			for field in fields:
+				if room.get(field) != fields[field]:
+					updates.append({"room": room, "fields": fields})
+					break
+		ordered_rooms.append(room)
 
-	if updates.is_empty():
+	# CSV 中的行优先，未列出的旧房间按原相对顺序保留在尾部。
+	for path in rooms:
+		if not seen.has(path):
+			ordered_rooms.append(rooms[path])
+	var order_changed: bool = ordered_rooms != catalog.get("Rooms")
+
+	if validate_only:
+		print("[HotelRoomCatalogCsv] 校验通过")
+		return true
+	if updates.is_empty() and additions.is_empty() and not order_changed:
 		print("[HotelRoomCatalogCsv] 房间目录没有变动")
 		return true
 	for update in updates:
 		for field in update.fields:
 			update.room.set(field, update.fields[field])
+	catalog.set("Rooms", ordered_rooms)
 	if not _save_catalog(catalog, catalog_path):
 		return false
-	print("[HotelRoomCatalogCsv] 已更新 %d 个房间" % updates.size())
+	print("[HotelRoomCatalogCsv] 已更新 %d 个房间，新增 %d 个房间；目录顺序已与 CSV 同步" % [updates.size(), additions.size()])
 	return true
 
 
@@ -166,8 +209,6 @@ static func _index_rooms(catalog: Resource) -> Dictionary:
 			_error("目录中有重复房间：%s" % path)
 			return {}
 		indexed[path] = room
-	if indexed.is_empty():
-		_error("房间目录为空")
 	return indexed
 
 

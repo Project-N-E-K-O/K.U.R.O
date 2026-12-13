@@ -1,0 +1,6 @@
+[gd_scene load_steps=3 format=3]
+[ext_resource type="PackedScene" path="res://scenes/Stage_test.tscn" id="stage"]
+[ext_resource type="PackedScene" path="res://scenes/newlevels/C_challenge_01.tscn" id="challenge"]
+[node name="Stage_challenge_test" instance=ExtResource("stage")]
+RoomContentScenes = Array[PackedScene]([ExtResource("challenge")])
+HiddenRoomCount = 0

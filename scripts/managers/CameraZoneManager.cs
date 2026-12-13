@@ -44,6 +44,45 @@ namespace Kuros.Managers
         private readonly List<string> _activeZoneStack = new();
         // 过场动画期间锁定，防止玩家被 Disabled 导致区域误退出
         private bool _zoneLocked = false;
+        private IReadOnlyList<CameraZoneArea>? _roomCameraAreas;
+        private CameraZoneArea? _selectedRoomCamera;
+
+        /// <summary>生成器只移交当前房间区域；区域选择及相机优先级在这里处理。</summary>
+        internal void ActivateRoomCameraAreas(IReadOnlyList<CameraZoneArea> areas)
+        {
+            _roomCameraAreas = areas;
+            _selectedRoomCamera = null;
+            RefreshRoomCamera();
+        }
+
+        internal void ClearRoomCameraAreas()
+        {
+            _roomCameraAreas = null;
+            _selectedRoomCamera = null;
+        }
+
+        private void RefreshRoomCamera()
+        {
+            if (_roomCameraAreas is not { Count: > 0 } || Player == null || !IsInstanceValid(Player)) return;
+            CameraZoneArea? selected = _selectedRoomCamera;
+            // 重叠时保持当前区域；离开后按场景顺序选择，空隙使用第一个区域兜底。
+            if (selected == null || !IsInstanceValid(selected) || !selected.ContainsWorldPoint(Player.GlobalPosition))
+            {
+                selected = null;
+                foreach (var area in _roomCameraAreas)
+                    if (IsInstanceValid(area) && area.ContainsWorldPoint(Player.GlobalPosition)) { selected = area; break; }
+                selected ??= _roomCameraAreas[0];
+            }
+            if (!IsInstanceValid(selected)) return;
+            if (_selectedRoomCamera != selected)
+            {
+                _selectedRoomCamera = selected;
+                RegisterZone(selected.ZoneName, selected.ComputeWorldBounds(), selected.ZoomLevel);
+                RegisterZone("Stage_Global", selected.ComputeWorldBounds(), selected.ZoomLevel);
+            }
+            if (_zoneLocked || (_currentZone != null && _temporaryCameraZones.ContainsKey(_currentZone.Name))) return;
+            SwitchToZone(selected.ZoneName, zoomDuration: 0f);
+        }
 
         /// <summary>当前激活的相机区域名称。</summary>
         public string? CurrentZoneName => _currentZone?.Name;
@@ -78,6 +117,8 @@ namespace Kuros.Managers
             // 战斗临时区域仍存在时维持其优先级。
             string? name = _currentZone != null && _temporaryCameraZones.ContainsKey(_currentZone.Name)
                 ? _currentZone.Name : null;
+            if (name == null && _selectedRoomCamera != null && IsInstanceValid(_selectedRoomCamera))
+                name = _selectedRoomCamera.ZoneName;
             if (name == null && _currentZone != null
                 && _activeZoneStack.Contains(_currentZone.Name)
                 && _registeredZones.ContainsKey(_currentZone.Name))
@@ -116,6 +157,7 @@ namespace Kuros.Managers
 
         public override void _Process(double delta)
         {
+            RefreshRoomCamera();
             if (!DebugPrintZoom || TargetCamera == null) return;
 
             // 读的是 Camera2D.Zoom 的实际值：CameraZoneManager 是普通 Node，过场接管把
@@ -152,6 +194,8 @@ namespace Kuros.Managers
                 GameLogger.Debug(nameof(CameraZoneManager), $"区域已锁定，忽略进入: {name}");
                 return;
             }
+            // 网格房内的独立骨架区域仍可能发出物理信号，不能绕过当前房间选区或战斗优先级。
+            if (_roomCameraAreas != null) return;
             if (_activeZoneStack.Count == 1)
                 SwitchToZone(name);
             GameLogger.Debug(nameof(CameraZoneManager), $"进入区域: {name}，栈: [{string.Join(", ", _activeZoneStack)}]");
@@ -243,6 +287,12 @@ namespace Kuros.Managers
 
             if (_currentZone?.Name == zoneName)
             {
+                if (_roomCameraAreas != null)
+                {
+                    _temporaryCameraZoneNameBeforeSwitch = null;
+                    RestoreActiveZone();
+                    return;
+                }
                 if (!string.IsNullOrEmpty(_temporaryCameraZoneNameBeforeSwitch))
                     SwitchToZone(_temporaryCameraZoneNameBeforeSwitch);
 

@@ -1,4 +1,4 @@
-[gd_scene load_steps=34 format=3 uid="uid://uajwxkkpm8oo"]
+[gd_scene load_steps=34 format=3 uid="uid://kqfcsxh1levw"]
 
 [ext_resource type="Script" uid="uid://cra7y7mt0x1j8" path="res://scripts/managers/CameraZoneArea.cs" id="1_yxxdy"]
 [ext_resource type="Script" uid="uid://dmqu7phxi8gbi" path="res://scripts/managers/BattleArena.cs" id="2_a4c6m"]
@@ -13,7 +13,7 @@
 [ext_resource type="Texture2D" uid="uid://b2vbxff8qbwlw" path="res://assets/environments/scene_3_hotel/窗外远景.png" id="11_7vw4o"]
 [ext_resource type="Script" uid="uid://dprlx2bg0y3k5" path="res://scripts/environments/ParallaxBackground2D.cs" id="12_4qif7"]
 [ext_resource type="Texture2D" uid="uid://brk1t88wdisc" path="res://assets/environments/scene_3_hotel/窗户玻璃反射.png" id="13_wbxja"]
-[ext_resource type="Texture2D" uid="uid://dltdv5y6eqawb" path="res://assets/environments/scene_3_hotel/地面A.png" id="14_8ywj5"]
+[ext_resource type="Texture2D" uid="uid://dbhcl6rl5ft0t" path="res://assets/environments/scene_3_hotel/地面A_反射.png" id="15_a4c6m"]
 [ext_resource type="Texture2D" uid="uid://b5ugc8esuokxg" path="res://assets/environments/scene_3_hotel/墙壁A.png" id="15_qj74g"]
 [ext_resource type="PackedScene" uid="uid://dtnlow2ek5g46" path="res://scenes/items/Furniture_C_chairB.tscn" id="16_r5odl"]
 [ext_resource type="PackedScene" uid="uid://dnq70gu3rymcb" path="res://scenes/items/Furniture_C_chairB_fwd.tscn" id="17_x8bnt"]
@@ -23,7 +23,7 @@
 [ext_resource type="PackedScene" uid="uid://dsfadn8x6iwkh" path="res://scenes/items/Furniture_B_plantA.tscn" id="21_mqmp7"]
 [ext_resource type="PackedScene" uid="uid://dqrmlh3reek3f" path="res://scenes/items/Furniture_B_garbageCanA.tscn" id="22_kwlwq"]
 [ext_resource type="PackedScene" uid="uid://c0oyd0psq7fe1" path="res://scenes/items/Furniture_B_cautionTape_fwd.tscn" id="23_ob5ru"]
-[ext_resource type="Script" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry_config"]
+[ext_resource type="Script" uid="uid://d4besm4khxgx2" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry_config"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_3x13k"]
 size = Vector2(5100, 3050)
@@ -33,6 +33,16 @@ size = Vector2(5070, 3050)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_g7ifb"]
 size = Vector2(5000, 3000)
+
+[sub_resource type="Resource" id="WaveSpawnEntry_migrated_01"]
+script = ExtResource("wave_entry_config")
+WaveName = "Wave 1"
+SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawneManager")])
+
+[sub_resource type="Resource" id="WaveSpawnEntry_migrated_02"]
+script = ExtResource("wave_entry_config")
+WaveName = "Wave 2"
+SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawneManager2")])
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ccheo"]
 size = Vector2(400, 2500)
@@ -49,16 +59,6 @@ polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2), PackedInt32Array(
 outlines = Array[PackedVector2Array]([PackedVector2Array(-2619, -1235, 2420, -1247, 2407, 1835, -2626, 1836)])
 source_geometry_mode = 2
 agent_radius = 80.0
-
-[sub_resource type="Resource" id="WaveSpawnEntry_migrated_01"]
-script = ExtResource("wave_entry_config")
-WaveName = "Wave 1"
-SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawneManager")])
-
-[sub_resource type="Resource" id="WaveSpawnEntry_migrated_02"]
-script = ExtResource("wave_entry_config")
-WaveName = "Wave 2"
-SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawneManager2")])
 
 [node name="C7" type="Node2D"]
 y_sort_enabled = true
@@ -100,7 +100,6 @@ shape = SubResource("RectangleShape2D_g7ifb")
 [node name="WaveSpawnManager" type="Node2D" parent="." node_paths=PackedStringArray("TriggerArea")]
 script = ExtResource("3_8qnet")
 WavePaths = Array[ExtResource("wave_entry_config")]([SubResource("WaveSpawnEntry_migrated_01"), SubResource("WaveSpawnEntry_migrated_02")])
-
 WaveClearDelay = 0.0
 PollInterval = 0.30000000000000004
 TriggerArea = NodePath("TriggerArea")
@@ -160,25 +159,29 @@ position = Vector2(0, 340)
 
 [node name="background" type="Sprite2D" parent="Environments"]
 z_index = -10
-position = Vector2(0, -1288)
+position = Vector2(0, -1425)
 texture = ExtResource("11_7vw4o")
+region_enabled = true
+region_rect = Rect2(0, 0, 5097, 636)
 script = ExtResource("12_4qif7")
 AreaPath = NodePath("../../AreaSize")
 
 [node name="window" type="Sprite2D" parent="Environments"]
-position = Vector2(0, -1450)
+position = Vector2(0, -1510)
 texture = ExtResource("13_wbxja")
 
 [node name="floor" type="Sprite2D" parent="Environments"]
+z_index = -11
 position = Vector2(0, 25.5)
-texture = ExtResource("14_8ywj5")
+texture = ExtResource("15_a4c6m")
+region_enabled = true
+region_rect = Rect2(348, 652, 5064, 2384)
 
 [node name="wall" type="Sprite2D" parent="Environments"]
 position = Vector2(0, -1470)
-scale = Vector2(0.98, 1)
 texture = ExtResource("15_qj74g")
 region_enabled = true
-region_rect = Rect2(53.69226, 0, 5205.487, 812)
+region_rect = Rect2(316, 0, 5104, 900)
 
 [node name="AirWall" type="StaticBody2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
 z_index = 1

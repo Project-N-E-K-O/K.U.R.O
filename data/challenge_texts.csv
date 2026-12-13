@@ -1,0 +1,61 @@
+﻿Key,Text,Parameters,Usage
+name.ClearWaves,加波清场,,加波挑战名称
+name.DamageLimit,限伤清场,,限伤挑战名称
+name.TimedClear,限时清场,,限时挑战名称
+name.PreserveFurniture,设施保护,,家具保护挑战名称
+name.Counters,反制挑战,,反制挑战名称
+name.External,机关挑战,,谜题挑战名称
+description.ClearWaves,清除全部敌人，包含额外{extra_waves}波。,extra_waves,加波目标说明
+description.DamageLimit,从开启挑战到清场，受到实际伤害不超过{max_hits}次。,max_hits,限伤目标说明
+description.TimedClear,在{seconds:0}秒内清除全部波次。,seconds,限时目标说明
+description.PreserveFurniture,清场时，区域内至少保留{target}件一次性投掷家具。,target,家具目标说明，准备阶段预览/开战锁定件数
+description.Counters,清场前成功触发{target}次反制。,target,反制目标说明
+description.External,完成本房机关或谜题。,,谜题目标说明
+progress.ClearWaves,{description},description,HUD加波目标行，复用目标说明
+progress.DamageLimit,受伤次数 {current}/{target},current|target,HUD受伤次数
+progress.TimedClear,倒计时结束前清场，清场后结算,,HUD限时目标行
+progress.PreserveFurniture,剩余家具 {current} 件 / 至少 {target} 件,current|target,HUD家具件数
+progress.Counters,反制次数 {current}/{target},current|target,HUD反制次数
+progress.External,{description},description,HUD谜题目标行，复用目标说明
+hud.wave,波次 {current}/{total},current|total,HUD当前/总波次
+hud.remaining,剩余时间 {remaining:0.0} 秒,remaining,HUD限时倒计时
+hud.elapsed,已用时间 {elapsed:0.0} 秒,elapsed,HUD可选统计耗时
+hud.failed,挑战已失败，清场后解除封锁,,失败后仍在战斗时的HUD提示
+join.names, / ,,多词条名称连接符，保留两侧空格
+join.objectives,\n,,多目标说明换行连接符
+join.reasons,；,,多个失败原因连接符
+status.unavailable,挑战暂不可用,,挑战未就绪标题
+status.entry_closed,宝箱已通过其他方式解锁，本次挑战不再开启,,外部解锁后挑战入口关闭
+status.succeeded,完成{completed}/{total}项，宝箱已解锁,completed|total,挑战成功说明
+status.clearing_suffix,；清场后解除封锁,,失败后仍在战斗的追加说明
+status.running,波次{wave}/{waves}  耗时{elapsed:0.0}秒\n{objectives},wave|waves|elapsed|objectives,原StatusText/控制台战斗状态
+status.with_name,{name}\n{description},name|description,原StatusText名称与说明排版
+legacy.progress.DamageLimit,受伤次数{current}/{target},current|target,原状态文字中的受伤次数
+legacy.progress.TimedClear,限时{seconds:0.0}秒，清场后结算,seconds,原状态文字中的限时目标
+legacy.progress.PreserveFurniture,剩余家具{current}件 / 至少保留{target}件,current|target,原状态文字中的家具目标
+legacy.progress.Counters,反制{current}/{target},current|target,原状态文字中的反制次数
+legacy.progress.External,等待机关或谜题完成,,原状态文字中的谜题进度
+failure.damage_limit,受伤{current}次，超过上限{target}次,current|target,清场时限伤未达成原因
+failure.timed_out,挑战超时,,清场时限时未达成原因
+failure.furniture,保留家具不足{target}件,target,清场时家具未达成原因
+failure.counters,反制次数不足{target}次,target,清场时反制未达成原因
+failure.player_unavailable,玩家已倒下或离开,,玩家死亡/离树中断原因
+failure.wave,波次生成失败：{reason},reason,波次异常中断，reason为生成器诊断
+bubble.failed_title,哎呀，出错了,,失败气泡加粗标题
+bubble.failed_body,无论出现什么问题，有可能是我们的错误，无法重试,,失败气泡红色说明
+action.start,开始,,气泡开始动作的辅助访问名称
+error.not_connected,未连接挑战控制器,,挑战控制器引用缺失
+error.enter_area,请进入挑战区域,,不在挑战区域时的提示
+error.cannot_retry,挑战已失败，不能重试,,禁止失败后重新启动
+error.cannot_start,当前无法开启挑战,,状态不允许启动
+error.conditions,当前家具或波次条件不足，无法启动,,开始前条件不满足
+error.no_arena,挑战缺少区域,,战斗区域配置缺失
+error.settings,挑战难度配置无效,,难度设置无效
+error.no_configuration,没有可行的挑战配置，请检查基础/额外波次及目标条件,,初始化没有可用词条
+error.base_waves,基础波次或波次管理器配置无效,,基础波次配置错误
+error.extra_waves,需要{required}个额外波次配置，当前只有{available}个,required|available,额外波次配置不足
+error.wave_configuration,第{wave}波的生成器路径、敌人池或触发方式无效,wave,某一波配置错误
+error.no_combination,没有可行的挑战组合,,没有可抽取的兼容词条组合
+error.selection_settings,挑战数量或难度配置无效,,词条抽取设置无效
+error.too_many_combinations,挑战组合数量过多，请减少重复目标配置,,词条组合搜索超限
+console.start,\n[{{KEY}}] 开启挑战,,旧控制台操作提示，双花括号保留按键占位符

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Kuros.Core;
 using Kuros.Managers;
 using Kuros.Systems.Stage;
 using Kuros.Systems.Cutscene;
@@ -27,7 +28,7 @@ internal sealed partial class GridFloorGenerator
     private readonly Dictionary<(Vector2I Cell, Vector2I Side), Vector2> _interiorWallArtRanges = new();
     private readonly List<(Vector2 Start, Vector2 End, Vector2I FirstRoom, Vector2I SecondRoom)> _mapWalls = new();
     private readonly Dictionary<Vector2I, GridRoomContent> _contents = new();
-    private readonly Dictionary<Vector2I, CameraZoneArea> _roomCameraAreas = new();
+    private readonly Dictionary<Vector2I, IReadOnlyList<CameraZoneArea>> _roomCameraAreas = new();
     private readonly HashSet<(Vector2I Cell, Vector2I Direction)> _fixedWallFaces = new();
     private readonly HashSet<(Vector2I Cell, Vector2I Direction)> _drawnExteriorSideWalls = new();
 
@@ -161,6 +162,8 @@ internal sealed partial class GridFloorGenerator
 
     internal bool TryPlan(CharacterBody2D player, out string error, StageConfig? stageConfig = null)
     {
+        _challengeSettings = stageConfig?.ChallengeSettings == null ? null
+            : (Kuros.Systems.Challenges.ChallengeSettings)stageConfig.ChallengeSettings.Duplicate();
         error = "";
         if (_config.Columns < 3 || _config.Columns % 2 == 0 || _config.Rows < 2)
         {
@@ -214,7 +217,7 @@ internal sealed partial class GridFloorGenerator
         }
         _closedEast = new HashSet<Vector2I>(_config.ClosedEastEdges);
         _closedSouth = new HashSet<Vector2I>(_config.ClosedSouthEdges);
-        var contentPools = LoadContentPools();
+        var contentPools = LoadContentPools(stageConfig);
         if (!TryPlanLayoutAndContents(baseTemplate, largeRooms, contentPools, stageConfig, random, out error)) return false;
         PlanHiddenRooms(baseTemplate, random.Seed);
 
@@ -381,11 +384,11 @@ internal sealed partial class GridFloorGenerator
         _cameraZones.TargetCamera?.ForceUpdateScroll();
     }
 
-    internal void UpdatePlayerRoom()
+    internal void UpdatePlayerRoom(bool committedPortalTransfer = false)
     {
         bool cutscenePlaying = _cutscenes?.IsPlaying == true;
         if (_ownsMinimap) _minimap.Visible = !cutscenePlaying;
-        if (cutscenePlaying) return;
+        if (cutscenePlaying && !committedPortalTransfer) return;
 
         Vector2 gridPosition = _player.Position / _cellSize;
         var cell = new Vector2I(Mathf.FloorToInt(gridPosition.X), Mathf.FloorToInt(gridPosition.Y));
@@ -408,8 +411,10 @@ internal sealed partial class GridFloorGenerator
     {
         if (GodotObject.IsInstanceValid(_cameraZones))
         {
-            foreach (var zone in _roomCameraAreas.Values)
-                _cameraZones.UnregisterZone(zone.ZoneName);
+            _cameraZones.ClearRoomCameraAreas();
+            foreach (var areas in _roomCameraAreas.Values)
+                foreach (var zone in areas)
+                    _cameraZones.UnregisterZone(zone.ZoneName);
             _cameraZones.UnregisterZone("Stage_Global");
         }
 
@@ -439,6 +444,7 @@ internal sealed partial class GridFloorGenerator
         {
             _roomContainer = _world.GetNode<Node2D>("Rooms");
             _walls = _world.GetNode<StaticBody2D>("Walls");
+            _walls.AddToGroup(ThrowWallCollision.GroupName);
             _wallVisuals = _world.GetNode<Node2D>("WallVisuals");
             _interiorWallVisuals = _world.GetNode<Node2D>("InteriorWallVisuals");
             _debugWallFills = _wallVisuals.GetNode<Node2D>("DebugWallFills");
@@ -448,6 +454,7 @@ internal sealed partial class GridFloorGenerator
 
         _roomContainer = AddRoot(_world, new Node2D { Name = "Rooms", YSortEnabled = true });
         _walls = AddRoot(_world, new StaticBody2D { Name = "Walls", CollisionMask = 0 });
+        _walls.AddToGroup(ThrowWallCollision.GroupName);
         _wallVisuals = AddRoot(_world, new Node2D { Name = "WallVisuals", YSortEnabled = true });
         _interiorWallVisuals = AddRoot(_world, new Node2D { Name = "InteriorWallVisuals", YSortEnabled = true });
         _debugWallFills = new Node2D { Name = "DebugWallFills", Visible = false };
@@ -618,14 +625,29 @@ internal sealed partial class GridFloorGenerator
     {
         var room = scene.Instantiate<Node2D>();
         // 过场资源从 CutsceneManager 定位 World/CBegin 与 World/CEnd。
+        ChallengeRoomSelection.ConfigureContext(room, _challengeSettings);
         room.Name = name;
         room.Position = CellCenter(cell) + Vector2.Right * (_cellSize.X * (eastDoor ? 0.5f : -0.5f)) - geometry.Anchor;
         var zone = room.GetNode<CameraZoneArea>("CameraZone");
-        zone.UseLocalVerticalLimits = true;
-        zone.ZoneName = GetZoneName(cell);
-        zone.Monitoring = false;
+        var areas = new List<CameraZoneArea> { zone };
+        CollectCameraAreas(room);
+        void CollectCameraAreas(Node parent)
+        {
+            foreach (Node child in parent.GetChildren())
+            {
+                if (child is CameraZoneArea area && area != zone) areas.Add(area);
+                CollectCameraAreas(child);
+            }
+        }
+        for (int i = 0; i < areas.Count; i++)
+        {
+            areas[i].UseLocalVerticalLimits = true;
+            areas[i].ZoneName = i == 0 ? GetZoneName(cell) : $"{GetZoneName(cell)}_Sub{i}";
+            areas[i].IsRoomManaged = true;
+            areas[i].Monitoring = false;
+        }
         AddRoot(_world, room);
-        RegisterRoomCamera(cell, zone);
+        RegisterRoomCameras(cell, areas);
         return room;
     }
 
@@ -652,16 +674,20 @@ internal sealed partial class GridFloorGenerator
 
     private void RegisterRoomCamera(Vector2I cell, CameraZoneArea zone)
     {
-        _roomCameraAreas.Add(cell, zone);
-        _cameraZones.RegisterZone(zone.ZoneName, zone.ComputeWorldBounds(), zone.ZoomLevel);
+        zone.IsRoomManaged = true;
+        RegisterRoomCameras(cell, new[] { zone });
+    }
+
+    private void RegisterRoomCameras(Vector2I cell, IReadOnlyList<CameraZoneArea> areas)
+    {
+        _roomCameraAreas.Add(cell, areas);
+        foreach (var zone in areas)
+            _cameraZones.RegisterZone(zone.ZoneName, zone.ComputeWorldBounds(), zone.ZoomLevel);
     }
 
     private void SwitchRoomCamera(Vector2I cell)
     {
-        // 网格房停用了区域监测，过场和电梯退出时使用当前格的相机边界作为回退。
-        var zone = _roomCameraAreas[cell];
-        _cameraZones.RegisterZone("Stage_Global", zone.ComputeWorldBounds(), zone.ZoomLevel);
-        _cameraZones.SwitchToZone(zone.ZoneName, zoomDuration: 0f);
+        _cameraZones.ActivateRoomCameraAreas(_roomCameraAreas[cell]);
     }
 
     private Dictionary<Vector2I, GridRoomTemplate> BuildRooms()
@@ -688,11 +714,13 @@ internal sealed partial class GridFloorGenerator
 
     private bool IsInsideGrid(Vector2I cell) => cell.X >= 0 && cell.X < _config.Columns && cell.Y >= 0 && cell.Y < _config.Rows;
 
-    private Dictionary<Vector2I, List<RoomContentSelection>> LoadContentPools()
+    private Dictionary<Vector2I, List<RoomContentSelection>> LoadContentPools(StageConfig? config = null)
     {
         var contentPools = new Dictionary<Vector2I, List<RoomContentSelection>>();
         foreach (var candidate in _roomSources.Contents)
         {
+            if (config != null && candidate.Definition is { RoomType: RoomType.Challenge } challenge
+                && !ChallengeRoomSelection.IsEnabled(challenge,config)) continue;
             // 显式场景是测试适配器的输入；有定义的房间必须属于普通房型。
             if (candidate.Definition is { } definition && !definition.RoomType.IsRandomMiddle()) continue;
             if (candidate.LoadScene() is not { } scene || !scene.CanInstantiate())
@@ -767,16 +795,19 @@ internal sealed partial class GridFloorGenerator
             return false;
         }
 
-        var remaining = new Dictionary<(Vector2I Size, RoomType Type), List<RoomContentSelection>>();
+        var remaining = new Dictionary<(Vector2I Size, RoomType Type, ChallengeKind Kind), List<RoomContentSelection>>();
         var definitions = new List<RoomDefinition>(MainRoute.Count) { begin };
         for (int i = 0; i < middleRooms.Length; i++)
         {
             Vector2I room = middleRooms[i];
             Vector2I size = GetRoomBounds(room).Size;
             RoomType type = types[i];
-            if (!remaining.TryGetValue((size, type), out var available))
-                remaining.Add((size, type), available = new List<RoomContentSelection>());
-            if (available.Count == 0) available.AddRange(typedPools[size][type]);
+            var source = typedPools[size][type];
+            var kind = type == RoomType.Challenge ? ChallengeRoomSelection.PickKind(source.Select(s=>s.Definition!), config, random) : ChallengeKind.Combat;
+            if (kind == null) { error = "挑战房子类型没有正权重候选"; return false; }
+            if (!remaining.TryGetValue((size, type, kind.Value), out var available))
+                remaining.Add((size, type, kind.Value), available = new List<RoomContentSelection>());
+            if (available.Count == 0) available.AddRange(source.Where(s=>type!=RoomType.Challenge || s.Definition!.ChallengeKind==kind));
 
             int pick = random.RandiRange(0, available.Count - 1);
             RoomContentSelection selection = available[pick];
@@ -795,15 +826,25 @@ internal sealed partial class GridFloorGenerator
 
             var byType = typedPools[bounds.Size];
             var variants = byType.Values.ElementAt(random.RandiRange(0, byType.Count - 1));
+            if (variants[0].Definition!.RoomType == RoomType.Challenge)
+            {
+                var kind = ChallengeRoomSelection.PickKind(variants.Select(s=>s.Definition!),config,random);
+                if (kind == null) { error = "分支挑战房子类型没有正权重候选"; return false; }
+                variants = variants.Where(s=>s.Definition!.ChallengeKind==kind).ToArray();
+            }
             _plannedContents.Add(room, variants[random.RandiRange(0, variants.Length - 1)]);
         }
         return true;
     }
 
+    private Kuros.Systems.Challenges.ChallengeSettings? _challengeSettings;
     private void MountRoomContents(Dictionary<Vector2I, GridRoomTemplate> rooms)
     {
         foreach (var (cell, content) in _contents)
+        {
+            ChallengeRoomSelection.ConfigureContext(content, _challengeSettings);
             rooms[cell].AddChild(content);
+        }
     }
 
     private void ConfigureRoomFloors(Dictionary<Vector2I, GridRoomTemplate> rooms, Node2D? beginRoom, Node2D? endRoom)

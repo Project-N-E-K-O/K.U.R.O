@@ -153,7 +153,15 @@ internal sealed partial class GridFloorGenerator
             profile.PortalScene?.CanInstantiate() != true) return false;
         var portal = profile.PortalScene.Instantiate();
         bool valid = portal is HiddenRoomPortal && portal.GetNodeOrNull<Marker2D>("ArrivalPoint") != null
-            && portal.GetNodeOrNull<Area2D>("InteractArea") != null && portal.GetNodeOrNull<Label>("HintLabel") != null;
+            && portal.GetNodeOrNull<Area2D>("InteractArea") != null && portal.GetNodeOrNull<Label>("HintLabel") != null
+            && portal.GetNodeOrNull<HiddenPortalPodVisual>("PodVisual") != null
+            && portal.GetNodeOrNull<AnimationPlayer>("AnimationPlayer") != null
+            && portal.GetNodeOrNull<AnimatedSprite2D>("FrontSort/front") != null
+            && portal.GetNodeOrNull<AnimatedSprite2D>("BackSort/back") != null
+            && portal.GetNodeOrNull<AnimatedSprite2D>("ObstructionWarning") != null
+            && portal.GetNodeOrNull<CollisionShape2D>("EnterArea/CollisionShape2D")?.Shape != null
+            && portal.GetNodeOrNull<CollisionShape2D>("LiftBlock/CollisionShape2D")?.Shape != null
+            && portal.GetNodeOrNull<StaticBody2D>("CabinWalls") != null;
         portal.Free();
         return valid;
     }
@@ -190,7 +198,7 @@ internal sealed partial class GridFloorGenerator
                 {
                     if (actor != _player) return;
                     connection.IsOpen = true;
-                    UpdatePlayerRoom();
+                    UpdatePlayerRoom(committedPortalTransfer: true);
                 };
             }
 

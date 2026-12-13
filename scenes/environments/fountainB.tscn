@@ -1,0 +1,41 @@
+[gd_scene load_steps=6 format=3 uid="uid://f3pt4e5c4hbp"]
+
+[ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="1_t5ah1"]
+[ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="2_ac0ne"]
+[ext_resource type="Texture2D" uid="uid://bvuveanluwh7u" path="res://assets/environments/scene_3_hotel/fountainA_sequence/FountainB.png" id="3_n2ky6"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_4do5r"]
+shader = ExtResource("1_t5ah1")
+shader_parameter/softness = 0.5
+shader_parameter/alpha = 0.7
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_2v3ts"]
+radius = 320.0
+height = 1100.0
+
+[node name="FountainB" type="RigidBody2D"]
+z_index = 2
+y_sort_enabled = true
+collision_mask = 7
+gravity_scale = 0.0
+can_sleep = false
+freeze = true
+freeze_mode = 1
+
+[node name="Shadow" type="Sprite2D" parent="."]
+material = SubResource("ShaderMaterial_4do5r")
+scale = Vector2(20, 10)
+texture = ExtResource("2_ac0ne")
+offset = Vector2(0, 5)
+
+[node name="AnimatedSprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("3_n2ky6")
+
+[node name="StaticBody2D" type="StaticBody2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+visible = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D"]
+position = Vector2(0, 60)
+rotation = 1.5707964
+shape = SubResource("CapsuleShape2D_2v3ts")

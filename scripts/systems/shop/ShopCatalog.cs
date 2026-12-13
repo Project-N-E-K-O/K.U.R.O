@@ -12,6 +12,7 @@ public partial class ShopCatalog : Resource
     [Export] public Godot.Collections.Array<ShopOfferDefinition> Offers { get; set; } = new();
     [Export(PropertyHint.Range, "1,20,1")] public int OfferCount { get; set; } = 3;
     [Export] public Texture2D? FallbackIcon { get; set; }
+    [Export] public Kuros.Systems.Rewards.RewardCatalog? Rewards { get; set; }
 
     public IReadOnlyList<ShopOfferInstance> CreateInventory(RandomNumberGenerator random)
     {

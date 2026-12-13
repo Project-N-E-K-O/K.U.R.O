@@ -5,7 +5,7 @@ using Kuros.Core;
 
 namespace Kuros.Systems.Rewards;
 
-[GlobalClass]
+[Tool, GlobalClass]
 public partial class ExperienceRewardDefinition : RewardDefinition
 {
     /// <summary>沿用玩家现有 Score 升级进度，不直接奖励额外升级或构筑。</summary>

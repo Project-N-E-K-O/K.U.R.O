@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="ChallengeDefinition" load_steps=2 format=3 uid="uid://b8wy8lid87bdo"]
+
+[ext_resource type="Script" uid="uid://baky0opom00t1" path="res://scripts/systems/challenges/ChallengeDefinition.cs" id="script"]
+
+[resource]
+script = ExtResource("script")
+ChallengeId = "extrawaves"
+NameTextKey = "name.ClearWaves"
+ExtraWaves = 1

@@ -1,8 +1,9 @@
-[gd_resource type="Resource" script_class="BuildServiceRewardDefinition" load_steps=2 format=3]
-[ext_resource type="Script" path="res://scripts/systems/rewards/BuildServiceRewardDefinition.cs" id="1"]
+[gd_resource type="Resource" script_class="BuildServiceRewardDefinition" load_steps=2 format=3 uid="uid://bqf8skxgqkwy5"]
+
+[ext_resource type="Script" uid="uid://b5dbvkldkxee4" path="res://scripts/systems/rewards/BuildServiceRewardDefinition.cs" id="1"]
+
 [resource]
 resource_name = "Build Exclude Reward"
 script = ExtResource("1")
-RewardId = "build_exclude"
 Service = 6
-ChoiceCount = 3
+RewardId = "build_exclude"

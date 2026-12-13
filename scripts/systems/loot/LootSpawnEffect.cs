@@ -4,7 +4,7 @@ using Kuros.Items.World;
 namespace Kuros.Systems.Loot;
 
 /// <summary>出生点的独立视觉特效；生命周期不依赖已死亡的来源或已拾取的掉落物。</summary>
-[GlobalClass]
+[Tool, GlobalClass]
 public partial class LootSpawnEffect : Resource
 {
     [Export] public PackedScene? Scene { get; set; }

@@ -1,8 +1,9 @@
-[gd_scene load_steps=5 format=3 uid="uid://ue1f6t0707af"]
+[gd_scene load_steps=6 format=3 uid="uid://ue1f6t0707af"]
 
 [ext_resource type="Script" uid="uid://ci6iclxo4o0hq" path="res://scripts/ui/CutsceneSkipHUD.cs" id="1_hud"]
 [ext_resource type="Shader" uid="uid://c4xl6kwlr83sy" path="res://shaders/materials/circular_bar.gdshader" id="2_ring"]
 [ext_resource type="Texture2D" uid="uid://dabxdflvss2xs" path="res://assets/art/godot_icon.png" id="3_tex"]
+[ext_resource type="PackedScene" uid="uid://c827qhlnkfo6p" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="key_hint_display"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_skipring"]
 shader = ExtResource("2_ring")
@@ -86,8 +87,8 @@ anchor_top = 0.27
 anchor_right = 0.50000006
 anchor_bottom = 0.27
 offset_left = -40.0
-offset_right = 39.999996
-offset_bottom = 45.0
+offset_right = 39.999992
+offset_bottom = 45.000008
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/outline_size = 6
@@ -96,3 +97,15 @@ text = "Q"
 horizontal_alignment = 1
 vertical_alignment = 1
 metadata/_edit_use_anchors_ = true
+
+[node name="KeyHintDisplay" parent="BottomRight/KeyHint" instance=ExtResource("key_hint_display")]
+texture_filter = 2
+layout_mode = 1
+offset_top = -8.5
+offset_bottom = 8.5
+pivot_offset = Vector2(40, 31.000004)
+KeyOnly = true
+ActionName = "cutscene_skip"
+KeySize = 60.0
+GlyphFillAlpha = 50
+PreviewKey = "Q"

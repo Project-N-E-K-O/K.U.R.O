@@ -48,6 +48,7 @@ namespace Kuros.UI
 			ItemInfoLabel ??= GetNodeOrNull<RichTextLabel>("BackgroundPanel/VBoxContainer/ItemInfoLabel");
 			BackgroundPanel ??= GetNodeOrNull<Panel>("BackgroundPanel");
 			ClickableArea ??= GetNodeOrNull<Control>("ClickableArea");
+            KeyHintPresenter.Attach(GetNodeOrNull<Label>("BackgroundPanel/VBoxContainer/InstructionLabel"));
 		}
 
 		private void InitializeUI()

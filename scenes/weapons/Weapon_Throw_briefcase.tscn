@@ -7,14 +7,15 @@
 [ext_resource type="Shader" uid="uid://cgt8onjsoqr12" path="res://shaders/materials/sprite_outline.gdshader" id="5_60i88"]
 [ext_resource type="Texture2D" uid="uid://bqvp7vj7idub3" path="res://assets/objects/briefcase/choose/时间轴 1_0001.png" id="6_1f376"]
 [ext_resource type="Shader" uid="uid://caxdo713k5kug" path="res://shaders/materials/sparkling.gdshader" id="7_stfcd"]
-[ext_resource type="Script" path="res://scripts/environments/GroundObjectController.cs" id="ground_object_ctrl"]
 [ext_resource type="PackedScene" uid="uid://dby51i7slqvd5" path="res://scenes/objects/Animation_item.tscn" id="fall_anim_item"]
+[ext_resource type="Script" uid="uid://dysumllfdydys" path="res://scripts/environments/GroundObjectController.cs" id="ground_object_ctrl"]
 [ext_resource type="Script" uid="uid://bp7k64w3rc75b" path="res://scripts/controllers/ShadowGroundController.cs" id="shadow_ground_ctrl"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_df6x7"]
 shader = ExtResource("3_x26gv")
 shader_parameter/softness = 0.5
 shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_4hafc"]
 shader = ExtResource("5_60i88")
@@ -30,6 +31,7 @@ shader_parameter/highlight_width = 0.08
 shader_parameter/highlight_speed = 2.0
 shader_parameter/highlight_intensity = 1.2
 shader_parameter/highlight_interval = 1.00000002375
+shader_parameter/brightness = 1.0
 shader_parameter/alpha_factor = 1.0
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_0wnlg"]
@@ -68,6 +70,9 @@ position = Vector2(0, 5)
 scale = Vector2(5, 3)
 texture = ExtResource("4_mie5h")
 
+[node name="ShadowGroundController" type="Node" parent="RigidBody2D/Shadow"]
+script = ExtResource("shadow_ground_ctrl")
+
 [node name="Outline" type="Sprite2D" parent="RigidBody2D"]
 z_index = 1
 material = SubResource("ShaderMaterial_4hafc")
@@ -97,6 +102,3 @@ shape = SubResource("RectangleShape2D_ec1yi")
 script = ExtResource("ground_object_ctrl")
 FallEffectScene = ExtResource("fall_anim_item")
 FallAnimationName = "fall_briefcase"
-
-[node name="ShadowGroundController" type="Node" parent="RigidBody2D/Shadow"]
-script = ExtResource("shadow_ground_ctrl")

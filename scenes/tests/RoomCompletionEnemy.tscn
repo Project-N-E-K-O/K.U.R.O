@@ -1,0 +1,17 @@
+[gd_scene load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/actors/enemies/SampleEnemy.cs" id="script"]
+
+[node name="CompletionEnemy" type="CharacterBody2D"]
+script = ExtResource("script")
+collision_layer = 2
+collision_mask = 0
+MaxHealth = 80
+ScoreValue = 3
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+[node name="AttackArea" type="Area2D" parent="Sprite2D"]
+collision_layer = 0
+collision_mask = 0
+[node name="ControllerDetectionArea" type="Area2D" parent="Sprite2D"]
+collision_layer = 0
+collision_mask = 0

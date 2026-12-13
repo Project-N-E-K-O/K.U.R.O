@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3]
+[ext_resource type="Script" path="res://scripts/ui/InteractionBubblePresenter.cs" id="script"]
+[ext_resource type="PackedScene" path="res://scenes/ui/components/InteractionBubble.tscn" id="view"]
+[node name="InteractionBubblePresenter" type="Control"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("script")
+[node name="View" parent="." instance=ExtResource("view")]

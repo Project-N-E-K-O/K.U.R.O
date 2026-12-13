@@ -119,9 +119,16 @@ public partial class EnemyChaseMovement : Node
 			// CloseIn 期间无视"进入攻击范围即停",一路冲向 GetApproachTarget(贴身点);否则维持原停点规则
 			if (!Enemy.IsPlayerInAttackRange() || closeInActive)
 			{
+				// 站桩单位（Speed≈0）没有移动能力：保持 Idle，不进入 Walk（否则和 Idle→Walk 每帧拉扯）。
+				if (!Enemy.HasLocomotion)
+				{
+					EnsureState(IdleStateName, currentState);
+				}
 				// 不要弹走 CloseIn 状态(chase 只提供移动,状态进出/到达退出由 CloseIn 自己判定)
-				if (currentState != "CloseIn")
+				else if (currentState != "CloseIn")
+				{
 					EnsureState(WalkStateName, currentState);
+				}
 
 				// CloseIn = 加速贴近:移动仍走 GetMoveDirection(导航/approach),仅速度乘 BurstSpeedMultiplier
 				float speedMul = closeInActive && Enemy.BehaviorConfig != null

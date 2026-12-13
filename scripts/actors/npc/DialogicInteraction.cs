@@ -10,6 +10,8 @@ namespace Kuros.Actors.Npc
 	/// </summary>
 	public partial class DialogicInteraction : Node2D
 	{
+		/// <summary>动态提示使用的按键场景；留空时使用通用场景。</summary>
+		[Export] public PackedScene? KeyHintScene { get; set; }
 		/// <summary>
 		/// 要播放的 Dialogic Timeline 路径
 		/// 例如："res://dialogic/timeline/B_begin_timeline.dtl"
@@ -345,6 +347,7 @@ namespace Kuros.Actors.Npc
 			_promptLabel.Position = new Vector2(-60, -90);
 			_promptLabel.AddThemeFontSizeOverride("font_size", 24);
 			AddChild(_promptLabel);
+            Kuros.UI.KeyHintPresenter.Attach(_promptLabel, actionName: "interact", hintScene: KeyHintScene);
 		}
 
 		private void UpdatePrompt()

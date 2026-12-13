@@ -1,0 +1,11 @@
+﻿ResourcePath,OfferId,PoolId,PoolCount,AllowDuplicates,RewardId,RewardRarity,BasePrice,Stock,SelectionWeight,IconOverride,NameOverride,DescriptionOverride
+res://resources/shop/offers/RandomWeaponCommon.tres,random_weapon_common,weapons,1,True,random_weapon_common,Common,10,1,70,,,
+res://resources/shop/offers/RandomWeaponRare.tres,random_weapon_rare,weapons,1,True,random_weapon_rare,Rare,15,1,30,,,
+res://resources/shop/offers/BuildGuaranteeRare.tres,build_guaranteerare,services,2,False,build_guaranteerare,Common,10,1,10,,,
+res://resources/shop/offers/BuildGuaranteeEpic.tres,build_guaranteeepic,services,2,False,build_guaranteeepic,Rare,20,1,5,,,
+res://resources/shop/offers/BuildUpgradeRandom.tres,build_upgraderandom,services,2,False,build_upgraderandom,Common,15,1,10,,,
+res://resources/shop/offers/BuildReplaceOne.tres,build_replaceone,services,2,False,build_replaceone,Common,15,1,10,,,
+res://resources/shop/offers/BuildReplaceAll.tres,build_replaceall,services,2,False,build_replaceall,Rare,30,1,3,,,
+res://resources/shop/offers/BuildReserve.tres,build_reserve,services,2,False,build_reserve,Common,10,1,10,,,
+res://resources/shop/offers/BuildExclude.tres,build_exclude,services,2,False,build_exclude,Common,10,1,10,,,
+res://resources/shop/offers/BuildTrialEpic.tres,build_trialepic,services,2,False,build_trialepic,Common,15,1,10,,,

@@ -12,7 +12,7 @@ namespace Kuros.Managers
     /// 实时检测指定范围内是否有敌人。
     /// 默认模式：有敌人时自动创建空气墙边界，无敌人时自动移除。
     /// 手动触发模式（ManualTriggerMode）：激活只由触发器驱动——在 TriggerArea 导出槽指定场景中的一个
-    /// Area2D，玩家进入即触发一次（激活时机锚定玩家位置，杜绝"墙生成时玩家在场外"）；
+    /// Area2D，玩家进入即触发一次；边界独立确认实际身体入场后才封锁玩家，房外玩家保留准入许可；
     /// 拆墙条件 = 持续满 TriggerDurationSeconds 且场上无敌人。
     /// </summary>
     [GlobalClass]
@@ -33,6 +33,10 @@ namespace Kuros.Managers
         /// <summary>空气墙的厚度。</summary>
         [Export(PropertyHint.Range, "1,200,1")]
         public float BoundaryThickness { get; set; } = 100f;
+
+        [Export] public bool AllowPlayerEntryFromOutside { get; set; } = true;
+        [Export(PropertyHint.Range, "0,100,1,or_greater")]
+        public float PlayerEntryInset { get; set; } = 12f;
 
         /// <summary>检测敌人的碰撞掩码。</summary>
         [Export(PropertyHint.Layers2DPhysics)]
@@ -229,9 +233,8 @@ namespace Kuros.Managers
         }
 
         /// <summary>
-        /// 手动触发战斗（全局仅一次）：立即创建空气墙并持续最短 durationSeconds。
-        /// 激活时机锚定玩家位置（玩家进入 TriggerArea 时调用），
-        /// 玩家不可能处于墙外；拆墙条件 = 持续满时长且场上无敌人（有敌人则一直保留）。
+        /// 手动触发战斗（本实例仅一次）：立即创建空气墙并持续最短 durationSeconds。
+        /// 空气墙允许房外玩家进入，完整入场后锁定；拆墙条件 = 持续满时长且场上无敌人。
         /// </summary>
         public void TriggerBattleOnce(float durationSeconds)
         {
@@ -301,7 +304,9 @@ namespace Kuros.Managers
                 ArenaRect = arenaRect,
                 WallThickness = BoundaryThickness,
                 CollisionLayer = BoundaryCollisionLayer,
-                CollisionMask = BoundaryCollisionMask
+                CollisionMask = BoundaryCollisionMask,
+                AllowPlayerEntryFromOutside = AllowPlayerEntryFromOutside,
+                PlayerEntryInset = PlayerEntryInset
             };
 
             GetParent()?.AddChild(_boundaryWalls);

@@ -1,11 +1,12 @@
 using Godot;
+using Kuros.Core.Interactions;
 
 namespace Kuros.Utils
 {
     /// <summary>
     /// 通用玩家靠近高亮脚本。
-    /// 挂在任意节点上，当玩家进入指定 Area2D 时将目标 Sprite2D 的 outline_color
-    /// shader 参数切换为高亮色，离开后恢复默认色。
+    /// 消费指定 Area2D 的共用 PlayerInteractionRange，切换 Sprite2D 的 outline_color。
+    /// 业务控制器通过 SetFeedbackEnabled 暂停忙碌期间的高亮，不重复检测玩家子 Area。
     ///
     /// 使用方式：
     ///   1. 将此脚本挂到场景内任意节点。
@@ -35,19 +36,21 @@ namespace Kuros.Utils
 
         // ── 内部 ──────────────────────────────────────────────────
 
-        private Area2D?         _area;
+        private PlayerInteractionRange? _range;
         private ShaderMaterial? _material;
+        private bool _feedbackEnabled = true;
 
         public override void _Ready()
         {
-            _area = GetNodeOrNull<Area2D>(DetectionAreaPath);
-            if (_area == null)
+            var area = GetNodeOrNull<Area2D>(DetectionAreaPath);
+            if (area == null)
             {
                 GD.PushWarning($"[ProximityOutlineHighlight] 未找到 DetectionArea，路径：{DetectionAreaPath}");
                 return;
             }
 
-            var sprite = GetNodeOrNull<Sprite2D>(OutlineSpritePath);
+            // CanvasItem：兼容 Sprite2D 与 AnimatedSprite2D（只用到 Material）。
+            var sprite = GetNodeOrNull<CanvasItem>(OutlineSpritePath);
             if (sprite?.Material is ShaderMaterial sm)
             {
                 // Duplicate 确保每个实例拥有独立材质，互不干扰
@@ -64,38 +67,28 @@ namespace Kuros.Utils
                 GD.PushWarning($"[ProximityOutlineHighlight] Sprite2D 未找到或无 ShaderMaterial，路径：{OutlineSpritePath}");
             }
 
-            _area.AreaEntered += OnAreaEntered;
-            _area.AreaExited  += OnAreaExited;
+            _range = PlayerInteractionRange.Attach(area, PlayerGroup);
+            _range.RangeChanged += OnRangeChanged;
+            ApplyHighlight();
         }
 
         public override void _ExitTree()
         {
-            if (_area == null) return;
-            _area.AreaEntered -= OnAreaEntered;
-            _area.AreaExited  -= OnAreaExited;
+            if (GodotObject.IsInstanceValid(_range)) _range!.RangeChanged -= OnRangeChanged;
         }
 
         // ── 事件 ──────────────────────────────────────────────────
 
-        private void OnAreaEntered(Area2D area)
+        public void SetFeedbackEnabled(bool enabled)
         {
-            if (!IsPlayerArea(area)) return;
-            _material?.SetShaderParameter("outline_color", HighlightOutlineColor);
+            if (_feedbackEnabled == enabled) return;
+            _feedbackEnabled = enabled;
+            ApplyHighlight();
         }
 
-        private void OnAreaExited(Area2D area)
-        {
-            if (!IsPlayerArea(area)) return;
-            _material?.SetShaderParameter("outline_color", DefaultOutlineColor);
-        }
+        private void OnRangeChanged(bool inside) => ApplyHighlight();
 
-        private bool IsPlayerArea(Area2D area)
-        {
-            var player = GetTree().GetFirstNodeInGroup(PlayerGroup) as Node2D;
-            if (player == null) return false;
-            var hitArea = player.GetNodeOrNull<Area2D>("HitArea");
-            if (hitArea != null && area == hitArea) return true;
-            return player.IsAncestorOf(area);
-        }
+        private void ApplyHighlight() => _material?.SetShaderParameter("outline_color",
+            _feedbackEnabled && _range?.IsPlayerInRange == true ? HighlightOutlineColor : DefaultOutlineColor);
     }
 }

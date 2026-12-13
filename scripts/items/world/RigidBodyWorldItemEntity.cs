@@ -109,6 +109,8 @@ namespace Kuros.Items.World
 		[Export] public string DestructionAnimationName { get; set; } = "destroy"; // 销毁动画名称
 		[Export] public float DestructionAnimationDuration { get; set; } = 0.5f; // 销毁动画时长（如果动画播放器不存在，使用固定时长）
 		[Export(PropertyHint.Range, "0.01,10,0.01")] public float LandingHideDelay { get; set; } = 2.0f; // 落点处隐藏延迟（秒）：投掷武器落地后隐藏视觉的等待时间；到达 ThrowWeaponCooldown 后才归还背包并销毁节点
+		/// <summary>出手瞬间手持图标的帧号（Idle/Run 持物投掷捕获）；-1 = 未捕获（冲刺投掷、连锁响应等），
+		/// 此时有帧门槛的 OnThrowDestroy 条目随机选一个生成。</summary>
 		public int ThrowHoldFrame { get; set; } = -1;
 
 		/// <summary>落地不销毁（BuildThrow_B_006 对象撤回）：由卡在出手瞬间置入——一次性道具到达落点后
@@ -1031,8 +1033,8 @@ namespace Kuros.Items.World
 			float newX = _rigidBody.GlobalPosition.X + (float)(_throwHorizontalVelocity * delta);
 
 			// 撞墙检测：手动物理射线（freeze 刚体子节点的 Area2D 信号不可靠），
-			// 沿水平飞行方向检测前方墙体，命中非 GameActor 物理体则停止并销毁
-			if (_impactArmed && StopOnHit && CheckWallHit(_rigidBody.GlobalPosition, _throwHorizontalVelocity))
+			// 沿原有水平射线检测永久空气墙；StopOnHit 只控制伤害目标，不允许穿墙。
+			if (_impactArmed && CheckWallHit(_rigidBody.GlobalPosition, _throwHorizontalVelocity))
 			{
 				_inFlight = false;
 				_flightTimer = 0.0;
@@ -1779,8 +1781,8 @@ namespace Kuros.Items.World
 			DealDamageInScanShape(scanShape, center, impactVelocity);
 		}
 
-		/// <summary>共用范围扫描：遍历与 shape 相交的敌人 HitArea,逐个结算(过滤投掷者/已命中/死亡)。</summary>
-		private void DealDamageInScanShape(Shape2D shape, Vector2 center, Vector2 impactVelocity)
+		/// <summary>共用范围扫描。只有落地范围伤害传入离心击退中心；贯穿命中沿撞击速度方向推。</summary>
+		private void DealDamageInScanShape(Shape2D shape, Vector2 center, Vector2 impactVelocity, Vector2? knockbackOrigin = null)
 		{
 			if (_hitboxArea == null) return;
 			int damage = Mathf.Max(1, Mathf.RoundToInt(CalculateImpactDamage()));
@@ -1806,16 +1808,16 @@ namespace Kuros.Items.World
 				if (_hitActors.Contains(actor)) continue;
 				if (actor.IsDeadOrDying) continue;
 
-				DealImpactToActor(actor, damage, impactVelocity);
+				DealImpactToActor(actor, damage, impactVelocity, knockbackOrigin);
 			}
 		}
 
-		/// <summary>共用目标结算：伤害分发 + 记录 + 击退（方向水平化在 ApplyKnockback 内）。</summary>
-		private void DealImpactToActor(GameActor actor, int damage, Vector2 impactVelocity)
+		/// <summary>共用目标结算：伤害分发 + 记录 + 击退。离心中心只用于落地范围伤害。</summary>
+		private void DealImpactToActor(GameActor actor, int damage, Vector2 impactVelocity, Vector2? knockbackOrigin = null)
 		{
 			DamageDispatcher.DealDamage(actor, damage, GlobalPosition, LastDroppedBy, Kuros.Core.Events.DamageSource.ThrowImpact);
 			_hitActors.Add(actor);
-			ApplyKnockback(actor, impactVelocity);
+			ApplyKnockback(actor, impactVelocity, knockbackOrigin);
 		}
 
 		/// <summary>
@@ -1833,8 +1835,9 @@ namespace Kuros.Items.World
 			var scanShape = BuildPenetrationScanShape(footprint); // (Hitbox 水平宽 + 占地) × Hitbox 高
 			if (scanShape == null) return;
 
-			DealDamageInScanShape(scanShape, _hitboxArea.GlobalPosition,
-				new Vector2(_throwHorizontalVelocity, 0f));
+			Vector2 landingOrigin = _hitboxArea.GlobalPosition;
+			DealDamageInScanShape(scanShape, landingOrigin,
+				new Vector2(_throwHorizontalVelocity, 0f), knockbackOrigin: landingOrigin);
 		}
 
 		/// <summary>临时调试绘制：砸中时在屏幕上显示贯穿扫描范围（ZIndex 10，TopLevel，自动消失）。</summary>
@@ -1916,19 +1919,24 @@ namespace Kuros.Items.World
 		}
 
 		/// <summary>统一击退入口（与命中结算共用）：方向仅取水平分量——击退位移锁定 X 轴，
-		/// 目标高度不受影响（不会被砸压或挑飞）。退化链：目标相对水平 → 撞击速度水平分量 → 正 X。
+		/// 飞行直击/贯穿优先沿命中前的速度，速度为零时沿已记录的投掷水平速度；不读取玩家当前朝向。
+		/// 落地范围伤害从实际判定落点向外推，中心重合时回退到飞行方向；根节点可能滞留在出手偏移处，不能用于求方向。
 		/// 走 GameActor 位移驱动 API（新三参——攻击方控制距离+时长，与伤害特效击退统一），禁止直接改 Velocity。
 		/// 距离/时长解析：场景 export &gt;0 优先 → 家具档位 → 无击退。</summary>
-		private void ApplyKnockback(GameActor target, Vector2 impactVelocity)
+		private void ApplyKnockback(GameActor target, Vector2 impactVelocity, Vector2? knockbackOrigin)
 		{
 			float distance = ResolveKnockbackDistance();
 			if (distance <= 0f) return;
 
-			float dirX = target.GlobalPosition.X - GlobalPosition.X;
-			if (Mathf.Abs(dirX) < 1f)
-				dirX = impactVelocity.X;
-			if (Mathf.Abs(dirX) < 1f)
-				dirX = 1f;
+			float dirX = impactVelocity.X;
+			if (Mathf.IsZeroApprox(dirX))
+				dirX = _throwHorizontalVelocity;
+			if (knockbackOrigin.HasValue)
+			{
+				float radialX = target.GlobalPosition.X - knockbackOrigin.Value.X;
+				if (!Mathf.IsZeroApprox(radialX)) dirX = radialX;
+			}
+			if (Mathf.IsZeroApprox(dirX)) return;
 			var knockbackDirection = new Vector2(Mathf.Sign(dirX), 0f);
 
 			target.ApplyKnockbackDisplacement(knockbackDirection, distance, ResolveKnockbackDuration(distance));
@@ -1967,8 +1975,8 @@ namespace Kuros.Items.World
 				: ItemDefinition?.GetResolvedTierSpec(Modifiers, Modifiers.HpTierShift)?.MaxHp ?? 60f;
 
 		/// <summary>
-		/// 飞行中沿水平方向发射射线，检测前方是否为 AirWall（空气墙）。
-		/// 仅 AirWall 触发销毁，其他物理体（地面/障碍/投掷物）不拦截。
+		/// 飞行中沿原有水平射线检测已标记的永久空气墙，兼容旧 AirWall。
+		/// 普通物理体交给既有伤害流程，不遮住射线后方的空气墙。
 		/// </summary>
 		private bool CheckWallHit(Vector2 from, float horizontalVelocity)
 		{
@@ -1976,24 +1984,8 @@ namespace Kuros.Items.World
 
 			float step = Mathf.Abs(horizontalVelocity) * 0.05f + 20f; // 覆盖本帧移动距离
 			var space = _rigidBody.GetWorld2D().DirectSpaceState;
-			var query = new PhysicsRayQueryParameters2D
-			{
-				From = from,
-				To = from + new Vector2(Mathf.Sign(horizontalVelocity) * step, 0f),
-				CollideWithBodies = true,
-				CollideWithAreas = false
-			};
-
-			var result = space.IntersectRay(query);
-			if (result.Count == 0 || !result.TryGetValue("collider", out var collider))
-				return false;
-
-			var body = collider.As<GodotObject>();
-			if (body is GameActor) return false;      // 敌人/玩家交给伤害流程
-			if (body == LastDroppedBy) return false;
-			if (body is Node node && !string.Equals((string)node.Name, "AirWall", System.StringComparison.OrdinalIgnoreCase))
-				return false;
-			return true;
+			return ThrowWallCollision.Intersects(space, from,
+				from + new Vector2(Mathf.Sign(horizontalVelocity) * step, 0f));
 		}
 
 		/// <summary>
@@ -2674,6 +2666,42 @@ namespace Kuros.Items.World
 		}
 
 		/// <summary>
+		/// 筛选本次销毁要生成的 OnThrowDestroy 条目：
+		/// - 帧已知（Idle/Run 持物投掷）：按 RequiredFrameMin/Max 过滤；
+		/// - 帧未知（冲刺攻击投掷、连锁响应等未捕获帧的路径）：无帧门槛的条目照常生成，
+		///   有帧门槛的条目只随机选一个，避免多个变体同时生成。
+		/// </summary>
+		private List<ItemEffectEntry> SelectThrowDestroyEntries()
+		{
+			var selected = new List<ItemEffectEntry>();
+			var frameGated = new List<ItemEffectEntry>();
+
+			foreach (var entry in ItemDefinition.GetEffectEntries(ItemEffectTrigger.OnThrowDestroy))
+			{
+				if (entry.RequiredFrameMin < 0 && entry.RequiredFrameMax < 0)
+				{
+					selected.Add(entry);
+					continue;
+				}
+
+				if (ThrowHoldFrame < 0)
+				{
+					frameGated.Add(entry);
+					continue;
+				}
+
+				if (entry.RequiredFrameMin >= 0 && ThrowHoldFrame < entry.RequiredFrameMin) continue;
+				if (entry.RequiredFrameMax >= 0 && ThrowHoldFrame > entry.RequiredFrameMax) continue;
+				selected.Add(entry);
+			}
+
+			if (ThrowHoldFrame < 0 && frameGated.Count > 0)
+				selected.Add(frameGated[GD.RandRange(0, frameGated.Count - 1)]);
+
+			return selected;
+		}
+
+		/// <summary>
 		/// 在落点/命中点处理 OnThrowDestroy 效果：
 		/// - Node2D 类型场景：在世界坐标实例化（烟雾、爆炸等视觉效果）
 		/// - ActorEffect 类型：应用到投掷者身上
@@ -2684,18 +2712,8 @@ namespace Kuros.Items.World
 
 			Vector2 spawnPos = _rigidBody?.GlobalPosition ?? GlobalPosition;
 
-			foreach (var entry in ItemDefinition.GetEffectEntries(ItemEffectTrigger.OnThrowDestroy))
+			foreach (var entry in SelectThrowDestroyEntries())
 			{
-				if (entry?.EffectScene == null) continue;
-
-				if (ThrowHoldFrame >= 0)
-				{
-					if (entry.RequiredFrameMin >= 0 && ThrowHoldFrame < entry.RequiredFrameMin)
-						continue;
-					if (entry.RequiredFrameMax >= 0 && ThrowHoldFrame > entry.RequiredFrameMax)
-						continue;
-				}
-
 				try
 				{
 					// 通用方式实例化，ActorEffect 优先（如 EmojiBoomEffect）
@@ -2730,8 +2748,12 @@ namespace Kuros.Items.World
 						if (node2D is Kuros.Fx.IThrowFlightDistance flightDistance
 							&& (OverrideThrowDistance > 0f || ItemDefinition?.ThrowHorizontalDistance > 0f))
 							flightDistance.SetThrowFlightDistance(GetEffectiveThrowHorizontalDistance());
-						GetParent()?.AddChild(node2D);
-						node2D.GlobalPosition = spawnPos;
+						var parent = GetParent();
+						if (parent == null) { node2D.Free(); continue; }
+						Kuros.Fx.DestructionVisuals.Configure(node2D, this,
+							HitFlashSpritePath.IsEmpty ? null : GetNodeOrNull<Node2D>(HitFlashSpritePath),
+							ItemDefinition is { IsFurniture: true } ? ItemDefinition.Tier : ThrowableTier.None);
+						Kuros.Fx.DestructionVisuals.PlaceAndAdd(node2D, parent, spawnPos);
 						node2D.SetMeta("source_weapon_item_id", ItemDefinition?.ItemId ?? "");
 					}
 					else
@@ -2847,7 +2869,8 @@ namespace Kuros.Items.World
 
 			if (ItemDefinition != null)
 			{
-				foreach (var entry in ItemDefinition.GetEffectEntries(ItemEffectTrigger.OnThrowDestroy))
+				// 与 SpawnThrowDestroyEffects 同源选择：帧未知时帧门槛条目随机单发（连锁响应 B_010 等路径）。
+				foreach (var entry in SelectThrowDestroyEntries())
 				{
 					if (entry?.EffectScene == null) continue;
 					try
@@ -2861,8 +2884,11 @@ namespace Kuros.Items.World
 									attackerProvider.Attacker = LastDroppedBy;
 								var worldNode = GetTree().CurrentScene?.GetNodeOrNull<Node>("World")
 								?? GetTree().CurrentScene;
-							worldNode?.AddChild(node2D);
-							node2D.GlobalPosition = spawnPos;
+								if (worldNode == null) { node2D.Free(); continue; }
+								Kuros.Fx.DestructionVisuals.Configure(node2D, this,
+									HitFlashSpritePath.IsEmpty ? null : GetNodeOrNull<Node2D>(HitFlashSpritePath),
+									ItemDefinition is { IsFurniture: true } ? ItemDefinition.Tier : ThrowableTier.None);
+								Kuros.Fx.DestructionVisuals.PlaceAndAdd(node2D, worldNode, spawnPos);
 								node2D.SetMeta("source_weapon_item_id", ItemDefinition?.ItemId ?? "");
 						}
 						else if (node is Kuros.Core.Effects.ActorEffect actorEffect)

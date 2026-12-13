@@ -1,4 +1,4 @@
-[gd_scene load_steps=35 format=3 uid="uid://mwpdlx1yup0k"]
+[gd_scene load_steps=36 format=3 uid="uid://mwpdlx1yup0k"]
 
 [ext_resource type="Script" uid="uid://dlbrxuciurl4o" path="res://scripts/environments/EnemySpawnConsole.cs" id="1_2lj3c"]
 [ext_resource type="Shader" uid="uid://cgt8onjsoqr12" path="res://shaders/materials/sprite_outline.gdshader" id="1_bllfa"]
@@ -29,6 +29,7 @@
 [ext_resource type="PackedScene" uid="uid://duryvwia2gyyc" path="res://scenes/actors/characters/Enemy_F1_rogueAI_Cannon.tscn" id="20_w2ery"]
 [ext_resource type="PackedScene" uid="uid://b6dltrf0y1t38" path="res://scenes/actors/characters/Enemy_F1_rogueAI_part1.tscn" id="21_cuieh"]
 [ext_resource type="PackedScene" uid="uid://xloj3kvnvpo2" path="res://scenes/actors/characters/Enemy_F1_rogueAI_part2.tscn" id="22_4l1sb"]
+[ext_resource type="PackedScene" uid="uid://c827qhlnkfo6p" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="key_hint_display"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_nmbao"]
 shader = ExtResource("1_bllfa")
@@ -45,13 +46,13 @@ shader_parameter/alpha = 0.4
 shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_nmbao"]
-size = Vector2(5500, 2500)
+size = Vector2(5000, 2500)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_2lj3c"]
-size = Vector2(784, 670)
+size = Vector2(850, 450)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_w5fa5"]
-size = Vector2(636, 266)
+size = Vector2(650, 250)
 
 [node name="EnemySpawnConsole" type="Node2D"]
 z_index = 2
@@ -72,7 +73,6 @@ OutlineSpritePath = NodePath("../Outline")
 
 [node name="Outline" type="Sprite2D" parent="."]
 material = SubResource("ShaderMaterial_nmbao")
-position = Vector2(-333.99994, -413)
 texture = ExtResource("13_w5fa5")
 
 [node name="Sprite2D" type="Sprite2D" parent="Outline"]
@@ -81,36 +81,34 @@ texture = ExtResource("13_w5fa5")
 
 [node name="Shadow" type="Sprite2D" parent="."]
 material = SubResource("ShaderMaterial_gn3c5")
-position = Vector2(-348, -560)
-scale = Vector2(14, 10)
+position = Vector2(0, -75)
+scale = Vector2(12, 8)
 texture = ExtResource("15_qnjvr")
 offset = Vector2(0, 20)
 
 [node name="SpawnArea" type="Area2D" parent="."]
-visible = false
-position = Vector2(1945, 0)
 collision_layer = 0
 collision_mask = 4
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="SpawnArea"]
+position = Vector2(2500, 400)
 shape = SubResource("RectangleShape2D_nmbao")
 
 [node name="InteractArea" type="Area2D" parent="."]
-position = Vector2(-196, -197)
 collision_layer = 0
 collision_mask = 4
 monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="InteractArea"]
-position = Vector2(-148, -147)
+position = Vector2(0, 100)
 shape = SubResource("RectangleShape2D_2lj3c")
 
 [node name="HintLabel" type="Label" parent="."]
 z_index = 10
-offset_left = -335.99994
-offset_top = -746.0
-offset_right = -279.99994
-offset_bottom = -658.0
+offset_left = -80.0
+offset_top = -200.0
+offset_right = 80.0
+offset_bottom = -40.0
 theme_override_colors/font_color = Color(1, 1, 0.6, 1)
 theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.8)
 theme_override_constants/shadow_offset_x = 2
@@ -118,9 +116,24 @@ theme_override_constants/shadow_offset_y = 2
 theme_override_font_sizes/font_size = 64
 horizontal_alignment = 1
 
+[node name="KeyHintDisplay" parent="HintLabel" instance=ExtResource("key_hint_display")]
+texture_filter = 2
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -70.0
+offset_top = -70.0
+offset_right = 70.0
+offset_bottom = 70.0
+ActionName = "interact"
+KeySize = 140.0
+Roughness = 0.0
+
 [node name="StaticBody2D" type="StaticBody2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
-position = Vector2(-324, -260)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D"]
-position = Vector2(-11, -33)
+position = Vector2(0, 100)
 shape = SubResource("RectangleShape2D_w5fa5")

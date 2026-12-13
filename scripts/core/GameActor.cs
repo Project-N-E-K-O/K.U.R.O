@@ -116,6 +116,7 @@ namespace Kuros.Core
 
 		private bool _deathStarted = false;
 		private bool _deathFinalized = false;
+		private bool _suppressDeathLoot;
 		private bool _dyingDeferred = false;
 		private Area2D? _cachedHitArea;
 		private bool _hitAreaResolved;
@@ -808,6 +809,27 @@ namespace Kuros.Core
 			EnterDyingState();
 		}
 
+		/// <summary>关卡脚本终结存活单位：绕过伤害免疫/合并，立即停手并保留正常死亡动画及结算。</summary>
+		public virtual void DefeatForRoomCompletion(bool dropLoot = false, bool grantExperience = false)
+			=> BeginScriptedDeath(dropLoot);
+
+		protected void BeginScriptedDeath(bool dropLoot)
+		{
+			if (_deathStarted || _deathFinalized || IsQueuedForDeletion()) return;
+			_suppressDeathLoot = !dropLoot;
+			_hasPendingDamage = false;
+			_pendingDamageTotal = 0;
+			_pendingAttacker = null;
+			_pendingOrigin = null;
+			_damageMergeTimer = 0;
+			_dyingDeferred = false;
+			_hasKnockRequest = false;
+			Velocity = Vector2.Zero;
+			CurrentHealth = 0;
+			NotifyHealthChanged();
+			Die();
+		}
+
 		/// <summary>敌人地形坠落终结：绕过伤害免疫、Hit/Dying 和伤害飘字，保留统一死亡结算及事件。</summary>
 		protected void FinalizeEnvironmentalFallDeath()
 		{
@@ -864,7 +886,7 @@ namespace Kuros.Core
 
 		protected virtual void HandleLootDrops()
 		{
-			if (LootTable == null)
+			if (_suppressDeathLoot || LootTable == null)
 			{
 				return;
 			}

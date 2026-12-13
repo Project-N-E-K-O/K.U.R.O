@@ -1,9 +1,5 @@
 [gd_scene load_steps=43 format=3 uid="uid://bvps5t0s8owhw"]
 
-[ext_resource type="Script" path="res://scripts/actors/enemies/EnemyFallController.cs" id="fall_controller"]
-[ext_resource type="Script" path="res://scripts/actors/enemies/states/EnemyFallState.cs" id="fall_state"]
-[ext_resource type="PackedScene" path="res://scenes/objects/Animation_enemy.tscn" id="fall_effect"]
-
 [ext_resource type="Script" uid="uid://b80phh0fm2xdj" path="res://scripts/actors/enemies/EnemyC1WaiterA.cs" id="1_cc1qw"]
 [ext_resource type="Script" uid="uid://bs5lhgllhwdlg" path="res://scripts/actors/enemies/EnemyBehaviorConfig.cs" id="2_thw4a"]
 [ext_resource type="Resource" uid="uid://biq1vqy017vmi" path="res://resources/loot/Enemy_NormalDrops.tres" id="3_ikeql"]
@@ -33,6 +29,9 @@
 [ext_resource type="PackedScene" uid="uid://o8811jaji330" path="res://scenes/actors/etc/WarmingA.tscn" id="19_pe6ep"]
 [ext_resource type="Script" uid="uid://chrnn86vxx471" path="res://scripts/actors/enemies/animation/EnemyC1WaiterASpineAnimationController.cs" id="22_k41yo"]
 [ext_resource type="Script" uid="uid://bbybuyitd10jr" path="res://scripts/controllers/SpineController.gd" id="23_spine_controller"]
+[ext_resource type="Script" uid="uid://dsbna0napv0bt" path="res://scripts/actors/enemies/EnemyFallController.cs" id="fall_controller"]
+[ext_resource type="PackedScene" uid="uid://bxymkx3ekrxh0" path="res://scenes/objects/Animation_enemy.tscn" id="fall_effect"]
+[ext_resource type="Script" uid="uid://isk4s1w8ixcu" path="res://scripts/actors/enemies/states/EnemyFallState.cs" id="fall_state"]
 
 [sub_resource type="Resource" id="Resource_ikeql"]
 script = ExtResource("2_thw4a")
@@ -44,12 +43,13 @@ metadata/_custom_type_script = "uid://bs5lhgllhwdlg"
 shader = ExtResource("5_dx6wd")
 shader_parameter/softness = 0.5
 shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_7t51a"]
 radius = 20000.0
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_q6o81"]
-radius = 8000.0
+radius = 15000.0
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_thw4a"]
 size = Vector2(600, 300)
@@ -64,9 +64,9 @@ height = 600.0
 
 [sub_resource type="Resource" id="Resource_pu5dh"]
 script = ExtResource("14_ikeql")
+SpawnTiming = 1
 Scene = ExtResource("12_sycgy")
 EffectOffset = Vector2(nan, nan)
-SpawnTiming = 1
 SpawnMarkerPaths = [NodePath("../../../../Node2D/Marker2D2")]
 metadata/_custom_type_script = "uid://fd5076f50ca0"
 

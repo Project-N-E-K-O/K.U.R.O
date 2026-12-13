@@ -1,0 +1,2 @@
+﻿ResourcePath,ProfileId,PoolId,RarityMode,CommonChancePercent,RareChancePercent,RareBonusPerDifficultyTierPercent,RareBonusPerExtraObjectivePercent,MaximumRareChancePercent,CommonFallbackId,RareFallbackId,PresentationPath,PickupScenePath,CoinScenePath
+res://resources/rewards/challenge_chest_profile.tres,challenge_default,challenge,WithBonuses,70,30,2,10,100,coins_10,coins_10_20,res://resources/loot/ChestDropPresentation.tres,res://scenes/environments/reward_pickup.tscn,res://resources/effects/Coin.tscn

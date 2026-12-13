@@ -43,6 +43,7 @@ namespace Kuros.Managers
         private bool _playerInside = false;
         private bool _cleanupDone = false;
         private bool _fallExitSettling;
+        internal bool IsRoomManaged { get; set; }
 
         public override void _Ready()
         {
@@ -71,6 +72,7 @@ namespace Kuros.Managers
 
         internal void EnterForPlayer()
         {
+            if (IsRoomManaged) return; // 由相机管理器在当前房间内统一选区。
             if (_playerInside) return; // 防止重复触发
 
             _playerInside = true;
@@ -95,6 +97,7 @@ namespace Kuros.Managers
 
         private void OnAreaExited(Area2D area)
         {
+            if (IsRoomManaged) return;
             if (!IsPlayerArea(area)) return;
             if (!_playerInside) return;
 
@@ -186,11 +189,11 @@ namespace Kuros.Managers
             if (shape?.Shape is RectangleShape2D rect)
             {
                 // shape.Position 是相对于 Area2D 的本地坐标
-                var worldCenter = GlobalPosition + shape.Position;
+                var worldRect = shape.GlobalTransform * rect.GetRect();
                 return new Rect2(
-                    worldCenter.X - rect.Size.X / 2f,
+                    worldRect.Position.X,
                     top,
-                    rect.Size.X,
+                    worldRect.Size.X,
                     CameraLimitBottom - CameraLimitTop
                 );
             }
@@ -198,5 +201,10 @@ namespace Kuros.Managers
             GameLogger.Warn(nameof(CameraZoneArea), $"[{ZoneName}] 未找到 RectangleShape2D，使用默认宽度 5000。");
             return new Rect2(GlobalPosition.X - 2500f, top, 5000f, CameraLimitBottom - CameraLimitTop);
         }
+
+        /// <summary>检测区域使用实际形状，不使用 CameraLimitTop/Bottom 的镜头边界。</summary>
+        internal bool ContainsWorldPoint(Vector2 point)
+            => GetNodeOrNull<CollisionShape2D>("CollisionShape2D") is { Disabled: false, Shape: RectangleShape2D rect } shape
+               && rect.GetRect().HasPoint(shape.ToLocal(point));
     }
 }

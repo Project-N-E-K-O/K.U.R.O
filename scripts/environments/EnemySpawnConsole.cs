@@ -6,6 +6,8 @@ using System.Linq;
 using Kuros.Core;
 using Kuros.Managers;
 using Kuros.UI;
+using Kuros.Core.Interactions;
+using Kuros.Utils;
 
 namespace Kuros.Environments
 {
@@ -133,6 +135,8 @@ namespace Kuros.Environments
         [Export(PropertyHint.Layers2DPhysics)] public uint BoundaryCollisionMask { get; set; } = 0;
 
         private Area2D? _interactArea;
+        private PlayerInteractionRange? _interactionRange;
+        private ProximityOutlineHighlight? _outline;
         private Label? _hintLabel;
         private Area2D? _spawnArea;
         private Area2D? _testArea;
@@ -149,13 +153,16 @@ namespace Kuros.Environments
 
             _interactArea = GetNodeOrNull<Area2D>(InteractAreaPath);
             _hintLabel = GetNodeOrNull<Label>(HintLabelPath);
+            KeyHintPresenter.Attach(_hintLabel, actionName: "interact");
+            _outline = GetNodeOrNull<ProximityOutlineHighlight>("OutlineEffect");
             _spawnArea = GetNodeOrNull<Area2D>(SpawnAreaPath);
             _testArea = GetNodeOrNull<Area2D>(TestAreaPath);
 
             if (_interactArea != null)
             {
-                _interactArea.BodyEntered += OnBodyEntered;
-                _interactArea.BodyExited += OnBodyExited;
+                _interactionRange = PlayerInteractionRange.Attach(_interactArea);
+                _interactionRange.RangeChanged += OnRangeChanged;
+                _playerInRange = _interactionRange.IsPlayerInRange;
             }
             else
             {
@@ -203,11 +210,7 @@ namespace Kuros.Environments
         public override void _ExitTree()
         {
             base._ExitTree();
-            if (_interactArea != null)
-            {
-                _interactArea.BodyEntered -= OnBodyEntered;
-                _interactArea.BodyExited -= OnBodyExited;
-            }
+            if (GodotObject.IsInstanceValid(_interactionRange)) _interactionRange!.RangeChanged -= OnRangeChanged;
 
             if (_spawnArea != null)
             {
@@ -235,26 +238,19 @@ namespace Kuros.Environments
 
         // ── 区域检测 ──────────────────────────────────────────────
 
-        private void OnBodyEntered(Node2D body)
+        private void OnRangeChanged(bool inside)
         {
-            if (!body.IsInGroup("player")) return;
-            _playerInRange = true;
-            UpdateHintLabel();
-        }
-
-        private void OnBodyExited(Node2D body)
-        {
-            if (!body.IsInGroup("player")) return;
-            _playerInRange = false;
+            _playerInRange = inside;
             UpdateHintLabel();
         }
 
         private void UpdateHintLabel()
         {
+            _outline?.SetFeedbackEnabled(true);
             if (_hintLabel == null) return;
             _hintLabel.Visible = _playerInRange;
             if (_playerInRange)
-                _hintLabel.Text = GameSettingsManager.Instance?.FormatActionPrompt("[{KEY}] 打开生成器", "interact") ?? "[{KEY}] 打开生成器";
+                _hintLabel.Text = GameSettingsManager.Instance?.FormatActionPrompt("[{KEY}]", "interact") ?? "[{KEY}]";
         }
 
         private void OnInputBindingsChanged()

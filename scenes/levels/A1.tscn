@@ -209,7 +209,7 @@ position = Vector2(4431, -336)
 navigation_polygon = SubResource("NavigationPolygon_eajhg")
 
 [node name="EnemySpawnConsole" parent="." instance=ExtResource("6_jv8iw")]
-position = Vector2(-1985, 0)
+position = Vector2(-2400, -500)
 SpawnParentPath = NodePath("..")
 PlayerRespawnPointPath = NodePath("../PlayerSpawnPoint")
 EnemyScenes = Array[PackedScene]([ExtResource("15_cmy21"), ExtResource("16_w6i5k"), ExtResource("17_kd83u"), ExtResource("18_um1ns")])

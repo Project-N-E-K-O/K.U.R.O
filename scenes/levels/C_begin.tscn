@@ -21,7 +21,7 @@
 [ext_resource type="PackedScene" uid="uid://df51wgv346jhn" path="res://scenes/environments/elevatorGate_C_flip.tscn" id="21_4duw5"]
 [ext_resource type="PackedScene" uid="uid://c777iljtwbejv" path="res://scenes/environments/fountainA.tscn" id="21_y44ha"]
 [ext_resource type="PackedScene" uid="uid://dva26mfp5yohw" path="res://scenes/objects/Animation_character.tscn" id="24_qm83g"]
-[ext_resource type="Script" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry_config"]
+[ext_resource type="Script" uid="uid://d4besm4khxgx2" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry_config"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1mlw7"]
 size = Vector2(5220, 3050)
@@ -34,6 +34,11 @@ size = Vector2(1000, 1000)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_mxkb7"]
 size = Vector2(5200, 3000)
+
+[sub_resource type="Resource" id="WaveSpawnEntry_migrated_01"]
+script = ExtResource("wave_entry_config")
+WaveName = "Wave 1"
+SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawneManager")])
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_7mqiy"]
 size = Vector2(400, 2500)
@@ -54,11 +59,6 @@ outlines = Array[PackedVector2Array]([PackedVector2Array(-2769, -1183, 2486, -12
 source_geometry_mode = 2
 agent_radius = 80.0
 
-[sub_resource type="Resource" id="WaveSpawnEntry_migrated_01"]
-script = ExtResource("wave_entry_config")
-WaveName = "Wave 1"
-SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawneManager")])
-
 [node name="CBegin" type="Node2D"]
 y_sort_enabled = true
 
@@ -66,7 +66,6 @@ y_sort_enabled = true
 position = Vector2(-2000, 750)
 
 [node name="AreaSize" type="Area2D" parent="."]
-visible = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AreaSize"]
 z_index = 10
@@ -116,7 +115,6 @@ shape = SubResource("RectangleShape2D_mxkb7")
 visible = false
 script = ExtResource("2_ainwx")
 WavePaths = Array[ExtResource("wave_entry_config")]([SubResource("WaveSpawnEntry_migrated_01")])
-
 WaveClearDelay = 0.0
 PollInterval = 0.30000000000000004
 TriggerArea = NodePath("TriggerArea")
@@ -149,7 +147,6 @@ ObstacleCheckMask = 7
 EnemyAppearDelay = 1.0
 AutoLowerFrontEffectAfterEnemySpawn = true
 ShowDebugOverlay = false
-ShowDebugOverlayInGame = false
 DebugLineWidth = 8.0
 
 [node name="EnemySpawneManager2" type="Node2D" parent="."]
@@ -167,16 +164,11 @@ ObstacleCheckMask = 7
 EnemyAppearDelay = 1.0
 AutoLowerFrontEffectAfterEnemySpawn = true
 ShowDebugOverlay = false
-ShowDebugOverlayInGame = false
 SpawnDebugColor = Color(1, 0.8509804, 0.2509804, 0)
 DebugLineWidth = 8.0
 
 [node name="Environments" type="Node2D" parent="."]
 position = Vector2(0, 340)
-
-[node name="Floor" type="Sprite2D" parent="Environments"]
-position = Vector2(71, 25.5)
-texture = ExtResource("11_4duw5")
 
 [node name="Wall" type="Sprite2D" parent="Environments"]
 position = Vector2(71, -1471.5)
@@ -185,6 +177,13 @@ texture = ExtResource("11_1mlw7")
 
 [node name="ElevatorGateC_filp" parent="Environments" instance=ExtResource("21_4duw5")]
 position = Vector2(-2483, 155)
+
+[node name="floor" type="Sprite2D" parent="Environments"]
+z_index = -11
+position = Vector2(0, 25.5)
+texture = ExtResource("11_4duw5")
+region_enabled = true
+region_rect = Rect2(236, 652, 5224, 2384)
 
 [node name="AirWall" type="StaticBody2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
 z_index = 1

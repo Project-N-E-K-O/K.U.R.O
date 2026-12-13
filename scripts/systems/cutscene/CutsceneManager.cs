@@ -404,6 +404,14 @@ namespace Kuros.Systems.Cutscene
             if (_interactive) RestorePlayerInput();
         }
 
+        /// <summary>交互过场在指定动画时刻隐藏玩家，结束时仍由原过场统一恢复显隐。</summary>
+        internal void HideInteractivePlayer()
+        {
+            if (!_interactive || !IsPlaying || !IsInstanceValid(Player) || !Player!.Visible) return;
+            _playerWasVisible = true;
+            Player.Hide();
+        }
+
         internal void ReleaseInteractiveCamera()
         {
             if (_interactive) EndCameraOverride();

@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="ShopCouponRewardDefinition" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/systems/rewards/ShopCouponRewardDefinition.cs" id="script"]
+[resource]
+script = ExtResource("script")
+RewardId = "shop_coupon"
+PriceMultiplier = 0.8

@@ -49,7 +49,7 @@ namespace Kuros.Effects
 
         private void SpawnChildEffects()
         {
-            if (_spawned) return;
+            if (_spawned || EnemyAttackLifetime.IsCancelled(this)) return;
             _spawned = true;
 
             var world = GetParent();
@@ -64,6 +64,7 @@ namespace Kuros.Effects
             if (scene == null) return;
 
             var node = scene.Instantiate();
+            EnemyAttackLifetime.Inherit(node, this);
             if (node is Node2D node2D)
             {
                 // 先应用覆盖属性（AddChild 之前），确保子场景 _Ready 时读取到正确值。

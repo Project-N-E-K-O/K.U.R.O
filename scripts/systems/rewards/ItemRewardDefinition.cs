@@ -9,7 +9,7 @@ using Kuros.Items.Effects;
 namespace Kuros.Systems.Rewards;
 
 /// <summary>背包物品奖励。默认展示直接来自 ItemDefinition，不复制一份武器说明。</summary>
-[GlobalClass]
+[Tool, GlobalClass]
 public partial class ItemRewardDefinition : RewardDefinition
 {
     [ExportGroup("Item")]

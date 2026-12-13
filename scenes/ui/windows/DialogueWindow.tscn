@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3 uid="uid://dialogue_window_ui"]
+[gd_scene load_steps=3 format=3 uid="uid://dialogue_window_ui"]
 
 [ext_resource type="Script" path="res://scripts/ui/DialogueWindow.cs" id="1_dialogue_window_script"]
+[ext_resource type="PackedScene" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="key_hint_display"]
 
 [node name="DialogueWindow" type="Control"]
 layout_mode = 3
@@ -113,3 +114,6 @@ layout_mode = 2
 size_flags_horizontal = 0
 text = "继续"
 
+
+[node name="KeyHintDisplay" parent="MainPanel/Footer/InstructionLabel" instance=ExtResource("key_hint_display")]
+PreviewKey = "Space"

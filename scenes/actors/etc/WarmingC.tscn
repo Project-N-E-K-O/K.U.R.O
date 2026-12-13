@@ -1,0 +1,97 @@
+[gd_scene load_steps=11 format=3 uid="uid://eh14o5h1x2oo"]
+
+[ext_resource type="Script" uid="uid://7ua5f3p2rfye" path="res://scripts/fx/FollowAndDestroy.cs" id="1_xq4rx"]
+[ext_resource type="Shader" uid="uid://33ra4ty3whq3" path="res://shaders/materials/pseudo_3d_rotate.gdshader" id="2_s3odh"]
+[ext_resource type="Texture2D" uid="uid://tsqqkjy1fw7g" path="res://assets/effect/WarmingA/warning_000.png" id="2_siujk"]
+[ext_resource type="Texture2D" uid="uid://mg2188nfquua" path="res://assets/effect/WarmingB/warningB_001.png" id="4_awp68"]
+[ext_resource type="Texture2D" uid="uid://2owra8kqb8g3" path="res://assets/effect/WarmingB/warningB_002.png" id="5_efxd5"]
+[ext_resource type="Texture2D" uid="uid://b4lw423xrq3qb" path="res://assets/effect/WarmingB/warningB_003.png" id="6_2ygtb"]
+[ext_resource type="Texture2D" uid="uid://drh7okw6el7pl" path="res://assets/effect/WarmingB/warningB_004.png" id="7_bxyu0"]
+[ext_resource type="Texture2D" uid="uid://di41fk8m3rtff" path="res://assets/effect/WarmingB/warningB_005.png" id="8_7y28i"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_lqywa"]
+shader = ExtResource("2_s3odh")
+shader_parameter/isInRadians = false
+shader_parameter/xDegrees = 0.0
+shader_parameter/yDegrees = 0.0
+shader_parameter/zDegrees = 0.0
+shader_parameter/xRadians = 0.0
+shader_parameter/yRadians = 0.0
+shader_parameter/zRadians = 0.0
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_8605l"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("2_siujk")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_siujk")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_siujk")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_siujk")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_siujk")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_awp68")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_efxd5")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_2ygtb")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_bxyu0")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_7y28i")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_7y28i")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_7y28i")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_7y28i")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_7y28i")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_bxyu0")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_2ygtb")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_efxd5")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_awp68")
+}],
+"loop": true,
+"name": &"blocked",
+"speed": 25.0
+}]
+
+[node name="WarmingC" type="Node2D"]
+z_index = 3
+z_as_relative = false
+script = ExtResource("1_xq4rx")
+
+[node name="ObstructionWarning" type="AnimatedSprite2D" parent="."]
+modulate = Color(0.66560405, 8.061901e-07, 4.3317675e-07, 1)
+z_index = 10
+material = SubResource("ShaderMaterial_lqywa")
+position = Vector2(0, -30)
+scale = Vector2(0.9, 0.9)
+sprite_frames = SubResource("SpriteFrames_8605l")
+animation = &"blocked"
+frame_progress = 0.32541737

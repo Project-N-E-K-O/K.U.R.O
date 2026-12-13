@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[node name="ObjectiveRow" type="Label"]
+layout_mode = 2
+mouse_filter = 2
+text = "受伤次数 1/3"
+autowrap_mode = 3

@@ -173,6 +173,7 @@ namespace Kuros.Managers
                 // 将本房间左边缘对齐上一房间右边缘
                 float offsetX = currentRightEdge - localLeft;
                 room.Position = new Vector2(offsetX, 0f);
+                ChallengeRoomSelection.ConfigureContext(room, plan.Config.ChallengeSettings);
                 world.AddChild(room);
                 _spawnedRooms.Add(room);
 
@@ -271,7 +272,8 @@ namespace Kuros.Managers
                 types.Add(type);
                 candidates.Add(rooms.Where(path => !string.IsNullOrWhiteSpace(path)).Distinct().ToArray());
             }
-            var roomsForTheme = GetRoomsForStage(config).ToArray();
+            var roomsForTheme = GetRoomsForStage(config).Where(room => room.RoomType != RoomType.Challenge
+                || ChallengeRoomSelection.IsEnabled(room,config)).ToArray();
             var middleTypes = new Dictionary<string, RoomType>();
             if (config.RouteMode == StageRouteMode.RandomMiddleRooms)
             {
@@ -301,6 +303,9 @@ namespace Kuros.Managers
                 }
 
             var selected = new string[types.Count];
+            for (int i = 0; i < types.Count; i++)
+                if (types[i] == RoomType.Challenge)
+                    candidates[i] = ChallengeRoomSelection.OrderLinear(roomsForTheme.Where(room => candidates[i].Contains(room.ScenePath)), config, rng).ToArray();
             var assigned = new System.Collections.Generic.Dictionary<string, int>();
             bool Assign(int slot, HashSet<string> visited)
             {
@@ -345,7 +350,8 @@ namespace Kuros.Managers
                 || room.RouteTags.Contains(config.MiddleRoomRouteTag));
 
         internal bool HasMiddleRoomCandidate(StageConfig config, RoomType type) =>
-            GetRoomsForStage(config).Any(room => room.RoomType == type && MatchesMiddleRoom(config, room));
+            GetRoomsForStage(config).Any(room => room.RoomType == type && MatchesMiddleRoom(config, room)
+                && (room.RoomType != RoomType.Challenge || ChallengeRoomSelection.IsEnabled(room,config)));
 
         private StagePlan? CreateGridPlan(StageConfig config, long seed)
         {

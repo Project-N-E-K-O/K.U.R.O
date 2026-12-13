@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3 uid="uid://ch7507iroiljg"]
+[gd_scene load_steps=3 format=3 uid="uid://ch7507iroiljg"]
 
 [ext_resource type="Script" uid="uid://j8pkrbqnjh1d" path="res://scripts/ui/EscapeHUD.cs" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="key_hint_display"]
 
 [node name="EscapeHud" type="Control"]
 z_index = 10
@@ -110,3 +111,16 @@ size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 28
 text = "0/0"
 horizontal_alignment = 1
+
+[node name="KeyHintDisplay" parent="Overlay/CenterContainer/Panel/VBox/Instruction" instance=ExtResource("key_hint_display")]
+PreviewKey = "A"
+
+[node name="KeyHintDisplay" parent="Overlay/CenterContainer/Panel/VBox/HBox/LeftBox/ButtonLeft" instance=ExtResource("key_hint_display")]
+KeyOnly = true
+ActionName = "move_left"
+PreviewKey = "A"
+
+[node name="KeyHintDisplay" parent="Overlay/CenterContainer/Panel/VBox/HBox/RightBox/ButtonRight" instance=ExtResource("key_hint_display")]
+KeyOnly = true
+ActionName = "move_right"
+PreviewKey = "D"

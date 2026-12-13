@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://b311642isttgw"]
+
+[ext_resource type="Script" uid="uid://dap8pyeymh3xf" path="res://scripts/tests/DestroySmokeProbe.cs" id="1_probe"]
+
+[node name="DestroySmokeProbe" type="Node2D"]
+script = ExtResource("1_probe")

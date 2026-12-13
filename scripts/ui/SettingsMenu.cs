@@ -16,6 +16,8 @@ namespace Kuros.UI
     /// </summary>
     public partial class SettingsMenu : Control
     {
+        /// <summary>动态改键行的按键模板；输入页说明使用自身的 KeyHintDisplay 实例。</summary>
+        [Export] public PackedScene? KeyHintScene { get; set; }
         [ExportCategory("UI References")]
         [Export] public Button BackButton { get; private set; } = null!;
         [Export] public HSlider MasterVolumeSlider { get; private set; } = null!;
@@ -222,6 +224,8 @@ namespace Kuros.UI
                 RebindList = GetNodeOrNull<VBoxContainer>("MenuPanel/VBoxContainer/SettingsTabs/InputTab/Margin/VBox/Scroll/RebindList");
             if (HintLabel == null)
                 HintLabel = GetNodeOrNull<Label>("MenuPanel/VBoxContainer/SettingsTabs/InputTab/Margin/VBox/HintLabel");
+            if (HintLabel != null) HintLabel.Text = HintLabel.Text.Replace("ESC", "[Esc]");
+            KeyHintPresenter.Attach(HintLabel);
             if (ConfirmBindingsButton == null)
                 ConfirmBindingsButton = GetNodeOrNull<Button>("MenuPanel/VBoxContainer/SettingsTabs/InputTab/Margin/VBox/ConfirmBindingsButton");
             ConnectButtonSignal(ConfirmBindingsButton, nameof(OnConfirmBindingsPressed));
@@ -594,6 +598,7 @@ namespace Kuros.UI
                     // 固定宽度：捕获时的长文本被裁剪为省略号，不挤占左右排布
                     TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
                 };
+                KeyHintPresenter.Attach(keyLabel, keyOnly: true, hintScene: KeyHintScene);
                 button.Pressed += () => OnRebindPressed(action);
 
                 // 长按触发开关：仅在该动作与其他动作共享同一键时显示（独立键动作无需长短按区分）

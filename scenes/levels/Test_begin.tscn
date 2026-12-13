@@ -1,4 +1,4 @@
-[gd_scene load_steps=61 format=3 uid="uid://dstgcw0tto5oa"]
+[gd_scene load_steps=62 format=3 uid="uid://dstgcw0tto5oa"]
 
 [ext_resource type="Script" uid="uid://cra7y7mt0x1j8" path="res://scripts/managers/CameraZoneArea.cs" id="1_7ummj"]
 [ext_resource type="Script" uid="uid://cbui22isww64v" path="res://scripts/systems/cutscene/CutsceneTrigger.cs" id="2_o3k7i"]
@@ -44,6 +44,7 @@
 [ext_resource type="PackedScene" uid="uid://dnd4yojmot241" path="res://scenes/environments/HorIntWall_C_Destroyable.tscn" id="42_hxrfn"]
 [ext_resource type="PackedScene" uid="uid://dd1hyy3hp10h6" path="res://scenes/environments/VerIntWall_C_Destroyable.tscn" id="43_mfk2f"]
 [ext_resource type="PackedScene" uid="uid://d7oxw7fsq2i3" path="res://scenes/environments/jar_mozhua.tscn" id="45_4812a"]
+[ext_resource type="PackedScene" uid="uid://dljq0wjncyrhy" path="res://scenes/environments/reward_chest.tscn" id="46_4812a"]
 [ext_resource type="PackedScene" uid="uid://cb18akw16kvqe" path="res://resources/effects/Coin.tscn" id="47_lu3nq"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1mlw7"]
@@ -86,8 +87,8 @@ size = Vector2(300, 1803)
 size = Vector2(300, 943)
 
 [sub_resource type="NavigationPolygon" id="NavigationPolygon_ka7vx"]
-vertices = PackedVector2Array(-2063, 1546, -1492, 1522, -17, 1506, 593, 1506, 904, 1546, -2002, 1522, 2405.7734, -544, 2405.0781, 1546, 1482.5703, 49, 1464.9375, -39.632813, 1464.9375, 137.63281, 1414.7266, 212.72656, 2064, 1170, -2063, 933, -2002, 1112, 904, 1170, 593, 246, -1492, 1112, -17, 574, -1765, 574, -1780, -82, -2031, 37, -2698.1016, 37, -2693.7578, -544, -1780, -342, -2673, 1546, -2709.3516, 1546, -2701.2734, 463, -2673, 933, -2031, 463, -1765, -82, 2064, 1546, 1339.6328, 262.9375, 1258.8828, 279, 1183.1172, 279, 1102.3672, 262.9375, 1027.2734, 212.72656, 977.0625, 137.63281, 959.4297, 49, -5, 246, -5, -111, 977.0625, -39.632813, 1102.3672, -164.9375, -1320, -111, -1320, -342, 1183.1172, -181, 1414.7266, -114.72656, 1027.2734, -114.72656, 1339.6328, -164.9375, 1258.8828, -181)
-polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3, 4), PackedInt32Array(5, 1, 0), PackedInt32Array(6, 7, 8, 9), PackedInt32Array(10, 8, 7), PackedInt32Array(11, 10, 7, 12), PackedInt32Array(5, 0, 13, 14), PackedInt32Array(15, 4, 3, 16), PackedInt32Array(2, 1, 17, 18), PackedInt32Array(19, 18, 17, 14, 13), PackedInt32Array(20, 21, 22, 23, 24), PackedInt32Array(25, 26, 27, 28), PackedInt32Array(13, 28, 27, 29, 19), PackedInt32Array(30, 19, 29, 21, 20), PackedInt32Array(7, 31, 12), PackedInt32Array(11, 12, 15, 32), PackedInt32Array(33, 32, 15), PackedInt32Array(34, 33, 15), PackedInt32Array(34, 15, 16, 35), PackedInt32Array(36, 35, 16), PackedInt32Array(37, 36, 16), PackedInt32Array(38, 16, 39, 40, 41), PackedInt32Array(42, 40, 43, 44, 6, 45), PackedInt32Array(38, 37, 16), PackedInt32Array(6, 9, 46), PackedInt32Array(24, 23, 6, 44), PackedInt32Array(47, 41, 40), PackedInt32Array(6, 46, 48), PackedInt32Array(42, 47, 40), PackedInt32Array(49, 45, 6), PackedInt32Array(49, 6, 48)])
+vertices = PackedVector2Array(-1492, 1522, -1192, 1546, -2063, 1546, -2002, 1522, 2405.7734, -544, 2405.0781, 1546, 1482.5703, 49, 1464.9375, -39.632813, 1464.9375, 137.63281, 1414.7266, 212.72656, 2064, 1170, -2063, 933, -2002, 1112, -1192, 887, -1492, 1112, -1957, 887, -1780, -82, -2031, 37, -2698.1016, 37, -2693.7578, -544, -1780, -342, -2673, 1546, -2709.3516, 1546, -2701.2734, 463, -2673, 933, -2031, 463, -1957, 447, 2064, 1546, 904, 1170, 1339.6328, 262.9375, 1258.8828, 279, 1183.1172, 279, 593, 246, 1102.3672, 262.9375, 593, 1506, -752, 1546, -752, 887, -747, 887, -17, 1506, -747, 574, -17, 574, 904, 1546, 1027.2734, 212.72656, 977.0625, 137.63281, 959.4297, 49, -5, 246, -5, -111, 977.0625, -39.632813, 1102.3672, -164.9375, -1320, -111, -1320, -342, 1183.1172, -181, -1765, -82, -1765, 447, 1414.7266, -114.72656, 1027.2734, -114.72656, 1339.6328, -164.9375, 1258.8828, -181)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Array(4, 5, 6, 7), PackedInt32Array(8, 6, 5), PackedInt32Array(9, 8, 5, 10), PackedInt32Array(3, 2, 11, 12), PackedInt32Array(13, 1, 0, 14), PackedInt32Array(15, 13, 14, 12, 11), PackedInt32Array(16, 17, 18, 19, 20), PackedInt32Array(21, 22, 23, 24), PackedInt32Array(11, 24, 23, 25, 15), PackedInt32Array(26, 15, 25, 17), PackedInt32Array(5, 27, 10), PackedInt32Array(9, 10, 28, 29), PackedInt32Array(30, 29, 28), PackedInt32Array(31, 30, 28), PackedInt32Array(32, 33, 31, 28, 34), PackedInt32Array(35, 36, 37, 38), PackedInt32Array(37, 39, 40, 38), PackedInt32Array(41, 35, 38, 34), PackedInt32Array(28, 41, 34), PackedInt32Array(42, 33, 32), PackedInt32Array(43, 42, 32), PackedInt32Array(44, 32, 45, 46, 47), PackedInt32Array(48, 46, 49, 50, 4, 51), PackedInt32Array(16, 52, 53, 26, 17), PackedInt32Array(44, 43, 32), PackedInt32Array(4, 7, 54), PackedInt32Array(20, 19, 4, 50), PackedInt32Array(55, 47, 46), PackedInt32Array(4, 54, 56), PackedInt32Array(48, 55, 46), PackedInt32Array(57, 51, 4), PackedInt32Array(57, 4, 56)])
 outlines = Array[PackedVector2Array]([PackedVector2Array(-2769, -1183, 2486, -1224, 2485, 1762, -2791, 1767)])
 source_geometry_mode = 2
 agent_radius = 80.0
@@ -209,7 +210,6 @@ ObstacleCheckMask = 7
 EnemyAppearDelay = 1.0
 AutoLowerFrontEffectAfterEnemySpawn = true
 ShowDebugOverlay = false
-ShowDebugOverlayInGame = false
 DebugLineWidth = 8.0
 
 [node name="EnemySpawneManager2" type="Node2D" parent="."]
@@ -228,7 +228,6 @@ ObstacleCheckMask = 7
 EnemyAppearDelay = 1.0
 AutoLowerFrontEffectAfterEnemySpawn = true
 ShowDebugOverlay = false
-ShowDebugOverlayInGame = false
 SpawnDebugColor = Color(1, 0.8509804, 0.2509804, 0)
 DebugLineWidth = 8.0
 
@@ -313,7 +312,7 @@ position = Vector2(122, -196)
 navigation_polygon = SubResource("NavigationPolygon_ka7vx")
 
 [node name="EnemySpawnConsole" parent="." instance=ExtResource("13_2vmef")]
-position = Vector2(-1972, 347)
+position = Vector2(-2350, -120)
 SpawnParentPath = NodePath("..")
 PlayerRespawnPointPath = NodePath("../PlayerSpawnPoint")
 SpawnedEnemiesDropLoot = true
@@ -417,7 +416,6 @@ position = Vector2(793, -689)
 position = Vector2(-1625, 1071)
 
 [node name="Jar_mozhua" parent="." instance=ExtResource("45_4812a")]
-z_index = 2
 position = Vector2(1343, -147)
 
 [node name="Coin" parent="." instance=ExtResource("47_lu3nq")]
@@ -443,3 +441,23 @@ position = Vector2(-763, -2)
 
 [node name="VerIntWall_C_Destroyable" parent="." instance=ExtResource("43_mfk2f")]
 position = Vector2(410, 530)
+
+[node name="RewardChest" parent="." instance=ExtResource("46_4812a")]
+position = Vector2(-476, 575)
+StartsLocked = false
+
+[node name="RewardChest2" parent="." instance=ExtResource("46_4812a")]
+position = Vector2(-1288, 573)
+StartsLocked = false
+
+[node name="RewardChest3" parent="." instance=ExtResource("46_4812a")]
+position = Vector2(25, 580)
+StartsLocked = false
+
+[node name="RewardChest4" parent="." instance=ExtResource("46_4812a")]
+position = Vector2(-880, 578)
+StartsLocked = false
+
+[node name="RewardChest5" parent="." instance=ExtResource("46_4812a")]
+position = Vector2(-817, 1169)
+StartsLocked = false

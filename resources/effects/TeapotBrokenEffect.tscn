@@ -1,12 +1,124 @@
-[gd_scene load_steps=5 format=3 uid="uid://bwpejurlr7cvn"]
+[gd_scene load_steps=10 format=3 uid="uid://bwpejurlr7cvn"]
 
 [ext_resource type="Script" uid="uid://ufacv8lblpwq" path="res://scripts/effects/SlowHitAreaEffect.cs" id="1_yj7h6"]
 [ext_resource type="Texture2D" uid="uid://cmgwvrbdnwaga" path="res://assets/weapons/茶壶破碎.png" id="2_yj7h6"]
+[ext_resource type="Shader" uid="uid://bnix5t52fp357" path="res://shaders/materials/steamB.gdshader" id="3_1r4hu"]
+[ext_resource type="Texture2D" uid="uid://dv1tuj0vbdqvx" path="res://assets/art/BG.png" id="4_vl6co"]
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_eq1tq"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_1r4hu"]
+shader = ExtResource("3_1r4hu")
+shader_parameter/steam_color = Color(1, 0.99607843, 0.98039216, 0.078431375)
+shader_parameter/ink_color = Color(0.015686275, 0.011764706, 0.011764706, 0.039215688)
+shader_parameter/opacity = 0.95
+shader_parameter/ink_width = 6.0
+shader_parameter/line_roughness = 0.25
+shader_parameter/rise_speed = 0.55
+shader_parameter/wave_speed = 0.28
+shader_parameter/wave_count = 1.05
+shader_parameter/base_amplitude_ratio = 0.3
+shader_parameter/secondary_wave_strength = 0.12
+shader_parameter/sway = 0.08
+shader_parameter/wind = 0.0
+shader_parameter/boil_fps = 10.0
+shader_parameter/shape_jitter = 0.0
+shader_parameter/wisp_count = 8
+shader_parameter/source_position = Vector2(0.5, 0.88)
+shader_parameter/line_spacing = 0.05999999865889
+shader_parameter/line_phase_offset = 0.07999999262384
+shader_parameter/spread = 0.43999999016512
+shader_parameter/plume_height = 0.3599999956786
+shader_parameter/ribbon_width = 0.15999999642369
+shader_parameter/curl_amplitude = 0.124999997206
+shader_parameter/dissipation = 0.999999977648
+shader_parameter/aspect_ratio = 1.5
+shader_parameter/seed = 1.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_vl6co"]
+shader = ExtResource("3_1r4hu")
+shader_parameter/steam_color = Color(1, 0.99607843, 0.98039216, 0.15686275)
+shader_parameter/ink_color = Color(0.015686275, 0.011764706, 0.011764706, 0.039215688)
+shader_parameter/opacity = 0.95
+shader_parameter/ink_width = 6.0
+shader_parameter/line_roughness = 0.25
+shader_parameter/rise_speed = 0.55
+shader_parameter/wave_speed = 0.28
+shader_parameter/wave_count = 1.05
+shader_parameter/base_amplitude_ratio = 0.3
+shader_parameter/secondary_wave_strength = 0.12
+shader_parameter/sway = 0.08
+shader_parameter/wind = 0.0
+shader_parameter/boil_fps = 10.0
+shader_parameter/shape_jitter = 0.0
+shader_parameter/wisp_count = 9
+shader_parameter/source_position = Vector2(0.5, 0.88)
+shader_parameter/line_spacing = 0.05999999865889
+shader_parameter/line_phase_offset = 0.07999999262384
+shader_parameter/spread = 0.43999999016512
+shader_parameter/plume_height = 0.3599999956786
+shader_parameter/ribbon_width = 0.15999999642369
+shader_parameter/curl_amplitude = 0.0999999977648
+shader_parameter/dissipation = 0.25999999418848
+shader_parameter/aspect_ratio = 1.5
+shader_parameter/seed = 2.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_dro2i"]
+shader = ExtResource("3_1r4hu")
+shader_parameter/steam_color = Color(1, 0.99607843, 0.98039216, 0.078431375)
+shader_parameter/ink_color = Color(0.015686275, 0.011764706, 0.011764706, 0.039215688)
+shader_parameter/opacity = 0.95
+shader_parameter/ink_width = 6.0
+shader_parameter/line_roughness = 0.25
+shader_parameter/rise_speed = 0.55
+shader_parameter/wave_speed = 0.28
+shader_parameter/wave_count = 1.05
+shader_parameter/base_amplitude_ratio = 0.3
+shader_parameter/secondary_wave_strength = 0.12
+shader_parameter/sway = 0.08
+shader_parameter/wind = 0.0
+shader_parameter/boil_fps = 10.0
+shader_parameter/shape_jitter = 0.0
+shader_parameter/wisp_count = 10
+shader_parameter/source_position = Vector2(0.5, 0.88)
+shader_parameter/line_spacing = 0.05999999865889
+shader_parameter/line_phase_offset = 0.07999999262384
+shader_parameter/spread = 0.0
+shader_parameter/plume_height = 0.3599999956786
+shader_parameter/ribbon_width = 0.15999999642369
+shader_parameter/curl_amplitude = 0.124999997206
+shader_parameter/dissipation = 0.999999977648
+shader_parameter/aspect_ratio = 1.5
+shader_parameter/seed = 3.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_a13if"]
+shader = ExtResource("3_1r4hu")
+shader_parameter/steam_color = Color(1, 0.99607843, 0.98039216, 0.078431375)
+shader_parameter/ink_color = Color(0.015686275, 0.011764706, 0.011764706, 0.039215688)
+shader_parameter/opacity = 0.95
+shader_parameter/ink_width = 6.0
+shader_parameter/line_roughness = 0.25
+shader_parameter/rise_speed = 0.55
+shader_parameter/wave_speed = 0.28
+shader_parameter/wave_count = 1.05
+shader_parameter/base_amplitude_ratio = 0.3
+shader_parameter/secondary_wave_strength = 0.12
+shader_parameter/sway = 0.08
+shader_parameter/wind = 0.0
+shader_parameter/boil_fps = 10.0
+shader_parameter/shape_jitter = 0.0
+shader_parameter/wisp_count = 3
+shader_parameter/source_position = Vector2(0.5, 0.88)
+shader_parameter/line_spacing = 0.05999999865889
+shader_parameter/line_phase_offset = 0.07999999262384
+shader_parameter/spread = 0.0
+shader_parameter/plume_height = 0.3599999956786
+shader_parameter/ribbon_width = 0.15999999642369
+shader_parameter/curl_amplitude = 0.124999997206
+shader_parameter/dissipation = 0.67999998480064
+shader_parameter/aspect_ratio = 1.5
+shader_parameter/seed = 5.0
 
 [sub_resource type="ConvexPolygonShape2D" id="ConvexPolygonShape2D_eq1tq"]
-points = PackedVector2Array(142, -80, 234, -47, 290, 28, 243, 74, 116, 101, -20, 115, -175, 98, -303.5, 40, -194, -60, -42, -98)
+points = PackedVector2Array(93, -99, 193, -61, 198, -17, 238, 32, 204, 89, 66, 151, -130, 131, -247, 61, -194, -60, -37, -124)
 
 [node name="TeapotBrokenEffect" type="Node2D"]
 z_index = 1
@@ -17,11 +129,36 @@ TargetCollisionMask = 4
 FadeOutDuration = 0.5
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
-material = SubResource("ShaderMaterial_eq1tq")
-scale = Vector2(0.6, 0.8)
+scale = Vector2(0.5, 1)
 texture = ExtResource("2_yj7h6")
 
+[node name="Node2D" type="Node2D" parent="."]
+z_index = 2
+z_as_relative = false
+y_sort_enabled = true
+
+[node name="Steam" type="Sprite2D" parent="Node2D"]
+material = SubResource("ShaderMaterial_1r4hu")
+position = Vector2(-139, -134)
+texture = ExtResource("4_vl6co")
+
+[node name="Steam2" type="Sprite2D" parent="Node2D"]
+material = SubResource("ShaderMaterial_vl6co")
+position = Vector2(22, -201)
+texture = ExtResource("4_vl6co")
+
+[node name="Steam3" type="Sprite2D" parent="Node2D"]
+material = SubResource("ShaderMaterial_dro2i")
+position = Vector2(138, -133)
+texture = ExtResource("4_vl6co")
+
+[node name="Steam4" type="Sprite2D" parent="Node2D"]
+material = SubResource("ShaderMaterial_a13if")
+position = Vector2(122, -184)
+texture = ExtResource("4_vl6co")
+
 [node name="Area2D" type="Area2D" parent="."]
+visible = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D"]
 position = Vector2(29, 0)

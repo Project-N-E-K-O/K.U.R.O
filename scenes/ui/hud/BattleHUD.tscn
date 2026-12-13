@@ -1,4 +1,4 @@
-[gd_scene load_steps=17 format=3 uid="uid://c88kwpwoxtoev"]
+[gd_scene load_steps=18 format=3 uid="uid://c88kwpwoxtoev"]
 
 [ext_resource type="Script" uid="uid://3vrm8fkuw0da" path="res://scripts/ui/BattleHUD.cs" id="1_battle_hud"]
 [ext_resource type="Texture2D" uid="uid://dygd2n7t2oilt" path="res://assets/ui/hp&exp_bar/HP框底色.png" id="3_2bbve"]
@@ -16,6 +16,7 @@
 [ext_resource type="Texture2D" uid="uid://d1i1q5clrs0fg" path="res://assets/ui/hp&exp_bar/HP青色.png" id="14_7e40p"]
 [ext_resource type="Texture2D" uid="uid://b0dvj74kufrt4" path="res://assets/ui/hp&exp_bar/HP白色.png" id="14_wri2h"]
 [ext_resource type="PackedScene" uid="uid://bwk85v37uychr" path="res://scenes/ui/hud/QuickBarPanel.tscn" id="16_quickbar"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud/ChallengeHUD.tscn" id="challenge_hud"]
 
 [node name="BattleHUD" type="Control"]
 layout_mode = 3
@@ -31,6 +32,9 @@ StatusMessageAnchorNormalized = Vector2(0.5, 0.5)
 layout_mode = 1
 
 [node name="BossHUD" parent="." instance=ExtResource("10_boss_hud")]
+layout_mode = 1
+
+[node name="ChallengeHUD" parent="." instance=ExtResource("challenge_hud")]
 layout_mode = 1
 
 [node name="MinimapPanel" type="Panel" parent="."]

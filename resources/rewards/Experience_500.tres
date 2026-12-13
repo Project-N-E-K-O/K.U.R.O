@@ -1,9 +1,0 @@
-[gd_resource type="Resource" script_class="ExperienceRewardDefinition" load_steps=2 format=3]
-[ext_resource type="Script" path="res://scripts/systems/rewards/ExperienceRewardDefinition.cs" id="1"]
-[resource]
-resource_name = "Grant 500 Experience"
-script = ExtResource("1")
-RewardId = "experience_500"
-DisplayName = "经验奖励"
-DescriptionTemplate = "获得{Amount}点经验。"
-Amount = 500

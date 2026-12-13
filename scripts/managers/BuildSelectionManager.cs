@@ -159,6 +159,7 @@ namespace Kuros.Managers
 
             _boundPlayer = player;
             _boundPlayer.StatsUpdated += OnPlayerStatsUpdated;
+            NotifyRewardAvailabilityChanged();
 
             // 恢复跨场景分数和核心状态
             if (_pendingScore > 0 && player.Score < _pendingScore)
@@ -192,7 +193,7 @@ namespace Kuros.Managers
             _coreSelected = false;
             _selectedCoreId = null;
             _playerCoreClass = null;
-            _isSelectionActive = false;
+            SetSelectionActive(false);
             _lastKnownScore = 0;
             _pendingScore = 0;
             _pickRecords.Clear();
@@ -256,7 +257,7 @@ namespace Kuros.Managers
             _coreWindowScene ??= GD.Load<PackedScene>("res://scenes/ui/windows/BuildSelectionWindow.tscn");
             if (_coreWindowScene == null) return false;
             var window = _coreWindowScene.Instantiate<BuildSelectionWindow>();
-            _isSelectionActive = true;
+            SetSelectionActive(true);
             _activeWindow = window;
 
             var canvasLayer = new CanvasLayer { Layer = 2 };
@@ -268,7 +269,7 @@ namespace Kuros.Managers
                 _selectedCoreId = chosenEffect.EffectId;
                 SetPlayerCoreClass(chosenEffect.BuildClass);
                 _coreSelected = true;
-                _isSelectionActive = false;
+                SetSelectionActive(false);
 
                 // 实例化核心机制的 ActorEffect
                 var chosenCore = FindCoreById(chosenEffect.EffectId);
@@ -301,7 +302,7 @@ namespace Kuros.Managers
                 // 跳过核心：放弃本局构筑选择，获得核心跳过金币（独立数值）；
                 // _coreSelected 保持 false——若未配置 DefaultBuildClass，后续不再触发效果选择
                 _boundPlayer?.AddGold(CoreSkipGoldReward);
-                _isSelectionActive = false;
+                SetSelectionActive(false);
 
                 if (_boundPlayer != null && IsInstanceValid(_boundPlayer))
                     CheckAndTriggerSelection(_boundPlayer.Score);
@@ -322,6 +323,7 @@ namespace Kuros.Managers
         public void SetPlayerCoreClass(string buildClass)
         {
             _playerCoreClass = buildClass;
+            NotifyRewardAvailabilityChanged();
         }
 
         /// <summary>重置所有构筑状态（新游戏开始时调用）。</summary>
@@ -337,6 +339,7 @@ namespace Kuros.Managers
             _lastKnownScore = 0;
             _triggerCount = 0;
             _boundPlayer?.InventoryComponent?.ResetWeaponSlots(); // 武器槽位还原到初始值
+            NotifyPickedEffectsChanged();
         }
 
         private PackedScene? _windowScene;
@@ -345,10 +348,12 @@ namespace Kuros.Managers
         {
             if (_boundPlayer == null || !IsInstanceValid(_boundPlayer)) return;
 
-            var options = BeginUpgradeOptions(CardsPerSelection);
+            int optionCount = Math.Clamp(CardsPerSelection + (_extraOptionRewards.TryPeek(out int bonus) ? bonus : 0), 2, 10);
+            var options = BeginUpgradeOptions(optionCount);
             if (options.Count == 0) return;
+            if (_extraOptionRewards.Count > 0) _extraOptionRewards.Dequeue();
 
-            _isSelectionActive = true;
+            SetSelectionActive(true);
 
             _windowScene ??= GD.Load<PackedScene>("res://scenes/ui/windows/BuildSelectionWindow.tscn");
             var window = _windowScene.Instantiate<BuildSelectionWindow>();
@@ -364,7 +369,7 @@ namespace Kuros.Managers
                 {
                     ApplyEffectBonuses(chosenEffect);
                 }
-                _isSelectionActive = false;
+                SetSelectionActive(false);
 
                 if (_boundPlayer != null && IsInstanceValid(_boundPlayer))
                     CheckAndTriggerSelection(_boundPlayer.Score);
@@ -372,14 +377,15 @@ namespace Kuros.Managers
             {
                 // 弃选：放弃本次升级，获得少量金币（收入源；不消耗额外升级次数）
                 _boundPlayer?.AddGold(SkipGoldReward);
-                _isSelectionActive = false;
+                SetSelectionActive(false);
 
                 if (_boundPlayer != null && IsInstanceValid(_boundPlayer))
                     CheckAndTriggerSelection(_boundPlayer.Score);
             },
-            excluded => UpgradeOptions(CardsPerSelection, excluded),
+            excluded => UpgradeOptions(optionCount, excluded),
             GetPickContext,
-            RerollBaseCost, RerollCostGrowth, GetFreeRerollCount());
+            RerollBaseCost, RerollCostGrowth, GetFreeRerollCount(),
+            rewardRerollCount: () => ConsumableFreeRerolls, consumeRewardReroll: TryConsumeRewardReroll);
         }
 
         private void ApplyEffectBonuses(BuildEffectDefinition effect)

@@ -62,9 +62,9 @@
 
 [sub_resource type="Resource" id="ThresholdCurve"]
 script = ExtResource("2")
-Bxp = 20.0
-Power = 0.3
-Add = 40.0
+Bxp = 1.0
+Power = 1.4000000000000001
+Add = 59.0
 metadata/_custom_type_script = "uid://7jkau6kxuvlf"
 
 [node name="BuildSelectionManager" type="Node"]

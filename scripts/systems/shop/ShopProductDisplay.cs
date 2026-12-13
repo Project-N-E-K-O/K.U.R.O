@@ -17,6 +17,13 @@ public partial class ShopProductDisplay : Node2D
     /// <summary>独立交互锚点的世界坐标，保留场景中配置的位移及父节点变换。</summary>
     public Vector2 InteractionPosition => _interactionAnchor.GlobalPosition;
     private bool _focused;
+    private float _priceMultiplier = 1;
+    public void SetPriceMultiplier(float multiplier)
+    {
+        if (Mathf.IsEqualApprox(_priceMultiplier, multiplier)) return;
+        _priceMultiplier = multiplier;
+        if (Offer != null) Refresh();
+    }
     private Sprite2D _icon = null!;
     private Marker2D _interactionAnchor = null!;
     private ShaderMaterial? _outlineMaterial;
@@ -56,7 +63,7 @@ public partial class ShopProductDisplay : Node2D
         Visible = !Offer.IsSoldOut;
         if (Offer.IsSoldOut) SetFocused(false);
         // 图标中心、价格锚点和两个子节点的位置均由场景设置，金额位数不会重新排版。
-        GetNode<Label>("PriceAnchor/Amount").Text = Offer.GetPrice().ToString();
+        GetNode<Label>("PriceAnchor/Amount").Text = Offer.GetPrice(_priceMultiplier).ToString();
     }
 
     public override void _ExitTree()
