@@ -9,14 +9,15 @@
 [ext_resource type="Shader" uid="uid://caxdo713k5kug" path="res://shaders/materials/sparkling.gdshader" id="7_blqw4"]
 [ext_resource type="Shader" uid="uid://b4jsv7id6l412" path="res://shaders/materials/sparkling_star.gdshader" id="8_rrc52"]
 [ext_resource type="Texture2D" uid="uid://dabxdflvss2xs" path="res://assets/art/godot_icon.png" id="9_jlsbm"]
-[ext_resource type="Script" path="res://scripts/environments/GroundObjectController.cs" id="ground_object_ctrl"]
 [ext_resource type="PackedScene" uid="uid://dby51i7slqvd5" path="res://scenes/objects/Animation_item.tscn" id="fall_anim_item"]
+[ext_resource type="Script" uid="uid://dysumllfdydys" path="res://scripts/environments/GroundObjectController.cs" id="ground_object_ctrl"]
 [ext_resource type="Script" uid="uid://bp7k64w3rc75b" path="res://scripts/controllers/ShadowGroundController.cs" id="shadow_ground_ctrl"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_rrc52"]
 shader = ExtResource("3_yqjh8")
 shader_parameter/softness = 0.5
 shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_2q28g"]
 shader = ExtResource("3_2q28g")
@@ -86,6 +87,9 @@ position = Vector2(0, 50)
 scale = Vector2(3, 1.2)
 texture = ExtResource("4_blqw4")
 
+[node name="ShadowGroundController" type="Node" parent="Shadow"]
+script = ExtResource("shadow_ground_ctrl")
+
 [node name="Outline" type="Sprite2D" parent="."]
 material = SubResource("ShaderMaterial_2q28g")
 scale = Vector2(0.33, 0.33)
@@ -132,6 +136,3 @@ shape = SubResource("CapsuleShape2D_jlsbm")
 script = ExtResource("ground_object_ctrl")
 FallEffectScene = ExtResource("fall_anim_item")
 FallAnimationName = "fall_riot_bracer"
-
-[node name="ShadowGroundController" type="Node" parent="Shadow"]
-script = ExtResource("shadow_ground_ctrl")

@@ -1,4 +1,4 @@
-[gd_scene load_steps=28 format=3 uid="uid://cel0dl6h07it8"]
+[gd_scene load_steps=27 format=3 uid="uid://cel0dl6h07it8"]
 
 [ext_resource type="Texture2D" uid="uid://cye54v0tcgk7u" path="res://assets/environments/scene_1_home/房间1 地面.png" id="1_1xo5x"]
 [ext_resource type="Script" uid="uid://cra7y7mt0x1j8" path="res://scripts/managers/CameraZoneArea.cs" id="1_exti5"]
@@ -7,7 +7,7 @@
 [ext_resource type="Texture2D" uid="uid://b7d2xhua22eht" path="res://assets/environments/scene_1_home/房间1 隔断墙2.png" id="4_exti5"]
 [ext_resource type="PackedScene" uid="uid://dlhn30h21ei8f" path="res://scenes/environments/door1_A_begin.tscn" id="6_556c4"]
 [ext_resource type="Script" uid="uid://dprlx2bg0y3k5" path="res://scripts/environments/ParallaxBackground2D.cs" id="7_paral"]
-[ext_resource type="Script" uid="uid://5obw65hewcve" path="res://scripts/builds/buildcore/CorePickupZone.cs" id="10_rnaj2"]
+[ext_resource type="PackedScene" uid="uid://b2qglqqxo0c4b" path="res://scenes/builds/CoreParcel.tscn" id="10_rnaj2"]
 [ext_resource type="PackedScene" uid="uid://dqb7hct2obgg5" path="res://scenes/items/Furniture_A_bedA.tscn" id="11_k0aw5"]
 [ext_resource type="PackedScene" uid="uid://dxjqksef0olgx" path="res://scenes/environments/homeTable.tscn" id="11_rnaj2"]
 [ext_resource type="PackedScene" uid="uid://xr3dxjuou057" path="res://scenes/items/Furniture_A_chairOfficeA.tscn" id="12_k0aw5"]
@@ -43,11 +43,11 @@ size = Vector2(400, 1872)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_pal6r"]
 size = Vector2(400, 600)
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_oxmw7"]
-size = Vector2(1000, 3000)
-
 [node name="ABegin" type="Node2D"]
 y_sort_enabled = true
+
+[node name="YuiHomeAnchor" type="Marker2D" parent="." groups=["companion_home_anchor"]]
+position = Vector2(-700, -550)
 
 [node name="PlayerSpawnPoint" type="Node2D" parent="."]
 position = Vector2(251, -402)
@@ -135,14 +135,8 @@ position = Vector2(-1799.9999, -877.9999)
 rotation = 0.6981317
 shape = SubResource("RectangleShape2D_pal6r")
 
-[node name="CorePickupZone" type="Area2D" parent="."]
-visible = false
-collision_mask = 4
-script = ExtResource("10_rnaj2")
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="CorePickupZone"]
-position = Vector2(1500, 0)
-shape = SubResource("RectangleShape2D_oxmw7")
+[node name="CoreParcel" parent="." instance=ExtResource("10_rnaj2")]
+position = Vector2(1373, -313)
 
 [node name="homeTable" parent="." instance=ExtResource("11_rnaj2")]
 position = Vector2(285, -608)
@@ -151,7 +145,7 @@ position = Vector2(285, -608)
 position = Vector2(-1406, -544)
 
 [node name="FurnitureChairOfficeA" parent="." instance=ExtResource("12_k0aw5")]
-position = Vector2(1242, -662)
+position = Vector2(1165, -693)
 
 [node name="FurnitureChairOfficeB" parent="." instance=ExtResource("13_rnaj2")]
 position = Vector2(556, -405)

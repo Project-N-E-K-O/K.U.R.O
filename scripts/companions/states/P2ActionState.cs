@@ -2,24 +2,28 @@ using Godot;
 
 namespace Kuros.Companions.States
 {
-    /// <summary>P2 动作状态（执行决策动作：治疗/护盾等）：播 action 动画，播完后回 Idle。</summary>
+    /// <summary>一次性机关操作、开箱或技能表现，播放完成后回到 Idle。</summary>
     public partial class P2ActionState : P2State
     {
-        /// <summary>action 动画持续时长（秒），到时回 Idle。</summary>
+        [Export] public string ActionAnimation { get; set; } = "action";
+        /// <summary>无法读取动画进度时的备用时长。</summary>
         [Export(PropertyHint.Range, "0.1,5,0.1")] public float ActionDuration { get; set; } = 1.0f;
 
         private float _elapsed;
+        internal float Elapsed => _elapsed;
 
-        public override void Enter()
+        public override void Enter() => PlayOnce();
+
+        internal void PlayOnce()
         {
             _elapsed = 0f;
-            PlayAnimation("action", loop: false);
+            PlayAnimation(ActionAnimation, loop: false);
         }
 
         public override void PhysicsUpdate(double delta)
         {
             _elapsed += (float)delta;
-            if (_elapsed >= ActionDuration)
+            if (P2.ActionFinished() ?? _elapsed >= ActionDuration)
                 ChangeState("Idle");
         }
     }

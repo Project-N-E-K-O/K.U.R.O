@@ -1,16 +1,25 @@
-[gd_scene load_steps=8 format=3 uid="uid://bmgw6dn0wmjll"]
+[gd_scene load_steps=11 format=3 uid="uid://bmgw6dn0wmjll"]
 
-[ext_resource type="Script" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual_script"]
-[ext_resource type="Texture2D" path="res://assets/environments/scene_3_hotel/地面A_反射.png" id="floor_reflection_texture"]
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_content"]
+[ext_resource type="Script" uid="uid://cko7j0qjy4k82" path="res://scripts/scenes/GridWallVisual.cs" id="2_8aqmg"]
 [ext_resource type="Texture2D" uid="uid://dltdv5y6eqawb" path="res://assets/environments/scene_3_hotel/地面A.png" id="2_floor"]
+[ext_resource type="PackedScene" uid="uid://taf3pppnhptg" path="res://scenes/environments/HorExtWall_C_Bar.tscn" id="3_eqo4a"]
 [ext_resource type="Script" uid="uid://c2hvyi4rdfutj" path="res://scripts/systems/shop/ShopInventoryController.cs" id="3_shop"]
 [ext_resource type="Resource" uid="uid://cbyl4delf05dc" path="res://resources/shop/DefaultShopCatalog.tres" id="4_catalog"]
 [ext_resource type="PackedScene" path="res://scenes/environments/shop_room_display.tscn" id="5_display"]
+[ext_resource type="Texture2D" uid="uid://dbhcl6rl5ft0t" path="res://assets/environments/scene_3_hotel/地面A_反射.png" id="floor_reflection_texture"]
+[ext_resource type="Script" uid="uid://d1rj05i2ikhu2" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual_script"]
+
+[sub_resource type="Resource" id="Resource_lhei3"]
+script = ExtResource("2_8aqmg")
+Boundary = 1
+VisualScene = ExtResource("3_eqo4a")
+metadata/_custom_type_script = "uid://cko7j0qjy4k82"
 
 [node name="C_shop_01" type="Node2D"]
 y_sort_enabled = true
 script = ExtResource("1_content")
+WallVisuals = Array[ExtResource("2_8aqmg")]([SubResource("Resource_lhei3")])
 
 [node name="Environments" type="Node2D" parent="."]
 
@@ -25,5 +34,10 @@ script = ExtResource("3_shop")
 Catalog = ExtResource("4_catalog")
 
 [node name="ShopDisplay" parent="." instance=ExtResource("5_display")]
+
+[node name="KeyHintDisplay" parent="ShopDisplay/Overlay/Info/Margin/Rows/Prompt" index="0"]
+texture_filter = 2
+layout_mode = 1
+pivot_offset = Vector2(40.5, 12)
 
 [editable path="ShopDisplay"]

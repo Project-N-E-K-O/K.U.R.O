@@ -1,0 +1,28 @@
+[gd_scene load_steps=5 format=3 uid="uid://66hsp12fkqf4"]
+
+[ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="1_frw7l"]
+[ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="2_7meov"]
+[ext_resource type="Texture2D" uid="uid://bx5phbsql8yk1" path="res://assets/furnitures/hotel_scene2/PlantPartitionA.png" id="3_a0sbf"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_uybvu"]
+shader = ExtResource("1_frw7l")
+shader_parameter/softness = 0.5
+shader_parameter/alpha = 0.5
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
+
+[node name="HorIntWall_Normal" type="Node2D"]
+z_index = 2
+
+[node name="Shadow" type="Sprite2D" parent="."]
+z_as_relative = false
+material = SubResource("ShaderMaterial_uybvu")
+position = Vector2(0, 150)
+scale = Vector2(30, 7.5)
+texture = ExtResource("2_7meov")
+
+[node name="Wall" type="Sprite2D" parent="."]
+texture = ExtResource("3_a0sbf")
+offset = Vector2(0, -150)
+
+[node name="WallAnchor" type="Marker2D" parent="."]
+position = Vector2(0, -150)

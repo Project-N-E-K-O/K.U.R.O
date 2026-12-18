@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="P2SkillBranch" load_steps=5 format=3 uid="uid://ca8qw4r5vaml3"]
+
+[ext_resource type="Script" uid="uid://d124vg730xpg2" path="res://scripts/companions/P2SkillBranch.cs" id="branch"]
+[ext_resource type="Script" uid="uid://e71o2pmd1bkd" path="res://scripts/companions/P2ShieldSkillHandler.cs" id="handler"]
+[ext_resource type="PackedScene" uid="uid://femgcn3uq40c" path="res://resources/effects/ShieldRingEffect.tscn" id="ring"]
+
+[sub_resource type="Resource" id="settings"]
+script = ExtResource("handler")
+ActiveEffect = ExtResource("ring")
+IdleSeconds = 5.0
+StunSeconds = 3.0
+HandlerId = "shield"
+
+[resource]
+script = ExtResource("branch")
+OverrideHandler = SubResource("settings")
+Price = 4
+Id = "quick"
+Description = "护盾持续 5 秒，格挡近战时使攻击者眩晕 3 秒。首次受击后免伤 1 秒。"
+Title = "反震护盾"

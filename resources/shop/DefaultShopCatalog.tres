@@ -14,8 +14,7 @@
 [ext_resource type="Resource" path="res://resources/shop/offers/BuildTrialEpic.tres" id="o9"]
 [ext_resource type="Script" uid="uid://d1pqa3180s60a" path="res://scripts/systems/shop/ShopOfferDefinition.cs" id="offer"]
 [ext_resource type="Script" uid="uid://cci4rr240hef6" path="res://scripts/systems/shop/ShopOfferPool.cs" id="pool"]
-
-[ext_resource type="Resource" path="res://resources/rewards/default_reward_catalog.tres" id="rewards"]
+[ext_resource type="Resource" uid="uid://bsun4207x8176" path="res://resources/rewards/default_reward_catalog.tres" id="rewards"]
 
 [sub_resource type="Resource" id="WeaponPool"]
 resource_name = "Weapon Pool (70 Common / 30 Rare)"
@@ -31,11 +30,9 @@ PoolId = "services"
 Count = 2
 Offers = Array[ExtResource("offer")]([ExtResource("o2"), ExtResource("o3"), ExtResource("o4"), ExtResource("o5"), ExtResource("o6"), ExtResource("o7"), ExtResource("o8"), ExtResource("o9")])
 
-
 [resource]
 resource_name = "Default Shop Catalog"
 script = ExtResource("catalog")
 Pools = Array[ExtResource("pool")]([SubResource("WeaponPool"), SubResource("ServicePool")])
 FallbackIcon = ExtResource("icon")
-
 Rewards = ExtResource("rewards")

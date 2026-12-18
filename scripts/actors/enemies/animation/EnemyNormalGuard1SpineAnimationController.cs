@@ -179,12 +179,11 @@ namespace Kuros.Actors.Enemies.Animation
                 return;
             }
 
-            if (SpineSpritePath.IsEmpty)
-            {
-                return;
-            }
+            if (Enemy?.VisualGroup != null)
+                _spineControllerNode = Enemy.ResolveSpineSprite();
+            else if (!SpineSpritePath.IsEmpty)
+                _spineControllerNode = GetNodeOrNull(SpineSpritePath) ?? Enemy?.GetNodeOrNull(SpineSpritePath);
 
-            _spineControllerNode = GetNodeOrNull(SpineSpritePath) ?? Enemy?.GetNodeOrNull(SpineSpritePath);
             if (_spineControllerNode == null || !_spineControllerNode.HasSignal("hit_received"))
             {
                 _spineControllerNode = null;
@@ -198,7 +197,7 @@ namespace Kuros.Actors.Enemies.Animation
 
         private void UnsubscribeSpineHitSignal()
         {
-            if (!_spineHitSubscribed || _spineControllerNode == null)
+            if (!_spineHitSubscribed || !IsInstanceValid(_spineControllerNode))
             {
                 _spineHitSubscribed = false;
                 _spineControllerNode = null;

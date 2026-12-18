@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Kuros.Companions;
 using Godot;
 using Kuros.Items.World;
 
@@ -8,6 +9,8 @@ namespace Kuros.Items.Pickups;
 [GlobalClass]
 public partial class Coin : Node2D
 {
+    public const string CompanionPickupGroup = "companion_coins";
+    [Export] public bool AllowCompanionPickup { get; set; } = true;
     [Signal] public delegate void CollectedEventHandler(SamplePlayer player, int amount);
     [Export(PropertyHint.Range, "1,999999,1,or_greater")] public int CoinAmount { get; set; } = 1;
 
@@ -51,6 +54,7 @@ public partial class Coin : Node2D
     private AnimatedSprite2D _sprite = null!;
     private CanvasItem _shadow = null!;
     private readonly List<SamplePlayer> _nearby = new();
+    private readonly List<P2CoinCollector> _collectors = new();
     private Vector2 _visualPosition;
     private float _elapsed;
     private float _phase;
@@ -72,7 +76,10 @@ public partial class Coin : Node2D
         };
         _area.BodyEntered += OnBodyEntered;
         _area.BodyExited += OnBodyExited;
+        _area.AreaEntered += OnAreaEntered;
+        _area.AreaExited += OnAreaExited;
         AddToGroup(WorldItemSpawner.StageWorldItemsGroup);
+        AddToGroup(CompanionPickupGroup);
     }
 
     public override void _ExitTree()
@@ -81,8 +88,11 @@ public partial class Coin : Node2D
         {
             _area.BodyEntered -= OnBodyEntered;
             _area.BodyExited -= OnBodyExited;
+            _area.AreaEntered -= OnAreaEntered;
+            _area.AreaExited -= OnAreaExited;
         }
         _nearby.Clear();
+        _collectors.Clear();
     }
 
     public override void _Process(double delta)
@@ -98,7 +108,8 @@ public partial class Coin : Node2D
         _delay = Mathf.Max(0, _delay - (float)delta);
         if (_delay > 0 || CoinAmount <= 0) return;
 
-        SamplePlayer? target = null;
+        SamplePlayer? recipient = null;
+        CharacterBody2D? target = null;
         float range = Mathf.Max(0, Mathf.Max(AttractionRadius, CollectionDistance));
         float nearest = range * range;
         for (int i = _nearby.Count - 1; i >= 0; i--)
@@ -114,25 +125,55 @@ public partial class Coin : Node2D
             if (distance > nearest || !HasClearPath(player)) continue;
             nearest = distance;
             target = player;
+            recipient = player;
         }
-        if (target == null) return;
-        if (TryCollect(target)) return;
+        for (int i = _collectors.Count - 1; i >= 0; i--)
+        {
+            var collector = _collectors[i];
+            if (!IsInstanceValid(collector) || !collector.IsInsideTree() || collector.IsQueuedForDeletion())
+            {
+                _collectors.RemoveAt(i);
+                continue;
+            }
+            var actor = collector.Companion;
+            if (!IsInstanceValid(actor) || !actor!.IsInsideTree() || actor.Player is not { } player) continue;
+            float distance = GlobalPosition.DistanceSquaredTo(actor.GlobalPosition);
+            if (distance > nearest || (distance == nearest && target != null)
+                || !CanBeFetchedBy(actor, player) || !collector.CanAttract(this, actor, player)
+                || !HasClearPath(actor)) continue;
+            nearest = distance;
+            target = actor;
+            recipient = player;
+        }
+        if (target == null || recipient == null) return;
+        if (TryCollectAt(recipient, target)) return;
         GlobalPosition = GlobalPosition.MoveToward(target.GlobalPosition, Mathf.Max(0, AttractionSpeed) * (float)delta);
-        TryCollect(target);
+        TryCollectAt(recipient, target);
     }
 
     //只在领取距离内生效。领取前锁定状态，避免多碰撞体或信号重入重复加钱。
-    public bool TryCollect(SamplePlayer player)
+    public bool TryCollect(SamplePlayer player) => TryCollectAt(player, player);
+
+    internal bool CanBeFetchedBy(P2CompanionController actor, SamplePlayer player) =>
+        AllowCompanionPickup && !IsCollected && _delay <= 0 && CoinAmount > 0 && CanReceive(player)
+        && actor.Player == player && !Kuros.Systems.Loot.LootDropMotion.IsInFlight(this)
+        && player.GetGold() <= int.MaxValue - CoinAmount;
+
+    internal bool TryCollectBy(P2CompanionController actor, SamplePlayer player) =>
+        actor.IsCompanionAvailable && CanBeFetchedBy(actor, player) && TryCollectAt(player, actor);
+
+    private bool TryCollectAt(SamplePlayer player, CharacterBody2D collector)
     {
         if (IsCollected || !IsInsideTree() || IsQueuedForDeletion() || !CanProcess() || !IsVisibleInTree() || _delay > 0 || CoinAmount <= 0
-            || !CanReceive(player) || GlobalPosition.DistanceTo(player.GlobalPosition) > Mathf.Max(1, CollectionDistance)
-            || !HasClearPath(player) || player.GetGold() > int.MaxValue - CoinAmount) return false;
+            || !CanReceive(player) || GlobalPosition.DistanceTo(collector.GlobalPosition) > Mathf.Max(1, CollectionDistance)
+            || !HasClearPath(collector) || player.GetGold() > int.MaxValue - CoinAmount) return false;
 
         IsCollected = true;
         int amount = CoinAmount;
         SetPhysicsProcess(false);
         _area.SetDeferred(Area2D.PropertyName.Monitoring, false);
         _nearby.Clear();
+        _collectors.Clear();
         player.AddGold(amount);
         EmitSignal(SignalName.Collected, player, amount);
         PlayCollectionFeedback();
@@ -143,11 +184,11 @@ public partial class Coin : Node2D
         && player.IsInsideTree() && !player.IsQueuedForDeletion() && player.IsInGroup(PlayerGroup)
         && !player.IsDeadOrDying && !player.IsFalling && player.CanProcess() && player.IsVisibleInTree();
 
-    private bool HasClearPath(SamplePlayer player)
+    private bool HasClearPath(CharacterBody2D collector)
     {
-        if (!CheckObstacles || ObstacleMask == 0 || GlobalPosition.IsEqualApprox(player.GlobalPosition)) return true;
-        using var query = PhysicsRayQueryParameters2D.Create(GlobalPosition, player.GlobalPosition, ObstacleMask);
-        query.Exclude = new Godot.Collections.Array<Rid> { player.GetRid() };
+        if (!CheckObstacles || ObstacleMask == 0 || GlobalPosition.IsEqualApprox(collector.GlobalPosition)) return true;
+        using var query = PhysicsRayQueryParameters2D.Create(GlobalPosition, collector.GlobalPosition, ObstacleMask);
+        query.Exclude = new Godot.Collections.Array<Rid> { collector.GetRid() };
         query.CollideWithAreas = false;
         query.CollideWithBodies = true;
         query.HitFromInside = true;
@@ -162,6 +203,16 @@ public partial class Coin : Node2D
     private void OnBodyExited(Node2D body)
     {
         if (body is SamplePlayer player) _nearby.Remove(player);
+    }
+
+    private void OnAreaEntered(Area2D area)
+    {
+        if (area is P2CoinCollector collector && !_collectors.Contains(collector)) _collectors.Add(collector);
+    }
+
+    private void OnAreaExited(Area2D area)
+    {
+        if (area is P2CoinCollector collector) _collectors.Remove(collector);
     }
 
     private void PlayCollectionFeedback()

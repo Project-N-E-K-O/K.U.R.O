@@ -79,7 +79,7 @@ namespace Kuros.Core
             Vector2 playerPos = _player.GlobalPosition;
             point = CurrentDevice() switch
             {
-                Device.Mouse => _player.GetGlobalMousePosition(),
+                Device.Mouse => Kuros.Companions.P2CommandController.AimWorld(_player),
                 Device.Gamepad => GamepadAim(playerPos),
                 _ => FacingAim(playerPos),
             };

@@ -13,6 +13,18 @@ namespace Kuros.Core
         All = Player | Enemy | WorldItem
     }
 
+    /// <summary>只响应掠过的攻击，不吸收攻击或广播伤害。</summary>
+    public interface IPassThroughHitReceiver
+    {
+        void OnAttackPassed(int damage, GameActor? attacker, TargetableFactions targets);
+    }
+
+    /// <summary>临时拦截面只消费接受的来袭，拒绝时攻击穿过。</summary>
+    public interface IAttackInterceptor
+    {
+        bool Intercept(GameActor? attacker, Vector2? direction, Vector2? origin);
+    }
+
     public static class DamageDispatcher
     {
         public static bool DealDamage(Node target, float damage,
@@ -38,6 +50,16 @@ namespace Kuros.Core
                 // bypassDirectionCheck：全方位区域效果（爆炸）无视方向性屏障的方向限制
                 if (!bypassDirectionCheck && RejectsDirection(current, attackDirection, origin))
                 {
+                    return false;
+                }
+
+                if (current is IAttackInterceptor barrier)
+                    return damage > 0 && !bypassDirectionCheck && (source is DamageSource.DirectAttack or DamageSource.MeleeContact)
+                        && allowedFactions.HasFlag(TargetableFactions.Player) && barrier.Intercept(attacker, attackDirection, origin);
+
+                if (current is IPassThroughHitReceiver receiver)
+                {
+                    receiver.OnAttackPassed(Mathf.RoundToInt(damage), attacker, allowedFactions);
                     return false;
                 }
 
@@ -132,7 +154,7 @@ namespace Kuros.Core
                     && (allowSelfDamage || !BelongsToActor(player, attacker))
                     && damaged.Add(player.GetInstanceId()))
                 {
-                    DealToGameActor(player, damage, area.GlobalPosition, attacker, DamageSource.DirectAttack);
+                    DealToGameActor(player, damage, area.GlobalPosition, attacker, DamageSource.MeleeContact);
                 }
             }
 
@@ -184,7 +206,7 @@ namespace Kuros.Core
                     continue;
                 }
 
-                if (current is GameActor) return current;
+                if (current is IAttackInterceptor || current is GameActor) return current;
                 if (current.HasMethod("TakeDamage")) return current;
 
                 current = current.GetParentOrNull<Node>();

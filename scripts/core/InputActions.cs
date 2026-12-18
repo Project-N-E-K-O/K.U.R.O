@@ -19,6 +19,12 @@ namespace Kuros.Core
     {
         /// <summary>核心技能键，默认映射到 F 键（project.godot 中 physical_keycode=70）。</summary>
         public const string CoreSkill = "core_skill";
+        /// <summary>同伴指令键，默认映射到 G 键（project.godot 中 physical_keycode=71）。</summary>
+        public const string CompanionCommand = "companion_command";
+        public static string QuickSlot(int index) => $"quickbar_{index + 1}";
+        public const string QuickPrevious = "quickbar_previous";
+        public const string QuickNext = "quickbar_next";
+        public const string CompanionCancel = "companion_cancel";
 
         /// <summary>过场跳过键（长按触发）：默认映射到 Esc —— 与系统动作 ui_cancel 同键是刻意的，
         /// 两者互不干扰：CutsceneManager 只在过场播放期间轮询它做长按累加，而 BattleMenu 在过场期间忽略 Esc。</summary>
@@ -46,6 +52,16 @@ namespace Kuros.Core
             ("item_select_right", "物品栏右选"),
             ("item_use", "使用物品"),
             (CoreSkill, "核心技能"),
+            (CompanionCommand, "同伴指令"),
+            (CompanionCancel, "取消同伴确认"),
+            (QuickSlot(0), "快捷栏 1"),
+            (QuickSlot(1), "快捷栏 2"),
+            (QuickSlot(2), "快捷栏 3"),
+            (QuickSlot(3), "快捷栏 4"),
+            (QuickSlot(4), "快捷栏 5"),
+            (QuickSlot(5), "快捷栏 6"),
+            (QuickSlot(6), "快捷栏 7"),
+            (QuickSlot(7), "快捷栏 8"),
             (CutsceneSkip, "跳过过场"),
         };
 

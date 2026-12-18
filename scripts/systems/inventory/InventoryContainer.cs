@@ -421,6 +421,18 @@ namespace Kuros.Systems.Inventory
             return remaining;
         }
 
+        // 一次调整整个区间，保留其余物品栈的身份和运行时状态。
+        internal void ResizeAt(int index, int count)
+        {
+            EnsureCapacity();
+            int delta = count - SlotCount;
+            if (delta == 0) return;
+            if (delta > 0) _slots.InsertRange(index, new InventoryItemStack?[delta]);
+            else _slots.RemoveRange(index, -delta);
+            SlotCount = count;
+            EmitSignal(SignalName.InventoryChanged);
+        }
+
         private void EnsureCapacity()
         {
             if (_slots.Count == SlotCount) return;

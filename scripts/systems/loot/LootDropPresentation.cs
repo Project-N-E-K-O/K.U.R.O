@@ -42,16 +42,22 @@ public partial class LootDropPresentation : Resource
             var candidate = origin + new Vector2(Roll(rng, LandingXRange), Roll(rng, LandingYRange));
             if (IsClear(source, origin, candidate)) { target = candidate; break; }
         }
+        return PlanTo(origin, target, rng);
+    }
+
+    internal LootDropMotionPlan PlanTo(Vector2 origin, Vector2 target, RandomNumberGenerator rng)
+    {
         return new(origin, target, Mathf.Max(0, Roll(rng, HeightRange)),
             Mathf.Max(0.05f, Roll(rng, DurationRange)), Mathf.Clamp(Roll(rng, ApexRatioRange), 0.1f, 0.9f),
             Mathf.Max(0, Roll(rng, StartDelayRange)), Mathf.Clamp(ShadowMinScale, 0.1f, 1));
     }
 
-    private bool IsClear(GameActor source, Vector2 origin, Vector2 target)
+    internal bool IsClear(Node2D source, Vector2 origin, Vector2 target)
     {
         if (LandingCollisionMask == 0) return true;
         var space = source.GetWorld2D().DirectSpaceState;
-        var exclude = new Godot.Collections.Array<Rid> { source.GetRid() };
+        var exclude = new Godot.Collections.Array<Rid>();
+        if (source is CollisionObject2D body) exclude.Add(body.GetRid());
         if (!origin.IsEqualApprox(target))
         {
             using var ray = PhysicsRayQueryParameters2D.Create(origin, target, LandingCollisionMask);
@@ -75,6 +81,9 @@ public partial class LootDropPresentation : Resource
 public readonly record struct LootDropMotionPlan(Vector2 Origin, Vector2 Target, float Height, float Duration,
     float ApexRatio, float StartDelay, float ShadowMinScale)
 {
+    /// <summary>相对地面起点的世界空间视觉偏移，落地时归零。普通掉落默认为零。</summary>
+    public Vector2 InitialVisualOffset { get; init; }
+
     public float HeightAt(float progress)
     {
         float t = Mathf.Clamp(progress, 0, 1);

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="P2SkillBranch" load_steps=4 format=3 uid="uid://cgi4qfmbqulh2"]
+
+[ext_resource type="Script" uid="uid://d124vg730xpg2" path="res://scripts/companions/P2SkillBranch.cs" id="branch"]
+[ext_resource type="Script" uid="uid://q2fsx1yttgkd" path="res://scripts/companions/P2FlightSkillHandler.cs" id="flight"]
+
+[sub_resource type="Resource" id="rescue_handler"]
+script = ExtResource("flight")
+CarryOffset = Vector2(0, -395)
+RescueOnFall = true
+HandlerId = "flight"
+
+[resource]
+script = ExtResource("branch")
+OverrideHandler = SubResource("rescue_handler")
+Price = 5
+Id = "rescue"
+Title = "坠落救援"

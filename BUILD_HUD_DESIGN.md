@@ -86,7 +86,7 @@ BuildCard (Control)
 - Step 1-4 ✅ 已完成（BuildCard.tscn/cs + BuildSelectionWindow 重构 + 鼠标交互 + 键盘选择 + 进入动画 + 固定卡宽/重叠布局 + 字体缩小）
 - 稀有度差异化 ✅ 已实现（蓝/紫/金/红卡贴图 + Glow 颜色按 Common/Rare/Epic/Core 配置在 BuildCard.tscn）
 - **Step 5-5A** ✅ 确认制选择（单击/数字键只选中，再按一次取消选中；操作栏 [确认] 按钮 / `ui_accept` 确认；选中卡牌同样有悬停放大效果；键盘不受进入动画锁限制——选中操作无害，鼠标防误触由动画期 MouseFilter=Ignore 承担；**键盘焦点域导航**：上下切换卡片区/按钮区，左右域内移动，按钮区 `ui_accept` 触发焦点按钮，鼠标点击重置回卡片区）
-- **Step 5-5B** ✅ 弃选获金币（操作栏 [跳过 +N] 按钮 / `Esc`；`SkipGoldReward` 导出默认 15；核心选择窗口同样可跳过，`CoreSkipGoldReward` 独立数值默认 30；金币局内保存）
+- **Step 5-5B** ✅ 普通升级选卡仍可跳过并获得 `SkipGoldReward`。卧室核心通过[快递箱与地面拾取](CORE_DELIVERY.md)获取，空手离开不发金币。
 - **Step 5-5C** ✅ 卡牌刷新（操作栏 [刷新] 按钮，位于确认左侧；`FreeRerollCount` 免费次数默认 1（可 `AddFreeRerollCount` 增加，供局外养成）+ `RerollBaseCost=10` × `RerollCostGrowth=1.5`^付费次数，窗口内递增每窗重置；免费时按钮无金币 icon，付费时显示；刷新排除当前显示的卡，候选不足时放回；金币不足按钮禁用；刷新不增加 `_triggerCount`）
 - 待完成：
   - Step 5-5D：金币收入源（敌人/破坏掉落）
@@ -130,7 +130,7 @@ Entering（进入动画，锁输入——已实现 _cardsEntering）
 | `BuildCard.cs` | `_GuiInput` 单击**只发 `Selected`**（已实现 5A）；卡片不直接确认——确认由窗口操作栏按钮/键盘完成 |
 | `BuildSelectionWindow.cs` | 新增操作栏（刷新/确认/跳过按钮 + 标签）；`RerollLimit` 导出（刷新次数，默认 1~2）；刷新逻辑：重新 `PickRandomEffects` → 重填（复用 Populate，但不触发计数/不重复进入动画时的输入锁） |
 | `BuildSelectionWindow.tscn` | 新增操作栏节点（确认/跳过已加，5C 加刷新 + 剩余次数 Label） |
-| 回调 | `ShowWindow` 增加 `onSkipped` 回调（已实现 5B；`onSkipped == null` 时跳过按钮隐藏——核心选择窗口） |
+| 回调 | `ShowWindow` 接收 `onSkipped` 回调，未传入时隐藏跳过按钮 |
 
 ### 关键细节
 

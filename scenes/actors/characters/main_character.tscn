@@ -1,4 +1,4 @@
-[gd_scene load_steps=52 format=3 uid="uid://ufprfd4r8ijj"]
+[gd_scene load_steps=55 format=3 uid="uid://ufprfd4r8ijj"]
 
 [ext_resource type="Script" uid="uid://dj1eq3skmq5qf" path="res://scripts/actors/heroes/attacks/PlayerLaserPointerAttack.cs" id="0_laserptr"]
 [ext_resource type="Script" uid="uid://12wblt72y8xt" path="res://scripts/actors/heroes/MainCharacter.cs" id="1_om6pm"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" uid="uid://bbybuyitd10jr" path="res://scripts/controllers/SpineController.gd" id="4_ixg0x"]
 [ext_resource type="SpineSkeletonDataResource" uid="uid://bvd366fnel6yq" path="res://animations/spine/Enemy_A1_zhuA.tres" id="4_o4xwm"]
 [ext_resource type="Script" uid="uid://4dd56677a2aa" path="res://scripts/controllers/ShadowFollower.cs" id="4_oyipt"]
+[ext_resource type="Script" uid="uid://bp7k64w3rc75b" path="res://scripts/controllers/ShadowGroundController.cs" id="5_d8jc4"]
 [ext_resource type="Script" uid="uid://cenpuhlcgesin" path="res://scripts/systems/fsm/StateMachine.cs" id="5_y1hyr"]
 [ext_resource type="Script" uid="uid://0u5whf0qv6i5" path="res://scripts/actors/heroes/states/PlayerIdleState.cs" id="6_r1uv4"]
 [ext_resource type="Script" uid="uid://cue6hp5ws2264" path="res://scripts/actors/heroes/states/PlayerWalkState.cs" id="7_mcamx"]
@@ -43,14 +44,17 @@
 [ext_resource type="Script" uid="uid://cdtsfiymrq0nx" path="res://scripts/core/effects/AfterimageController.gd" id="45_afterimage"]
 [ext_resource type="PackedScene" uid="uid://bl2nwvbijnwtd" path="res://scenes/actors/etc/LandingIndicatorA.tscn" id="52_pplu2"]
 [ext_resource type="Script" uid="uid://e84825ehiw7v" path="res://scripts/actors/heroes/GhostHealthComponent.cs" id="53_ghost"]
+[ext_resource type="Script" uid="uid://d3lf31kxpr3os" path="res://scripts/actors/heroes/states/PlayerDownedState.cs" id="downed"]
 [ext_resource type="Script" uid="uid://b738yjxxsn8to" path="res://scripts/actors/heroes/PlayerFallController.cs" id="fall_controller"]
 [ext_resource type="PackedScene" uid="uid://dva26mfp5yohw" path="res://scenes/objects/Animation_character.tscn" id="fall_effect"]
 [ext_resource type="Script" uid="uid://25fh1q2hxwa0" path="res://scripts/actors/heroes/states/PlayerFallState.cs" id="fall_state"]
+[ext_resource type="Script" uid="uid://ce7lkxrd5xsq0" path="res://scripts/actors/heroes/states/PlayerFlightState.cs" id="flight_state"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_0y2r2"]
 shader = ExtResource("2_4ht1x")
 shader_parameter/softness = 0.5
 shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_t2lf0"]
 radius = 100.0
@@ -65,7 +69,7 @@ size = Vector2(600, 300)
 [sub_resource type="CircleShape2D" id="CircleShape2D_0y2r2"]
 radius = 700.0
 
-[node name="MainCharacter" type="CharacterBody2D" node_paths=PackedStringArray("AttackArea", "AttackArea", "StateMachine", "EffectController")]
+[node name="MainCharacter" type="CharacterBody2D" node_paths=PackedStringArray("AttackArea", "AttackArea", "FlightVisuals", "FlightPivot", "FlightShadow", "StateMachine", "EffectController")]
 z_index = 2
 y_sort_enabled = true
 position = Vector2(0, 0.99999994)
@@ -84,6 +88,9 @@ DebugOverlayFontSize = 128
 DebugOverlayColor = Color(0, 0.76862746, 0, 1)
 AttackArea = NodePath("AttackArea")
 LeftHandAttachmentPath = NodePath("SpineSprite/SpineBoneNode")
+FlightVisuals = [NodePath("SpineSprite"), NodePath("OutlineLayer")]
+FlightPivot = NodePath("FlightPivot2D")
+FlightShadow = NodePath("Shadow")
 Speed = 500.0
 AttackDamage = 10.0
 AttackCooldown = 1.0
@@ -100,6 +107,9 @@ scale = Vector2(12, 5)
 texture = ExtResource("3_tdm7a")
 script = ExtResource("4_oyipt")
 TargetBone = NodePath("../SpineSprite/SpineShadowFolllowerBoneNode")
+
+[node name="ShadowGroundController" type="Node" parent="Shadow"]
+script = ExtResource("5_d8jc4")
 
 [node name="OutlineLayer" type="Node2D" parent="."]
 show_behind_parent = true
@@ -152,8 +162,8 @@ script = ExtResource("4_ixg0x")
 skeleton_data_res = ExtResource("4_o4xwm")
 preview_skin = "default"
 preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 0.0
+preview_frame = false
+preview_time = 0.53
 script = ExtResource("4_ixg0x")
 
 [node name="SpineBoneNode" type="SpineBoneNode" parent="SpineSprite"]
@@ -205,7 +215,7 @@ shape = SubResource("CircleShape2D_0y2r2")
 [node name="VisualEffectPosition" type="Node2D" parent="."]
 
 [node name="VisualEffectMarker2D" type="Marker2D" parent="VisualEffectPosition"]
-position = Vector2(0, -650)
+position = Vector2(0, -600)
 
 [node name="StateMachine" type="Node" parent="." node_paths=PackedStringArray("InitialState")]
 script = ExtResource("5_y1hyr")
@@ -213,6 +223,9 @@ InitialState = NodePath("Idle")
 
 [node name="Idle" type="Node" parent="StateMachine"]
 script = ExtResource("6_r1uv4")
+
+[node name="Flight" type="Node" parent="StateMachine"]
+script = ExtResource("flight_state")
 
 [node name="Walk" type="Node" parent="StateMachine"]
 script = ExtResource("7_mcamx")
@@ -417,6 +430,9 @@ script = ExtResource("11_t3prk")
 script = ExtResource("12_4ht1x")
 DustEffectScene = ExtResource("20_30ctb")
 
+[node name="Downed" type="Node" parent="StateMachine"]
+script = ExtResource("downed")
+
 [node name="Dying" type="Node" parent="StateMachine"]
 script = ExtResource("13_tdm7a")
 
@@ -524,5 +540,8 @@ TrailColor = Color(1, 0, 0, 0.8)
 DotRadius = 20.0
 DotStep = 1
 LandingIndicatorScene = ExtResource("52_pplu2")
+
+[node name="FlightPivot2D" type="Marker2D" parent="."]
+position = Vector2(0, -1300)
 
 [node name="GroundProbe" type="Marker2D" parent="."]

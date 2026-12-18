@@ -22,9 +22,17 @@ namespace Kuros.Actors.Heroes
 
         /// <summary>可携带武器总数上限（= 已解锁武器槽数）：初始值，Build 升级通过 UnlockWeaponSlot 增长。</summary>
         [Export(PropertyHint.Range, "1,20,1")] public int MaxCarriedWeaponCount { get; set; } = 3;
-        /// <summary>武器槽位解锁封顶（MaxCarriedWeaponCount 增长上限，对应快捷栏槽位数）。</summary>
+        /// <summary>基础与局内槽合计上限，永久槽在此之外追加。</summary>
         [Export(PropertyHint.Range, "1,20,1")] public int MaxCarriedWeaponSlots { get; set; } = 5;
         private int _initialMaxCarriedWeaponCount = 3; // _Ready 时保存初始值，供 ResetWeaponSlots 还原
+        public const int QuickBarCapacity = 8;
+        private const int PermanentLimit = 3;
+        public int PermanentSlots { get; private set; }
+        public int RunSlots => MaxCarriedWeaponCount - _initialMaxCarriedWeaponCount - PermanentSlots;
+        public int PermanentStart => MaxCarriedWeaponCount - PermanentSlots;
+        internal event Action<int,int>? SlotsShifted;
+        private SaveManager? _saves;
+
         public InventoryContainer Backpack { get; private set; } = null!;
         public InventoryContainer? QuickBar { get; set; }
 
@@ -90,7 +98,7 @@ namespace Kuros.Actors.Heroes
             get => _selectedQuickBarSlot;
             set
             {
-                if (_selectedQuickBarSlot == value)
+                if (value >= GetUnlockedWeaponSlots() || value < -1 || _selectedQuickBarSlot == value)
                 {
                     return;
                 }
@@ -144,7 +152,10 @@ namespace Kuros.Actors.Heroes
         {
             base._Ready();
 
-            _initialMaxCarriedWeaponCount = MaxCarriedWeaponCount; // 保存初始武器槽数（ResetWeaponSlots 还原用）
+            _initialMaxCarriedWeaponCount = MaxCarriedWeaponCount = Math.Clamp(MaxCarriedWeaponCount, 1, QuickBarCapacity - PermanentLimit);
+            _saves = SaveManager.Instance;
+            if (_saves != null) _saves.EquipmentRewardsChanged += SyncRewards;
+            SyncRewards();
 
             Backpack = GetNodeOrNull<InventoryContainer>("Backpack") ?? CreateBackpack();
             Backpack.SlotCount = BackpackSlots;
@@ -164,8 +175,8 @@ namespace Kuros.Actors.Heroes
 	public override void _Process(double delta)
 	{
 		base._Process(delta);
-		if (QuickBar == null) return;
-		for (int i = 0; i < QuickBar.SlotCount; i++)
+		if (!IsInstanceValid(QuickBar)) return;
+		for (int i = 0; i < QuickBar!.SlotCount; i++)
 		{
 			var stack = QuickBar.GetStack(i);
 			if (stack == null || stack.ThrowCooldownRemaining <= 0f) continue;
@@ -191,7 +202,7 @@ namespace Kuros.Actors.Heroes
         }
 
         /// <summary>
-        /// 设置快捷栏容器引用（由 HUD 在连接玩家时传入其创建的 5 槽容器）。
+        /// 设置快捷栏容器引用（由 HUD 传入，绑定时按当前可用槽数调整）。
         /// 绑定成功触发 QuickBarAssigned 事件。
         /// </summary>
         public void SetQuickBar(InventoryContainer quickBar)
@@ -207,6 +218,8 @@ namespace Kuros.Actors.Heroes
             }
 
             QuickBar = quickBar;
+            int count = GetUnlockedWeaponSlots();
+            quickBar.ResizeAt(Math.Min(count, quickBar.SlotCount), count);
             QuickBarAssigned?.Invoke();
         }
 
@@ -242,7 +255,7 @@ namespace Kuros.Actors.Heroes
             bool weapon = IsWeaponItem(item);
             int limit = weapon ? Math.Max(0, MaxCarriedWeaponCount - GetCarriedWeaponCount()) : int.MaxValue;
             int start = ReserveQuickBarSlot0ForDefaultWeapon ? 1 : 0;
-            int end = Math.Min(QuickBar.SlotCount, weapon ? GetUnlockedWeaponSlots() : 5);
+            int end = Math.Min(QuickBar.SlotCount, GetUnlockedWeaponSlots());
             long capacity = 0;
             for (int i = start; i < end; i++)
             {
@@ -309,7 +322,7 @@ namespace Kuros.Actors.Heroes
             {
                 int quickBarStart = ReserveQuickBarSlot0ForDefaultWeapon ? 1 : 0;
                 // 武器只放入已解锁的槽位（Build 升级解锁）；非武器物品可放入全部槽位
-                int quickBarEndExclusive = IsWeaponItem(item) ? GetUnlockedWeaponSlots() : 5;
+                int quickBarEndExclusive = GetUnlockedWeaponSlots();
 
                 // 步驟1：優先嘗試放入當前選中的快捷欄槽位
                 if (SelectedQuickBarSlot >= quickBarStart && SelectedQuickBarSlot < quickBarEndExclusive)
@@ -927,7 +940,7 @@ namespace Kuros.Actors.Heroes
             {
                 return FurnitureSlotStack;
             }
-            if (QuickBar == null || SelectedQuickBarSlot < 0 || SelectedQuickBarSlot > 4)
+            if (QuickBar == null || SelectedQuickBarSlot < 0 || SelectedQuickBarSlot >= GetUnlockedWeaponSlots())
             {
                 return null;
             }
@@ -948,7 +961,7 @@ namespace Kuros.Actors.Heroes
                 return TryExtractFromFurnitureSlot(amount, out extracted, owner);
             }
 
-            if (QuickBar == null || SelectedQuickBarSlot < 0 || SelectedQuickBarSlot > 4)
+            if (QuickBar == null || SelectedQuickBarSlot < 0 || SelectedQuickBarSlot >= GetUnlockedWeaponSlots())
             {
                 return false;
             }
@@ -965,7 +978,7 @@ namespace Kuros.Actors.Heroes
             {
                 return false;
             }
-            if (SelectedQuickBarSlot < 0 || SelectedQuickBarSlot > 4)
+            if (SelectedQuickBarSlot < 0 || SelectedQuickBarSlot >= GetUnlockedWeaponSlots())
             {
                 return false;
             }
@@ -985,26 +998,54 @@ namespace Kuros.Actors.Heroes
             return true;
         }
 
-        /// <summary>
-        /// 当前已解锁的武器快捷栏槽位数 = MaxCarriedWeaponCount（单一数据源）。
-        /// 与 Build 等级解耦：仅由 Build 效果（解锁武器槽卡片）调用 UnlockWeaponSlot 增长；
-        /// UI 锁图与 AddItemSmart 拾取范围共用。
-        /// </summary>
-        public int GetUnlockedWeaponSlots()
+        public override void _ExitTree()
         {
-            return Mathf.Clamp(MaxCarriedWeaponCount, 1, Mathf.Max(1, MaxCarriedWeaponSlots));
+            if (_saves != null) _saves.EquipmentRewardsChanged -= SyncRewards;
+            base._ExitTree();
         }
 
-        /// <summary>解锁一个武器槽位：MaxCarriedWeaponCount +1，封顶 MaxCarriedWeaponSlots（Build 解锁槽位效果调用）。</summary>
+        public int GetUnlockedWeaponSlots() => MaxCarriedWeaponCount;
+
+        private void SyncRewards()
+        {
+            int rewards = _saves?.PermanentWeaponSlots ?? 0;
+            int delta = rewards - PermanentSlots;
+            if (delta == 0) return;
+            PermanentSlots = rewards;
+            ResizeSlots(MaxCarriedWeaponCount + Math.Min(delta, 0), delta);
+        }
+
         public void UnlockWeaponSlot()
         {
-            MaxCarriedWeaponCount = Mathf.Min(MaxCarriedWeaponCount + 1, Mathf.Max(1, MaxCarriedWeaponSlots));
+            if (RunSlots >= 2 || PermanentStart >= MaxCarriedWeaponSlots ||
+                PermanentStart >= QuickBarCapacity - PermanentLimit) return;
+            ResizeSlots(PermanentStart, 1);
         }
 
-        /// <summary>重置武器槽位到初始值（新游戏开始时调用）。</summary>
         public void ResetWeaponSlots()
         {
-            MaxCarriedWeaponCount = Mathf.Max(1, _initialMaxCarriedWeaponCount);
+            if (RunSlots > 0) ResizeSlots(_initialMaxCarriedWeaponCount, -RunSlots);
+        }
+
+        internal static int ShiftSlot(int slot, int start, int delta) =>
+            slot < start ? slot : slot + delta < start ? -1 : slot + delta;
+
+        private void ResizeSlots(int start, int delta)
+        {
+            MaxCarriedWeaponCount += delta;
+            int previous = _selectedQuickBarSlot;
+            _selectedQuickBarSlot = ShiftSlot(previous, start, delta);
+            if (previous >= 0 && _selectedQuickBarSlot < 0) _selectedQuickBarSlot = 0;
+            var reserved = new List<int>(ReservedQuickBarSlots);
+            ReservedQuickBarSlots.Clear();
+            foreach (int index in reserved)
+            {
+                int next = ShiftSlot(index, start, delta);
+                if (next >= 0) ReservedQuickBarSlots.Add(next);
+            }
+            SlotsShifted?.Invoke(start, delta);
+            if (IsInstanceValid(QuickBar)) QuickBar!.ResizeAt(start, MaxCarriedWeaponCount);
+            if (previous != _selectedQuickBarSlot) QuickBarSlotChanged?.Invoke(_selectedQuickBarSlot);
         }
 
         public int GetCarriedWeaponCount()

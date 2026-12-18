@@ -1,18 +1,17 @@
-[gd_scene load_steps=42 format=3 uid="uid://ccs5qev5k8ax7"]
+[gd_scene load_steps=38 format=3 uid="uid://ccs5qev5k8ax7"]
 
+[ext_resource type="Script" path="res://scripts/systems/challenges/ChallengeAdjustment.cs" id="intrusion"]
+[ext_resource type="Resource" path="res://resources/companions/skills/Ease.tres" id="ease"]
+[ext_resource type="Resource" path="res://resources/companions/skills/Risk.tres" id="risk"]
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_content"]
 [ext_resource type="Texture2D" uid="uid://dltdv5y6eqawb" path="res://assets/environments/scene_3_hotel/地面A.png" id="2_floor"]
-[ext_resource type="Script" uid="uid://cko7j0qjy4k82" path="res://scripts/scenes/GridWallVisual.cs" id="2_j5q3u"]
-[ext_resource type="Resource" uid="uid://ctov1nr1cfot5" path="res://resources/stages/floor_c_exterior_north_wall.tres" id="3_4nc67"]
-[ext_resource type="Resource" path="res://resources/stages/floor_c_exterior_east_wall.tres" id="4_u1j2q"]
-[ext_resource type="Resource" path="res://resources/stages/floor_normal_exterior_south_wall.tres" id="5_4ghkt"]
-[ext_resource type="Resource" uid="uid://eqlvwbppnls8" path="res://resources/stages/floor_c_exterior_west_wall.tres" id="6_r6ajs"]
 [ext_resource type="PackedScene" uid="uid://byi2utn347fwu" path="res://scenes/actors/characters/Enemy_Normal_guard1.tscn" id="9_r23o8"]
 [ext_resource type="PackedScene" uid="uid://djio6ojcqw8yf" path="res://scenes/actors/characters/Enemy_Normal_guard2.tscn" id="10_kpyrt"]
 [ext_resource type="PackedScene" uid="uid://cofm45kotvgto" path="res://scenes/actors/characters/Enemy_B1_fat.tscn" id="10_pywcl"]
 [ext_resource type="PackedScene" uid="uid://wrebd662va23" path="res://scenes/actors/characters/Enemy_B2_fat02.tscn" id="11_2cogf"]
 [ext_resource type="PackedScene" uid="uid://bvps5t0s8owhw" path="res://scenes/actors/characters/Enemy_C1_waiterA.tscn" id="11_pywcl"]
 [ext_resource type="PackedScene" uid="uid://bj81vpm6lg1b8" path="res://scenes/actors/characters/Enemy_Normal_guard3.tscn" id="14_58dho"]
+[ext_resource type="PackedScene" uid="uid://eh14o5h1x2oo" path="res://scenes/actors/etc/WarmingC.tscn" id="16_4ghkt"]
 [ext_resource type="Script" uid="uid://6kgychoa52xv" path="res://scripts/scenes/HiddenPortalAnchor.cs" id="16_w3aqm"]
 [ext_resource type="PackedScene" uid="uid://ddi1sshkssyq" path="res://scenes/items/Furniture_B_cautionTape_side.tscn" id="36_n8o53"]
 [ext_resource type="Script" uid="uid://dmqu7phxi8gbi" path="res://scripts/managers/BattleArena.cs" id="arena"]
@@ -49,7 +48,7 @@ WaveName = "ExtraWave1"
 SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawnManager_ExtraWave1_type1"), NodePath("../EnemySpawnManager_ExtraWave1_type2")])
 
 [sub_resource type="RectangleShape2D" id="ArenaShape"]
-size = Vector2(5000, 3000)
+size = Vector2(5000, 2200)
 
 [sub_resource type="NavigationPolygon" id="Navigation"]
 resource_local_to_scene = true
@@ -62,7 +61,6 @@ agent_radius = 80.0
 [node name="C_challenge_01" type="Node2D"]
 y_sort_enabled = true
 script = ExtResource("1_content")
-WallVisuals = Array[ExtResource("2_j5q3u")]([ExtResource("3_4nc67"), ExtResource("4_u1j2q"), ExtResource("5_4ghkt"), ExtResource("6_r6ajs")])
 HiddenPortalAnchors = [NodePath("HiddenEntrances/TeleportAnchor")]
 
 [node name="Challenge" type="Node2D" parent="."]
@@ -91,11 +89,13 @@ script = ExtResource("floor_visual_script")
 NorthExteriorTexture = ExtResource("floor_reflection_texture")
 
 [node name="BattleArena" type="Area2D" parent="."]
-visible = false
+position = Vector2(0, 300)
 script = ExtResource("arena")
-ArenaSize = Vector2(5000, 3000)
+ArenaSize = Vector2(5000, 2200)
 BoundaryCollisionLayer = 6
 BoundaryCollisionMask = 6
+BoundaryThickness = 200.0
+BlockedWarningScene = ExtResource("16_4ghkt")
 EnemyDetectionMask = 2
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="BattleArena"]
@@ -120,7 +120,6 @@ SpawnAreaExtents = Vector2(100, 600)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
 MinEnemySpacing = 180.0
-EnemyAppearDelay = 0.3
 DebugLineWidth = 8.0
 
 [node name="EnemySpawnManager_BaseWave1_type2" type="Node2D" parent="."]
@@ -136,7 +135,6 @@ SpawnAreaExtents = Vector2(100, 600)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
 MinEnemySpacing = 180.0
-EnemyAppearDelay = 0.3
 DebugLineWidth = 8.0
 
 [node name="EnemySpawnManager_ExtraWave1_type1" type="Node2D" parent="."]
@@ -151,7 +149,6 @@ SpawnAreaExtents = Vector2(1900, 100)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
 MinEnemySpacing = 180.0
-EnemyAppearDelay = 0.3
 DebugLineWidth = 8.0
 
 [node name="EnemySpawnManager_ExtraWave1_type2" type="Node2D" parent="."]
@@ -165,7 +162,6 @@ EnableTrigger = false
 SpawnAreaExtents = Vector2(1900, 100)
 ObstacleCheckMask = 7
 MinEnemySpacing = 180.0
-EnemyAppearDelay = 0.3
 DebugLineWidth = 8.0
 
 [node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
@@ -176,6 +172,7 @@ position = Vector2(0, 300)
 
 [node name="AccessPolicy" type="Node" parent="RewardChest"]
 script = ExtResource("chest_access")
+IntrusionOptions = Array[ExtResource("intrusion")]([ExtResource("ease"), ExtResource("risk")])
 
 [node name="Table" parent="." instance=ExtResource("banquet_table")]
 z_as_relative = false

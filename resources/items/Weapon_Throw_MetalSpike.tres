@@ -22,6 +22,7 @@ ItemId = "Weapon_Throw_MetalSpike"
 DisplayName = "金属地刺"
 Description = "普通类投掷武器：金属地刺。投掷后生成一个金属地刺，对接触的敌人造成伤害和减速"
 Icon = ExtResource("3_4dfom")
+CompanionHoldOffset = Vector2(0, 250)
 Category = "Weapon"
 Tags = Array[String](["tag_weapon", "tag_throw"])
 MaxStackSize = 1

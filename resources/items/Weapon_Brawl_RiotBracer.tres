@@ -18,6 +18,7 @@ ItemId = "Weapon_Brawl_RiotBracer"
 DisplayName = "镇暴护腕"
 Description = "稀有类拳套武器：镇暴护腕。攻速中。距离远。普通攻击攻击被冲刺攻击取代，并拥有更高的冲刺攻击伤害"
 Icon = ExtResource("3_ft51u")
+CompanionHoldOffset = Vector2(0, 100)
 Category = "Weapon"
 Tags = Array[String](["tag_weapon", "tag_brawl", "hit_1"])
 MaxStackSize = 1

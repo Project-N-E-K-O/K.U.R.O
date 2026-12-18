@@ -102,7 +102,11 @@ namespace Kuros.UI
 
         private void LeaveRun(string scenePath)
         {
-            var error = GetTree().ChangeSceneToFile(scenePath);
+            // 非出击死亡或本次记录未写入时，避免把上一局当成本次结算展示。
+            var error = scenePath == StageHomeArrivalController.HomeScenePath
+                && SaveManager.Instance?.HasSavedDeathRecord == true
+                ? StageHomeArrivalController.EnterFromDesktop(GetTree(), page: HomeDesktopPage.RunHistory)
+                : GetTree().ChangeSceneToFile(scenePath);
             if (error != Error.Ok)
             {
                 GD.PushError($"[GameOverScreen] 无法切换到 {scenePath}：{error}");

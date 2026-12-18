@@ -1,4 +1,6 @@
 using Godot;
+using System.Collections.Generic;
+using Kuros.Companions;
 using Kuros.Core;
 using Kuros.Systems.Challenges;
 using Kuros.Core.Interactions;
@@ -7,11 +9,80 @@ using Kuros.UI;
 namespace Kuros.Environments;
 
 /// <summary>挑战与宝箱的衔接：宝箱展示说明，确认后启动挑战，成功后请求开箱。</summary>
-public partial class ChallengeChestAccess : ChestAccessPolicy
+public partial class ChallengeChestAccess : ChestAccessPolicy, IHotelTerminal
 {
     [Export] public NodePath ChallengePath { get; set; } = new("../../Challenge");
+    [Export] public Godot.Collections.Array<ChallengeAdjustment> IntrusionOptions { get; set; } = new();
+    Node2D? IHotelTerminal.Anchor => _chest;
+
+    private bool Accessible(SamplePlayer player, Node2D partner) =>
+        WorldInteractionFocus.Valid(_challenge) && WorldInteractionFocus.Valid(_chest) && !_chest!.IsUnlocked
+        && _challenge!.ContainsWorldPoint(player.GlobalPosition) && _challenge.ContainsWorldPoint(partner.GlobalPosition)
+        && (_challenge.CanStart || _challenge.ActivePlayer == player);
+
+    IEnumerable<IntrusionOffer> IHotelTerminal.Offers(SamplePlayer player, Node2D partner)
+    {
+        if (!Accessible(player, partner)) yield break;
+        var run = _challenge!.Run!;
+        var state = run.State;
+        var profile = _chest!.RewardProfile;
+        foreach (var option in IntrusionOptions)
+        {
+            if (option == null || !_challenge.PrepareAdjustment(option, out _, out var preview)) continue;
+            var delta = option.BaseRareChanceDelta;
+            string reward = "";
+            float old = profile?.BaseRareChance ?? 0;
+            float next = old;
+            if (delta != 0)
+            {
+                if (profile == null || !float.IsFinite(delta)) continue;
+                next = Mathf.Clamp(old + delta, 0, profile.MaximumRareChance);
+                reward = $"　基础稀有率 {old:0.#%}→{next:0.#%}";
+            }
+            yield return new(option.Title, preview + reward, () => {
+                if (!Accessible(player, partner) || _challenge.Run != run || run.State != state
+                    || !IntrusionOptions.Contains(option) || _chest.RewardProfile != profile
+                    || option.BaseRareChanceDelta != delta || (profile != null &&
+                        (profile.BaseRareChance != old || next > profile.MaximumRareChance))) return false;
+                if (!_challenge.CommitAdjustment(option, preview)) return false;
+                if (next != old && profile != null)
+                {
+                    var copy = (Kuros.Systems.Rewards.ChestRewardProfile)profile.Duplicate();
+                    copy.BaseRareChance = next;
+                    _chest.RewardProfile = copy;
+                }
+                return true;
+            });
+        }
+    }
+
     private RewardChest? _chest;
     private ChallengeRoomController? _challenge;
+    [Export] public bool AllowRefresh { get; set; } = true;
+    internal bool Refreshed { get; private set; }
+    internal ChallengeRoomController? Challenge => WorldInteractionFocus.Valid(_challenge) ? _challenge : null;
+    private ChallengeRun? _checked;
+    private bool _hasAlternative;
+    internal bool CanRefresh
+    {
+        get
+        {
+            if (!AllowRefresh || Refreshed || Challenge is not { CanStart:true, Run:{ IsExternal:false } run } controller)
+                return false;
+            if (_checked != run)
+            {
+                _checked = run;
+                _hasAlternative = controller.PrepareRefresh(run) != null;
+            }
+            return _hasAlternative;
+        }
+    }
+    internal bool TryRefresh(ChallengeRun expected)
+    {
+        if (!CanRefresh || Challenge?.CommitRefresh(expected) != true) return false;
+        Refreshed = true;
+        return true;
+    }
 
     public override void _Ready()
     {
@@ -19,6 +90,7 @@ public partial class ChallengeChestAccess : ChestAccessPolicy
         _challenge = GetNodeOrNull<ChallengeRoomController>(ChallengePath);
         if (_chest == null || _challenge == null)
         { GD.PushWarning($"{GetPath()}: ChallengeChestAccess requires a parent chest and a challenge controller."); return; }
+        if (IntrusionOptions.Count > 0) AddToGroup(IHotelTerminal.Group);
         _challenge.ChallengeSucceeded += OnChallengeSucceeded;
         _chest.Unlocked += OnUnlocked;
         if (_chest.IsUnlocked) OnUnlocked();

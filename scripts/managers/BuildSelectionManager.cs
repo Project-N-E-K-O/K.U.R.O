@@ -47,10 +47,6 @@ namespace Kuros.Managers
         [Export(PropertyHint.Range, "0,999,1")]
         public int SkipGoldReward { get; set; } = 15;
 
-        /// <summary>弃选（跳过）核心选择时获得的金币——数值独立于效果跳过（跳过核心 = 放弃本局构筑，补偿更高）。</summary>
-        [Export(PropertyHint.Range, "0,999,1")]
-        public int CoreSkipGoldReward { get; set; } = 30;
-
         [ExportGroup("Reroll")]
         /// <summary>每个选择窗口的免费刷新次数（基础值；局外养成可用 <see cref="AddFreeRerollCount"/> 增加）。</summary>
         [Export(PropertyHint.Range, "0,10,1")]
@@ -76,12 +72,6 @@ namespace Kuros.Managers
 
         /// <summary>未选核心时使用的默认构筑类别。空 = 不选核心不触发三选一。</summary>
         [Export] public string DefaultBuildClass { get; set; } = "";
-
-        [ExportGroup("Debug")]
-        [Export] public bool DebugTrigger { get; set; }
-        /// <summary>调试触发键（默认 B）：每次按下翻转 DebugTrigger（等价于 Inspector 勾选/取消）。
-        /// 置 true 后由 _Process 消费（需已绑定玩家且当前无选择窗）→ 打开一次三选一窗口。</summary>
-        [Export] public Key DebugTriggerKey { get; set; } = Key.B;
 
         private SamplePlayer? _boundPlayer;
         private string? _playerCoreClass;
@@ -125,23 +115,22 @@ namespace Kuros.Managers
             UpdateRewardFloor();
             if (_boundPlayer == null || !IsInstanceValid(_boundPlayer))
                 TryBindPlayer();
-
-            if (DebugTrigger && _boundPlayer != null && !_isSelectionActive)
-            {
-                DebugTrigger = false;
-                TriggerSelection();
-            }
         }
 
-        /// <summary>调试键：翻转 DebugTrigger。窗口打开期间树暂停（INHERIT 输入不触发）——不会误触发连续弹窗。</summary>
-        public override void _UnhandledInput(InputEvent @event)
+#if DEBUG
+        internal bool DebugPick(SamplePlayer player, int index = -1)
         {
-            if (@event is not InputEventKey key || !key.Pressed || key.Echo) return;
-            if (key.Keycode != DebugTriggerKey) return;
-
-            DebugTrigger = !DebugTrigger;
-            GetViewport().SetInputAsHandled();
+            if (player != _boundPlayer || _isSelectionActive || player.IsDeadOrDying || _changingCore) return false;
+            if (index < 0)
+            {
+                TriggerSelection();
+                return _isSelectionActive;
+            }
+            if (index >= EffectPool.Count || EffectPool[index] is not { } effect || player.EffectController == null) return false;
+            ApplyEffectBonuses(effect);
+            return true;
         }
+#endif
 
         private void TryBindPlayer()
         {
@@ -188,11 +177,9 @@ namespace Kuros.Managers
                 _activeWindow.CloseWindow(immediate: true);
             _activeWindow = null;
             ResetRewardState();
+            RemoveCore();
             UnbindPlayer();
             _triggerCount = 0;
-            _coreSelected = false;
-            _selectedCoreId = null;
-            _playerCoreClass = null;
             SetSelectionActive(false);
             _lastKnownScore = 0;
             _pendingScore = 0;
@@ -228,86 +215,70 @@ namespace Kuros.Managers
             }
         }
 
-        private PackedScene? _coreWindowScene;
+        public event Action<BuildCoreDefinition?,ActorEffect?>? CoreChanged;
+        private ActorEffect? _coreInstance;
+        private bool _changingCore;
 
-        public bool TryTriggerCoreSelection()
+        internal bool CanEquipCore(SamplePlayer player, BuildCoreDefinition core)
         {
-            if (_coreSelected || _isSelectionActive) return false;
-            if (_boundPlayer == null || !IsInstanceValid(_boundPlayer)) TryBindPlayer();
-            if (_boundPlayer == null || !IsInstanceValid(_boundPlayer)) return false;
-            if (CorePool.Count == 0) return false;
+            if (!IsInstanceValid(_boundPlayer)) TryBindPlayer();
+            return !_changingCore && !_isSelectionActive && player == _boundPlayer && !player.IsDeadOrDying
+                && core.Equippable && core.CoreEffectScene != null && !string.IsNullOrWhiteSpace(core.CoreId)
+                && FindCoreById(core.CoreId) == core && core.CoreId != _selectedCoreId
+                && player.EffectController != null && player.EffectController.GetEffect(core.CoreId) == null;
+        }
 
-            // 将 CoreDefinition 包装为 BuildEffectDefinition 以复用现有窗口
-            var options = new List<BuildEffectDefinition>();
-            foreach (var core in CorePool)
+        internal bool EquipCore(SamplePlayer player, BuildCoreDefinition core)
+        {
+            if (!CanEquipCore(player, core)) return false;
+            return InstallCore(player, core, true);
+        }
+
+        private bool InstallCore(SamplePlayer player, BuildCoreDefinition core, bool changed)
+        {
+            var controller = player.EffectController;
+            if (controller == null || core.CoreEffectScene == null || _changingCore) return false;
+            if (controller.GetEffect(core.CoreId) is { } existing)
+                return existing == _coreInstance;
+            var node = core.CoreEffectScene.Instantiate();
+            if (node is not ActorEffect effect)
             {
-                if (core == null) continue;
-                options.Add(new BuildEffectDefinition
-                {
-                    EffectId = core.CoreId,
-                    DisplayName = core.DisplayName,
-                    Description = core.Description,
-                    BuildClass = core.BuildClass,
-                    Icon = core.Icon,
-                    Rarity = BuildRarity.Core,
-                });
+                node?.Free();
+                GD.PushWarning($"核心效果必须继承 ActorEffect: {core.CoreId}");
+                return false;
             }
-
-            if (options.Count == 0) return false;
-            _coreWindowScene ??= GD.Load<PackedScene>("res://scenes/ui/windows/BuildSelectionWindow.tscn");
-            if (_coreWindowScene == null) return false;
-            var window = _coreWindowScene.Instantiate<BuildSelectionWindow>();
-            SetSelectionActive(true);
-            _activeWindow = window;
-
-            var canvasLayer = new CanvasLayer { Layer = 2 };
-            GetTree().Root.AddChild(canvasLayer);
-            canvasLayer.AddChild(window);
-
-            window.ShowWindow(options, chosenEffect =>
+            _changingCore = true;
+            try
             {
-                _selectedCoreId = chosenEffect.EffectId;
-                SetPlayerCoreClass(chosenEffect.BuildClass);
+                effect.EffectId = core.CoreId;
+                effect.DisplayName = core.DisplayName;
+                effect.Duration = 0;
+                if (!player.CanBeAffected(effect)) { effect.Free(); return false; }
+                if (IsInstanceValid(_coreInstance) && controller.GetEffect(_coreInstance!.EffectId) == _coreInstance)
+                    controller.RemoveEffect(_coreInstance);
+                controller.AddEffect(effect);
+                if (controller.GetEffect(core.CoreId) != effect) return false;
+                _coreInstance = effect;
+                _selectedCoreId = core.CoreId;
                 _coreSelected = true;
-                SetSelectionActive(false);
+                SetPlayerCoreClass(core.BuildClass);
+                CoreChanged?.Invoke(core, effect);
+                if (changed) CheckAndTriggerSelection(player.Score);
+                return true;
+            }
+            finally { _changingCore = false; }
+        }
 
-                // 实例化核心机制的 ActorEffect
-                var chosenCore = FindCoreById(chosenEffect.EffectId);
-                ActorEffect? createdCoreEffect = null;
-                if (chosenCore?.CoreEffectScene != null && _boundPlayer?.EffectController != null)
-                {
-                    var coreEffect = chosenCore.CoreEffectScene.Instantiate<ActorEffect>();
-                    coreEffect.EffectId = chosenCore.CoreId;
-                    coreEffect.DisplayName = chosenCore.DisplayName;
-                    coreEffect.Duration = 0f;
-                    _boundPlayer.ApplyEffect(coreEffect);
-                    createdCoreEffect = coreEffect;
-                }
-
-                // 通知 CoreHUD 切换显示，并注入核心效果引用（Machine 热量 / Throw 充能）
-                var coreHUD = GetTree().Root.FindChild("CoreHUD", recursive: true, owned: false) as UI.CoreHUD;
-                if (coreHUD != null)
-                {
-                    coreHUD.ShowFor(chosenEffect.BuildClass);
-                    if (createdCoreEffect is MachineCoreEffect machineCore)
-                        coreHUD.BindMachineCore(machineCore);
-                    else if (createdCoreEffect is ThrowCoreEffect throwCore)
-                        coreHUD.BindThrowCore(throwCore);
-                }
-
-                if (_boundPlayer != null && IsInstanceValid(_boundPlayer))
-                    CheckAndTriggerSelection(_boundPlayer.Score);
-            }, _pickedEffectIds, CoreSkipGoldReward, () =>
-            {
-                // 跳过核心：放弃本局构筑选择，获得核心跳过金币（独立数值）；
-                // _coreSelected 保持 false——若未配置 DefaultBuildClass，后续不再触发效果选择
-                _boundPlayer?.AddGold(CoreSkipGoldReward);
-                SetSelectionActive(false);
-
-                if (_boundPlayer != null && IsInstanceValid(_boundPlayer))
-                    CheckAndTriggerSelection(_boundPlayer.Score);
-            });
-            return true;
+        private void RemoveCore()
+        {
+            if (IsInstanceValid(_coreInstance) && IsInstanceValid(_boundPlayer) &&
+                _boundPlayer!.EffectController is { } controller && IsInstanceValid(controller))
+                controller.RemoveEffect(_coreInstance!);
+            _coreInstance = null;
+            _coreSelected = false;
+            _selectedCoreId = null;
+            _playerCoreClass = null;
+            CoreChanged?.Invoke(null, null);
         }
 
         private BuildCoreDefinition? FindCoreById(string coreId)
@@ -330,9 +301,7 @@ namespace Kuros.Managers
         public void ResetBuildState()
         {
             ResetRewardState();
-            _coreSelected = false;
-            _selectedCoreId = null;
-            _playerCoreClass = null;
+            RemoveCore();
             _pickRecords.Clear();
             _pickedEffectIds.Clear();
             _pendingScore = 0;
@@ -490,16 +459,7 @@ namespace Kuros.Managers
         private List<BuildEffectDefinition> PickRandomEffects(int count, ICollection<string>? excludeEffectIds = null)
             => RandomCards(count, excludeEffectIds);
 
-        private BuildCoreDefinition? FindActiveCore()
-        {
-            if (string.IsNullOrWhiteSpace(_selectedCoreId)) return null;
-            foreach (var core in CorePool)
-            {
-                if (core?.CoreId == _selectedCoreId)
-                    return core;
-            }
-            return null;
-        }
+        private BuildCoreDefinition? FindActiveCore() => SelectedCore;
 
         /// <summary>清除构筑选择状态（返回主菜单/退出战斗时调用）——清空已选记录，重进存档后重新选择构筑，避免旧构筑效果跨主菜单残留。</summary>
         public void ClearBuildState()
@@ -513,32 +473,7 @@ namespace Kuros.Managers
         {
             if (player?.EffectController == null) return;
 
-            // 恢复核心效果
-            if (!string.IsNullOrWhiteSpace(_selectedCoreId))
-            {
-                ActorEffect? restoredCoreEffect = null;
-                var core = FindCoreById(_selectedCoreId);
-                if (core?.CoreEffectScene != null)
-                {
-                    var coreEffect = core.CoreEffectScene.Instantiate<ActorEffect>();
-                    coreEffect.EffectId = core.CoreId;
-                    coreEffect.DisplayName = core.DisplayName;
-                    coreEffect.Duration = 0f;
-                    player.ApplyEffect(coreEffect);
-                    restoredCoreEffect = coreEffect;
-                }
-
-                // 恢复 CoreHUD，注入核心效果引用（Machine 热量 / Throw 充能——与核心选择回调一致）
-                var coreHUD = GetTree().Root.FindChild("CoreHUD", recursive: true, owned: false) as UI.CoreHUD;
-                if (coreHUD != null)
-                {
-                    coreHUD.ShowFor(_playerCoreClass ?? "");
-                    if (restoredCoreEffect is MachineCoreEffect machineCore)
-                        coreHUD.BindMachineCore(machineCore);
-                    else if (restoredCoreEffect is ThrowCoreEffect throwCore)
-                        coreHUD.BindThrowCore(throwCore);
-                }
-            }
+            if (SelectedCore is { } core) InstallCore(player, core, false);
 
             // 恢复已选的构筑效果（重新实例化，按记录的栈层数；废卡保留记录但不重建实例）
             foreach (var record in _pickRecords)

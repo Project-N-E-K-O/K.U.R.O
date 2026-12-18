@@ -61,7 +61,7 @@ public partial class CameraRoomZonesProbe : Node
     private void Run()
     {
         var world = new Node2D { Name = "World" }; AddChild(world);
-        var player = new Node2D(); world.AddChild(player);
+        var player = new CharacterBody2D(); world.AddChild(player);
         var camera = new Camera2D(); world.AddChild(camera);
         var manager = new CameraZoneManager { Player = player, TargetCamera = camera }; AddChild(manager);
         manager.SetProcess(false);
@@ -94,17 +94,56 @@ public partial class CameraRoomZonesProbe : Node
         Check(camera.LimitLeft==(int)second.ComputeWorldBounds().Position.X,"camera bounds use the selected area geometry");
         player.GlobalPosition=Center(first); manager._Process(0);
         Check(manager.CurrentZoneName==first.ZoneName,"walking inside one room switches to its left area");
-        var other = new CameraZoneArea { ZoneName="Adjacent", Position=new Vector2(9000,4875), UseLocalVerticalLimits=true };
-        other.AddChild(new CollisionShape2D { Name="CollisionShape2D", Shape=new RectangleShape2D { Size=new Vector2(5500,3000) } }); world.AddChild(other);
+        var adjacentCell = new Vector2I(1, 1);
+        var seam = room.ToGlobal(anchor);
+        var other = new CameraZoneArea { ZoneName="Adjacent", Position=seam + (Center(second)-Center(first)) / 2, UseLocalVerticalLimits=true };
+        other.AddChild(new CollisionShape2D { Name="CollisionShape2D", Shape=new RectangleShape2D { Size=second.ComputeWorldBounds().Size } }); world.AddChild(other);
+        groups.Add(adjacentCell, new[] { other });
+        // 仅记录网格切换，不加载小地图字体和绘制资源。
+        var map = new Kuros.UI.StageTestMinimap();
+        Field("_minimap",map); Field("_player",player);
+        var cells = (HashSet<Vector2I>)typeof(GridFloorGenerator).GetField("_rooms",Private)!.GetValue(grid)!;
+        cells.Add(new Vector2I(0, 1)); cells.Add(adjacentCell);
         player.GlobalPosition=Center(other); manager.ActivateRoomCameraAreas(new[]{other});
         Check(manager.CurrentZoneName==other.ZoneName,"adjacent room activates its own default area");
         player.GlobalPosition=Center(second); manager.ActivateRoomCameraAreas(areas);
         Check(manager.CurrentZoneName==second.ZoneName,"return from adjacent room selects the right area again");
+        // 按真实跨格顺序逐帧经过碰撞矩形与房间边界之间的空隙，不能只瞬移到矩形中心。
+        void Step(Vector2 point)
+        {
+            player.GlobalPosition = point;
+            grid.UpdatePlayerRoom();
+            manager._Process(0);
+        }
+        var rightBounds = second.ComputeWorldBounds();
+        float gap = seam.X - rightBounds.End.X;
+        Check(gap > 0 && !second.ContainsWorldPoint(seam - Vector2.Right * gap / 2), "authored doorway has an uncovered strip");
+        Step(Center(second));
+        Step(seam - Vector2.Right * gap / 2);
+        Check(manager.CurrentZoneName==second.ZoneName && camera.LimitLeft==(int)rightBounds.Position.X,
+            "outbound uncovered strip keeps the right camera until crossing the grid edge");
+        Step(seam);
+        Check(manager.CurrentZoneName==other.ZoneName,"grid edge activates adjacent room even before its camera shape");
+        Step(Center(other));
+        Step(seam - Vector2.Right);
+        Check(manager.CurrentZoneName==second.ZoneName && camera.LimitRight==(int)rightBounds.End.X,
+            "inbound first frame in the gap immediately uses the right camera");
+        Step(Center(second));
+        Check(manager.CurrentZoneName==second.ZoneName,"entering covered area after doorway does not switch again");
         var secondShape = second.GetNode<CollisionShape2D>("CollisionShape2D"); Vector2 saved=secondShape.Position;
+        var innerSeam = (first.ComputeWorldBounds().End.X + rightBounds.Position.X) / 2;
+        player.GlobalPosition = new Vector2(innerSeam - 1, Center(first).Y); manager._Process(0);
+        Check(manager.CurrentZoneName==first.ZoneName,"left side of internal gap selects the nearer edge");
+        player.GlobalPosition += 2 * Vector2.Right; manager._Process(0);
+        Check(manager.CurrentZoneName==second.ZoneName,"right side of internal gap selects the nearer edge");
+        secondShape.Disabled = true; manager._Process(0);
+        Check(manager.CurrentZoneName==first.ZoneName,"disabled camera rectangles do not win nearest selection");
+        secondShape.Disabled = false; manager._Process(0);
+        Check(manager.CurrentZoneName==second.ZoneName,"re-enabled zone is eligible again");
         secondShape.GlobalPosition=Center(first); player.GlobalPosition=Center(first); manager._Process(0);
         Check(manager.CurrentZoneName==second.ZoneName,"overlap retains the selected area without flicker");
         secondShape.Position=saved; player.GlobalPosition=room.GlobalPosition+new Vector2(0,10000); manager._Process(0);
-        Check(manager.CurrentZoneName==first.ZoneName,"uncovered seam falls back to the first area");
+        Check(manager.CurrentZoneName==first.ZoneName,"equidistant uncovered point resolves in authored order");
         player.GlobalPosition=Center(lift); manager._Process(0);
         Check(manager.CurrentZoneName==lift.ZoneName && camera.Zoom.IsEqualApprox(Vector2.One*lift.ZoomLevel),"nested elevator retains its own camera and zoom outside the grid");
         Check(camera.LimitTop==(int)(lift.GlobalPosition.Y+lift.CameraLimitTop),"elevator limits include its parent transforms");
@@ -133,6 +172,6 @@ public partial class CameraRoomZonesProbe : Node
         Check(manager.CurrentZoneName=="Legacy","clearing managed room restores ordinary area-entry behavior");
         manager.ExitZone("Legacy");
         Check(manager.CurrentZoneName=="Stage_Global","legacy area exit retains global fallback");
-        room.Free(); copy.Free(); other.Free();
+        map.Free(); room.Free(); copy.Free(); other.Free();
     }
 }

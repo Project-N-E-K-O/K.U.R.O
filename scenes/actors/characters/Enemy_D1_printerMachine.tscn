@@ -1,4 +1,4 @@
-[gd_scene load_steps=38 format=3 uid="uid://cpcvmvf2n5ahe"]
+[gd_scene load_steps=39 format=3 uid="uid://cpcvmvf2n5ahe"]
 
 [ext_resource type="Script" uid="uid://c27ux0mic6wyu" path="res://scripts/actors/enemies/EnemyD1PrinterMachine.cs" id="1_enemy"]
 [ext_resource type="Script" uid="uid://bs5lhgllhwdlg" path="res://scripts/actors/enemies/EnemyBehaviorConfig.cs" id="2_config"]
@@ -28,6 +28,7 @@
 [ext_resource type="Script" uid="uid://bta6sixb7kee4" path="res://scripts/actors/enemies/states/EnemyDeadState.cs" id="21_dead"]
 [ext_resource type="Script" uid="uid://dasv6eyuks8yq" path="res://scripts/actors/enemies/movement/EnemyFreezeOnTurnMovement.cs" id="22_freeze"]
 [ext_resource type="Script" uid="uid://dr5ujqi8ucjjo" path="res://scripts/actors/enemies/animation/EnemyD1PrinterMachineSpineAnimationController.cs" id="23_anim_ctrl"]
+[ext_resource type="Script" uid="uid://gf6brq2akpmn" path="res://scripts/core/SpineVisualGroup.cs" id="visual_group"]
 
 [sub_resource type="Resource" id="Resource_behavior"]
 script = ExtResource("2_config")
@@ -75,7 +76,7 @@ SpawnTiming = 2
 SpawnMarkerPaths = [NodePath("../../../../Node2D/Marker2D5")]
 metadata/_custom_type_script = "uid://fd5076f50ca0"
 
-[node name="Enemy_D1_printerMachine" type="CharacterBody2D" node_paths=PackedStringArray("DetectionArea", "AttackArea", "StateMachine", "EffectController")]
+[node name="Enemy_D1_printerMachine" type="CharacterBody2D" node_paths=PackedStringArray("DetectionArea", "AttackArea", "StateMachine", "EffectController", "VisualGroup")]
 z_index = 2
 y_sort_enabled = true
 scale = Vector2(0.6, 0.6)
@@ -95,6 +96,7 @@ MaxHealth = 100
 AiDescription = "安保无人机，普通敌人，似乎错误的把我们识别为非法入侵对象，伪装成打印机的样子，当客户接近时暴露伪装从打印机转变成无人机模式，使用高射炮和高速飞行的A4纸攻击客户"
 StateMachine = NodePath("StateMachine")
 EffectController = NodePath("EffectController")
+VisualGroup = NodePath("VisualGroup")
 LootTable = ExtResource("3_v1b7h")
 DamageFlashColor = Color(18.892, 18.892, 18.892, 1)
 
@@ -104,56 +106,14 @@ material = SubResource("ShaderMaterial_shadow")
 scale = Vector2(15, 7)
 texture = ExtResource("5_texture")
 script = ExtResource("5_sm6sb")
-TargetBone = NodePath("../SpineSprite/SpineBoneNode")
+TargetBone = NodePath("../VisualGroup/SpineSprite/SpineBoneNode")
 
-[node name="OutlineLayer" type="Node2D" parent="."]
-show_behind_parent = true
+[node name="VisualGroup" type="CanvasGroup" parent="." node_paths=PackedStringArray("SpineSprite")]
+script = ExtResource("visual_group")
+SpineSprite = NodePath("SpineSprite")
+OutlineWidth = 5.0
 
-[node name="OutlineSpineSprite_Left" type="SpineSprite" parent="OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(-5, 0)
-skeleton_data_res = ExtResource("6_spine")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 3.23
-script = ExtResource("7_spine_ctrl")
-
-[node name="OutlineSpineSprite_Right" type="SpineSprite" parent="OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(5, 0)
-skeleton_data_res = ExtResource("6_spine")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 3.23
-script = ExtResource("7_spine_ctrl")
-
-[node name="OutlineSpineSprite_Up" type="SpineSprite" parent="OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(0, -5)
-skeleton_data_res = ExtResource("6_spine")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 3.23
-script = ExtResource("7_spine_ctrl")
-
-[node name="OutlineSpineSprite_Down" type="SpineSprite" parent="OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(0, 5)
-skeleton_data_res = ExtResource("6_spine")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 3.23
-script = ExtResource("7_spine_ctrl")
-
-[node name="SpineSprite" type="SpineSprite" parent="."]
+[node name="SpineSprite" type="SpineSprite" parent="VisualGroup"]
 skeleton_data_res = ExtResource("6_spine")
 preview_skin = "Default"
 preview_animation = "-- Empty --"
@@ -161,7 +121,7 @@ preview_frame = true
 preview_time = 0.33
 script = ExtResource("7_spine_ctrl")
 
-[node name="SpineBoneNode" type="SpineBoneNode" parent="SpineSprite"]
+[node name="SpineBoneNode" type="SpineBoneNode" parent="VisualGroup/SpineSprite"]
 show_behind_parent = true
 position = Vector2(2.9076984, -383.7882)
 rotation = -3.1415925
@@ -205,7 +165,7 @@ shape = SubResource("RectangleShape2D_hit")
 
 [node name="VisualEffectPosition" type="Node2D" parent="."]
 script = ExtResource("5_sm6sb")
-TargetBone = NodePath("../SpineSprite/SpineBoneNode")
+TargetBone = NodePath("../VisualGroup/SpineSprite/SpineBoneNode")
 FollowBoneY = true
 
 [node name="VisualEffectMarker2D" type="Marker2D" parent="VisualEffectPosition"]
@@ -309,7 +269,6 @@ script = ExtResource("22_freeze")
 
 [node name="AnimationController" type="Node" parent="."]
 script = ExtResource("23_anim_ctrl")
-SpineSpritePath = NodePath("../SpineSprite")
 AttackMixDuration = 0.2
 SkillMixDuration = 0.1
 

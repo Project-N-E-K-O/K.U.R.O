@@ -2,6 +2,8 @@
 using Kuros.Actors.Heroes;
 using Kuros.Managers;
 using Kuros.Systems.Cutscene;
+using Kuros.Systems.Stage;
+using System.Threading.Tasks;
 using Kuros.Core.Interactions;
 using Kuros.Utils;
 
@@ -42,12 +44,17 @@ namespace Kuros.Environments
         private bool             _sceneReady;
         private PackedScene?     _loadedScene;
 
-        public static PackedScene? PreloadedScene { get; private set; }
+        private Task<PackedScene?[]>? _entryWarmup;
+        private static TaxiController? _departing;
+        public static PackedScene? PreloadedScene => _departing?._loadedScene;
 
-        public static PackedScene? ConsumePreloadedScene()
+        internal static PackedScene? ConsumePreloadedScene(string destination, out Task<PackedScene?[]>? warmup)
         {
-            var scene = PreloadedScene;
-            PreloadedScene = null;
+            warmup = null;
+            if (_departing == null || PreloadedScene is not { } scene || scene.ResourcePath != destination)
+                return null;
+            warmup = _departing._entryWarmup;
+            _departing = null;
             return scene;
         }
 
@@ -88,6 +95,8 @@ namespace Kuros.Environments
 
         public override void _ExitTree()
         {
+            if (_departing == this) _departing = null;
+            _entryWarmup = null;
             if (IsInstanceValid(_interactionRange)) _interactionRange!.RangeChanged -= OnRangeChanged;
 
             if (_animPlayer != null)
@@ -205,12 +214,6 @@ namespace Kuros.Environments
                 return;
             }
 
-            if (_loadedScene != null)
-            {
-                PreloadedScene = _loadedScene;
-                GD.Print("[TaxiController] Preloaded scene cached for ChangeSceneStep");
-            }
-
             var manager = GetTree().GetFirstNodeInGroup("cutscene_manager") as CutsceneManager;
             if (manager == null)
             {
@@ -225,7 +228,9 @@ namespace Kuros.Environments
             }
 
             GD.Print($"[TaxiController] Playing cutscene: {Sequence.SequenceId}");
-            await manager.PlayCutscene(Sequence);
+            if (_loadedScene != null) _departing = this;
+            try { await manager.PlayCutscene(Sequence); }
+            finally { if (_departing == this) _departing = null; }
             // 写盘或切场失败时，旧房间仍在，允许再次确认离场。
             if (IsInstanceValid(this) && IsInsideTree() && !IsQueuedForDeletion()) EnterCalledState();
         }
@@ -239,6 +244,7 @@ namespace Kuros.Environments
             {
                 case ResourceLoader.ThreadLoadStatus.Loaded:
                     _loadedScene = ResourceLoader.LoadThreadedGet(NextStagePath) as PackedScene;
+                    if (_loadedScene != null) _entryWarmup = StageSession.WarmEntryAsync(GetTree(), _loadedScene);
                     _sceneReady  = true;
                     GD.Print($"[TaxiController] Scene loaded: {NextStagePath}");
                     if (_state == TaxiState.Triggered)

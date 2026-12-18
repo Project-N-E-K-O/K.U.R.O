@@ -149,12 +149,12 @@ namespace Kuros.Actors.Enemies.States
             _spineEventSource = null;
         }
 
-        /// <summary>寻找敌人主 Spine（约定名 "SpineSprite"；描边镜像实例带同名信号但自行短路不 emit）——
-        /// 直接子节点优先、找不到再递归兜底；没有该信号 = 返回 null（非 Spine 敌人自然不触发）。</summary>
         private Node? FindSpineEventSource()
         {
-            var node = Enemy.GetNodeOrNull<Node>("SpineSprite")
-                ?? Enemy.FindChild("SpineSprite", recursive: true, owned: false);
+            // 已指定合成组时，引用失效不能改订阅挂件或其他角色。
+            var node = Enemy.VisualGroup != null
+                ? Enemy.ResolveSpineSprite()
+                : Enemy.GetNodeOrNull<Node>("SpineSprite") ?? Enemy.FindChild("SpineSprite", recursive: true, owned: false);
             return node != null && node.HasSignal("effect_triggered") ? node : null;
         }
     }

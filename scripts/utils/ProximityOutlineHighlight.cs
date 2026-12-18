@@ -15,7 +15,7 @@ namespace Kuros.Utils
     ///   4. 按需调整 DefaultOutlineColor / HighlightOutlineColor。
     /// </summary>
     [GlobalClass]
-    public partial class ProximityOutlineHighlight : Node
+    public partial class ProximityOutlineHighlight : Node, ICommandHighlight
     {
         [ExportCategory("References")]
         /// <summary>检测玩家进出的 Area2D 路径（collision_mask 需包含玩家层）。</summary>
@@ -39,6 +39,7 @@ namespace Kuros.Utils
         private PlayerInteractionRange? _range;
         private ShaderMaterial? _material;
         private bool _feedbackEnabled = true;
+        private bool _commandHighlighted;
 
         public override void _Ready()
         {
@@ -88,7 +89,14 @@ namespace Kuros.Utils
 
         private void OnRangeChanged(bool inside) => ApplyHighlight();
 
+        public void SetCommandHighlighted(bool highlighted)
+        {
+            _commandHighlighted = highlighted;
+            if (IsInsideTree()) ApplyHighlight();
+        }
+
         private void ApplyHighlight() => _material?.SetShaderParameter("outline_color",
-            _feedbackEnabled && _range?.IsPlayerInRange == true ? HighlightOutlineColor : DefaultOutlineColor);
+            _feedbackEnabled && (_commandHighlighted || _range?.IsPlayerInRange == true)
+                ? HighlightOutlineColor : DefaultOutlineColor);
     }
 }

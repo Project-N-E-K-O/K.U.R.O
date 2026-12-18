@@ -299,7 +299,7 @@ position = Vector2(66, 47)
 texture = ExtResource("2_vcby0")
 
 [node name="Elevatorwall2" type="Sprite2D" parent="."]
-z_index = 1
+z_index = 2
 position = Vector2(186, -405)
 texture = ExtResource("3_v7b0u")
 

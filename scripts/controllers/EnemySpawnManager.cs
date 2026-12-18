@@ -95,7 +95,7 @@ namespace Kuros.Controllers
         [Export] public PackedScene? SpawnFrontEffectScene { get; set; }
         [Export] public Vector2 SpawnBackEffectOffset { get; set; } = Vector2.Zero;
         [Export] public Vector2 SpawnFrontEffectOffset { get; set; } = Vector2.Zero;
-        [Export(PropertyHint.Range, "0,5,0.05")] public float EnemyAppearDelay { get; set; } = 0.2f;
+        [Export(PropertyHint.Range, "0,5,0.05")] public float EnemyAppearDelay { get; set; } = 1.0f;
         [Export] public BackEffectSpawnGateMode EnemyAppearGateMode { get; set; } = BackEffectSpawnGateMode.Delay;
         [Export(PropertyHint.Range, "0,300,1")] public int BackEffectAppearFrame { get; set; } = 8;
         [Export(PropertyHint.Range, "0,10,0.05")] public float BackEffectGateTimeout { get; set; } = 3f;
@@ -662,7 +662,8 @@ namespace Kuros.Controllers
             // Ensure common render nodes are visible and opaque after instantiation.
             EnsureCanvasItemVisible(enemyRoot as CanvasItem);
 
-            Node? spineNode = enemyRoot.GetNodeOrNull("SpineSprite");
+            Node? spineNode = enemyRoot is GameActor actor
+                ? actor.ResolveSpineSprite() : enemyRoot.GetNodeOrNull("SpineSprite");
             if (spineNode is CanvasItem spineCanvas)
             {
                 EnsureCanvasItemVisible(spineCanvas);
@@ -876,7 +877,8 @@ namespace Kuros.Controllers
                 return;
             }
 
-            StartSpawnSequence();
+            if (Kuros.Scenes.RoomScope2D.AcceptsEntry(TriggerArea, body))
+                StartSpawnSequence();
         }
 
         private void EnsureTriggerArea()

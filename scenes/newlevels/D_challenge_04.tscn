@@ -1,0 +1,58 @@
+[gd_scene load_steps=8 format=3 uid="uid://vp20aj71z433j"]
+
+[ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_bln75"]
+
+[ext_resource type="Texture2D" uid="uid://cgw7csa67dgn4" path="res://assets/environments/scene_4_hotel/floor2.png" id="16_spmjd"]
+
+[ext_resource type="PackedScene" uid="uid://dljq0wjncyrhy" path="res://scenes/environments/reward_chest.tscn" id="28_4y3vq"]
+
+[ext_resource type="Script" uid="uid://c4hlps04aio8q" path="res://scripts/environments/TimedChestAccess.cs" id="access"]
+
+[ext_resource type="PackedScene" path="res://scenes/environments/rebound_lever.tscn" id="lever"]
+
+[ext_resource type="Script" uid="uid://tc3shx53kvye" path="res://scripts/environments/LeverLink2D.cs" id="link"]
+
+[sub_resource type="NavigationPolygon" id="Navigation"]
+resource_local_to_scene = true
+vertices = PackedVector2Array(207.82031, 220, 2735.3203, -3099.6328, 2760.6719, 3089.8672, 186.67188, 298.90625, 186.67188, 141.09375, -2746.4219, -3143.3516, 128.90625, 83.328125, 60.53125, 65, -60.53125, 65, -128.90625, 83.328125, 128.90625, 356.67188, -2702.5469, 3081.1172, 60.53125, 375, -60.53125, 375, -128.90625, 356.67188, -186.67188, 298.90625, -207.82031, 220, -186.67188, 141.09375)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Array(1, 0, 4), PackedInt32Array(5, 1, 4, 6), PackedInt32Array(5, 6, 7), PackedInt32Array(5, 7, 8), PackedInt32Array(5, 8, 9), PackedInt32Array(10, 3, 2), PackedInt32Array(10, 2, 11, 12), PackedInt32Array(13, 12, 11), PackedInt32Array(14, 13, 11), PackedInt32Array(15, 14, 11), PackedInt32Array(15, 11, 5, 16), PackedInt32Array(17, 16, 5), PackedInt32Array(5, 9, 17)])
+outlines = Array[PackedVector2Array]([PackedVector2Array(-2827, -3224, 2815, -3179, 2841, 3170, -2782, 3161)])
+source_geometry_mode = 2
+agent_radius = 80.0
+
+[node name="D_challenge_04" type="Node2D"]
+y_sort_enabled = true
+script = ExtResource("1_bln75")
+Footprint = Vector2i(1, 2)
+
+[node name="Environments" type="Node2D" parent="."]
+
+[node name="floor" type="Sprite2D" parent="Environments"]
+z_index = -11
+position = Vector2(0, -1625)
+texture = ExtResource("16_spmjd")
+
+[node name="floor2" type="Sprite2D" parent="Environments"]
+z_index = -11
+position = Vector2(0, 1625)
+texture = ExtResource("16_spmjd")
+
+[node name="ReboundLever" parent="." instance=ExtResource("lever")]
+position = Vector2(-1630, -480)
+
+[node name="LeverLink" type="Node2D" parent="." node_paths=PackedStringArray("Lever", "Chest")]
+z_index = -1
+script = ExtResource("link")
+Lever = NodePath("../ReboundLever")
+Chest = NodePath("../RewardChest")
+
+[node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+visible = false
+navigation_polygon = SubResource("Navigation")
+
+[node name="RewardChest" parent="." instance=ExtResource("28_4y3vq")]
+position = Vector2(0, 300)
+
+[node name="AccessPolicy" type="Node" parent="RewardChest" node_paths=PackedStringArray("Lever")]
+script = ExtResource("access")
+Lever = NodePath("../../ReboundLever")

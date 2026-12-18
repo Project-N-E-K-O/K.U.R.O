@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/builds/parcel/Throw.png" id="shell"]
+[ext_resource type="Shader" path="res://shaders/materials/Throw.gdshader" id="energy"]
+
+[sub_resource type="ShaderMaterial" id="globe"]
+shader = ExtResource("energy")
+
+[node name="ThrowOrb" type="Node2D"]
+
+[node name="Energy" type="ColorRect" parent="."]
+material = SubResource("globe")
+offset_left = -80.0
+offset_top = -80.0
+offset_right = 80.0
+offset_bottom = 80.0
+mouse_filter = 2
+
+[node name="Shell" type="Sprite2D" parent="."]
+scale = Vector2(0.25, 0.25)
+texture = ExtResource("shell")

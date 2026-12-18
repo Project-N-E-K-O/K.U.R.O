@@ -1,8 +1,4 @@
-[gd_scene load_steps=41 format=3 uid="uid://bak7fmcnkgnjm"]
-
-[ext_resource type="Script" path="res://scripts/actors/enemies/EnemyFallController.cs" id="fall_controller"]
-[ext_resource type="Script" path="res://scripts/actors/enemies/states/EnemyFallState.cs" id="fall_state"]
-[ext_resource type="PackedScene" path="res://scenes/objects/Animation_enemy.tscn" id="fall_effect"]
+[gd_scene load_steps=42 format=3 uid="uid://bak7fmcnkgnjm"]
 
 [ext_resource type="Script" uid="uid://bb00p1iq1pgyl" path="res://scripts/actors/enemies/EnemyD1CorpDoneA.cs" id="1_hglex"]
 [ext_resource type="Resource" uid="uid://biq1vqy017vmi" path="res://resources/loot/Enemy_NormalDrops.tres" id="2_55fyn"]
@@ -31,11 +27,16 @@
 [ext_resource type="Script" uid="uid://c1kn4gsy08v73" path="res://scripts/actors/enemies/animation/EnemyD1CorpDoneASpineAnimationController.cs" id="22_anim"]
 [ext_resource type="Script" uid="uid://jssl2wlx6q7t" path="res://scripts/actors/enemies/attacks/EnemyD1CorpDoneAAttackController.cs" id="23_atkctrl"]
 [ext_resource type="Script" uid="uid://dn4h1bug0a3y4" path="res://scripts/actors/enemies/attacks/EnemyAreaDetectionAttack.cs" id="24_lockdown"]
+[ext_resource type="Script" uid="uid://dsbna0napv0bt" path="res://scripts/actors/enemies/EnemyFallController.cs" id="fall_controller"]
+[ext_resource type="PackedScene" uid="uid://bxymkx3ekrxh0" path="res://scenes/objects/Animation_enemy.tscn" id="fall_effect"]
+[ext_resource type="Script" uid="uid://isk4s1w8ixcu" path="res://scripts/actors/enemies/states/EnemyFallState.cs" id="fall_state"]
+[ext_resource type="Script" uid="uid://gf6brq2akpmn" path="res://scripts/core/SpineVisualGroup.cs" id="visual_group"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_b5vhy"]
 shader = ExtResource("3_h8ewy")
 shader_parameter/softness = 0.5
 shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_ooggc"]
 radius = 20000.0
@@ -59,11 +60,11 @@ height = 600.0
 
 [sub_resource type="Resource" id="Resource_u72h8"]
 script = ExtResource("14_xtsxx")
+SpawnTiming = 0
+LifecycleBinding = 2
 Scene = ExtResource("15_otd4a")
 EffectOffset = Vector2(nan, nan)
-SpawnTiming = 0
 SpawnMarkerPaths = [NodePath("../../../../Node2D/Marker2D")]
-LifecycleBinding = 2
 PropertyOverrides = Dictionary[String, Variant]({
 "Duration": 0.0
 })
@@ -71,9 +72,9 @@ metadata/_custom_type_script = "uid://fd5076f50ca0"
 
 [sub_resource type="Resource" id="Resource_ba0ub"]
 script = ExtResource("14_xtsxx")
+SpawnTiming = 2
 Scene = ExtResource("13_4k14f")
 EffectOffset = Vector2(nan, nan)
-SpawnTiming = 2
 SpawnMarkerPaths = [NodePath("../../../../Node2D/Marker2D")]
 PropertyOverrides = Dictionary[String, Variant]({
 "Speed": 1500.0
@@ -82,14 +83,14 @@ metadata/_custom_type_script = "uid://fd5076f50ca0"
 
 [sub_resource type="Resource" id="Resource_xtsxx"]
 script = ExtResource("14_xtsxx")
-Scene = ExtResource("15_4k14f")
 UniqueGroup = "firewall_fx"
-EffectOffset = Vector2(nan, nan)
 SpawnTiming = 1
 BlockedByFxGroup = "firewall_fx"
+Scene = ExtResource("15_4k14f")
+EffectOffset = Vector2(nan, nan)
 metadata/_custom_type_script = "uid://fd5076f50ca0"
 
-[node name="Enemy_D1_corpDoneA" type="CharacterBody2D" node_paths=PackedStringArray("DetectionArea", "AttackArea", "StateMachine", "EffectController")]
+[node name="Enemy_D1_corpDoneA" type="CharacterBody2D" node_paths=PackedStringArray("DetectionArea", "AttackArea", "StateMachine", "EffectController", "VisualGroup")]
 z_index = 2
 y_sort_enabled = true
 scale = Vector2(0.33, 0.33)
@@ -108,6 +109,7 @@ MaxHealth = 180
 AiDescription = "办公室复制人，普通敌人，长的几乎一个样，似乎已经精神错乱，坐在办公椅上攻击闯入办公室的客户，会使用各种数据信息流攻击和围困客户"
 StateMachine = NodePath("StateMachine")
 EffectController = NodePath("EffectController")
+VisualGroup = NodePath("VisualGroup")
 LootTable = ExtResource("2_55fyn")
 DamageFlashColor = Color(18.892157, 18.892157, 18.892157, 1)
 
@@ -117,56 +119,13 @@ material = SubResource("ShaderMaterial_b5vhy")
 scale = Vector2(10, 5)
 texture = ExtResource("4_njyiu")
 script = ExtResource("4_xtsxx")
-TargetBone = NodePath("../SpineSprite/SpineBoneNode")
+TargetBone = NodePath("../VisualGroup/SpineSprite/SpineBoneNode")
 
-[node name="OutlineLayer" type="Node2D" parent="."]
-show_behind_parent = true
+[node name="VisualGroup" type="CanvasGroup" parent="." node_paths=PackedStringArray("SpineSprite")]
+script = ExtResource("visual_group")
+SpineSprite = NodePath("SpineSprite")
 
-[node name="OutlineSpineSprite_Left" type="SpineSprite" parent="OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(-20, 0)
-skeleton_data_res = ExtResource("5_scapk")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 3.23
-script = ExtResource("6_jn4m8")
-
-[node name="OutlineSpineSprite_Right" type="SpineSprite" parent="OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(20, 0)
-skeleton_data_res = ExtResource("5_scapk")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 3.23
-script = ExtResource("6_jn4m8")
-
-[node name="OutlineSpineSprite_Up" type="SpineSprite" parent="OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(0, -20)
-skeleton_data_res = ExtResource("5_scapk")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 3.23
-script = ExtResource("6_jn4m8")
-
-[node name="OutlineSpineSprite_Down" type="SpineSprite" parent="OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(0, 20)
-skeleton_data_res = ExtResource("5_scapk")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 3.23
-script = ExtResource("6_jn4m8")
-
-[node name="SpineSprite" type="SpineSprite" parent="."]
+[node name="SpineSprite" type="SpineSprite" parent="VisualGroup"]
 skeleton_data_res = ExtResource("5_scapk")
 preview_skin = "Default"
 preview_animation = "-- Empty --"
@@ -174,14 +133,14 @@ preview_frame = true
 preview_time = 0.4
 script = ExtResource("6_jn4m8")
 
-[node name="SpineBoneNode" type="SpineBoneNode" parent="SpineSprite"]
+[node name="SpineBoneNode" type="SpineBoneNode" parent="VisualGroup/SpineSprite"]
 show_behind_parent = true
 position = Vector2(-6.329575, -101.30092)
 rotation = 0.007407327
 scale = Vector2(0.99999994, 0.99999994)
 bone_name = "bone"
 
-[node name="SpineBoneNode2" type="SpineBoneNode" parent="SpineSprite"]
+[node name="SpineBoneNode2" type="SpineBoneNode" parent="VisualGroup/SpineSprite"]
 show_behind_parent = true
 position = Vector2(-18.95712, -596.2302)
 rotation = -1.6761737
@@ -233,7 +192,7 @@ shape = SubResource("CapsuleShape2D_otd4a")
 
 [node name="VisualEffectPosition" type="Node2D" parent="."]
 script = ExtResource("4_xtsxx")
-TargetBone = NodePath("../SpineSprite/SpineBoneNode2")
+TargetBone = NodePath("../VisualGroup/SpineSprite/SpineBoneNode2")
 FollowBoneY = true
 
 [node name="VisualEffectMarker2D" type="Marker2D" parent="VisualEffectPosition"]
@@ -355,7 +314,6 @@ script = ExtResource("20_4mxgn")
 
 [node name="AnimationController" type="Node" parent="."]
 script = ExtResource("22_anim")
-SpineSpritePath = NodePath("../SpineSprite")
 AttackMixDuration = 0.2
 SkillMixDuration = 0.3
 

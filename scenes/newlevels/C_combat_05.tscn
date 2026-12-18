@@ -1,8 +1,8 @@
-[gd_scene load_steps=36 format=3 uid="uid://cbceethpfdi8k"]
+[gd_scene load_steps=39 format=3 uid="uid://cbceethpfdi8k"]
 
 [ext_resource type="Script" uid="uid://dmqu7phxi8gbi" path="res://scripts/managers/BattleArena.cs" id="2_8do3q"]
-[ext_resource type="Script" uid="uid://cko7j0qjy4k82" path="res://scripts/scenes/GridWallVisual.cs" id="2_vtgge"]
 [ext_resource type="Script" uid="uid://orymlwdqv2xq" path="res://scripts/controllers/WaveSpawnManager.cs" id="3_flxma"]
+[ext_resource type="PackedScene" uid="uid://eh14o5h1x2oo" path="res://scenes/actors/etc/WarmingC.tscn" id="4_8gus0"]
 [ext_resource type="Script" uid="uid://b3iq6dm2pc5y0" path="res://scripts/controllers/EnemySpawnManager.cs" id="4_syilc"]
 [ext_resource type="PackedScene" uid="uid://byi2utn347fwu" path="res://scenes/actors/characters/Enemy_Normal_guard1.tscn" id="5_lu7pn"]
 [ext_resource type="PackedScene" uid="uid://bj81vpm6lg1b8" path="res://scenes/actors/characters/Enemy_Normal_guard3.tscn" id="6_3m6k4"]
@@ -11,6 +11,8 @@
 [ext_resource type="PackedScene" uid="uid://ba8fktvib2e1o" path="res://scenes/actors/characters/Enemy_C2_waiterA02.tscn" id="8_0ox8k"]
 [ext_resource type="PackedScene" uid="uid://cofm45kotvgto" path="res://scenes/actors/characters/Enemy_B1_fat.tscn" id="9_ka5jr"]
 [ext_resource type="PackedScene" uid="uid://djio6ojcqw8yf" path="res://scenes/actors/characters/Enemy_Normal_guard2.tscn" id="10_rw1hm"]
+[ext_resource type="Script" uid="uid://csx22yh2m764s" path="res://scripts/controllers/EnemySpawnVariant.cs" id="14_k77k8"]
+[ext_resource type="Script" uid="uid://cl1cnldp0ubcl" path="res://scripts/controllers/EnemyPropertyOverride.cs" id="15_8gus0"]
 [ext_resource type="PackedScene" uid="uid://wrebd662va23" path="res://scenes/actors/characters/Enemy_B2_fat02.tscn" id="15_k77k8"]
 [ext_resource type="PackedScene" uid="uid://dtnlow2ek5g46" path="res://scenes/items/Furniture_C_chairB.tscn" id="16_150rw"]
 [ext_resource type="PackedScene" uid="uid://dnq70gu3rymcb" path="res://scenes/items/Furniture_C_chairB_fwd.tscn" id="17_4ynrm"]
@@ -25,15 +27,11 @@
 [ext_resource type="PackedScene" uid="uid://bv3mcr680483k" path="res://scenes/environments/partitionA_fwd.tscn" id="22_mjmox"]
 [ext_resource type="PackedScene" uid="uid://dmg1hgmpmsc05" path="res://scenes/items/Furniture_B_coffeeMachineA.tscn" id="23_mjmox"]
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="24_grid_room_content"]
-[ext_resource type="Resource" uid="uid://cu3oxbo0j5jnm" path="res://resources/stages/floor_normal_interior_north_wall.tres" id="25_inside_north"]
-[ext_resource type="Resource" uid="uid://d4ihd2e7k3rbv" path="res://resources/stages/floor_normal_interior_east_wall.tres" id="26_inside_east"]
-[ext_resource type="Resource" uid="uid://b0s205sssp4hg" path="res://resources/stages/floor_normal_interior_south_wall.tres" id="27_inside_south"]
-[ext_resource type="Resource" uid="uid://dkbikq6p54py8" path="res://resources/stages/floor_normal_interior_west_wall.tres" id="28_inside_west"]
 [ext_resource type="Script" uid="uid://d1rj05i2ikhu2" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual_script"]
 [ext_resource type="Script" uid="uid://d4besm4khxgx2" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry_config"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_g7ifb"]
-size = Vector2(5000, 3000)
+size = Vector2(5000, 2200)
 
 [sub_resource type="Resource" id="WaveSpawnEntry_migrated_01"]
 script = ExtResource("wave_entry_config")
@@ -41,20 +39,47 @@ WaveName = "Wave 1"
 SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawneManager"), NodePath("../EnemySpawneManager2"), NodePath("../EnemySpawneManager3"), NodePath("../EnemySpawneManager4")])
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ccheo"]
-size = Vector2(5000, 2000)
+size = Vector2(4800, 2000)
+
+[sub_resource type="Resource" id="Resource_3l3ev"]
+script = ExtResource("14_k77k8")
+Scene = ExtResource("7_8uvjg")
+metadata/_custom_type_script = "uid://csx22yh2m764s"
+
+[sub_resource type="Resource" id="Override_GuardSpeed"]
+script = ExtResource("15_8gus0")
+Property = "Speed"
+
+[sub_resource type="Resource" id="Override_GuardThrowCd"]
+script = ExtResource("15_8gus0")
+TargetPath = NodePath("StateMachine/Attack/AttackController/ThrowAttack")
+Property = "CooldownDurationMultiplier"
+ValueKind = 1
+FloatValue = 3.0
+
+[sub_resource type="Resource" id="Override_GuardMeleeWeight"]
+script = ExtResource("15_8gus0")
+TargetPath = NodePath("StateMachine/Attack/AttackController/SimpleMeleeAttack")
+Property = "metadata/attack_weight"
+ValueKind = 1
+
+[sub_resource type="Resource" id="Resource_2t05m"]
+script = ExtResource("14_k77k8")
+Scene = ExtResource("6_3m6k4")
+Overrides = Array[ExtResource("15_8gus0")]([SubResource("Override_GuardSpeed"), SubResource("Override_GuardThrowCd"), SubResource("Override_GuardMeleeWeight")])
+metadata/_custom_type_script = "uid://csx22yh2m764s"
 
 [sub_resource type="NavigationPolygon" id="NavigationPolygon_qym5g"]
 resource_local_to_scene = true
-vertices = PackedVector2Array(265, 334, 414, 334, 414, 728, 301, 728, 265, 472, -2543.5313, 751, -1914, 751, -1914, 994, -2545.8125, 1755.9766, -1473, 994, -1473, 1178, -1314, 1178, -1314, 1270, -568, 1270, -568, 1374.5, 42, 1374.5, 42, 472, 301, 1755.4063, 2336.0313, -307, 2327.3281, 1755.0078, 2080, 1029, 2080, 619, 911, 1755.2891, 1777, 1122, -2539.1797, -1155.1797, 2339.6563, -1166.7969, 2337.211, -587, 2030, -587, 1616, -593, 1620, 619, 1620, 662, 1197, 662, 1464, 569, 1777, 1029, 1197, 1122, 911, 728, 1006, 564.5, 694, 728, 694, 334, 1006, 334, 1464, 564.5, 2074, 569, 2074, 10, 2030, -307, 1616, 10, 1006, -593, 1006, -225, -573, -225, -573, 334, -568, 334, -568, 1030, -863, 1030, -850, 751, -863, 751, -850, 363, -844, 363, -844, -196, -1454, -196, -1824, -506, -1454, 192, -1622, 192, -1622, -234, -1824, -234, -2284, -96, -2202, -96, -2202, 192, -2542.25, 192, -2284, -506)
-polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3, 4), PackedInt32Array(5, 6, 7, 8), PackedInt32Array(7, 9, 10), PackedInt32Array(10, 11, 12), PackedInt32Array(12, 13, 14, 8), PackedInt32Array(15, 16, 4, 3, 17), PackedInt32Array(15, 17, 8, 14), PackedInt32Array(12, 8, 7, 10), PackedInt32Array(18, 19, 20, 21), PackedInt32Array(20, 19, 22, 23), PackedInt32Array(24, 25, 26, 27, 28), PackedInt32Array(29, 30, 31, 32), PackedInt32Array(23, 33, 20), PackedInt32Array(34, 23, 22), PackedInt32Array(31, 34, 22, 35, 36), PackedInt32Array(35, 37, 38, 39, 36), PackedInt32Array(31, 36, 40, 32), PackedInt32Array(29, 32, 41, 21), PackedInt32Array(18, 21, 41, 42), PackedInt32Array(43, 18, 42, 44), PackedInt32Array(43, 44, 28, 27), PackedInt32Array(24, 28, 45), PackedInt32Array(45, 46, 47, 24), PackedInt32Array(48, 49, 50, 51, 52), PackedInt32Array(51, 53, 52), PackedInt32Array(52, 54, 55), PackedInt32Array(48, 52, 55), PackedInt32Array(48, 55, 56, 47), PackedInt32Array(24, 47, 56, 57, 58), PackedInt32Array(57, 59, 60, 61), PackedInt32Array(61, 62, 58), PackedInt32Array(63, 64, 65, 66), PackedInt32Array(63, 66, 24, 67), PackedInt32Array(58, 67, 24), PackedInt32Array(58, 57, 61)])
-outlines = Array[PackedVector2Array]([PackedVector2Array(-2619, -1235, 2420, -1247, 2407, 1835, -2626, 1836)])
+vertices = PackedVector2Array(265, 334, 414, 334, 414, 728, 301, 728, 265, 472, -2524.2266, 751, -1914, 751, -1914, 994, -2524.9219, 1519.8203, -1473, 994, -1473, 1178, -1314, 1178, -1314, 1270, -568, 1270, -568, 1374.5, 42, 1374.5, 42, 472, 301, 1513.5703, -2202, 192, -2523.7188, 192, -2523.0703, -518.89844, -2274, -96, 1006, -514.6406, 1006, -225, -573, -225, -1834, -506, -573, 334, -568, 334, -568, 1030, -863, 1030, -850, 751, -863, 751, -850, 363, -844, 363, -844, -196, -1454, -196, -1454, 192, -1622, 192, -1622, -234, -1834, -234, -2202, -96, -2274, -506, 2287.789, -307, 2292.7734, 1509.1719, 2070, 1029, 2070, 619, 2074, 569, 911, 1512.2266, 1777, 1122, 1616, 10, 1616, -513.89844, 2030, -513.39844, 2030, -307, 2074, 10, 1630, 619, 1630, 662, 1197, 662, 1464, 569, 1777, 1029, 1197, 1122, 911, 728, 1006, 564.5, 694, 728, 694, 334, 1006, 334, 1464, 564.5)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3, 4), PackedInt32Array(5, 6, 7, 8), PackedInt32Array(7, 9, 10), PackedInt32Array(10, 11, 12), PackedInt32Array(12, 13, 14, 8), PackedInt32Array(15, 16, 4, 3, 17), PackedInt32Array(15, 17, 8, 14), PackedInt32Array(12, 8, 7, 10), PackedInt32Array(18, 19, 20, 21), PackedInt32Array(22, 23, 24, 25), PackedInt32Array(26, 27, 28, 29, 30), PackedInt32Array(29, 31, 30), PackedInt32Array(30, 32, 33), PackedInt32Array(26, 30, 33), PackedInt32Array(26, 33, 34, 24), PackedInt32Array(35, 36, 37, 38), PackedInt32Array(38, 39, 25), PackedInt32Array(21, 40, 18), PackedInt32Array(41, 21, 20), PackedInt32Array(41, 20, 22, 25), PackedInt32Array(25, 24, 34, 35, 38), PackedInt32Array(42, 43, 44, 45, 46), PackedInt32Array(44, 43, 47, 48), PackedInt32Array(49, 50, 51, 52), PackedInt32Array(53, 49, 52, 42), PackedInt32Array(54, 55, 56, 57), PackedInt32Array(48, 58, 44), PackedInt32Array(59, 48, 47), PackedInt32Array(56, 59, 47, 60, 61), PackedInt32Array(60, 62, 63, 64, 61), PackedInt32Array(56, 61, 65, 57), PackedInt32Array(54, 57, 46, 45), PackedInt32Array(53, 42, 46)])
+outlines = Array[PackedVector2Array]([PackedVector2Array(-2603, -599, 2367, -593, 2373, 1589, -2605, 1600)])
 source_geometry_mode = 2
 agent_radius = 80.0
 
 [node name="C_combat_05" type="Node2D"]
 y_sort_enabled = true
 script = ExtResource("24_grid_room_content")
-WallVisuals = Array[ExtResource("2_vtgge")]([ExtResource("25_inside_north"), ExtResource("26_inside_east"), ExtResource("27_inside_south"), ExtResource("28_inside_west")])
 HiddenPortalAnchors = [NodePath("HiddenEntrances/TeleportAnchor")]
 
 [node name="HiddenEntrances" type="Node2D" parent="."]
@@ -65,24 +90,24 @@ position = Vector2(-1790, -456)
 script = ExtResource("7_wda84")
 
 [node name="ArrivalPoint" type="Marker2D" parent="HiddenEntrances/TeleportAnchor"]
-position = Vector2(0, 300)
+position = Vector2(0, 150)
 
 [node name="BattleArena" type="Area2D" parent="." node_paths=PackedStringArray("TriggerArea")]
-visible = false
 z_index = 10
+position = Vector2(0, 300)
 script = ExtResource("2_8do3q")
-ArenaSize = Vector2(5000, 3000)
+ArenaSize = Vector2(5000, 2200)
 BoundaryCollisionLayer = 6
 BoundaryCollisionMask = 6
+BoundaryThickness = 200.0
+BlockedWarningScene = ExtResource("4_8gus0")
 EnemyDetectionMask = 2
 TriggerArea = NodePath("../WaveSpawnManager/TriggerArea")
-ShowDebugOverlayInGame = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="BattleArena"]
 shape = SubResource("RectangleShape2D_g7ifb")
 
 [node name="WaveSpawnManager" type="Node2D" parent="." node_paths=PackedStringArray("TriggerArea")]
-visible = false
 script = ExtResource("3_flxma")
 WavePaths = Array[ExtResource("wave_entry_config")]([SubResource("WaveSpawnEntry_migrated_01")])
 WaveClearDelay = 0.0
@@ -95,7 +120,7 @@ LogWaveEvents = false
 collision_mask = 4
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="WaveSpawnManager/TriggerArea"]
-position = Vector2(0, 200)
+position = Vector2(0, 300)
 shape = SubResource("RectangleShape2D_ccheo")
 debug_color = Color(1, 0, 0, 0.19607843)
 
@@ -112,7 +137,6 @@ EnableTrigger = false
 SpawnAreaExtents = Vector2(400, 150)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
-EnemyAppearDelay = 1.0
 AutoLowerFrontEffectAfterEnemySpawn = true
 DebugLineWidth = 8.0
 
@@ -129,40 +153,37 @@ EnableTrigger = false
 SpawnAreaExtents = Vector2(700, 400)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
-EnemyAppearDelay = 1.0
 AutoLowerFrontEffectAfterEnemySpawn = true
 DebugLineWidth = 8.0
 
 [node name="EnemySpawneManager3" type="Node2D" parent="."]
+z_index = 10
 position = Vector2(1954, -479)
 script = ExtResource("4_syilc")
-EnemyScenes = Array[PackedScene]([ExtResource("6_3m6k4"), ExtResource("7_8uvjg")])
+EnemyVariants = Array[ExtResource("14_k77k8")]([SubResource("Resource_3l3ev"), SubResource("Resource_2t05m")])
 MultiEnemySelectionMode = 1
-SpawnInterval = 0.0
 SpawnParentPath = NodePath("..")
 SimultaneousSpawn = true
 EnableTrigger = false
 SpawnAreaExtents = Vector2(200, 150)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
-EnemyAppearDelay = 1.0
-AutoLowerFrontEffectAfterEnemySpawn = true
+MinEnemySpacing = 180.0
 DebugLineWidth = 8.0
 
 [node name="EnemySpawneManager4" type="Node2D" parent="."]
+z_index = 10
 position = Vector2(-667, -553)
 script = ExtResource("4_syilc")
-EnemyScenes = Array[PackedScene]([ExtResource("6_3m6k4"), ExtResource("7_8uvjg")])
+EnemyVariants = Array[ExtResource("14_k77k8")]([SubResource("Resource_3l3ev"), SubResource("Resource_2t05m")])
 MultiEnemySelectionMode = 1
-SpawnInterval = 0.0
 SpawnParentPath = NodePath("..")
 SimultaneousSpawn = true
 EnableTrigger = false
 SpawnAreaExtents = Vector2(1500, 100)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
-EnemyAppearDelay = 1.0
-AutoLowerFrontEffectAfterEnemySpawn = true
+MinEnemySpacing = 180.0
 DebugLineWidth = 8.0
 
 [node name="Environments" type="Node2D" parent="."]

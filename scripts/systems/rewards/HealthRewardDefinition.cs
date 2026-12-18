@@ -28,6 +28,7 @@ public partial class HealthRewardDefinition : RewardDefinition
         int before = receiver.CurrentHealth;
         receiver.RestoreHealth((int)Math.Min(receiver.MaxHealth, (long)before + Amount));
         if (receiver.CurrentHealth <= before) { reason = "当前无法回复生命"; return false; }
+        Kuros.Fx.HealingBurstFx.Spawn(receiver);
         return true;
     }
 }

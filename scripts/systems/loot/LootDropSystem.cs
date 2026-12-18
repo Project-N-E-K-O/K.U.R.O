@@ -24,7 +24,8 @@ public static class LootDropSystem
     }
 
     /// <summary>宝箱等非Actor来源的明确世界锚点入口；抽取、数量、运动仍复用相同掉落流程。</summary>
-    public static int SpawnLootAt(GameActor receiver, Node parent, Vector2 worldPosition, LootDropTable? table, RandomNumberGenerator? random = null)
+    public static int SpawnLootAt(GameActor receiver, Node parent, Vector2 worldPosition, LootDropTable? table,
+        RandomNumberGenerator? random = null, Action<Node2D>? onSpawned = null)
     {
         if (!GodotObject.IsInstanceValid(receiver) || !receiver.IsInsideTree() || !GodotObject.IsInstanceValid(parent)
             || !parent.IsInsideTree() || table == null) return 0;
@@ -32,21 +33,22 @@ public static class LootDropSystem
         if (random == null) rng.Randomize();
         if (!table.ShouldRoll(rng)) return 0;
         int total = 0;
-        foreach (var pool in table.GetPools()) total += SpawnPool(receiver, pool, rng, parent, worldPosition);
+        foreach (var pool in table.GetPools()) total += SpawnPool(receiver, pool, rng, parent, worldPosition, onSpawned);
         return total;
     }
 
     internal static bool RollChance(RandomNumberGenerator rng, float chance) =>
         float.IsFinite(chance) && (chance >= 1f || chance > 0f && rng.Randf() < chance);
 
-    private static int SpawnPool(GameActor actor, LootDropPool pool, RandomNumberGenerator rng, Node? parent = null, Vector2? origin = null)
+    private static int SpawnPool(GameActor actor, LootDropPool pool, RandomNumberGenerator rng, Node? parent = null,
+        Vector2? origin = null, Action<Node2D>? onSpawned = null)
     {
         if (!pool.ShouldRoll(rng)) return 0;
         if (pool.SelectionMode == LootDropTable.LootSelectionMode.PickOne)
         {
             var selected = pool.PickOne(rng);
             // 无掉落及生成失败都结束这次选择，不能重新抽取而改变概率。
-            return selected == null ? 0 : SpawnEntry(actor, pool, selected, rng, pool.MaxDrops > 0 ? pool.MaxDrops : int.MaxValue, parent, origin);
+            return selected == null ? 0 : SpawnEntry(actor, pool, selected, rng, pool.MaxDrops > 0 ? pool.MaxDrops : int.MaxValue, parent, origin, onSpawned);
         }
 
         int spawned = 0;
@@ -55,13 +57,13 @@ public static class LootDropSystem
             if (entry == null || !entry.ShouldDrop(rng)) continue;
             int remaining = pool.MaxDrops > 0 ? pool.MaxDrops - spawned : int.MaxValue;
             if (remaining <= 0) break;
-            spawned += SpawnEntry(actor, pool, entry, rng, remaining, parent, origin);
+            spawned += SpawnEntry(actor, pool, entry, rng, remaining, parent, origin, onSpawned);
         }
         return spawned;
     }
 
     private static int SpawnEntry(GameActor actor, LootDropPool pool, LootDropEntry entry, RandomNumberGenerator rng, int budget,
-        Node? parentOverride = null, Vector2? originOverride = null)
+        Node? parentOverride = null, Vector2? originOverride = null, Action<Node2D>? onSpawned = null)
     {
         var content = entry.ResolveContent();
         if (content == null || !content.IsValid || content.IsEmpty) return 0;
@@ -75,6 +77,7 @@ public static class LootDropSystem
         {
             var context = new LootSpawnContext(actor, parent, origin, Vector2.Zero, rng)
             {
+                Spawned = onSpawned,
                 Presentation = presentation,
                 MotionPlan = presentation.Animate ? presentation.RollPlan(actor, origin, rng) : null
             };

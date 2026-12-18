@@ -18,6 +18,9 @@ namespace Kuros.Core.Effects
     {
         public const string NodeName = "ChargeShield";
 
+        internal float RingRadius => _ringSprite != null && IsInstanceValid(_ringSprite)
+            ? _ringSprite.GetRect().Size.X * .5f * _ringSprite.GlobalTransform.X.Length() : 0;
+
         public static ChargeShieldController GetOrCreate(GameActor player)
         {
             var existing = player.GetNodeOrNull<ChargeShieldController>(NodeName);
@@ -34,10 +37,14 @@ namespace Kuros.Core.Effects
         public event Action<int>? ChargesChanged;
         public event Action<int>? Blocked;   // 参数=本次被免掉的伤害
         public event Action? Depleted;
+        public event Action<GameActor>? MeleeBlocked;
 
         public int Charges => _charges;
+        public bool IsOwnedBy(object owner) => ReferenceEquals(_owner, owner);
         public bool IsActive => _charges > 0;
         public float WindowRemaining => _windowRemaining;
+        internal float IdleRemaining { get; set; }
+        public float RemainingSeconds => _windowRemaining > 0 ? _windowRemaining : IdleRemaining;
 
         private GameActor _player = null!;
         private object? _owner;
@@ -74,6 +81,7 @@ namespace Kuros.Core.Effects
         public void Apply(object owner, int charges, PackedScene? visualScene, Color[]? tierColors,
             float immunitySeconds, Color flashColor, float flashDuration, float popScale)
         {
+            IdleRemaining = 0;
             _owner = owner;
             _charges = Mathf.Max(1, charges);
             _immunitySeconds = Mathf.Max(0.1f, immunitySeconds);
@@ -97,6 +105,7 @@ namespace Kuros.Core.Effects
 
         public void Clear()
         {
+            IdleRemaining = 0;
             _owner = null;
             _charges = 0;
             _windowRemaining = 0f;
@@ -169,6 +178,7 @@ namespace Kuros.Core.Effects
             }
 
             Blocked?.Invoke(blocked);
+            if (args.MeleeAttacker is { } attacker) MeleeBlocked?.Invoke(attacker);
             TriggerBlockFlash();
             return true;
         }

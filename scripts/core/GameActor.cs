@@ -35,6 +35,12 @@ namespace Kuros.Core
 
 		[ExportCategory("Stats")]
 		[Export] public float Speed = 100.0f;
+#if DEBUG
+		internal float TestMoveMultiplier = 1f;
+		internal float MovementBaseSpeed => Speed * TestMoveMultiplier;
+#else
+		internal float MovementBaseSpeed => Speed;
+#endif
 		[Export] public float AttackDamage = 1.0f;
 		/// <summary>受到的伤害倍率（1 = 正常）。由外部效果设置。</summary>
 		public float IncomingDamageMultiplier { get; set; } = 1f;
@@ -42,7 +48,34 @@ namespace Kuros.Core
 		public float AttackSpeedMultiplier { get; set; } = 1f;
 		// [Export] public float AttackRange = 100.0f; // Removed: Deprecated, rely on AttackArea logic
 		[Export] public float AttackCooldown = 0f;
-		[Export] public int MaxHealth = 15;
+		private int _maxHealth = 15;
+		internal int NaturalMaxHealth => _maxHealth;
+		[Export] public int MaxHealth
+		{
+#if DEBUG
+			get => TestHealthLimit ?? _maxHealth;
+#else
+			get => _maxHealth;
+#endif
+			set => _maxHealth = value;
+		}
+#if DEBUG
+		internal int? TestHealthLimit;
+		internal bool TestInvincible;
+		internal float TestPower = 1;
+		private bool _quarterHit;
+
+		internal bool TestQuarterHit(SamplePlayer player)
+		{
+			if (_quarterHit || IsDeathSequenceActive || IsDead) return false;
+			_quarterHit = true;
+			try
+			{
+				return TakeDamage(Math.Max(1, (int)Math.Ceiling(MaxHealth / 4.0)), player.GlobalPosition, player, bypassMergeWindow: true);
+			}
+			finally { _quarterHit = false; }
+		}
+#endif
 
 		/// <summary>
 		/// 基础最大血量（_Ready 时记录，不含 build 效果加成）——供 MaxHealth 类效果（如 NormalMaxHealthBoostEffect）
@@ -71,6 +104,17 @@ namespace Kuros.Core
 		[Export] public StateMachine StateMachine { get; private set; } = null!;
 		[Export] public EffectController EffectController { get; private set; } = null!;
 		[Export] public CharacterStatProfile? StatProfile { get; private set; }
+		[Export] public SpineVisualGroup? VisualGroup { get; set; }
+
+		/// <summary>子控制器在角色 Ready 之前就会订阅事件。直接读取场景引用，旧场景仍使用原来的直属骨架。</summary>
+		public Node2D? ResolveSpineSprite()
+		{
+			if (VisualGroup != null)
+				return IsInstanceValid(VisualGroup) && IsAncestorOf(VisualGroup)
+					? VisualGroup.ResolveSpineSprite() : null;
+
+			return GetNodeOrNull<Node2D>("SpineCharacter") ?? GetNodeOrNull<Node2D>("SpineSprite");
+		}
 
 		[ExportCategory("Loot")]
 		[Export] public LootDropTable? LootTable { get; set; }
@@ -102,7 +146,7 @@ namespace Kuros.Core
 		/// </summary>
 		public float FrozenStateRemainingTime { get; set; } = 0f;
 		
-		protected Node2D _spineCharacter = null!;
+		protected Node2D? _spineCharacter;
 		protected Sprite2D _sprite = null!;
 		protected AnimationPlayer _animationPlayer = null!;
 		private Color _spineDefaultModulate = Colors.White;
@@ -134,6 +178,7 @@ namespace Kuros.Core
 		public bool IsDead => _deathFinalized;
 		/// <summary>死亡流程已开始（Dying 或 Dead）：伤害/治疗/特效作用应在此时立即停止，而非等死亡动画结束。</summary>
 		public bool IsDeadOrDying => _deathStarted;
+		public bool IsDowned { get; protected set; }
 		/// <summary>
 		/// 致死伤害已判定但受击反馈（Hit 状态）尚未走完——Dying 被推迟中（顶替 Hit 状态结束时的切换）。
 		/// 此窗口内仅放行致死一击自身的击退（见 ApplyKnockback）；其余生死门语义不受影响。
@@ -177,7 +222,7 @@ namespace Kuros.Core
 		{
 			// 生死门例外：致死一击的受击反馈（Hit 状态）尚未走完时放行本次击退——
 			// 让死亡也走完整的"后仰 + 击退"表现；Hit 结束后 IsDyingDeferred 清空，门恢复关闭。
-			if (IsDeadOrDying && !IsDyingDeferred) return;
+			if (IsDowned || IsDeadOrDying && !IsDyingDeferred) return;
 			if (ActiveImmunities.HasFlag(ImmunityFlags.ForcedMovement)) return;
 			if (!AllowsKnockback()) return;
 
@@ -198,7 +243,7 @@ namespace Kuros.Core
 		public virtual void ApplyKnockbackDisplacement(Vector2 direction, float distance, float duration)
 		{
 			// 同 ApplyKnockback：致死反馈窗口内放行致死一击自身的击退
-			if (IsDeadOrDying && !IsDyingDeferred) return;
+			if (IsDowned || IsDeadOrDying && !IsDyingDeferred) return;
 			if (ActiveImmunities.HasFlag(ImmunityFlags.ForcedMovement)) return;
 			if (!AllowsKnockback()) return;
 			if (direction == Vector2.Zero || distance <= 0f) return;
@@ -324,42 +369,9 @@ namespace Kuros.Core
 			{
 				_spineHelper = (Node)spineScript.New();
 				AddChild(_spineHelper);
-				
-			
-			}
-			
-			// Node fetching - DO NOT attempt to cast SpineSprite to Node2D or GodotObject directly
-			// checking for existence is fine
-			bool hasSpine = HasNode("SpineCharacter") || HasNode("SpineSprite");
-			
-			// Try to fetch if it's a Node2D wrapper (rare case if GDExtension is missing bindings)
-			if (HasNode("SpineCharacter"))
-			{
-				var variant = Call("get_node", "SpineCharacter");
-				if (variant.VariantType == Variant.Type.Object)
-				{
-					try 
-					{ 
-						// Only assign if it successfully casts, otherwise leave null
-						// Catching generic exception to silence potential wrapper errors if possible
-						var obj = variant.As<GodotObject>();
-						if (obj is Node2D n2d) _spineCharacter = n2d;
-					} 
-					catch { }
-				}
-			}
-			
-			if (_spineCharacter == null && HasNode("SpineSprite"))
-			{
-				 var variant = Call("get_node", "SpineSprite");
-				 try 
-				 { 
-					 var obj = variant.As<GodotObject>();
-					 if (obj is Node2D n2d) _spineCharacter = n2d;
-				 } 
-				 catch { }
 			}
 
+			_spineCharacter = ResolveSpineSprite();
 			if (_spineCharacter != null)
 			{
 				_spineDefaultModulate = _spineCharacter.Modulate;
@@ -572,10 +584,13 @@ namespace Kuros.Core
 			ApplyPendingDamage(damage, null, null, Events.DamageSource.EnvironmentalFall, suppressHit: true);
 		}
 
+		// 免疫和格挡判定通过后立即通知，不等待合并窗口结算。
+		protected virtual void OnDamageAccepted() { }
+
 		public virtual bool TakeDamage(int damage, Vector2? attackOrigin = null, GameActor? attacker = null, Events.DamageSource damageSource = Events.DamageSource.DirectAttack, bool bypassMergeWindow = false)
 		{
 			if (!CanBeAffected(null)) return false;
-			if (IsDeathSequenceActive || IsDead) return false;
+			if (IsDowned || IsDeathSequenceActive || IsDead) return false;
 
 			if (ActiveImmunities.HasFlag(ImmunityFlags.ThrowableDamage)
 				&& (damageSource == Events.DamageSource.ThrowableDirectAttack || damageSource == Events.DamageSource.ThrowImpact))
@@ -593,12 +608,20 @@ namespace Kuros.Core
 			if (attacker is SampleEnemy enemyAttacker && enemyAttacker.OutgoingDamageMultiplier != 1f)
 				damage = (int)Math.Min((double)int.MaxValue, Math.Round(damage * (double)enemyAttacker.OutgoingDamageMultiplier));
 
-			if (IncomingDamageMultiplier != 1f)
+#if DEBUG
+			if (TestInvincible) return false;
+			if (!_quarterHit && this is SampleEnemy && attacker is SamplePlayer owner && owner.TestPower != 1)
+				damage = (int)Math.Clamp(Math.Round(damage * (double)owner.TestPower), 1, int.MaxValue);
+			bool scaleIncoming = !_quarterHit;
+#else
+			const bool scaleIncoming = true;
+#endif
+			if (scaleIncoming && IncomingDamageMultiplier != 1f)
 				damage = Mathf.Max(1, Mathf.RoundToInt(damage * IncomingDamageMultiplier));
 
 			if (DamageIntercepted != null)
 			{
-				var args = new DamageEventArgs(this, damage, attackOrigin);
+				var args = new DamageEventArgs(this, damage, attackOrigin) { MeleeAttacker = damageSource == Events.DamageSource.MeleeContact ? attacker : null };
 				foreach (Func<DamageEventArgs, bool> handler in DamageIntercepted.GetInvocationList())
 				{
 					handler(args);
@@ -616,12 +639,14 @@ namespace Kuros.Core
 				}
 			}
 
+			if (damageSource == Events.DamageSource.MeleeContact) damageSource = Events.DamageSource.DirectAttack;
 			// 保持实时更新"最近受击时刻"，AI 的受击判断（GetSecondsSinceLastDamageTaken）不因合并延迟而失真
 			_lastDamageTakenAtMs = Time.GetTicksMsec();
 
 			// 伤害合并窗口：窗口内多段伤害累计，到期统一结算（扣血/通知/日志/闪白/Hit 状态/事件只执行一次）。
 			// 首段伤害立即结算（即时反馈，飘字/击退/受击动画零延迟），同时启动窗口，
 			// 窗口内到达的后续段合并到窗口到期统一结算（性能热点仍被压住）。
+			if (damage > 0) OnDamageAccepted();
 			if (DamageMergeWindow > 0f && !bypassMergeWindow)
 			{
 				if (_damageMergeTimer <= 0f)
@@ -671,13 +696,28 @@ namespace Kuros.Core
 			ApplyPendingDamage(total, origin, attacker, source, isMergedSettlement: true);
 		}
 
+		protected virtual int ResolveLethalDamage() => 0;
+
 		/// <summary>实际扣血与全部副作用（原 TakeDamage 扣血后的部分，合并窗口内仅执行一次）。
 		/// isMergedSettlement = 合并窗口到期结算：只扣血/通知/事件，不重复闪白与受击动画——
 		/// 首段伤害已即时反馈（否则区域伤害+流血首伤等窗口内多段会连续两次闪白/Hit）。</summary>
         private void ApplyPendingDamage(int damage, Vector2? attackOrigin, GameActor? attacker, Events.DamageSource damageSource, bool isMergedSettlement = false, bool suppressHit = false)
 		{
+			if (IsDowned) return;
 			CurrentHealth -= damage;
 			CurrentHealth = Mathf.Max(CurrentHealth, 0);
+			// 经过免伤与伤害合并后，在血量通知和死亡状态之前裁决。
+			if (CurrentHealth == 0) CurrentHealth = Mathf.Clamp(ResolveLethalDamage(), 0, MaxHealth);
+			if (IsDowned)
+			{
+				_hasPendingDamage = false;
+				_pendingDamageTotal = 0;
+				_pendingAttacker = null;
+				_pendingOrigin = null;
+				_damageMergeTimer = 0;
+				_hasKnockRequest = false;
+				ClearStunAfterHit();
+			}
 			NotifyHealthChanged();
 			DamageTaken?.Invoke(damage);
 			DamageTakenDetailed?.Invoke(damage, damageSource, attacker);
@@ -689,13 +729,14 @@ namespace Kuros.Core
 				FlashDamageEffect();
 
 			// 受击反馈先行：致死伤害同样进入 Hit，由 Hit 状态播完后仰动画与击退位移，而不是被死亡跳过
-            if (!isMergedSettlement && !suppressHit)
+            if (!IsDowned && !isMergedSettlement && !suppressHit)
                 TryEnterHitState(damage);
 
-			if (CurrentHealth <= 0)
+			if (CurrentHealth <= 0 && !IsDowned)
 			{
 				// 受击反馈尚未走完（已进入/正处于 Hit）→ Dying 推迟到 Hit 结束时由 TryEnterDeferredDeath 接手；
 				// 死亡标记仍在 Die() 内立即置位，IsDeadOrDying 的全部语义（免伤/停手/清场判定）与原先一致
+				DefeatedByPlayer = attacker is SamplePlayer;
 				_dyingDeferred = StateMachine?.CurrentState?.Name == "Hit" && StateMachine.HasState("Dying");
 				Die();
 			}
@@ -744,6 +785,7 @@ namespace Kuros.Core
 			public Vector2? AttackOrigin { get; }
 			public Vector2 AttackDirection { get; }
 			public bool IsBlocked { get; set; }
+			public GameActor? MeleeAttacker { get; internal init; }
 
 			internal DamageEventArgs(GameActor target, int damage, Vector2? attackOrigin)
 			{
@@ -773,7 +815,7 @@ namespace Kuros.Core
 		{
 			// 死亡后治疗无效（与 TakeDamage 的死亡保护对称）：防止 Dying/Dead 期间
 			// P2 治疗等到达时把血量拉回 >0，出现"死了但血条回满"的错误表现
-			if (IsDeathSequenceActive || IsDead) return;
+			if (IsDowned || IsDeathSequenceActive || IsDead) return;
 
 			if (maxHealth > 0)
 			{
@@ -795,10 +837,13 @@ namespace Kuros.Core
 			AnyDamageTaken?.Invoke(victim, attacker, damage);
 		}
 
+		protected bool DefeatedByPlayer { get; private set; }
+
 		protected virtual void Die()
 		{
 			if (_deathStarted) return;
 
+			IsDowned = false;
 			_deathStarted = true;
 			ClearStunAfterHit();   // 死亡后挂起眩晕不再生效（Hit 出口的死亡分支会先走）
 
@@ -898,7 +943,7 @@ namespace Kuros.Core
 /// 是否可被指定效果影响。默认 true，子类（如 netAdmin）可覆写实现条件免疫。
 /// effect 为 null 时表示普通伤害（非效果触发）。
 /// </summary>
-public virtual bool CanBeAffected(ActorEffect? effect) => true;
+public virtual bool CanBeAffected(ActorEffect? effect) => !IsDowned;
 
 public void ApplyEffect(ActorEffect effect)
 		{
@@ -946,7 +991,7 @@ public void ApplyEffect(ActorEffect effect)
 			{
 				case "max_health":
 					MaxHealth = (int)MathF.Round(ApplyStatOperation(MaxHealth, modifier));
-					CurrentHealth = MaxHealth;
+					if (!IsDowned) CurrentHealth = MaxHealth;
 					NotifyHealthChanged();
 					break;
 				case "attack_damage":

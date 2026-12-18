@@ -185,7 +185,7 @@ namespace Kuros.Actors.Enemies.Attacks
 			if (!_canDealDamage) return;
 
 			bool dealt = DamageDispatcher.DealDamage(body, GetDamage(), enemyPos, Enemy,
-				DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, AttackArea, _dashDirection);
+				DamageSource.MeleeContact, TargetableFactions, AllowSelfDamage, AttackArea, _dashDirection);
 			if (!dealt) return;
 
 			TryApplyKnockback(body);
@@ -212,7 +212,7 @@ namespace Kuros.Actors.Enemies.Attacks
 			if (!_canDealDamage) return;
 
 			bool dealt = DamageDispatcher.DealDamage(target, GetDamage(), enemyPos, Enemy,
-				DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, AttackArea, _dashDirection);
+				DamageSource.MeleeContact, TargetableFactions, AllowSelfDamage, AttackArea, _dashDirection);
 			if (!dealt) return;
 
 			TryApplyKnockback(area.Owner);

@@ -52,7 +52,7 @@ texture = ExtResource("2_ipet5")
 [node name="Sprite2D" type="Sprite2D" parent="."]
 texture = ExtResource("1_grb4t")
 
-[node name="PodiumCollision" type="StaticBody2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+[node name="PodiumCollision" type="StaticBody2D" parent="." groups=["flight_passable", "navigation_polygon_source_geometry_group"]]
 z_index = 10
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="PodiumCollision"]

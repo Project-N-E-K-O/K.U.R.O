@@ -57,6 +57,11 @@ namespace Kuros.Managers
 		public override void _Ready()
 		{
 			Instance = this;
+#if DEBUG
+			const string debugPanel = "res://debug/DebugPanel.tscn";
+			if (ResourceLoader.Exists(debugPanel))
+				AddChild(GD.Load<PackedScene>(debugPanel).Instantiate());
+#endif
 			
 			// 创建UI层容器
 			_hudLayer = new CanvasLayer();

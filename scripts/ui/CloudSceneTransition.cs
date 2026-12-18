@@ -1,4 +1,5 @@
 using Godot;
+using Kuros.Systems.Cutscene;
 using System.Threading.Tasks;
 
 namespace Kuros.UI;
@@ -11,11 +12,30 @@ public partial class CloudSceneTransition : CanvasLayer
     private bool _revealing;
     private Node? _source;
     private string _destination = "";
+    // 此对象仅由本次遮罩和目标场景管理器共享，揭幕早于触发区时仍能传递一次。
+    internal sealed class Arrival
+    {
+        internal bool Skipped;
+        internal float HoldProgress;
+        internal bool Revealed;
+    }
+    private Arrival? _arrival;
+
+    internal Arrival? ClaimArrival(CutsceneManager manager)
+    {
+        var scene = GetTree().CurrentScene;
+        if (scene == null || scene == _source || scene.SceneFilePath != _destination
+            || !scene.IsAncestorOf(manager) || IsQueuedForDeletion() || _claimed) return null;
+        _claimed = true;
+        return _arrival;
+    }
+    private bool _claimed;
 
     public static CloudSceneTransition? Find(SceneTree tree)
         => tree.Root.GetNodeOrNull<CloudSceneTransition>(NodeName);
 
-    public static async Task<CloudSceneTransition> CoverAsync(SceneTree tree, string destination)
+    internal static async Task<CloudSceneTransition> CoverAsync(SceneTree tree, string destination,
+        CutsceneContext context)
     {
         if (Find(tree) is { } previous)
         {
@@ -26,9 +46,13 @@ public partial class CloudSceneTransition : CanvasLayer
         cover._source = tree.CurrentScene;
         cover._destination = destination;
         tree.Root.AddChild(cover);
-        await cover.AnimateAsync("cover");
+        await cover.AnimateAsync("cover", context);
         return cover;
     }
+
+    // 云层盖满后可能还在等待首层资源，换场前才截取最终的长按进度。
+    internal void CaptureArrival(CutsceneContext context)
+        => _arrival = new Arrival { Skipped = context.IsSkipping, HoldProgress = context.Manager.SkipHoldProgress };
 
     public override void _Process(double delta)
     {
@@ -46,7 +70,12 @@ public partial class CloudSceneTransition : CanvasLayer
         if (IsInstanceValid(this)) QueueFree();
     }
 
-    private async Task AnimateAsync(StringName animation)
+    public override void _ExitTree()
+    {
+        if (_arrival != null) _arrival.Revealed = true;
+    }
+
+    private async Task AnimateAsync(StringName animation, CutsceneContext? source = null)
     {
         var player = GetNode<AnimationPlayer>("AnimationPlayer");
         player.Play(animation);
@@ -57,7 +86,8 @@ public partial class CloudSceneTransition : CanvasLayer
         double duration = player.CurrentAnimationLength;
         while (IsInsideTree())
         {
-            double elapsed = (Time.GetTicksMsec() - start) / 1000.0;
+            double elapsed = source?.IsSkipping == true || _arrival?.Skipped == true
+                ? duration : (Time.GetTicksMsec() - start) / 1000.0;
             player.Seek(System.Math.Min(elapsed, duration), update: true);
             if (elapsed >= duration) return;
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

@@ -30,7 +30,6 @@ BattleScene                         BattleSceneManager
 │  ├─ MainCharacter                  常驻玩家
 │  ├─ Camera2D                       CameraFollow
 │  └─ P2                             常驻同伴
-├─ DropDebug                         掉落调试工具
 ├─ CanvasLayer
 │  ├─ ColorRectTop                   过场上黑边
 │  └─ ColorRectBottom                过场下黑边
@@ -104,7 +103,7 @@ BattleScene
 | RewardChest | 通用宝箱状态与掉落触发 | 管理解锁/打开一次，通过明确世界Marker调用LootDropSystem；不依赖挑战房或处理卡牌、金币规则 |
 | RewardPickup / RewardLootContent | 固定奖励的世界展示与领取适配 | 弹出运动复用LootDropMotion，领取复用RewardDefinition；选择后放弃消耗，不重抽类型 |
 | CollisionNavigationObstacle2D | 从实体碰撞形状同步导航阻挡 | 只维护自身导航轮廓与启停；重烘焙由 NavigationRebakeCoordinator 合并调度 |
-| DropDebug | 开发调试 | 不承担生产楼层生成流程 |
+| [运行调试栏](DEBUG_PANEL.md) | Debug 构建由 UIManager 创建，持有快捷键、掉落扫描器和临时数值 | 通过当前玩家的 StageSession.DebugStage 请求已有楼层，遵守切层锁，使用既有装配流程 |
 | CanvasLayer / InitialLoadingCover | 过场黑边 / 首层加载显示 | 分别由过场与会话控制，不在 UI 节点内重做加载 |
 
 `GridFloorGenerator.cs` 与 `GridFloorHiddenRooms.cs` 是同一运行对象的 partial 文件；拆文件用于组织网格功能，不是两个争夺房间状态的节点。未来若拆为独立组件，仍须通过显式参数和结果传递，不能各自维护另一份房间图。
@@ -154,7 +153,7 @@ StageGeneratorManager.Catalog
 ```text
 stage_2a.tres
 └─ GridFloor → grid_floor_c.tres
-   ├─ RoomTemplates → roomA_sample
+   ├─ RoomTemplates → roomA_sample (1×1)、roomB_sample (2×1)、roomC_sample (1×2)
    ├─ FloorWallSet → floor_c_wall_set
    └─ HiddenRooms → hidden_room_c.tres
       ├─ MaxRooms = 1
@@ -173,6 +172,14 @@ stage_2a.tres
 - 改为完全使用目录时，清空对应测试覆盖字段即可。不得在测试脚本中新增第二套隐藏位置或墙体算法。
 
 ## 5. 楼层生命周期与交接
+
+### 出击进度与同伴装配
+
+- 正式酒店由 `StageSession` 在 `StageGenerated` 成功后提交本次方案的楼层。首关调用一次 `BeginRun(Progression)`，用当前存档的已选方案初始化导出的 `CompanionSkills`。换层清场按 `P2CompanionController` 类型保留常驻同伴、技能和冷却。无同伴时仍能记录有效进度。
+- `StageGeneratorManager.MountedRooms(plan)` 提供已装配的实例及实际房型。线性层使用本次方案，网格层由 `GridFloorGenerator.MountedContents` 提供主路和支路的实际内容。生成器不修改战绩。
+- 首层由 `FirstFloorProgress` 订阅当前房间实例，检查 `ProgressPlayer` 所在的 `RoomScope2D`。战斗房全部波次管理器清场才计入。挑战房按挑战成功、独立完成控制器或计时拉杆宝箱成功打开判定。换层清场前和会话退出时断开订阅。
+- 主线从第二层起按最高有效 `Floor` 计算。隐藏层自动排除，出口和过渡层配置 `CountsForProgress = false`。调试切层沿用正常出击进度与星星结算，并写入当前存档。预览、加载失败及折返不会累加。
+- 正式出击中玩家击败启用 `GrantsCompanionStar` 的计分精英时，每只记 1 颗星星。楼层进度只用于出击记录，通关不额外加星。阵亡、明确放弃并回家、通关共用 `SaveManager.FinishRun`，与出击历史一次写盘，按本局编号去重。
 
 ```mermaid
 sequenceDiagram
@@ -196,13 +203,17 @@ sequenceDiagram
     S->>S: 成功后记录历史、显示名称并揭开首层遮罩
 ```
 
-- 预览可创建多个候选方案；只有已选方案进入加载流程。加载失败保留可重选的流程，不悄悄换一套随机结果。
+- 电梯预览可创建多个候选方案；只有已选方案进入加载流程。加载失败保留可重选的流程，不悄悄换一套随机结果。
+- 出租车呼叫期间先加载目的场景。酒店壳就绪后，`StageSession.WarmEntryAsync` 从该 PackedScene 的导出属性读取唯一的 StartStage 和 StageGeneratorManager.Catalog。仅对网格首层，复用 `StageGeneratorManager.GridSources` 预热规划需要读取几何的候选场景。未明确配置、来源不唯一或预热失败时沿用正常流程。住宅内不实例化房间、不创建方案、不抽取随机数。
+- 出租车只持有本次请求，`ChangeSceneStep` 按目标路径消费。提前跳过时云层先盖满，再异步等待未完成的请求。持有资源引用直至目标 SceneChanged，保证酒店 _Ready 规划可复用缓存。首层网格装配在加载完成后再让出一帧，装配本身仍原子执行。
 - `StageSession.LoadPlanAsync` 负责后台 PackedScene 加载与帧轮询；`Instantiate`、入树、物理和 UI 变更留在主线程。
 - Grid 的 RoomPaths 是样板、房间内容及首尾房等所需场景的去重加载清单；RoomTypes/RoomNames/RoomIcons 是主路预览。两者不保证一一对应，禁止按同一索引互相配对。
 - Grid 装配依次创建几何样板和内容实例、装配 Begin/End、配置固定墙、生成墙体/遮掩、配置地面状态，再挂载普通/隐藏房内容与传送装置。地面状态复用同一套墙体边界分类，不参与规划或改变墙体。
 - 网格相机由生成器登记并移交当前房间的区域组，CameraZoneManager负责实际选区；普通样板保留一个默认CameraZone，固定Begin/End递归登记全部CameraZoneArea（包含CameraZone2及独立子场景内的电梯区域），默认CameraZone排在首位。固定房区域统一使用本地上下限，按各区域实际GlobalPosition.Y计算，不移动节点、碰撞或家具；实例区域名称由网格实例/占格和子区域序号唯一化。
-- 跨房立即根据玩家世界位置选择覆盖区域，房内每帧只检查当前组；重叠时保持已选区域，其他情况按场景顺序选择，空隙使用默认区域。覆盖判断读取实际矩形碰撞的世界变换，镜头X边界读取变换后的矩形，镜头Y边界仍使用该区域的CameraLimitTop/Bottom配置。原物理区域自动切换在受管理组中停用，普通内容中的独立骨架信号不能覆盖网格选区。Stage_Global同步当前所选区域，电梯离开网格后继续按所在固定房区域组选择，回到格内会重新激活对应组。
+- 跨房当帧根据玩家世界位置选区，房内每帧只检查当前组。重叠时保持仍覆盖玩家的区域，否则按场景顺序选中第一个命中区域。门口或房内空隙没有命中时，选离玩家最近的有效碰撞矩形，按世界距离比较到边缘的距离，等距按场景顺序决定。已停用的碰撞形状不参与选择。换房时仍以实际网格边界切换组。
+- 覆盖判断和镜头 X 边界读取实际碰撞矩形的世界变换，镜头 Y 边界使用该区域的 CameraLimitTop/Bottom 配置。受管理组停用原物理区域自动切换，普通内容中的独立骨架信号不能覆盖网格选区。Stage_Global 同步当前所选区域，电梯离开网格后继续按所在固定房区域组选择，回到格内会重新激活对应组。
 - 战斗临时区域与过场锁定优先于普通选区；锁定期间允许更新普通区域候选，但不写相机，战斗结束/过场解锁恢复当前候选。卸载网格先解除当前组，再注销全部生成区域。横向楼层继续使用原AreaEntered/AreaExited流程，生成器不复制相机区域选择算法。
+- 房间装配时由生成器在房间根下挂载内部节点 `RoomScope2D`，随根节点释放。网格使用该实例的完整占格。固定首尾房还合并实际 `AreaSize` 矩形，并包含已登记的外接区域，避免跨越房内相机留白时丢失任务。横向楼层使用拼接时的左右边界。P2 指令与状态采集读取实际范围并按节点实例区分同模板房间。此查询不改变相机、选房或传送流程。独立场景可配置本地 `Bounds`，同一物理世界未配置范围时按一个房间处理。
 - 隐藏房在形成加载清单之前规划，加入 RoomPaths，但不加入电梯主路预览。
 - `StageSession` 负责调度清场；实际生成物由 StageGeneratorManager/GridFloorGenerator 清理。网格换层须释放生成的区域、墙体、装置与 GridFloorHUD。
 - WorldItemSpawner 清理本层世界物品；CutsceneManager 生成组清理过场对象。不要为新功能再新增一轮遍历删除房间。
@@ -216,6 +227,7 @@ sequenceDiagram
 4. 先满足主路与普通连通布局，再满足随机 blocked 数量约束并尝试合并大房间；合并后再次验证路径和占格数。失败使用有限重试，不无界重抽，不悄悄降低参数。
 5. `RandomBlockedMin/Max` 是隐藏房追加前的普通布局随机空格数量。手动 BlockedCells 永久禁放；随后将随机 blocked 转成隐藏房，最终空格会减少相应数量。日志分别输出预留、隐藏与最终数量。
 6. RoomTemplates 统一容纳不同占格样板。只有同时存在可用样板与相应尺寸内容，正式楼层才能生成对应大房间。
+   C 层的 [回弹拉杆房](scenes/newlevels/C_challenge_04.tscn) 在正式目录与 CSV 中登记为 Grid / Challenge / Puzzle，占 1×2。竖向样板由 `grid_floor_c.tres` 提供。拉杆和临时开箱许可由房间实例管理，生成器只负责选房、装配和提供实例范围。布局与房型权重仍由楼层配置决定。
 7. 主路的房型顺序在电梯预览时确定；装配沿用该方案。分支使用剩余普通房型候选填充，不进入电梯主路顺序。
 8. 线性路线的场景路径去重与网格房间内容复用是不同约束。网格同尺寸/房型候选可在耗尽后复用，不能把线性全层去重规则套给整个网格。
 
@@ -245,7 +257,7 @@ sequenceDiagram
 - 入罐前及传送提交时都按玩家实际碰撞形状检查两端落点，必要时在设定范围内寻找安全位置；目标尚未启用的升起碰撞和舱壁也纳入检查，避免到站up将玩家套入碰撞体。ArrivalPoint 应位于目标入罐范围之外；两端共用一次传送的占用状态和冷却。清障等待期间不接管输入；删除任一端时释放占用，不让玩家永久隐藏或停用。
 - 成功移动玩家/P2并清零速度后，由 Teleported 事件通知生成器执行 UpdatePlayerRoom(committedPortalTransfer: true)，在玩家仍隐藏时更新实际房间、探索记录和相机区域，再对位相机并播放到站动画。这个参数仅用于已提交的传送；正常逐帧房间检测在过场期间仍暂停。传送门自身不维护小地图或房间选择逻辑。
 - 激活、解锁或破坏入口都不提前揭示隐藏房；实际进入后才显示房间名称/图标和探索结果。Minimap.DebugFullMap 只影响调试显示，不改变探索记录。
-- 两种入口都启用不代表每层必定同时出现两种入口。传送还要求实际选中的来源房间登记锚点，并与合法随机 blocked 格相邻；正式配置默认目标 1 间，不得为满足入口比例悄悄替换已预览的普通房间。Stage_test 当前显式普通池为 C_challenge_01/02，二者均登记已有锚点；Stage_home 使用A主题线性路线，不执行网格隐藏房规划，酒店C层才消费 grid_floor_c 的隐藏配置。
+- 两种入口都启用不代表每层必定同时出现两种入口。传送还要求实际选中的来源房间登记锚点，并与合法随机 blocked 格相邻；正式配置默认目标 1 间，不得为满足入口比例悄悄替换已预览的普通房间。Stage_test 当前显式普通池为 C_challenge_02/03，拉杆房另有独立试玩场景；Stage_home 使用A主题线性路线，不执行网格隐藏房规划，酒店C层才消费 grid_floor_c 的隐藏配置。
 
 ## 8. 墙体、排序与房间内容
 
@@ -257,6 +269,7 @@ sequenceDiagram
 - 需要切换的 Sprite2D 挂载 GridRoomFloorVisual：Texture 保持普通地面，NorthExteriorTexture 显式配置对应反射贴图，不按素材名猜测、不新增另一套房间目录。当前 newlevels 的 C 房间已配置地面 A/B 对应版本。只替换实例贴图，不修改 Transform、Offset、Centered 或 Z 设置；未配反射贴图时保留普通地面。独立运行房间保持场景中的普通贴图。
 - 家具、角色和需要互动排序的墙面/遮掩使用统一的世界层约定与自身排序锚点。Environments 放地面等背景，不应只因父节点改变而把交互对象丢到另一组排序中。
 - GridRoomContent.PrepareForGrid 只移除 StandaloneNodes 中显式登记的独立运行骨架；家具、WaveSpawnManager、TriggerArea 等内容保留。
+- 战斗触发按 TriggerArea 所属的 RoomScope2D 实例核对进入者当前世界位置。WaveSpawnManager 和 BattleArena 在延迟执行时复核，EnemySpawnManager 的独立触发在启动前复核。换层或传送后过期的入区事件不消耗首次触发机会。没有房间范围的独立场景沿用原本的区域触发规则，显式启动波次不受影响。
 - 房间的临时战斗封锁可按 BattleArena 范围执行，不要求楼层生成器重新规划随机门洞。
 - 战斗封锁的玩家准入由 BattleArenaBoundary 本地管理：敌人始终受墙体阻挡，房外或跨在门槛上的玩家暂时忽略本组墙，身体所有启用碰撞形状完整进入 ArenaRect 并满足 PlayerEntryInset 后才锁定。已入场者靠近内侧边缘不会解除锁定；整个身体已越过外墙（例如传送）时重新准入。清场或卸载时移除本组碰撞例外，不修改玩家全局碰撞层或其他房间的封锁。BattleArena.AllowPlayerEntryFromOutside 默认启用，PlayerEntryInset 默认12像素；关闭该选项恢复立即双向封锁。既有 BattleArenaManager 使用同一边界组件，也遵循默认准入规则。检测使用物理体 ShapeOwner 的实际世界范围，不使用美术、HitArea 或楼层目录；玩家组候选每0.25秒更新，已登记玩家按物理帧更新入场状态。
 
@@ -285,7 +298,7 @@ sequenceDiagram
 10. 战斗封锁准入回归：`RunChallengeChecks.ps1 -CombatTriggersOnly -Rendered` 已通过39项（重复房间触发隔离、四边/门槛/斜向入场、入场锁定、敌人封锁、多房间例外隔离、传送重入、清场清理与关闭选项）；`-ObjectivesOnly -Rendered` 已通过307项挑战/波次检查，两项进程均正常退出。日志分别保留在 `.godot/challenge-check/combat-admission-*.log` 与最近的 `runner-*.log`。
 11. `RunHiddenPortalChecks.ps1 -ConfiguredPool` 专项读取 Stage_test 当前候选池，以固定种子和仅传送方案验证装配及入罐传送，不替换其房间候选。此前图形运行完成过19项功能断言和到站截图，完整进程退出仍有原生引擎崩溃，未计为整项回归通过；最近真实候选池检查也未完整通过，因此本轮双向安全规则以第12项专项结果为验证依据。图形日志保留在 `.godot/hidden-portal-check/configured-grid-*.log`，既有现身截图为 `arrival-grid-reveal.png`。原基础罐体检查仍有旧接近位置对应的提示显隐断言失败，专项不会将其计为通过；正式素材的交互区及盖板范围应按当前碰撞形状读取。
 12. `RunHiddenPortalChecks.ps1 -ArrivalOnly` 使用正式罐体时间线及按实际缩放还原的玩家碰撞，288项检查通过且进程正常退出。覆盖入罐立即锁定操作、down播放至DepartureHideTime才隐藏、0.3秒前暂停不提前隐藏、跳帧与超出片长配置、中断前后恢复原显隐与操作，以及双向入罐复查、升起待机未入罐即显示障碍警告、正式街机碰撞与提示层级、玩家/同伴不误报、移走家具自动清除提示、离开取消请求但保留真实障碍提示、清障自动续传、提交时源/目标新增障碍、出发前返程落点检查、首次到达不得跳过动画、仅已成功离开端点允许返程兜底、返回落点也被堵时继续等待，以及现身即移动、独立收尾、新过场控制权、节点删除和动画超时恢复。日志为 `.godot/hidden-portal-check/arrival-*.log`。
-13. `RunCameraRoomChecks.ps1`通过25项隔离检查、进程退出码0且无引擎ERROR；日志在`.godot/camera-zone-check/project-2369b8f8c1ef46c8bdbd781418f203b4`。从当前B_begin_01与Loading_elevator文本读取真实区域形状/变换/参数，移除玩法依赖后打包测试样本，通过正式MountFixedRoom登记与CameraZoneManager验证跨房返回、房内切区、世界Y偏移、独立子场景、实例唯一名、重叠/空隙、战斗/过场优先级和普通区域兼容。该专项不等同于完整Stage_hotel游玩回归；未修改正式房间摆放或场景参数。
+13. `RunCameraRoomChecks.ps1` 通过 34 项隔离检查。从 B_begin_01 与 Loading_elevator 读取真实区域形状、变换和参数，使用正式 MountFixedRoom、UpdatePlayerRoom 和 CameraZoneManager 验证双向过门、门内空隙、禁用与恢复区域、世界 Y 偏移、嵌套电梯、重复实例、重叠、战斗与过场优先级。另在 Stage_hotel 加载 stage_1a，隔离战斗和过场触发后按实际 GridConnection 两侧的 9 个位置往返，确认只在格边切换到相邻房间。
     额外重跑`RunHiddenPortalChecks.ps1 -ArrivalOnly -SkipBuild`未通过：在`HiddenPortalHideTimingProbe.cs`的“delay preserves an originally hidden companion before and after the hide point”断言处退出1。此基础样本未创建CameraZoneManager，不属于网格相机组检查；保留为未解决的额外回归结果，不能沿用第12项历史288项结果宣称本轮通过。日志为`.godot/hidden-portal-check/arrival-stdout.log`与`arrival-stderr.log`，本次未修改传送实现。
 
 ## 11. 挑战分组与统一奖励接口（2026-12-05）

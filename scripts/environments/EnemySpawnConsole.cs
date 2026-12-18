@@ -149,6 +149,9 @@ namespace Kuros.Environments
 
         public override void _Ready()
         {
+#if DEBUG
+            AddToGroup("debug_spawn_console");
+#endif
             base._Ready();
 
             _interactArea = GetNodeOrNull<Area2D>(InteractAreaPath);
@@ -440,6 +443,15 @@ namespace Kuros.Environments
         }
 
         // ── 窗口打开 ──────────────────────────────────────────────
+
+#if DEBUG
+        internal bool DebugOpen(SamplePlayer player)
+        {
+            if (!_playerInRange || _playerActor != player || !IsVisibleInTree()) return false;
+            OpenSpawnWindow();
+            return _spawnWindow != null;
+        }
+#endif
 
         private void OpenSpawnWindow()
         {
@@ -1068,7 +1080,8 @@ namespace Kuros.Environments
         {
             EnsureCanvasItemVisible(enemyRoot as CanvasItem);
 
-            Node? spineNode = enemyRoot.GetNodeOrNull("SpineSprite");
+            Node? spineNode = enemyRoot is GameActor actor
+                ? actor.ResolveSpineSprite() : enemyRoot.GetNodeOrNull("SpineSprite");
             if (spineNode is CanvasItem spineCanvas)
             {
                 EnsureCanvasItemVisible(spineCanvas);

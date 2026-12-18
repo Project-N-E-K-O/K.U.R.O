@@ -1,5 +1,7 @@
 using System.Threading.Tasks;
+using System.Linq;
 using Godot;
+using Kuros.Fx;
 using Kuros.Managers;
 
 public partial class ChallengeRoomProbe
@@ -74,5 +76,112 @@ public partial class ChallengeRoomProbe
         _player.CollisionMask = originalMask;
         _player.GlobalPosition = new Vector2(-30000, -30000);
         host.QueueFree(); await Frames(6);
+        await WallContactVisualRules();
+    }
+
+    private async Task WallContactVisualRules()
+    {
+        var host = new Node2D { Position = new Vector2(74000, 66000) };
+        _world.AddChild(host);
+        var actors = new[] { new CharacterBody2D(), new CharacterBody2D() };
+        for (int i = 0; i < actors.Length; ++i)
+        {
+            var actor = actors[i];
+            actor.CollisionLayer = i == 0 ? 4u : 2u;
+            actor.CollisionMask = 6;
+            actor.MotionMode = CharacterBody2D.MotionModeEnum.Floating;
+            actor.AddChild(new CollisionShape2D { Shape = new CircleShape2D { Radius = 12 } });
+            host.AddChild(actor);
+            actor.GlobalPosition = host.GlobalPosition;
+            actor.AddToGroup(i == 0 ? "player" : "enemies");
+        }
+        var arena = new BattleArena {
+            Name = "OffsetTest", ArenaSize = new Vector2(800, 650), BoundaryThickness = 40,
+            BoundaryCollisionLayer = 6, BoundaryCollisionMask = 6, BlockedWarningFadeSeconds = .05f,
+            BlockedWarningScene = GD.Load<PackedScene>("res://scenes/actors/etc/WarmingC.tscn")
+        };
+        host.AddChild(arena);
+        arena.SetForceLock(true);
+        arena.TriggerBattleOnce(0);
+        var boundary = host.GetChildren().OfType<BattleArenaBoundary>().Single();
+        async Task Contact(Vector2 axis)
+        {
+            for (int i = 0; i < actors.Length; ++i)
+                actors[i].GlobalPosition = arena.GlobalPosition + axis * (arena.ArenaSize * .5f - Vector2.One * 16) * (i == 0 ? 1 : -1);
+            for (int n = 0; n < 5; ++n)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+                actors[0].Velocity = axis * 600;
+                actors[1].Velocity = -axis * 600;
+                foreach (var actor in actors) actor.MoveAndSlide();
+            }
+        }
+
+        await Contact(Vector2.Left);
+        var views = boundary.GetChildren().SelectMany(n => n.GetChildren()).OfType<WallContactVisual>()
+            .OrderBy(v => v.Target!.GetGlobalTransform().Origin.X).ToArray();
+        Check(views.Length == 2 && views.All(v => v.Target is AnimatedSprite2D s && s.IsPlaying())
+            && views[0].Target!.Material == views[0].LeftMaterial && views[1].Target!.Material == views[1].RightMaterial
+            && views[0].LeftMaterial != views[1].LeftMaterial, "player and enemy have independent directional effects");
+        var left = views[0];
+        var art = (AnimatedSprite2D)left.Target!;
+        var otherArt = (AnimatedSprite2D)views[1].Target!;
+        var origin = art.Position - left.LeftOffset;
+        var otherOrigin = otherArt.Position - views[1].RightOffset;
+        var contactPoint = art.GetParent<Node2D>().GlobalPosition;
+        left.LeftOffset = new Vector2(45, -8);
+        left.LeftOffset = new Vector2(31, -6);
+        left.RightOffset = new Vector2(-19, 5);
+        left.TopOffset = new Vector2(7, 24);
+        views[1].BottomOffset = new Vector2(-4, -12);
+        Check(art.Position.IsEqualApprox(origin + left.LeftOffset)
+            && otherArt.Position.IsEqualApprox(otherOrigin + views[1].RightOffset)
+            && art.GetParent<Node2D>().GlobalPosition.IsEqualApprox(contactPoint),
+            "live offsets move only the active artwork without accumulating or shifting its contact root");
+        var alternate = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/materials/pseudo_3d_rotate.gdshader") };
+        alternate.SetShaderParameter("yDegrees", 32f);
+        left.Name = "DifferentPresenter";
+        left.Target!.Name = "DifferentArtwork";
+        left.LeftMaterial = alternate;
+        await Contact(Vector2.Left);
+        Check(left.Target.Material == alternate && alternate.GetShaderParameter("yDegrees").AsSingle() == 32f,
+            "live material replacement survives repeated contact with different shader parameters");
+        await Contact(Vector2.Up);
+        Check(art.Position.IsEqualApprox(origin + left.TopOffset)
+            && otherArt.Position.IsEqualApprox(otherOrigin + views[1].BottomOffset),
+            "opposite walls apply separate vertical offsets to the authored positions");
+        Check(left.Target.Material == left.TopMaterial && views[1].Target!.Material == views[1].BottomMaterial,
+            "the same effects switch to the correct top and bottom materials");
+        left.TopMaterial = null;
+        var original = left.Target.Material;
+        await Contact(Vector2.Right);
+        Check(art.Position.IsEqualApprox(origin + left.RightOffset), "switching to the right replaces the previous offset");
+        Check(left.Target.Material == left.RightMaterial && views[1].Target!.Material == views[1].LeftMaterial,
+            "a wall change updates each instance without a node path");
+        await Contact(Vector2.Up);
+        Check(art.Position.IsEqualApprox(origin + left.TopOffset), "returning to a wall restores its offset even without a material");
+        left.TopOffset = Vector2.Zero;
+        Check(art.Position.IsEqualApprox(origin), "clearing a live offset restores the original artwork position");
+        Check(original != null && original != left.RightMaterial && left.Target.Material == original,
+            "empty directional slot restores the initial material");
+        foreach (var actor in actors) actor.QueueFree();
+        for (int i = 0; i < 8; ++i) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        Check(views.All(v => !IsInstanceValid(v)), "actor removal fades and frees its wall effect");
+        host.QueueFree();
+        await Frames(3);
+
+        var transformed = new Node2D { Position = new Vector2(42, 11), Rotation = .35f, Scale = new Vector2(-2, 3) };
+        var nested = new Sprite2D { Name = "OtherGraphic", Position = new Vector2(-15, 28) };
+        var presenter = new WallContactVisual { Target = nested, LeftOffset = new Vector2(8, 4) };
+        transformed.AddChild(nested);
+        transformed.AddChild(presenter);
+        var authored = nested.Position;
+        _world.AddChild(transformed);
+        Check(nested.Position.IsEqualApprox(authored), "no wall notification leaves non-arena instances untouched");
+        presenter.SetWallSide(Side.Left);
+        Check(nested.GlobalPosition.IsEqualApprox(transformed.ToGlobal(authored + presenter.LeftOffset)),
+            "local offsets respect mirrored, rotated and scaled parents");
+        transformed.QueueFree();
+        await Frames(2);
     }
 }

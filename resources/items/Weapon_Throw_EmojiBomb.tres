@@ -58,6 +58,7 @@ DisplayName = "emoji炸弹"
 Description = "稀有类投掷武器：emoji炸弹。投掷前来回切换emoji表情。投掷时根据当前表情触发武器效果：不同表情造成的范围和伤害不同"
 Icon = ExtResource("4_q0hkk")
 HoldScenePath = "uid://wjyrkwgsoe42"
+CompanionHoldOffset = Vector2(0, 150)
 Category = "Weapon"
 Tags = Array[String](["tag_weapon", "tag_throw"])
 MaxStackSize = 1

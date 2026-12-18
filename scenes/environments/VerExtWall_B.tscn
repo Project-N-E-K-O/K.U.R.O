@@ -1,0 +1,71 @@
+[gd_scene load_steps=7 format=3 uid="uid://ce34mhowvcste"]
+
+[ext_resource type="Texture2D" uid="uid://k45cthgn2dgq" path="res://assets/environments/scene_2_hotel/墙面.png" id="1_tphi7"]
+[ext_resource type="Shader" uid="uid://dwi65rioev5hr" path="res://shaders/materials/pseudo_3d_card.gdshader" id="1_wtrgk"]
+[ext_resource type="Texture2D" uid="uid://cu2c3j0gpbqhb" path="res://assets/environments/scene_2_hotel/无缝窗户模块.png" id="2_wtrgk"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_nda3l"]
+shader = ExtResource("1_wtrgk")
+shader_parameter/cull_backface = true
+shader_parameter/use_front = true
+shader_parameter/fov = 1.0
+shader_parameter/rot_y_deg = 0.0
+shader_parameter/rot_x_deg = -59.99998575000001
+shader_parameter/inset = 0.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_w2lia"]
+shader = ExtResource("1_wtrgk")
+shader_parameter/cull_backface = true
+shader_parameter/use_front = true
+shader_parameter/fov = 60.0000028025
+shader_parameter/rot_y_deg = 0.0
+shader_parameter/rot_x_deg = -59.99998575000001
+shader_parameter/inset = 0.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_s14vq"]
+shader = ExtResource("1_wtrgk")
+shader_parameter/cull_backface = true
+shader_parameter/use_front = true
+shader_parameter/fov = 10.0000004275
+shader_parameter/rot_y_deg = 1.7099999979564018e-05
+shader_parameter/rot_x_deg = -44.99998503749998
+shader_parameter/inset = 0.0
+
+[node name="VerExtWall_B" type="Node2D"]
+
+[node name="WallAnchor" type="Marker2D" parent="."]
+
+[node name="Windowed" type="Node2D" parent="."]
+position = Vector2(0, 50)
+
+[node name="WallFrame2" type="Sprite2D" parent="Windowed"]
+material = SubResource("ShaderMaterial_nda3l")
+position = Vector2(8, 1080)
+rotation = 1.5707964
+scale = Vector2(0.2, 0.75)
+texture = ExtResource("1_tphi7")
+
+[node name="WallFrame" type="Sprite2D" parent="Windowed"]
+material = SubResource("ShaderMaterial_w2lia")
+position = Vector2(-40, 0)
+rotation = 1.5707964
+scale = Vector2(0.43, 0.8)
+skew = -0.5235988
+texture = ExtResource("1_tphi7")
+
+[node name="window_outline" type="Sprite2D" parent="Windowed"]
+modulate = Color(0, 0, 0, 0.6862745)
+material = SubResource("ShaderMaterial_s14vq")
+position = Vector2(-20, 100)
+rotation = 1.5707964
+scale = Vector2(0.7, 1.35)
+skew = -1.0471976
+texture = ExtResource("2_wtrgk")
+
+[node name="window" type="Sprite2D" parent="Windowed"]
+material = SubResource("ShaderMaterial_s14vq")
+position = Vector2(-30, 100)
+rotation = 1.5707964
+scale = Vector2(0.7, 1.35)
+skew = -1.0471976
+texture = ExtResource("2_wtrgk")

@@ -27,6 +27,7 @@ namespace Kuros.Systems.AI
 
         public override void _Ready()
         {
+            if (!OS.IsDebugBuild()) { Hide(); QueueFree(); return; }
             _provider = GetNodeOrNull<GameStateProvider>(GameStateProviderPath)
                 ?? GetNodeOrNull<GameStateProvider>(NormalizeRelativePath(GameStateProviderPath));
 

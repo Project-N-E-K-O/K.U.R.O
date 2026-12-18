@@ -50,7 +50,21 @@ public partial class ChallengeRoomProbe
         }
         Check(waves.Select(w => w.TriggerArea!.GetInstanceId()).Distinct().Count() == 3,
             "repeated combat scene instances have distinct trigger IDs");
+        foreach (var room in rooms.Take(2))
+            RoomScope2D.Attach(room, new Rect2(room.Position - cellSize / 2, cellSize));
+        int locks = 0;
+        rooms[0].GetNode<BattleArena>("BattleArena").BattleStarted += () => locks++;
         await Frames(6);
+        var outside = _player.GlobalPosition;
+        var area = waves[0].TriggerArea!;
+        // 真实入区信号之后、延迟启动之前，模拟换层落点提交。
+        void Relocate(Node2D body) { if (body == _player) body.GlobalPosition = outside; }
+        area.BodyEntered += Relocate;
+        _player.GlobalPosition = area.GetNode<CollisionShape2D>("CollisionShape2D").GlobalPosition;
+        await Frames(6);
+        area.BodyEntered -= Relocate;
+        Check(_player.GlobalPosition == outside && starts[0] == 0 && locks == 0 && spawned[0] == 0,
+            "relocation before deferred activation consumes neither waves nor arena");
         GD.Print($"[CombatTrigger] outside waves={string.Join(',', starts)}, player={_player.GlobalPosition}");
         Check(starts.All(n => n == 0), "all rooms remain idle while the player is outside");
         for (int i = 0; i < 3; i++)

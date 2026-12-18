@@ -24,6 +24,8 @@ namespace Kuros.Core.Events
         EffectBonus,
         /// <summary>深坑固定比例惩罚，不经过普通攻击免伤与伤害拦截。</summary>
         EnvironmentalFall,
+        /// <summary>近战接触，仅用于格挡判定，结算仍归入 DirectAttack。</summary>
+        MeleeContact,
     }
 
     /// <summary>

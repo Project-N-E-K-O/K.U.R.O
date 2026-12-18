@@ -9,7 +9,8 @@ public static class ChallengeObjectiveSelector
 {
     /// <summary>先按数量权重选档，再抽可行组合；谜题独占，限时预算和额外配置容量覆盖完整波次。</summary>
     public static IReadOnlyList<ChallengeDefinition>? Select(IReadOnlyList<ChallengeDefinition> candidates,
-        ChallengeSettings settings, int baseWaves, RandomNumberGenerator random, out string reason, int extraWaveCapacity = int.MaxValue)
+        ChallengeSettings settings, int baseWaves, RandomNumberGenerator random, out string reason, int extraWaveCapacity = int.MaxValue,
+        IReadOnlyList<ChallengeDefinition>? exclude = null)
     {
         reason = ChallengeTexts.Get("error.no_combination");
         if (!settings.IsValid) { reason = ChallengeTexts.Get("error.selection_settings"); return null; }
@@ -24,7 +25,9 @@ public static class ChallengeObjectiveSelector
                 int extraWaves = chosen.Sum(d => d.ExtraWaves);
                 bool valid = extraWaves <= extraWaveCapacity
                     && (timed == null || timed.TimeLimit >= (baseWaves + extraWaves) * settings.MinimumSecondsPerWave);
-                if (valid && settings.CountWeight(chosen.Count) > 0)
+                bool unchanged = exclude != null && chosen.Count == exclude.Count
+                    && chosen.All(d => exclude.Any(old => old.ChallengeId == d.ChallengeId));
+                if (valid && !unchanged && settings.CountWeight(chosen.Count) > 0)
                 {
                     if (!groups.TryGetValue(chosen.Count,out var group)) groups[chosen.Count] = group = new();
                     group.Add((chosen.ToArray(),chosen.Aggregate(1d,(weight,d)=>Math.Min(1e100,weight*d.Weight))));

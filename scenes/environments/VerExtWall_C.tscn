@@ -32,7 +32,7 @@ position = Vector2(0, 50)
 
 [node name="BG" type="Sprite2D" parent="Windowed"]
 material = SubResource("ShaderMaterial_frvcl")
-position = Vector2(22.5, 150)
+position = Vector2(15, 150)
 rotation = 1.5707964
 scale = Vector2(0.5, 0.9)
 skew = -0.9599311

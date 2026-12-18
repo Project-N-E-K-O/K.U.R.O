@@ -87,11 +87,11 @@ texture = ExtResource("15_qnjvr")
 offset = Vector2(0, 20)
 
 [node name="SpawnArea" type="Area2D" parent="."]
+position = Vector2(2500, 400)
 collision_layer = 0
 collision_mask = 4
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="SpawnArea"]
-position = Vector2(2500, 400)
 shape = SubResource("RectangleShape2D_nmbao")
 
 [node name="InteractArea" type="Area2D" parent="."]
@@ -128,6 +128,7 @@ offset_left = -70.0
 offset_top = -70.0
 offset_right = 70.0
 offset_bottom = 70.0
+pivot_offset = Vector2(70, 70)
 ActionName = "interact"
 KeySize = 140.0
 Roughness = 0.0

@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://resources/effects/ShieldRingEffect.tscn" id="source"]
+
+[node name="ShieldEffect" instance=ExtResource("source")]
+
+[node name="Ring" parent="." index="0"]
+script = null

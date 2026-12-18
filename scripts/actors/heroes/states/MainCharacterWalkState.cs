@@ -72,8 +72,8 @@ namespace Kuros.Actors.Heroes.States
 			}
 
 			Vector2 velocity = Actor.Velocity;
-			velocity.X = movementInput.X * Actor.Speed;
-			velocity.Y = movementInput.Y * Actor.Speed;
+			velocity.X = movementInput.X * Actor.MovementBaseSpeed;
+			velocity.Y = movementInput.Y * Actor.MovementBaseSpeed;
 
 			Actor.Velocity = velocity;
 

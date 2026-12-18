@@ -162,7 +162,7 @@ namespace Kuros.Actors.Heroes.States
             if (!ShouldProcessPlayerInput())
             {
                 // 对话中时，停止移动并切换到Idle状态
-                Actor.Velocity = Actor.Velocity.MoveToward(Vector2.Zero, Actor.Speed * 2 * (float)delta);
+                Actor.Velocity = Actor.Velocity.MoveToward(Vector2.Zero, Actor.MovementBaseSpeed * 2 * (float)delta);
                 Actor.MoveAndSlide();
                 if (Actor.Velocity.Length() < 1.0f && Name != "Idle")
                 {

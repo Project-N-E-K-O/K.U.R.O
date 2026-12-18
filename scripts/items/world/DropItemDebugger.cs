@@ -2,22 +2,12 @@ using Godot;
 using Kuros.Items.World;
 
 /// <summary>
-/// 挂在场景中任意节点上，运行时按 F9 打印场景内所有掉落物的详细信息。
-/// 调试完成后可直接删除此节点。
+/// 仅由调试栏调用，扫描当前场景掉落物。
 /// </summary>
 public partial class DropItemDebugger : Node
 {
-    [Export] public Key TriggerKey { get; set; } = Key.F9;
-
-    public override void _UnhandledInput(InputEvent @event)
-    {
-        if (@event is InputEventKey key && key.Pressed && !key.Echo && key.Keycode == TriggerKey)
-        {
-            DumpAllDropItems();
-        }
-    }
-
-    private void DumpAllDropItems()
+#if DEBUG
+    internal void DumpAllDropItems()
     {
         GD.Print("========== [DropItemDebugger] 开始扫描场景内所有掉落物 ==========");
 
@@ -151,4 +141,5 @@ public partial class DropItemDebugger : Node
         }
         return bits.ToString();
     }
+#endif
 }

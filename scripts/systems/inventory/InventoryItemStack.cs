@@ -24,6 +24,7 @@ namespace Kuros.Systems.Inventory
         public bool IsThrowOnCooldown => ThrowCooldownRemaining > 0f;
         /// <summary>运行期来源标记(跨拾取携带的生成身份,如"投掷核心件");放置出口消费后清除。</summary>
         public string? RuntimeSourceTag { get; set; }
+        public string? CoreSource { get; set; }
         /// <summary>是否投掷核心的 A_007 复制件(跨拾取携带;重新生成时恢复乱码滤镜与复制身份)。</summary>
         public bool RuntimeIsThrowCoreCopy { get; set; }
         /// <summary>投掷耐久已用次数（B_006 对象撤回）：随件跨"拾取→放置→投掷"传递——
@@ -54,6 +55,7 @@ namespace Kuros.Systems.Inventory
             Quantity = other.Quantity;
             ThrowCooldownRemaining = other.ThrowCooldownRemaining;
             RuntimeSourceTag = other.RuntimeSourceTag;
+            CoreSource = other.CoreSource;
             RuntimeIsThrowCoreCopy = other.RuntimeIsThrowCoreCopy;
             RuntimeThrowCountUsed = other.RuntimeThrowCountUsed;
             if (other.DurabilityState != null)

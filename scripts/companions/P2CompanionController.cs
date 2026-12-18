@@ -11,24 +11,48 @@ namespace Kuros.Companions
     /// 移动采用双模式（自由游走 / 跟随接近），状态机（P2.tscn 的 StateMachine）只做行为/动画层，
     /// 位移唯一由本类驱动。对话气泡逻辑已独立到 P2DialogueController（AI_Dialogue 节点）。
     /// </summary>
-    public partial class P2CompanionController : CharacterBody2D, ICompanionStateSource
+    public partial class P2CompanionController : CharacterBody2D, ICompanionStateSource, IPassThroughHitReceiver
     {
         [ExportCategory("Companion State")]
         /// <summary>伴随角色定位名（供外部系统识别用途）。</summary>
         [Export] public string CompanionRoleName { get; set; } = "support";
-        /// <summary>报告的最大生命（模拟值，非 GameActor 管线）。</summary>
-        [Export(PropertyHint.Range, "1,9999,1")] public int ReportedMaxHp { get; set; } = 100;
-        /// <summary>报告的当前生命（受击扣减）。</summary>
-        [Export(PropertyHint.Range, "0,9999,1")] public int ReportedCurrentHp { get; set; } = 100;
-
-        /// <summary>角色名（ICompanionStateSource 接口）。</summary>
+        [Export] public P2TaskController? Tasks { get; set; }
+        internal P2HomeInteraction? Home { get; set; }
+        private bool _stationed;
+        internal bool IsStationed => _stationed;
+        internal bool StationAllowsSkills => Home is not { InStationRoom: true, AllowSkillsWhileStationed: false };
+        internal P2FlightSession? Flight { get; set; }
+        [Export] public Godot.Collections.Array<Node2D> FlightVisuals { get; set; } = new();
+        [Export] public Node2D? FlightShadow { get; set; }
+        [Export] public Marker2D? FlightGripPivot { get; set; }
+        internal bool InCarryPose => GodotObject.IsInstanceValid(_machine)
+            && _machine!.CurrentState is States.P2FlightCarryState;
+        internal void BeginCarryPose()
+        {
+            ResetMovement();
+            Velocity = Vector2.Zero;
+            _machine?.ChangeState(_machine.HasState("FlightCarry") ? "FlightCarry" : "Idle");
+        }
+        internal void EndCarryPose()
+        {
+            if (IsInsideTree() && InCarryPose) _machine!.ChangeState("Idle");
+        }
+        internal bool InHitPose => GodotObject.IsInstanceValid(_machine)
+            && _machine!.CurrentState is States.P2HitState;
+        internal void ReleaseCarryPose()
+        {
+            if (InCarryPose && (!_machine!.HasState("Hit") || !_machine.ChangeState("Hit")))
+                EndCarryPose();
+        }
+        [Export(PropertyHint.Range, "0.1,10,0.1,or_greater")] public float StunDuration { get; set; } = 1f;
         public string CompanionName => Name;
-        /// <summary>钳制后的当前生命（0~Max）。</summary>
-        public int CurrentHp => Mathf.Clamp(ReportedCurrentHp, 0, Mathf.Max(1, ReportedMaxHp));
-        /// <summary>最大生命（至少 1）。</summary>
-        public int MaxHp => Mathf.Max(1, ReportedMaxHp);
-        /// <summary>是否可用（在场景树内且可见）。</summary>
-        public bool IsCompanionAvailable => IsInsideTree() && Visible;
+        public bool IsStunned => _stunRemaining > 0;
+        // 自主追赶玩家不占用指令。
+        public string CurrentTask => Tasks is { Active: true } task ? task.Kind.ToString() : "Idle";
+        public bool IsCompanionAvailable => IsInsideTree() && IsVisibleInTree() && CanProcess() && !IsStunned;
+        public SamplePlayer? Player => IsInstanceValid(_player) && _player!.IsInsideTree() && !_player.IsQueuedForDeletion() ? _player : null;
+        private float _stunRemaining;
+        private bool _taskMoving;
         /// <summary>角色定位（ICompanionStateSource 接口）。</summary>
         public string CompanionRole => CompanionRoleName;
 
@@ -37,9 +61,9 @@ namespace Kuros.Companions
         [Export] public NodePath PlayerPath { get; set; } = new("../MainCharacter");
         /// <summary>玩家身上的跟随锚点节点（MainCharacter 无此节点时回退玩家位置）。</summary>
         [Export] public NodePath CompanionAnchorPath { get; set; } = new("CompanionAnchor");
-        /// <summary>跟随模式距离带下限：P2 与玩家距离低于此值时向后退回带内。</summary>
+        /// <summary>持续跟随时偏移目标与玩家锚点的最小距离。</summary>
         [Export(PropertyHint.Range, "0,1000,10")] public float FollowRangeMin { get; set; } = 300f;
-        /// <summary>跟随模式距离带上限：P2 与玩家距离高于此值时靠近；动作在进入此范围内触发。</summary>
+        /// <summary>持续跟随目标的最大距离，也用于召回到达判断。</summary>
         [Export(PropertyHint.Range, "0,2000,10")] public float FollowRangeMax { get; set; } = 500f;
         /// <summary>跟随模式最大持续时间（秒）：超过后恢复自由模式，避免无限跟随。</summary>
         [Export(PropertyHint.Range, "0.5,30,0.5")] public float FollowMaxDuration { get; set; } = 5f;
@@ -101,35 +125,21 @@ namespace Kuros.Companions
         [ExportCategory("Visual")]
         /// <summary>要镜像/翻转的精灵路径（场景节点名 SpineSprite）。</summary>
         [Export] public NodePath SpritePath { get; set; } = new("SpineSprite");
+        [Export] public NodePath OutlinePath { get; set; } = new("OutlineLayer");
+        [Export] public NodePath StateMachinePath { get; set; } = new("StateMachine");
 
         [ExportCategory("Dialogue")]
         /// <summary>对话控制器节点路径（P2.tscn 的 AI_Dialogue，气泡逻辑已独立）。</summary>
         [Export] public NodePath DialogueControllerPath { get; set; } = new("AI_Dialogue");
 
-        [ExportCategory("Action Effects")]
-        /// <summary>
-        /// 动作特效场景数组（PackedScene），按用途约定索引，各动作独立配置、互不共用：
-        ///   [0] 护盾施加（ApplyShield 触发，P2 放盾时在玩家身上生成）
-        ///   [1] 治疗（ApplyHeal 触发，P2 回血时在玩家身上生成）
-        ///   [2] 预留（原装备加成特效，食物路径已废弃）
-        /// 行为说明：
-        /// - 触发时机 = 动作成功执行瞬间（与飘字/气泡同一帧），特效挂载在玩家节点下跟随移动
-        /// - 未配置的索引（空槽/越界）直接跳过，不影响动作本身（飘字、气泡、回血照常）
-        /// - 特效节点需自带生命周期管理（如 FadeInOutDestroy 淡入保持淡出销毁，或 EffectAutoDestroy），
-        ///   否则会一直挂在玩家身上
-        /// - 特效尺寸可通过场景根节点 Scale 调整（挂玩家后继承玩家自身的缩放）
-        /// </summary>
-        [Export] public Godot.Collections.Array<PackedScene> ActionEffectScenes { get; set; } = new();
+        [Export] public Area2D? SkillHitArea { get; set; }
+        internal P2GuardArea? Guard { get; set; }
 
-        [ExportCategory("Debug")]
-        /// <summary>调试热键开关（按下推送 "combat" 气泡）。</summary>
-        [Export] public bool EnableDebugHintHotkey { get; set; } = true;
-        /// <summary>调试热键。</summary>
-        [Export] public Key DebugHintKey { get; set; } = Key.F7;
-
-        private MainCharacter? _player;
+        private SamplePlayer? _player;
         private Node2D? _companionAnchor;
         private Node2D? _sprite;
+        private Node2D? _outline;
+        private Kuros.Systems.FSM.StateMachine? _machine;
         private float _hoverClock;      // 跟随浮动时钟
         private int _layerSign = 1;     // 当前前后层符号
         /// <summary>移动模式：自由游走（环形范围）或跟随（保持距离带）。</summary>
@@ -141,12 +151,13 @@ namespace Kuros.Companions
         public event Action<RoamMode>? RoamModeChanged;
 
         /// <summary>当前是否处于跟随模式（Walk 状态据此切换 move/walk 动画）。</summary>
-        public bool IsFollowingMode => _mode == RoamMode.Follow;
+        public bool IsFollowingMode => Treatment != null || (Tasks is { Active: true }
+            ? Tasks.Kind == P2TaskKind.Recall
+            : _mode == RoamMode.Follow);
 
         /// <summary>
         /// 统一的模式切换入口：触发 RoamModeChanged 钩子 + 可选对话气泡。
         /// notifyDialogue = true 时弹模式切换台词（越界跟随/超时恢复自由等"自然切换"）；
-        /// 动作流程内的切换（TriggerAction/TryFirePendingAction）传 false——已有动作气泡，避免三连气泡。
         /// </summary>
         private void ChangeRoamMode(RoamMode newMode, bool notifyDialogue)
         {
@@ -163,18 +174,18 @@ namespace Kuros.Companions
         }
 
         /// <summary>玩家当前位置（供外部系统做距离判定）。</summary>
-        public Vector2 PlayerPosition => _player?.GlobalPosition ?? GlobalPosition;
+        public Vector2 PlayerPosition => Player?.GlobalPosition ?? GlobalPosition;
 
         /// <summary>玩家瞬移/换房间后：把 P2 直接放到跟随点并清掉旧目标缓存。
         /// 否则远距离瞬移会让 P2 切到 Follow 模式，以 FollowSpeed 从旧位置一路飞过去。</summary>
         public void SnapToPlayer()
         {
-            if (_player == null || !GodotObject.IsInstanceValid(_player)) return;
+            Tasks?.Cancel();
+            if (Player is not { } player) return;
 
-            GlobalPosition = ComputeFollowPosition(_player.GlobalPosition);
+            GlobalPosition = ComputeFollowPosition(player.GlobalPosition);
             _smoothTarget = null;
             _moveTarget = null;
-            _pendingAction = false;
             _wanderTimer = 0f;
             _followElapsed = 0f;
             Velocity = Vector2.Zero;
@@ -184,25 +195,33 @@ namespace Kuros.Companions
             UpdateDynamicLayering();
         }
 
-        /// <summary>拾取/拖回武器期间忽略移动范围约束（由 P2WeaponCarrier 设置），
-        /// 防止玩家移动导致 P2 被持续拉回打断拾取流程。</summary>
-        public bool IgnoreMoveRange { get; set; }
-        /// <summary>移动速度覆盖（px/秒）：任务（如武器搬运）设置后优先于模式速度（FollowSpeed/FreeRoamSpeed）；null 按模式取。</summary>
-        public float? MoveSpeedOverride { get; set; }
+        internal void ResetMovement()
+        {
+            _smoothTarget = _moveTarget = null;
+            _taskMoving = false;
+            _wanderTimer = WanderInterval;
+            _followElapsed = 0f;
+            ChangeRoamMode(RoamMode.FreeRoam, notifyDialogue: false);
+        }
         private Vector2? _moveTarget;              // 决策/游走指定的移动目标（世界坐标），null = 跟随
         private Vector2? _smoothTarget;            // 目标平滑缓冲（对移动目标做指数平滑，消除方向突变）
         private float _wanderTimer;                // 空闲游走计时
         private float _hitInvincibilityRemaining;  // 受击免疫剩余时间
-        private bool _pendingAction;               // 等待接近玩家后触发的 action（决策动作两阶段）
         private float _followElapsed;              // 跟随模式已持续时长（超 FollowMaxDuration 后强制退出）
 
         private P2DialogueController? _dialogue;   // 对话控制器（气泡逻辑独立组件）
+        internal P2DialogueController? Dialogue => _dialogue;
 
         public override void _Ready()
         {
             AddToGroup("companions"); // 供 GameStateProvider 组回退识别
+            Tasks?.Bind(this);
 
             _dialogue = GetNodeOrNull<P2DialogueController>(DialogueControllerPath);
+            Home?.ConfigureReminder(_dialogue);
+            _sprite = GetNodeOrNull<Node2D>(SpritePath);
+            _outline = GetNodeOrNull<Node2D>(OutlinePath);
+            _machine = GetNodeOrNull<Kuros.Systems.FSM.StateMachine>(StateMachinePath);
 
             ResolveReferences();
 
@@ -216,25 +235,34 @@ namespace Kuros.Companions
             }
 
             // 初始化状态机（P2.tscn 的 StateMachine 节点，状态见 scripts/companions/states/）
-            GetNodeOrNull<Kuros.Systems.FSM.StateMachine>("StateMachine")?.Initialize(this);
+            _machine?.Initialize(this);
+            Tasks?.Skills?.ResolveDependencies();
         }
 
         /// <summary>播放 Spine 动画：主 SpineSprite + OutlineLayer 下全部描边精灵同步播放（仿 MainCharacter）。
         /// 主精灵未挂 SpineController 时跳过（由 P2.tscn 配置），outline 始终生效。</summary>
-        public void PlaySpineAnimation(string animationName, bool loop = true)
+        public void PlaySpineAnimation(string animationName, bool loop = true, float mixDuration = -1f)
         {
             if (string.IsNullOrWhiteSpace(animationName)) return;
 
-            var spine = GetNodeOrNull<Node>("SpineSprite");
-            if (spine != null && spine.HasMethod("play"))
-                spine.Call("play", animationName, loop);
+            void Play(Node sprite)
+            {
+                if (mixDuration >= 0f)
+                    sprite.Call("play", animationName, loop, mixDuration);
+                else
+                    sprite.Call("play", animationName, loop);
+            }
 
-            var outlineLayer = GetNodeOrNull<Node>("OutlineLayer");
+            var spine = _sprite;
+            if (spine != null && spine.HasMethod("play"))
+                Play(spine);
+
+            var outlineLayer = _outline;
             if (outlineLayer == null) return;
             foreach (Node child in outlineLayer.GetChildren())
             {
                 if (child.HasMethod("play"))
-                    child.Call("play", animationName, loop);
+                    Play(child);
             }
         }
 
@@ -242,15 +270,19 @@ namespace Kuros.Companions
         {
             // P2 被隐藏时（过场 HideNodePaths 触发），立即取消正在显示的 hint 气泡
             // （子节点收不到父级 VisibilityChanged 通知，故由根节点转发给对话控制器）
-            if (what == NotificationVisibilityChanged && !Visible)
+            if (what == NotificationVisibilityChanged && IsInsideTree() && !IsVisibleInTree())
+            {
+                if (IsInstanceValid(Tasks)) Tasks!.Cancel();
                 _dialogue?.CancelActiveHint();
+            }
         }
 
         public override void _PhysicsProcess(double delta)
         {
             ResolveReferences();
-            if (_player == null)
+            if (Player == null)
             {
+                Tasks?.Cancel();
                 return;
             }
 
@@ -260,8 +292,62 @@ namespace Kuros.Companions
             if (_hitInvincibilityRemaining > 0f)
                 _hitInvincibilityRemaining -= (float)delta;
 
-            // 计算移动目标（双模式：自由游走/跟随）
-            Vector2 rawTarget = ComputeMovementTarget((float)delta);
+            if (IsStunned)
+            {
+                _stunRemaining = Mathf.Max(0, _stunRemaining - (float)delta);
+                if (!IsStunned)
+                    _machine?.ChangeState("Idle");
+            }
+            if (_decoyActive)
+            {
+                Velocity = Vector2.Zero;
+                UpdateDynamicLayering();
+                return;
+            }
+            if (Treatment is { } treatment && treatment.Patient == Player && !Player!.IsDeadOrDying &&
+                Player.IsDowned == (treatment.Downed != null) && Tasks is not { Active: true } && Flight == null)
+            {
+                if (!IsStunned && IsVisibleInTree()) MoveForTreatment(treatment, (float)delta);
+                return;
+            }
+            if (_treatmentRecovery)
+            {
+                if (_machine?.CurrentState is States.P2ActionState && Tasks is not { Active: true } && Flight == null)
+                    return;
+                _treatmentRecovery = false;
+            }
+            Home?.StationFor(Player!);
+            bool onTask = Tasks is { Active: true };
+            var order = Tasks?.Tick((float)delta);
+            bool healing = !onTask && Tasks?.Skills is { } skills && IsInstanceValid(skills) &&
+                skills.Actor == this && skills.ShouldFollowForHealing();
+            bool guarding = Guard is { Active: true };
+            var station = Home?.IdleTarget((float)delta, Tasks is { Active: true } || Flight != null || healing || guarding);
+            bool returning = station.HasValue && Home!.ReturningToStation;
+            if (returning != _stationed)
+            {
+                ResetMovement();
+                _stationed = returning;
+            }
+            if (IsStunned || !IsVisibleInTree()) return;
+            if (Flight != null && !onTask)
+            {
+                Flight.Move((float)delta);
+                _smoothTarget = GlobalPosition;
+                UpdateDynamicLayering();
+                return;
+            }
+            if (guarding && !order.HasValue)
+            {
+                Velocity = Vector2.Zero;
+                _smoothTarget = GlobalPosition;
+                return;
+            }
+            if (healing) order = PlayerPosition;
+            order ??= station;
+            Vector2 rawTarget = order ?? ComputeMovementTarget((float)delta);
+            _taskMoving = order.HasValue && !rawTarget.IsEqualApprox(GlobalPosition);
+            if (order.HasValue) _smoothTarget = rawTarget;
 
             // 目标平滑：对移动目标做指数平滑，消除目标突变（跟随↔游走↔搬运切换）造成的方向跳变；
             // 位置移动仍由下方 FollowSmoothing + 速度钳制执行（近距离减速 + 匀速上限）
@@ -275,7 +361,8 @@ namespace Kuros.Companions
             Vector2 next = GlobalPosition.Lerp(target, blend);
 
             // 速度上限：任务覆盖（如武器搬运 CarrySpeed）优先，否则按模式区分（跟随 > 自由游走，保证跟上玩家）
-            float speedLimit = MoveSpeedOverride ?? (_mode == RoamMode.Follow ? FollowSpeed : FreeRoamSpeed);
+            float speedLimit = _stationed ? FollowSpeed : order.HasValue ? Tasks!.Speed ?? FollowSpeed
+                : (_mode == RoamMode.Follow ? FollowSpeed : FreeRoamSpeed);
             float maxStep = Mathf.Max(10f, speedLimit) * (float)delta;
             Vector2 step = next - GlobalPosition;
             if (step.Length() > maxStep)
@@ -284,24 +371,21 @@ namespace Kuros.Companions
             }
 
             // 射线碰撞：自由游走时向移动方向检测空气墙，命中则贴墙（赋值前检测）
-            next = ApplyRayCollision(GlobalPosition, next);
-            GlobalPosition = next;
+            if (!order.HasValue) next = ApplyRayCollision(GlobalPosition, next);
+            GlobalPosition = _stationed && next.IsEqualApprox(target) ? target : next;
+            if (Tasks is { Active: true, Carrier.IsCarrying: true }) Tasks.Carrier.MoveWith(this);
 
-            UpdateMotionState(); // 状态机：有目标 → Walk，否则 Idle（位移唯一由本方法驱动）
+            UpdateMotionState(healing); // 持续交互姿势优先，位移仍由本方法驱动。
             UpdateVisualFacing(target);
             UpdateDynamicLayering();
 
-            if (EnableDebugHintHotkey && Input.IsKeyPressed(DebugHintKey))
-            {
-                _dialogue?.Speak(P2DialogueEvent.Combat);
-            }
         }
 
         /// <summary>
         /// 移动目标解析（P2 位移的唯一驱动者，状态机不参与位置计算）。
         /// 双模式：
         /// - 自由模式（FreeRoam）：在 MoveRangeMin~Max 环形区域内游走；超出 MoveRangeMax 切换到跟随模式；
-        /// - 跟随模式（Follow）：接近玩家直到进入 FollowRangeMin~Max 区间，然后恢复自由模式。
+        /// - 跟随模式（Follow）：持续追踪玩家的偏移点，超时恢复自由游走。
         /// 自由模式下：显式目标（决策）→ 移向目标；无目标 → 定时生成随机点；等待期间停在原地。
         /// </summary>
         private Vector2 ComputeMovementTarget(float delta)
@@ -315,15 +399,15 @@ namespace Kuros.Companions
             Vector2 anchor = _companionAnchor?.GlobalPosition ?? _player!.GlobalPosition;
             float distToPlayer = GlobalPosition.DistanceTo(anchor);
 
-            // ── 模式切换：唯一出口 = FollowMaxDuration 超时（非挂起 action 时计时）──
-            if (!IgnoreMoveRange && _mode == RoamMode.FreeRoam && distToPlayer > MoveRangeMax)
+            // 跟随超时后恢复自由游走，计时独立于动作播放。
+            if (_mode == RoamMode.FreeRoam && distToPlayer > MoveRangeMax)
             {
                 // 超出自由范围 → 切跟随模式（清空目标，开始计时）；自然切换 → 弹"跟随开始"对话
                 ChangeRoamMode(RoamMode.Follow, notifyDialogue: true);
                 _moveTarget = null;
                 _followElapsed = 0f;
             }
-            else if (_mode == RoamMode.Follow && !_pendingAction)
+            else if (_mode == RoamMode.Follow)
             {
                 // 跟随持续计时：超过 FollowMaxDuration 后即使距离未达标也恢复自由，避免无限跟随
                 _followElapsed += delta;
@@ -334,26 +418,16 @@ namespace Kuros.Companions
                 }
             }
 
-            // ── 跟随模式：保持 [FollowRangeMin, FollowRangeMax] 距离带（近了后退、远了靠近、带内原地）──
-            // 有显式目标（如 WeaponCarrier 搬运）时让位于它（方案 C）
+            // 将距离限制施加在偏移点上，避免跨越边界时反复切换追赶和停步。
             if (_mode == RoamMode.Follow)
             {
-                TryFirePendingAction(distToPlayer); // 进入动作范围（≤FollowRangeMax）即触发，不贴脸
                 if (_moveTarget.HasValue)
                     return _moveTarget.Value;
 
-                if (distToPlayer > FollowRangeMax)
-                    return anchor; // 太远：靠近玩家
-
-                if (distToPlayer < FollowRangeMin)
-                {
-                    // 太近：沿远离方向后退到带内（防玩家重合时方向不稳，退向最小边距点）
-                    Vector2 away = GlobalPosition - anchor;
-                    Vector2 dir = away.LengthSquared() > 0.01f ? away.Normalized() : Vector2.Right;
-                    return anchor + dir * FollowRangeMin;
-                }
-
-                return GlobalPosition; // 带内：原地保持
+                var offset = ComputeFollowPosition(anchor) - anchor;
+                float radius = Mathf.Clamp(offset.Length(), FollowRangeMin, Mathf.Max(FollowRangeMin, FollowRangeMax));
+                var direction = offset.IsZeroApprox() ? (GlobalPosition - anchor).Normalized() : offset.Normalized();
+                return anchor + direction * radius;
             }
 
             // ── 自由模式 ──────────────────────────────────────────
@@ -394,17 +468,18 @@ namespace Kuros.Companions
         }
 
         /// <summary>原跟随逻辑：玩家偏移点 + 朝向反侧 + 正弦浮动。</summary>
-        private Vector2 ComputeFollowPosition(Vector2 anchor)
+        internal Vector2 ComputeFollowPosition(Vector2 anchor)
         {
+            if (Player is not { } player) return anchor;
             float sideSign;
             if (AlwaysFollowBehindPlayer)
             {
                 // 跟随玩家背后：偏移取朝向反侧
-                sideSign = _player!.FacingRight ? -1f : 1f;
+                sideSign = player.FacingRight ? -1f : 1f;
             }
             else
             {
-                sideSign = _player.FacingRight ? 1f : -1f;
+                sideSign = player.FacingRight ? 1f : -1f;
                 if (!KeepCompanionOnFacingSide)
                 {
                     // 保持世界空间固定侧（转身不穿越玩家）
@@ -419,16 +494,12 @@ namespace Kuros.Companions
 
         /// <summary>射线碰撞（类似 ECore）：自由游走时从当前位置向移动目标发射线，
         /// 命中墙体则移动到命中点贴墙停住。仅"自由游走"状态检测：
-        /// - 拾取/拖拽武器（IgnoreMoveRange）不检测（可穿墙执行任务）
-        /// - 跟随模式、action 两阶段（接近/播放）不检测</summary>
+        /// - 执行主动任务时由调用方跳过这项检测
+        /// - 跟随模式不检测</summary>
         private Vector2 ApplyRayCollision(Vector2 from, Vector2 to)
         {
             if (!ClampToBoundary) return to;
-            if (IgnoreMoveRange) return to;                       // 拾取/拖拽流程中
             if (_mode != RoamMode.FreeRoam) return to;            // 非自由模式（含跟随模式）
-            if (_pendingAction) return to;                        // action 接近阶段
-            var sm = GetNodeOrNull<Kuros.Systems.FSM.StateMachine>("StateMachine");
-            if (sm?.CurrentState?.Name == "Action") return to;    // action 播放阶段
 
             Vector2 dir = to - from;
             if (dir.LengthSquared() < 0.0001f) return to;
@@ -458,120 +529,213 @@ namespace Kuros.Companions
             return anchor + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
         }
 
-        /// <summary>设置移动目标（世界坐标）。决策/游走调用；null 恢复跟随。
-        /// 新任务重置目标平滑缓冲，避免从旧轨迹过渡（如武器搬运切换目标）。</summary>
-        public void SetMoveTarget(Vector2? target)
-        {
-            _moveTarget = target;
-            _smoothTarget = null;
-        }
+        public void StopMoving() => ResetMovement();
 
-        /// <summary>停止当前移动目标（受击硬直时由 Hit 状态调用）。</summary>
-        public void StopMoving()
-        {
-            _moveTarget = null;
-        }
-
-        /// <summary>
-        /// 执行决策动作（治疗/护盾等）：两阶段——先进入跟随模式接近玩家，
-        /// 到达 FollowRangeMin 内（TryFirePendingAction）才切 Action 状态播 action 动画。
-        /// </summary>
+        /// <summary>即时动作不改变移动目标和跟随模式。</summary>
         public void TriggerAction()
         {
-            ChangeRoamMode(RoamMode.Follow, notifyDialogue: false); // 动作流程内切换：不发模式对话（已有动作气泡）
-            _moveTarget = null;
-            _pendingAction = true;
+            if (!IsCompanionAvailable || Flight != null || Tasks is { Active: true }) return;
+            PlayInstantAction();
         }
 
-        /// <summary>
-        /// 在玩家身上生成动作特效（如护盾/治疗/装备加成），返回生成的实例（供调用方按生命周期销毁）。
-        /// effectIndex 对应 ActionEffectScenes 数组约定索引：[0] 护盾、[1] 治疗、[2] 装备加成恢复；
-        /// 越界/空场景/玩家缺失时返回 null。特效挂玩家视觉挂点容器下（跟随移动）：
-        /// 锚点偏移由内部子节点承载（VisualAnchorAttach），根保持原点以正确参与 y-sort
-        /// （画在角色之上,而不是被角色遮挡）——与 A_009 护盾同一体例。
-        /// 特效需自带自动销毁（EffectAutoDestroy/FadeInOutDestroy）。
-        /// </summary>
-        /// <summary>取动作特效场景(不实例化;供共享控制器如 ChargeShieldController 自管理视觉时使用)。</summary>
-        public PackedScene? GetActionEffectScene(int effectIndex)
-            => ActionEffectScenes != null && effectIndex >= 0 && effectIndex < ActionEffectScenes.Count
-                ? ActionEffectScenes[effectIndex]
-                : null;
-
-        public Node? SpawnActionEffect(int effectIndex)
+        private void PlayInstantAction()
         {
-            if (_player == null || ActionEffectScenes == null) return null;
-            if (effectIndex < 0 || effectIndex >= ActionEffectScenes.Count) return null;
-
-            var scene = ActionEffectScenes[effectIndex];
-            if (scene == null) return null;
-
-            var instance = scene.Instantiate<Node>();
-            if (instance is Node2D fxNode)
-            {
-                Kuros.Fx.VisualAnchorAttach.Attach(fxNode, _player);
-            }
-            else
-            {
-                _player.AddChild(instance);
-            }
-
-            return instance;
+            if (_machine?.CurrentState is States.P2ActionState action) action.PlayOnce();
+            else if (_machine?.CurrentState is States.P2WalkState or States.P2IdleState && _machine.HasState("Action"))
+                _machine.ChangeState("Action");
         }
 
-        /// <summary>跟随模式进入动作范围（≤ FollowRangeMax，即带内）时触发挂起的 action 动画——不贴脸。
-        /// 触发即恢复自由模式；保留 _moveTarget（方案 C：不破坏 WeaponCarrier 搬运目标）。</summary>
-        private void TryFirePendingAction(float distToPlayer)
+        internal void TaskPoseChanged()
         {
-            if (!_pendingAction) return;
-            if (distToPlayer > FollowRangeMax) return; // 还没进入动作范围
-            _pendingAction = false;
-            ChangeRoamMode(RoamMode.FreeRoam, notifyDialogue: false); // 动作流程内切换：不发模式对话
-            GetNodeOrNull<Kuros.Systems.FSM.StateMachine>("StateMachine")?.ChangeState("Action");
+            if (!IsInsideTree() || !GodotObject.IsInstanceValid(_machine) || IsStunned) return;
+            UpdateMotionState();
+            if (Tasks is { Active: true, Stage: P2TaskStage.Opening }) PlayInstantAction();
         }
 
-        /// <summary>状态机协作：自由模式有移动目标 → Walk；跟随模式（移向玩家，目标已被清空）→ Walk；否则 Idle。
-        /// 跟随模式必须算作移动，否则状态停在 Idle 播 walk 循环，move 动画永远无法播放。
-        /// 只在 Walk/Idle 之间切换：当前处于 Action/Hit/Stun 等动作状态时不打断，
-        /// 否则每帧的 ChangeState 会在下一帧把 action 动画顶掉。</summary>
-        private void UpdateMotionState()
+        internal bool? ActionFinished(string? expectedAnimation = null)
         {
-            var sm = GetNodeOrNull<Kuros.Systems.FSM.StateMachine>("StateMachine");
+            if (_sprite == null || !_sprite.HasMethod("get_state")) return null;
+            var state = _sprite.Call("get_state").AsGodotObject();
+            var entry = state?.Call("get_current", 0).AsGodotObject();
+            if (expectedAnimation != null && entry?.Call("get_animation").AsGodotObject()
+                ?.Call("get_name").AsString() != expectedAnimation) return null;
+            return entry != null && entry.HasMethod("is_complete") ? entry.Call("is_complete").AsBool() : null;
+        }
+
+        private void UpdateMotionState(bool healing = false)
+        {
+            var sm = _machine;
             if (sm == null) return;
-
-            // 动作/受击/眩晕等状态不打断（播完自行回 Idle 后再接管）
             string current = sm.CurrentState?.Name ?? string.Empty;
-            if (current != "Walk" && current != "Idle") return;
+            if (current == "Action" && Tasks is not { Active: true, Stage: not P2TaskStage.Opening }) return;
+            if (current is not ("Walk" or "Idle" or "Action" or "Hold" or "Carry")) return;
 
-            string targetState = _moveTarget.HasValue || _mode == RoamMode.Follow ? "Walk" : "Idle";
+            bool moving = healing || _stationed || Tasks is { Active: true } ? _taskMoving : _moveTarget.HasValue || _mode == RoamMode.Follow;
+            string targetState = moving ? "Walk" : "Idle";
+            if (Tasks?.IsHoldingMechanism == true && sm.HasState("Hold")) targetState = "Hold";
+            else if (Tasks?.IsReturningCargo == true && sm.HasState("Carry")) targetState = "Carry";
             if (current != targetState)
                 sm.ChangeState(targetState);
         }
 
-        /// <summary>
-        /// 受击入口（DamageDispatcher 通过 HasMethod("TakeDamage") 命中）。
-        /// 扣 HP + 免疫窗口 + 切 Hit 状态（播 hit 动画）。
-        /// </summary>
+        public void OnAttackPassed(int damage, GameActor? attacker, TargetableFactions targets)
+        {
+            if (targets.HasFlag(TargetableFactions.Player) && attacker != Player)
+                TakeDamage(damage, attacker: attacker);
+        }
+
         public void TakeDamage(int damage, Vector2? attackOrigin = null, GameActor? attacker = null,
             DamageSource damageSource = DamageSource.DirectAttack)
         {
-            if (damage <= 0) return;
-            if (_hitInvincibilityRemaining > 0f) return; // 免疫窗口内忽略
-            if (ReportedCurrentHp <= 0) return;
+            if (_decoyActive || damage <= 0 || !IsCompanionAvailable || _hitInvincibilityRemaining > 0 || attacker is SamplePlayer) return;
+            Stun(StunDuration);
+        }
 
-            ReportedCurrentHp = Mathf.Max(0, ReportedCurrentHp - damage);
-            _hitInvincibilityRemaining = HitInvincibilityDuration;
+        internal P2Treatment? Treatment { get; private set; }
+        internal bool CanApproachForSupport => !_decoyActive && Treatment == null && Tasks is not { Active: true }
+            && Flight == null && Guard == null && _machine?.CurrentState is States.P2WalkState or States.P2IdleState;
+        private bool _treatmentRecovery;
+        private bool _decoyActive;
+        private Node2D? _decoyVisual;
+        internal bool IsDecoyActive => _decoyActive;
 
-            GetNodeOrNull<Kuros.Systems.FSM.StateMachine>("StateMachine")?.ChangeState("Hit");
+        internal void BeginTreatment(P2Treatment treatment)
+        {
+            if (treatment.Downed != null)
+            {
+                Tasks?.Cancel();
+                Flight?.End();
+                _stunRemaining = 0;
+            }
+            ResetMovement();
+            Velocity = Vector2.Zero;
+            _treatmentRecovery = false;
+            Treatment = treatment;
+            float side = GlobalPosition.X < PlayerPosition.X ? -1 : 1;
+            treatment.Offset = treatment.FixedTarget.HasValue
+                ? Vector2.Zero : Vector2.Right * side * Mathf.Max(1, treatment.Settings.StandOff);
+            _machine?.ChangeState("Walk");
+        }
+
+        private void MoveForTreatment(P2Treatment treatment, float delta)
+        {
+            Vector2 target;
+            if (treatment.FixedTarget.HasValue)
+                target = treatment.FixedTarget.Value;
+            else
+            {
+                if (Kuros.Scenes.RoomScope2D.TryResolve(Player!, out var room) && room != null
+                    && !room.Contains(PlayerPosition + treatment.Offset) && room.Contains(PlayerPosition - treatment.Offset))
+                    treatment.Offset *= -1;
+                target = PlayerPosition + treatment.Offset;
+            }
+            GlobalPosition = GlobalPosition.MoveToward(target, Mathf.Max(1, treatment.Settings.ApproachSpeed) * delta);
+            UpdateDynamicLayering();
+            bool arrived = GlobalPosition.IsEqualApprox(target);
+            UpdateVisualFacing(arrived ? PlayerPosition : target);
+            if (!arrived)
+            {
+                if (treatment.Acting)
+                {
+                    treatment.Acting = false;
+                    _machine?.ChangeState("Walk");
+                }
+                return;
+            }
+            float impact = treatment.Settings.ActionImpact;
+            if (!treatment.Acting)
+            {
+                if (treatment.Downed is { } waiting && waiting.Elapsed + impact < waiting.MinimumSeconds)
+                {
+                    _machine?.ChangeState("Idle");
+                    return;
+                }
+                TriggerAction();
+                treatment.Acting = true;
+            }
+            if (treatment.Downed is { } downed && downed.Elapsed < downed.MinimumSeconds) return;
+            if (_machine?.CurrentState is not States.P2ActionState action)
+            {
+                treatment.Impact = true;
+                return;
+            }
+            float elapsed = _sprite != null && _sprite.HasMethod("get_track_time")
+                ? _sprite.Call("get_track_time").AsSingle() : action.Elapsed;
+            treatment.Impact = elapsed >= impact;
+        }
+
+        internal void EndTreatment()
+        {
+            _treatmentRecovery = Treatment is { Impact: true };
+            Treatment = null;
+            ResetMovement();
+            if (IsInsideTree() && !IsStunned && Tasks is not { Active: true } && Flight == null &&
+                (_machine?.CurrentState is States.P2WalkState || !_treatmentRecovery && _machine?.CurrentState is States.P2ActionState))
+                _machine.ChangeState("Idle");
+        }
+
+        public void Stun(float duration)
+        {
+            if (_decoyActive || Treatment?.Downed != null || duration <= 0 || !float.IsFinite(duration) || !IsInsideTree()) return;
+            _stunRemaining = Mathf.Max(_stunRemaining, duration);
+            _hitInvincibilityRemaining = _stunRemaining + HitInvincibilityDuration;
+            Tasks?.Interrupt();
+            ResetMovement();
+            Velocity = Vector2.Zero;
+            _machine?.ChangeState("Stun");
+        }
+
+        private Action? _interruptDecoy;
+        internal void InterruptDecoyByCommand() => _interruptDecoy?.Invoke();
+
+        internal void BeginDecoy(Node2D? hologram, Action interrupt)
+        {
+            _interruptDecoy = interrupt;
+            _decoyActive = true;
+            _decoyVisual = hologram;
+            _treatmentRecovery = false;
+            Treatment = null;
+            ResetMovement();
+            Velocity = Vector2.Zero;
+            if (hologram == null) return;
+            if (hologram.GetParent() != this) AddChild(hologram);
+            if (_sprite is CanvasItem sprite) sprite.Visible = false;
+            if (_outline is CanvasItem outline) outline.Visible = false;
+        }
+
+        internal void EndDecoy()
+        {
+            if (!_decoyActive) return;
+            _decoyActive = false;
+            _interruptDecoy = null;
+            _decoyVisual = null;
+            if (_sprite is CanvasItem sprite) sprite.Visible = true;
+            if (_outline is CanvasItem outline) outline.Visible = true;
+            ResetMovement();
+            Velocity = Vector2.Zero;
+            if (IsInsideTree() && !IsStunned && Treatment == null && Tasks is not { Active: true } && Flight == null
+                && _machine?.CurrentState is not (States.P2IdleState or States.P2WalkState))
+                _machine?.ChangeState("Idle");
         }
 
         /// <summary>解析玩家/精灵/锚点引用（三级回退：相对路径 → ../归一化 → 组回退）。</summary>
         private void ResolveReferences()
         {
-            if (_player == null || !IsInstanceValid(_player) || !_player.IsInsideTree())
+            if (Player == null)
             {
-                _player = GetNodeOrNull<MainCharacter>(PlayerPath)
-                    ?? GetNodeOrNull<MainCharacter>(NormalizeRelativePath(PlayerPath))
-                    ?? GetTree().GetFirstNodeInGroup("player") as MainCharacter;
+                _companionAnchor = null;
+                _player = GetNodeOrNull<SamplePlayer>(PlayerPath)
+                    ?? GetNodeOrNull<SamplePlayer>(NormalizeRelativePath(PlayerPath));
+                if (Player == null || _player!.GetWorld2D() != GetWorld2D())
+                {
+                    _player = null;
+                    foreach (var candidate in GetTree().GetNodesInGroup("player"))
+                        if (candidate is SamplePlayer player && !player.IsQueuedForDeletion() && player.GetWorld2D() == GetWorld2D())
+                        {
+                            _player = player;
+                            break;
+                        }
+                }
             }
 
             if (_player == null)
@@ -579,8 +743,6 @@ namespace Kuros.Companions
                 _companionAnchor = null;
                 return;
             }
-
-            _sprite ??= GetNodeOrNull<Node2D>(SpritePath);
 
             if (_companionAnchor == null || !IsInstanceValid(_companionAnchor) || !_companionAnchor.IsInsideTree())
             {
@@ -629,7 +791,7 @@ namespace Kuros.Companions
         }
 
         /// <summary>
-        /// 朝向同步：统一不跟随玩家朝向，只跟随移动 X 轴方向（垂直移动/站定时保持当前朝向）。
+        /// 常规移动按自身目标判断朝向，携带飞行由飞行会话同步玩家朝向。
         /// Spine 角色翻转用 Scale.X（同 GameActor 的 spine 翻转方式），保留原缩放绝对值（P2 根 Scale 0.33）。
         /// </summary>
         private void UpdateVisualFacing(Vector2 target)
@@ -642,14 +804,23 @@ namespace Kuros.Companions
             // 按移动 X 轴方向朝向（垂直移动/站定保持当前朝向，不受玩家朝向影响）
             float dx = target.X - GlobalPosition.X;
             if (Mathf.Abs(dx) < 0.1f) return;
-            float sign = dx > 0f ? 1f : -1f;
+            SetVisualFacing(dx > 0f);
+        }
+
+        internal void SetVisualFacing(bool right)
+        {
+            float sign = right ? 1f : -1f;
 
             // 主精灵
             if (_sprite != null)
                 _sprite.Scale = new Vector2(Mathf.Abs(_sprite.Scale.X) * sign, _sprite.Scale.Y);
 
+            // 诱饵全息投影
+            if (_decoyVisual != null && GodotObject.IsInstanceValid(_decoyVisual))
+                _decoyVisual.Scale = new Vector2(Mathf.Abs(_decoyVisual.Scale.X) * sign, _decoyVisual.Scale.Y);
+
             // OutlineLayer 下的描边精灵同步翻转
-            var outlineLayer = GetNodeOrNull<Node2D>("OutlineLayer");
+            var outlineLayer = _outline;
             if (outlineLayer == null) return;
             foreach (Node child in outlineLayer.GetChildren())
             {

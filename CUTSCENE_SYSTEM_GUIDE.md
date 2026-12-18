@@ -48,7 +48,7 @@ scripts/systems/cutscene/
 |------|----|------|
 | `PlayerPath` | `../World/MainCharacter` | 玩家节点路径（过场期间禁用其输入） |
 | `CameraPath` | `../World/MainCharacter/Camera2D` | 摄像机路径（镜头移动时接管） |
-| `SkipActionName` | `ui_cancel` | 跳过按键（默认 Esc） |
+| `SkipActionName` | `cutscene_skip` | 跳过动作，长按时长由 `SkipHoldSeconds` 配置 |
 | `DialoguePanelPath` | *(可选)* | 对话框节点路径 |
 | `FadeOverlayPath` | *(可选)* | 全屏黑幕 CanvasItem 路径 |
 
@@ -179,12 +179,20 @@ Steps:
 
 | 场景 | 行为 |
 |------|------|
-| 按 `ui_cancel`（Esc） | `IsSkipRequested = true`，所有步骤在下一帧检测到后提前退出 |
+| 长按跳过动作或 HUD 圆环 | 达到设定时长后请求跳过。保留换场等必要步骤，各步骤按跳过规则落到终态 |
+| 云层换场 | 遮盖阶段跳过时立即盖满，仍等目标场景就绪再揭开。揭开时也可长按跳过 |
+| 结算返家 | 通关离场和确认放弃都用 `ChangeSceneStep`，启用 `UseCloudTransition` 并将 `OpenHomeDesktop` 设为 `RunHistory`。保存成功后云层盖满，住宅生成完毕后由 `StageHomeArrivalController` 播放 `RevealCloudStep`，再把桌面交给 HomeTable。跳过会保留保存、加载和交互交接 |
+| 目标场景首段过场 | 在入场序列上启用 `ContinueCloudSkip` 可继承此次换场的长按进度和跳过请求。首段为交互或未启用时丢弃请求，后续剧情独立处理 |
+| 同场景自动接续 | 在前一段序列的 `SkipContinuationTrigger` 中填写相对 `CutsceneManager` 的落点触发器路径。只有该实例作为下一段独占过场的来源，才继承跳过请求或长按进度 |
 | 对话中按 `ui_accept` | 若文字未显示完 → 立即显示全文；若已全显 → 进入下一条台词 |
 | 跳过时的动画/镜头 | Tween 被 Kill，属性直接跳到目标值（不会留在中间状态） |
 | 跳过后 | 玩家输入自动恢复，摄像机自动归位，对话框自动隐藏 |
 
 ---
+
+同场景接续仍由落点触发器判断武装、碰撞和一次性条件。接续配置不会主动播放目标序列。`SkipContinuationFrames` 默认 6 个物理帧，从上一段结束算到落点收到触发请求，排队等待不计入。若中间需要玩家战斗或探索，请留空路径。后台步骤不占用接续机会。
+
+F 层分两组接续。升降平台到站的 `F_begin_4_intro` 接 Boss 入场，击败 Boss 后的 `F_boss_core_2_intro` 接出口入场。两组分别长按跳过。
 
 ## CameraMoveStep 属性详解
 

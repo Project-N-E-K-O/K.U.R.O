@@ -34,7 +34,7 @@ namespace Kuros.Actors.Enemies.Attacks
         {
             if (FacePlayerOnAttack && Enemy != null && Enemy.PlayerTarget != null)
             {
-                bool playerIsRight = Enemy.PlayerTarget.GlobalPosition.X >= Enemy.GlobalPosition.X;
+                bool playerIsRight = Enemy.AimPosition.X >= Enemy.GlobalPosition.X;
                 Enemy.FlipFacing(playerIsRight);
             }
 

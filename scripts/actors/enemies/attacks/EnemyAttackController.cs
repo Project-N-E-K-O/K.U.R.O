@@ -137,7 +137,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
             if (_playerDetectionArea != null)
             {
-                if (!_playerDetectionArea.OverlapsBody(player)) return false;
+                if (Enemy.Distracted ? !Enemy.TargetOverlaps(_playerDetectionArea) : !_playerDetectionArea.OverlapsBody(player)) return false;
             }
 
             // 尚无排队攻击（全部CD中）或排队攻击仍在CD中，均视为不可开始
@@ -755,7 +755,7 @@ namespace Kuros.Actors.Enemies.Attacks
         {
             if (_playerDetectionArea == null || Enemy?.PlayerTarget == null) return false;
             if (!_playerDetectionArea.IsInsideTree()) return false;
-            return _playerInside && _playerDetectionArea.OverlapsBody(Enemy.PlayerTarget);
+            return Enemy.Distracted ? Enemy.TargetOverlaps(_playerDetectionArea) : _playerInside && _playerDetectionArea.OverlapsBody(Enemy.PlayerTarget);
         }
 
         private void RefreshPlayerDetectionState()

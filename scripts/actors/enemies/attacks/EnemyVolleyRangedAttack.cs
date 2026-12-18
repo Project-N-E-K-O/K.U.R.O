@@ -173,7 +173,7 @@ namespace Kuros.Actors.Enemies.Attacks
                 return Enemy.FacingRight ? Vector2.Right : Vector2.Left;
             }
 
-            Vector2 delta = Player.GlobalPosition - Enemy.GlobalPosition;
+            Vector2 delta = Enemy.AimPosition - Enemy.GlobalPosition;
             return delta == Vector2.Zero ? (Enemy.FacingRight ? Vector2.Right : Vector2.Left) : delta.Normalized();
         }
 

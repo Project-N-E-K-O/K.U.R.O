@@ -3,9 +3,9 @@ shader_type canvas_item;
 uniform bool isInRadians = false;
 
 group_uniforms ShaderParameters.DegreesRotation;
-uniform float xDegrees : hint_range(0, 360);
-uniform float yDegrees : hint_range(0, 360);
-uniform float zDegrees : hint_range(0, 360);
+uniform float xDegrees : hint_range(-360, 360);
+uniform float yDegrees : hint_range(-360, 360);
+uniform float zDegrees : hint_range(-360, 360);
 group_uniforms;
 
 group_uniforms ShaderParameters.RadianRotation;

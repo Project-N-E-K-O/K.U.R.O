@@ -1,15 +1,17 @@
-[gd_resource type="Resource" script_class="GridFloorConfig" load_steps=5 format=3 uid="uid://cwxhuxj8t5c1k"]
+[gd_resource type="Resource" script_class="GridFloorConfig" load_steps=7 format=3 uid="uid://cwxhuxj8t5c1k"]
 
 [ext_resource type="Resource" uid="uid://dwwsoby2w272f" path="res://resources/stages/floor_b_wall_set.tres" id="1_jbcjv"]
 [ext_resource type="Resource" uid="uid://beqtkyypkbvon" path="res://resources/stages/hidden_room_TypeA.tres" id="2_jbcjv"]
 [ext_resource type="PackedScene" uid="uid://b3icg7y2jonp4" path="res://scenes/levels/roomA_sample.tscn" id="3_fhov3"]
+[ext_resource type="PackedScene" uid="uid://d2xq8kwhhnoui" path="res://scenes/levels/roomB_sample.tscn" id="4_room_b"]
 [ext_resource type="Script" uid="uid://dyya75hdwfgq8" path="res://scripts/systems/stage/GridFloorConfig.cs" id="5_1lcgg"]
+[ext_resource type="PackedScene" path="res://scenes/levels/roomC_sample.tscn" id="6_room_c"]
 
 [resource]
 script = ExtResource("5_1lcgg")
 Columns = 3
 Rows = 3
-RoomTemplates = Array[PackedScene]([ExtResource("3_fhov3")])
+RoomTemplates = Array[PackedScene]([ExtResource("3_fhov3"), ExtResource("4_room_b"), ExtResource("6_room_c")])
 FloorWallSet = ExtResource("1_jbcjv")
 HiddenRooms = ExtResource("2_jbcjv")
 MainRouteRoomCount = 3

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="P2ProgressionRules" load_steps=9 format=3 uid="uid://bctqtotn0qco2"]
+
+[ext_resource type="Resource" uid="uid://c0qabticfwd16" path="res://resources/companions/skills/Flight.tres" id="Flight"]
+[ext_resource type="Resource" uid="uid://bddqrpecre3pj" path="res://resources/companions/skills/Guard.tres" id="Guard"]
+[ext_resource type="Resource" uid="uid://dn722kc0xbxod" path="res://resources/companions/skills/Heal.tres" id="Heal"]
+[ext_resource type="Resource" uid="uid://cgs46f8tulire" path="res://resources/companions/skills/Intrusion.tres" id="Intrusion"]
+[ext_resource type="Script" uid="uid://btk13agv244mt" path="res://scripts/companions/P2ProgressionRules.cs" id="rules"]
+[ext_resource type="Resource" uid="uid://21leooqpaw2k" path="res://resources/companions/skills/Shield.tres" id="Shield"]
+[ext_resource type="Script" uid="uid://l73cfa0sxqwa" path="res://scripts/companions/P2SupportSkillDefinition.cs" id="skill"]
+[ext_resource type="Resource" uid="uid://bb634dti6ug4e" path="res://resources/companions/skills/Taunt.tres" id="Taunt"]
+
+[resource]
+script = ExtResource("rules")
+Skills = Array[ExtResource("skill")]([ExtResource("Heal"), ExtResource("Shield"), ExtResource("Guard"), ExtResource("Taunt"), ExtResource("Intrusion"), ExtResource("Flight")])

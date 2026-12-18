@@ -57,6 +57,7 @@ TriggerPaths = Array[NodePath]([NodePath("../World/F_boss_left/CutsceneTrigger")
 [resource]
 script = ExtResource("14_d3oyc")
 SequenceId = "F_begin_4_intro"
+SkipContinuationTrigger = NodePath("../World/F_boss_core/CutsceneTrigger")
 Steps = Array[ExtResource("1_lyi2i")]([SubResource("Resource_62k4c"), SubResource("Resource_2si8d"), SubResource("Resource_pn8jt"), SubResource("Resource_xm0fp"), SubResource("Resource_b6ijc"), SubResource("Resource_krxc6"), SubResource("Resource_xpp4e"), SubResource("ArmPhase2")])
 DisablePlayerInput = false
 HidePlayer = false

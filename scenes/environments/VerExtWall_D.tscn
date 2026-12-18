@@ -1,0 +1,107 @@
+[gd_scene load_steps=11 format=3 uid="uid://d0k1tw56if23s"]
+
+[ext_resource type="Shader" uid="uid://cre1rsmjt1nqg" path="res://shaders/materials/parallax_texture_scroll.gdshader" id="1_8nk5r"]
+[ext_resource type="Shader" uid="uid://dwi65rioev5hr" path="res://shaders/materials/pseudo_3d_card.gdshader" id="1_lfxhx"]
+[ext_resource type="Texture2D" uid="uid://b2vbxff8qbwlw" path="res://assets/environments/scene_3_hotel/窗外远景.png" id="2_xbfx3"]
+[ext_resource type="Script" uid="uid://dd5n4gnxiqn2p" path="res://scripts/environments/ParallaxTextureScroll2D.cs" id="3_t1a0o"]
+[ext_resource type="Texture2D" uid="uid://ctci4r0iygs2i" path="res://assets/environments/scene_3_hotel/窗户玻璃反射_东墙.png" id="4_7bwv6"]
+[ext_resource type="Texture2D" uid="uid://f5b218gfjlt5" path="res://assets/environments/scene_4_hotel/wall2_typeB.png" id="6_0o82e"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_nda3l"]
+shader = ExtResource("1_lfxhx")
+shader_parameter/cull_backface = true
+shader_parameter/use_front = true
+shader_parameter/fov = 1.0
+shader_parameter/rot_y_deg = 0.0
+shader_parameter/rot_x_deg = -59.99998575000001
+shader_parameter/inset = 0.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_7yy4b"]
+shader = ExtResource("1_8nk5r")
+shader_parameter/pattern_texture = ExtResource("2_xbfx3")
+shader_parameter/tile_scale = Vector2(1, 1)
+shader_parameter/scroll_offset = Vector2(0, 0)
+shader_parameter/scroll_speed = 0.0
+shader_parameter/region_offset = Vector2(0, 0)
+shader_parameter/region_uv_size = Vector2(1, 1)
+shader_parameter/loop_horizontal_trim = Vector2(0, 0)
+shader_parameter/loop_blend_pixels = 0.0
+shader_parameter/opacity = 1.0
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/tint_mix = 0.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_w2lia"]
+shader = ExtResource("1_lfxhx")
+shader_parameter/cull_backface = true
+shader_parameter/use_front = true
+shader_parameter/fov = 20.0000009025
+shader_parameter/rot_y_deg = 0.0
+shader_parameter/rot_x_deg = -9.999983375
+shader_parameter/inset = 0.0
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_8nk5r"]
+size = Vector2(4000, 6000)
+
+[node name="VerExtWall_D" type="Node2D"]
+
+[node name="WallAnchor" type="Marker2D" parent="."]
+
+[node name="Windowed" type="Node2D" parent="."]
+position = Vector2(0, 50)
+
+[node name="WallFrame3" type="Sprite2D" parent="Windowed"]
+material = SubResource("ShaderMaterial_nda3l")
+position = Vector2(-187, 1630)
+rotation = 1.5707964
+scale = Vector2(1, 0.77)
+skew = -0.1396265
+texture = ExtResource("6_0o82e")
+region_enabled = true
+region_rect = Rect2(5652, 540, 98, 304)
+
+[node name="WallFrame2" type="Sprite2D" parent="Windowed"]
+material = SubResource("ShaderMaterial_nda3l")
+position = Vector2(115, 1405.375)
+rotation = 1.5707964
+scale = Vector2(1.1, 0.85)
+skew = -0.13962634
+texture = ExtResource("6_0o82e")
+region_enabled = true
+region_rect = Rect2(5332, 36, 418, 536)
+
+[node name="BG" type="Sprite2D" parent="Windowed"]
+material = SubResource("ShaderMaterial_7yy4b")
+position = Vector2(15, 56)
+rotation = 1.5707964
+scale = Vector2(0.5, 0.9)
+skew = -0.9599311
+texture = ExtResource("2_xbfx3")
+region_enabled = true
+region_rect = Rect2(0, 0, 4828, 524)
+script = ExtResource("3_t1a0o")
+ScrollSpeed = 0.5
+ScrollX = false
+ScrollY = true
+AreaPath = NodePath("../../Area2D")
+
+[node name="window2" type="Sprite2D" parent="Windowed"]
+visible = false
+position = Vector2(0, 300)
+scale = Vector2(0.8, 0.7)
+texture = ExtResource("4_7bwv6")
+
+[node name="WallFrame" type="Sprite2D" parent="Windowed"]
+material = SubResource("ShaderMaterial_w2lia")
+rotation = 1.5707964
+scale = Vector2(0.5, 0.8)
+skew = -1.0471976
+texture = ExtResource("6_0o82e")
+
+[node name="Area2D" type="Area2D" parent="."]
+visible = false
+collision_layer = 0
+collision_mask = 4
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D"]
+position = Vector2(-2000, 300)
+shape = SubResource("RectangleShape2D_8nk5r")

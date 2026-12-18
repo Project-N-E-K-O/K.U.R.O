@@ -183,14 +183,15 @@ namespace Kuros.Actors.Heroes.States
                         _animRemaining = 0f;
 
                         // 动画受击段播完而位移未完 → 定格在受击段末帧（或 fly）等待位移结束
-                        if (_hasKnock && !_frozen)
+                        bool waitingForMotion = _hasKnock || Player.DroppingFromFlight;
+                        if (waitingForMotion && !_frozen)
                         {
                             _frozen = true;
                             FreezeAnimation();
                         }
 
                         // 动画轴与位移轴都归零 → 回正
-                        if (!_hasKnock)
+                        if (!waitingForMotion)
                             EnterRecover();
                     }
                     break;

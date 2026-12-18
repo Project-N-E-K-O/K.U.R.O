@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[node name="GuardEffect" type="Node2D"]
+z_index = 2
+
+[node name="Field" type="Polygon2D" parent="."]
+color = Color(0.1, 0.87, 0.95, 0.38)
+polygon = PackedVector2Array(-17, -128, 12, -109, 19, 0, 11, 107, -17, 128, -9, 0)
+
+[node name="Edge" type="Line2D" parent="."]
+points = PackedVector2Array(-17, -128, 12, -109, 19, 0, 11, 107, -17, 128)
+width = 7.0
+default_color = Color(0.72, 1, 1, 0.95)
+antialiased = true
