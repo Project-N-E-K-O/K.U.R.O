@@ -388,6 +388,8 @@ namespace Kuros.Actors.Heroes
                     if (isPiece)
                     {
                         spawnedPiece.AddToGroup(Kuros.Items.World.RigidBodyWorldItemEntity.ThrowCorePieceIdentityTag);
+                        if (extracted.CoreSource != null)
+                            spawnedPiece.SetMeta(Kuros.Items.World.RigidBodyWorldItemEntity.CoreSourceMeta, extracted.CoreSource);
                         spawnedPiece.SetMeta("throwcore_born_ms", Time.GetTicksMsec()); // A_004 误爆防护
                     }
                     if (isPiece && disposition == DropDisposition.Place)
@@ -399,6 +401,7 @@ namespace Kuros.Actors.Heroes
                     }
                 }
                 extracted.RuntimeSourceTag = null;
+                extracted.CoreSource = null;
                 extracted.RuntimeIsThrowCoreCopy = false;
             }
 
@@ -569,7 +572,7 @@ namespace Kuros.Actors.Heroes
                 }
                 else if (node is WorldItemEntity world)
                 {
-                    if (point.DistanceSquaredTo(world.GlobalPosition) <= rangeSq && !candidates.Contains(world))
+                    if (!world.IsBeingCarried && point.DistanceSquaredTo(world.GlobalPosition) <= rangeSq && !candidates.Contains(world))
                         candidates.Add(world);
                 }
             }
@@ -612,7 +615,7 @@ namespace Kuros.Actors.Heroes
             if (resolver != null && GodotObject.IsInstanceValid(resolver))
                 return resolver.TryGetAimWorldPoint(out point);
 
-            point = _actor.GetGlobalMousePosition();
+            point = Kuros.Companions.P2CommandController.AimWorld(_actor);
             return true;
         }
         
@@ -775,7 +778,7 @@ namespace Kuros.Actors.Heroes
             {
                 var parent = areaNode.GetParent();
 
-                if (parent is WorldItemEntity entity)
+                if (parent is WorldItemEntity entity && !entity.IsBeingCarried)
                     candidates.Add(entity);
                 else if (parent is RigidBodyWorldItemEntity rigidEntity)
                 {
@@ -865,7 +868,7 @@ namespace Kuros.Actors.Heroes
                 var allPickables = sceneTree.GetNodesInGroup("pickables");
                 foreach (var node in allPickables)
                 {
-                    if (node is WorldItemEntity worldItem)
+                    if (node is WorldItemEntity worldItem && !worldItem.IsBeingCarried)
                     {
                         float distanceSq = actorPosition.DistanceSquaredTo(worldItem.GlobalPosition);
                         if (distanceSq < rangeSq)

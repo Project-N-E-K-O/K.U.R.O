@@ -13,7 +13,6 @@ namespace Kuros.Scenes
     public partial class StageHomeArrivalController : Node
     {
         internal const string HomeScenePath = "res://scenes/Stage_home.tscn";
-        private const string DesktopScenePath = "res://scenes/ui/menus/InGameDesktopMenu.tscn";
         private const string EntryLayerName = "StageHomeDesktopEntry";
         private const string ExcludePlayTimeGroup = "exclude_play_time";
 
@@ -25,26 +24,28 @@ namespace Kuros.Scenes
         private bool _excludePlayTime;
 
         internal static Error EnterFromDesktop(SceneTree tree, PackedScene? home = null,
-            HomeDesktopPage page = HomeDesktopPage.Desktop)
+            HomeDesktopPage page = HomeDesktopPage.Desktop, CloudSceneTransition? cloud = null)
         {
             if (tree.Root.HasNode(EntryLayerName)) return Error.Busy;
 
             home ??= GD.Load<PackedScene>(HomeScenePath);
-            var desktopScene = GD.Load<PackedScene>(DesktopScenePath);
+            var desktopScene = GD.Load<PackedScene>(DesktopMenu.ScenePath);
             if (home == null || desktopScene == null) return Error.CantOpen;
 
             var desktop = desktopScene.InstantiateOrNull<DesktopMenu>();
             if (desktop == null) return Error.CantCreate;
 
-            desktop.IsHomeEntry = true;
+            desktop.IsInGameComputer = true;
             desktop.InitialPage = page;
             desktop.ProcessMode = ProcessModeEnum.Disabled;
-            var layer = new CanvasLayer { Name = EntryLayerName, Layer = HomeComputerController.DesktopCanvasLayer };
+            // 生成期间把桌面放在遮罩下，保留云层上方的长按跳过提示。
+            var layer = new CanvasLayer { Name = EntryLayerName, Layer = cloud == null
+                ? HomeComputerController.DesktopCanvasLayer : cloud.Layer - 1 };
             layer.AddChild(desktop);
             tree.Root.AddChild(layer);
 
-            PauseManager.Instance?.ClearAllPauses();
             var error = tree.ChangeSceneToPacked(home);
+            if (error == Error.Ok) PauseManager.Instance?.ClearAllPauses();
             if (error != Error.Ok)
             {
                 layer.Hide();
@@ -96,6 +97,7 @@ namespace Kuros.Scenes
             if (!IsInstanceValid(this) || !IsInsideTree() || _entryDesktop is not { } layer || !IsInstanceValid(layer)) return;
             _entryDesktop = null;
             var desktop = layer.GetChild<DesktopMenu>(0);
+            var cloud = CloudSceneTransition.Find(GetTree());
             desktop.ComputerClosed += BeginPlayTime;
             try
             {
@@ -107,10 +109,21 @@ namespace Kuros.Scenes
                     GD.PushError("[StageHomeArrivalController] 缺少 homeTable 或 CutsceneManager");
                     return;
                 }
+                if (cloud != null)
+                {
+                    await manager.PlayCutscene(new CutsceneSequence {
+                        SequenceId = "HomeDesktopReveal", ContinueCloudSkip = true,
+                        HidePlayer = false, Steps = { new RevealCloudStep() }
+                    });
+                    if (!IsInstanceValid(this) || !IsInsideTree() || !IsInstanceValid(layer)
+                        || !IsInstanceValid(computer) || !IsInstanceValid(manager)) return;
+                    layer.Layer = HomeComputerController.DesktopCanvasLayer;
+                }
                 await computer.PlayComputerAsync(manager, layer);
             }
             finally
             {
+                if (IsInstanceValid(cloud) && !cloud.IsQueuedForDeletion()) cloud.QueueFree();
                 if (IsInstanceValid(desktop)) desktop.ComputerClosed -= BeginPlayTime;
                 BeginPlayTime();
                 if (IsInstanceValid(layer) && !layer.IsQueuedForDeletion()) layer.QueueFree();
@@ -127,6 +140,7 @@ namespace Kuros.Scenes
         private void OnStageGenerationFailed()
         {
             DisconnectGenerator();
+            CloudSceneTransition.Find(GetTree())?.QueueFree();
             if (IsInstanceValid(_entryDesktop))
             {
                 _entryDesktop!.QueueFree();
@@ -136,7 +150,6 @@ namespace Kuros.Scenes
                 if (error == Error.Ok) SaveManager.Instance?.ClearCurrentGameData();
                 else GD.PushError($"[StageHomeArrivalController] 无法返回标题页：{error}");
             }
-            else if (_returningByTaxi) CloudSceneTransition.Find(GetTree())?.QueueFree();
         }
 
         private void DisconnectGenerator()

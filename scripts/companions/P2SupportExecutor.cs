@@ -3,15 +3,14 @@ using System.Collections.Generic;
 using Godot;
 using Kuros.Core;
 using Kuros.Core.Effects;
-using Kuros.Items.Tags;
-using Kuros.Managers;
+using Kuros.Core.Interactions;
+using System.Linq;
 
 namespace Kuros.Companions
 {
     /// <summary>
     /// P2 支持动作执行器：通过本地白名单应用结构化的支持决策（SupportDecision）。
-    /// 负责意图分发（show_hint / trigger_support_skill / move_to / fetch_weapon / hold）、
-    /// 技能/物品冷却、护盾拦截玩家伤害、治疗与装备加成、骨骼 action 动画触发。
+    /// 负责提示、已装配技能、冷却、护盾、治疗与动作反馈。移动与搬运由任务控制器处理。
     /// 由 AI_Brain（规则/LLM）发出决策，本类校验并执行。
     /// </summary>
     public partial class P2SupportExecutor : Node
@@ -26,57 +25,24 @@ namespace Kuros.Companions
         [ExportCategory("References")]
         /// <summary>P2 总控制器路径（父节点）。</summary>
         [Export] public NodePath CompanionControllerPath { get; set; } = new("..");
-        /// <summary>玩家节点路径（Stage 中兄弟节点）。</summary>
-        [Export] public NodePath PlayerPath { get; set; } = new("../MainCharacter");
-        /// <summary>武器搬运组件路径（P2 的子节点 AI_WeaponCarrier）。</summary>
-        [Export] public NodePath WeaponCarrierPath { get; set; } = new("AI_WeaponCarrier");
-        /// <summary>对话控制器路径（P2 的子节点 AI_Dialogue，气泡逻辑）。</summary>
-        [Export] public NodePath DialogueControllerPath { get; set; } = new("AI_Dialogue");
-
         [ExportCategory("Support Execution")]
-        /// <summary>默认支持的武器技能动作名（技能处理器使用）。</summary>
-        /// <summary>支持技能执行冷却（秒）。</summary>
-        [Export(PropertyHint.Range, "0,20,0.1")] public float SupportSkillCooldownSeconds { get; set; } = 3.0f;
-        /// <summary>执行日志开关。</summary>
-        [Export] public bool EnableLogging { get; set; } = false;
-
-        [ExportCategory("Move Decision")]
-        /// <summary>move_to 决策（远离敌人）的目标距离：玩家位置 + 远离方向 × 此值。</summary>
-        [Export(PropertyHint.Range, "100,2000,50")] public float MoveAwayDistance { get; set; } = 600f;
-
-        [ExportCategory("Shield VFX")]
-        /// <summary>护盾等级（次数盾的抵挡次数，默认 1——后期可由 SetShieldChargeLevel 钩子升级）。</summary>
-        [Export(PropertyHint.Range, "1,5,1")] public int _shieldChargeLevel = 1;
-        /// <summary>按等级(1/2/3)的护盾配色（RGB=颜色，A=整体透明度）：高等级更深更实、低等级更浅更透。
-        /// 长度不足按末档取值；A_009 同款视觉分级。</summary>
-        [Export] public Color[] ShieldTierColors { get; set; } =
-        {
-            new(0.55f, 0.80f, 1.00f, 0.45f), // 1 次：浅、透
-            new(0.30f, 0.60f, 0.95f, 0.70f), // 2 次
-            new(0.12f, 0.35f, 0.85f, 0.95f), // 3 次：深、实
-        };
-        /// <summary>护盾受击反馈：闪色。</summary>
-        [Export] public Color ShieldBlockFlashColor { get; set; } = new Color(1f, 0.42f, 0.42f, 1f);
-        /// <summary>护盾受击反馈：闪光时长（秒）。</summary>
-        [Export(PropertyHint.Range, "0,1,0.01")] public float ShieldBlockFlashDuration { get; set; } = 0.16f;
-        /// <summary>护盾受击反馈：弹跳峰值缩放（1=无弹跳）。</summary>
-        [Export(PropertyHint.Range, "1,1.5,0.01")] public float ShieldPopScale { get; set; } = 1.12f;
-        /// <summary>护盾免疫窗口时长（秒）：窗口内伤害全免，结束才消耗一次次数。</summary>
-        [Export(PropertyHint.Range, "0.1,3,0.1")] public float ShieldImmunitySeconds { get; set; } = 1f;
+        [Export] public bool EnableLogging { get; set; }
+        [Export(PropertyHint.Range, "0.05,1,0.05")] public float AutoCheckSeconds { get; set; } = .15f;
 
         [ExportCategory("P2 Loadout")]
-        /// <summary>可用支持技能列表（默认加载 ShieldTest/HealTest）。</summary>
-        [Export] public Godot.Collections.Array<P2SupportSkillDefinition> SupportSkills { get; set; } = new();
-        /// <summary>可用装备列表（默认加载 HealAmp10）。</summary>
+        [Export] public P2ProgressionRules? Progression { get; set; }
+        public IReadOnlyList<P2SupportSkillDefinition> SupportSkills =>
+            Progression?.Skills is { } skills ? skills : Array.Empty<P2SupportSkillDefinition>();
         [Export] public Godot.Collections.Array<P2SupportEquipmentDefinition> SupportEquipments { get; set; } = new();
-        /// <summary>当前装备的支持技能 ID（默认护盾测试技能）。</summary>
-        [Export] public string EquippedSupportSkillId { get; set; } = "p2_skill_shield_test";
-        /// <summary>当前装备的装备 ID（默认治疗增幅 10%）。</summary>
-        [Export] public string EquippedEquipmentId { get; set; } = "p2_equipment_heal_amp_10";
+        [Export] public Godot.Collections.Array<P2SupportSkillDefinition> EquippedSkills { get; set; } = new();
+        public string EquippedSupportSkillId => _slots.FirstOrDefault(s => s != null)?.SkillId ?? "";
+        [Export] public string EquippedEquipmentId { get; set; } = string.Empty;
+        [Export] public bool AllowLoadoutChanges { get; set; }
 
         private P2CompanionController? _companionController; // P2 总控制器
-        private P2WeaponCarrier? _weaponCarrier;             // 武器搬运组件（fetch_weapon 转发）
-        private P2DialogueController? _dialogue;             // 对话控制器（气泡/Speak）
+        private P2DialogueController? _dialogue => _companionController?.Dialogue;
+        internal P2CompanionController Actor => _companionController!;
+        internal SamplePlayer Player => _player!;
         private global::SamplePlayer? _player;               // 玩家引用（治疗/护盾目标）
 
         // ── 状态/统计暴露（供 P2DebugPanel 显示） ──
@@ -99,53 +65,84 @@ namespace Kuros.Companions
         /// <summary>累计拒绝数。</summary>
         public ulong TotalDecisionRejected { get; private set; }
         /// <summary>护盾累计吸收的伤害。</summary>
-        public int TotalShieldAbsorbedDamage { get; private set; }
+        public int TotalShieldAbsorbedDamage { get; internal set; }
         /// <summary>技能累计治疗量。</summary>
-        public int TotalHealFromSkills { get; private set; }
+        public int TotalHealFromSkills { get; internal set; }
 
-        // ── 冷却与护盾状态 ──
-        private readonly Dictionary<string, ulong> _supportSkillCooldownsMs = new(StringComparer.OrdinalIgnoreCase); // 技能冷却表（技能ID → 可用时间戳）
-        // 护盾为**次数盾**:次数/窗口/视觉统一由 ChargeShieldController 管理(与 A_009 共享,互相覆盖),
-        // 本执行器不再维护点数/过期/拦截/闪光本地状态。
-
-        // ── 默认资源路径（无配置时自动加载） ──
-        private const string ShieldSkillResourcePath = "res://resources/companions/P2SupportSkill_ShieldTest.tres";
-        private const string HealSkillResourcePath = "res://resources/companions/P2SupportSkill_HealTest.tres";
-        private const string HealAmpEquipmentResourcePath = "res://resources/companions/P2SupportEquipment_HealAmp10.tres";
+        private P2SupportSkillDefinition?[] _slots = Array.Empty<P2SupportSkillDefinition?>();
+        private readonly Dictionary<string, double> _readyAt = new(StringComparer.OrdinalIgnoreCase);
+        private double _clock, _nextCheck;
+        private bool _casting;
 
         public override void _Ready()
         {
             ResolveDependencies();
-            EnsureDefaultLoadoutResources(); // 兜底加载默认技能/装备
-            SetProcess(true);
+            _slots = new P2SupportSkillDefinition?[P2Progress.SlotCount];
+            for (int i = 0; i < Math.Min(_slots.Length, EquippedSkills.Count); i++)
+            {
+                var definition = EquippedSkills[i];
+                if (definition != null && (definition.Handler == null || !SetSlot(i, definition.CreateSkill(""))))
+                    GD.PushWarning($"无效或重复的同伴技能 {definition.SkillId}，槽位 {i+1} 留空");
+            }
+        }
+
+        internal void ResetStandaloneSession()
+        {
+            _readyAt.Clear();
+            if (_companionController?.Player is { } player) player.StandaloneRevivals.Clear();
+        }
+
+        internal void ApplyRunLoadout(P2ProgressionRules rules, P2Progress progress)
+        {
+            ReleaseAll();
+            Progression = rules;
+            AllowLoadoutChanges = false;
+            _slots = new P2SupportSkillDefinition?[progress.Slots];
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                string id = progress.SkillAt(i);
+                if (progress.Unlocked.ContainsKey(id) && rules.Find(id) is { } definition)
+                    SetSlot(i, definition.CreateSkill(progress.Form(id)));
+            }
+            EmitSignal(SignalName.LoadoutChanged, EquippedSupportSkillId, EquippedEquipmentId);
         }
 
         public override void _ExitTree()
         {
-            base._ExitTree();
+            ReleaseAll();
+            _readyAt.Clear();
+            if (IsInstanceValid(_player) && _player!.RequestRevival == Revive) _player.RequestRevival = null;
+            if (IsInstanceValid(_player) && _player!.RequestFlightRescue == Rescue) _player.RequestFlightRescue = null;
+            _player = null;
+            _companionController = null;
         }
 
         // ── Loadout 查询接口（供 P2LoadoutPanel 使用） ──
 
         /// <summary>获取可用技能列表。</summary>
-        public Godot.Collections.Array<P2SupportSkillDefinition> GetSupportSkills() => SupportSkills;
+        public IReadOnlyList<P2SupportSkillDefinition> GetSupportSkills() => SupportSkills;
 
         /// <summary>获取可用装备列表。</summary>
         public Godot.Collections.Array<P2SupportEquipmentDefinition> GetSupportEquipments() => SupportEquipments;
 
         /// <summary>获取当前装备技能 ID。</summary>
         public string GetEquippedSupportSkillId() => EquippedSupportSkillId;
+        public string? EquippedSkillName => FindSkillById(EquippedSupportSkillId)?.DisplayName;
 
         /// <summary>获取当前装备 ID。</summary>
         public string GetEquippedEquipmentId() => EquippedEquipmentId;
 
+        // 玩家可能先于同伴离树，面板仍会在这一帧读取两项状态。
+        private ChargeShieldController? ActiveShield => Core.Interactions.WorldInteractionFocus.Valid(_player)
+            ? ChargeShieldController.Find(_player!) : null;
+
         /// <summary>获取当前护盾剩余次数（无护盾返回 0）。</summary>
         public int GetActiveShieldPoints()
-            => _player != null ? ChargeShieldController.Find(_player)?.Charges ?? 0 : 0;
+            => ActiveShield?.Charges ?? 0;
 
-        /// <summary>获取当前护盾免疫窗口剩余时间（秒），无窗口返回 0（次数盾无总时长）。</summary>
+        /// <summary>获取免疫窗口或未受击护盾的剩余秒数，无限时护盾返回 0。</summary>
         public float GetShieldRemainingSeconds()
-            => _player != null ? ChargeShieldController.Find(_player)?.WindowRemaining ?? 0f : 0f;
+            => ActiveShield?.RemainingSeconds ?? 0f;
 
         /// <summary>获取当前装备技能的剩余冷却（秒）。</summary>
         public float GetSupportSkillCooldownRemainingSeconds()
@@ -163,14 +160,8 @@ namespace Kuros.Companions
 
         private float GetSupportSkillCooldownRemainingSeconds(P2SupportSkillDefinition? skill)
         {
-            ulong now = Time.GetTicksMsec();
-            ulong nextAt = GetSupportSkillNextAvailableAtMs(skill);
-            if (now >= nextAt)
-            {
-                return 0f;
-            }
-
-            return (nextAt - now) / 1000f;
+            return skill != null && _readyAt.TryGetValue(skill.SkillId, out var end)
+                ? (float)Math.Max(0, end - _clock) : 0;
         }
 
         /// <summary>获取当前装备的治疗倍率（最小 0.1）。</summary>
@@ -186,22 +177,39 @@ namespace Kuros.Companions
         }
 
         /// <summary>切换装备技能（无效 ID 返回 false）。</summary>
-        public bool EquipSupportSkill(string skillId)
-        {
-            if (FindSkillById(skillId) == null)
-            {
-                return false;
-            }
+        public bool EquipSupportSkill(string skillId) => EquipSlot(0, skillId);
+        public int AvailableSlots => _slots.Length;
+        public P2SupportSkillDefinition? GetSlot(int index) => (uint)index < _slots.Length ? _slots[index] : null;
 
-            EquippedSupportSkillId = skillId;
+        public bool EquipSlot(int index, string skillId)
+        {
+            if (!AllowLoadoutChanges || _casting) return false;
+            var definition = Progression?.Find(skillId);
+            if (definition == null && !string.IsNullOrEmpty(skillId)) return false;
+            if (definition != null && GetSlot(index)?.SkillId == definition.SkillId) return true;
+            var skill = definition?.CreateSkill("");
+            if (!SetSlot(index, skill)) return false;
             EmitSignal(SignalName.LoadoutChanged, EquippedSupportSkillId, EquippedEquipmentId);
+            return true;
+        }
+
+        private bool SetSlot(int index, P2SupportSkillDefinition? skill)
+        {
+            if ((uint)index >= _slots.Length || skill != null && (skill.Handler == null
+                || string.IsNullOrWhiteSpace(skill.SkillId) || !float.IsFinite(skill.CastRange) || skill.CastRange < 0
+                || !float.IsFinite(skill.CooldownSeconds) || skill.CooldownSeconds < 0
+                || _slots.Any(other => other != null && other != _slots[index] &&
+                    string.Equals(other.SkillId, skill.SkillId, StringComparison.OrdinalIgnoreCase)))) return false;
+            var old = _slots[index];
+            _slots[index] = skill;
+            if (old != null && old != skill) ReleaseAll(old);
             return true;
         }
 
         /// <summary>切换装备（无效 ID 返回 false）。</summary>
         public bool EquipSupportEquipment(string equipmentId)
         {
-            if (FindEquipmentById(equipmentId) == null)
+            if (!AllowLoadoutChanges || FindEquipmentById(equipmentId) == null)
             {
                 return false;
             }
@@ -220,7 +228,7 @@ namespace Kuros.Companions
             ResolveDependencies();
             TotalDecisionRequests++;
 
-            if (_companionController == null)
+            if (!WorldInteractionFocus.Valid(_companionController))
             {
                 TotalDecisionRejected++;
                 LastResult = "rejected";
@@ -239,6 +247,13 @@ namespace Kuros.Companions
             string intent = decision.Intent.Trim().ToLowerInvariant();
             LastIntent = intent;
             LastDecisionAtMs = Time.GetTicksMsec();
+            if (!_companionController!.IsCompanionAvailable ||
+                (intent != "trigger_support_skill" && _companionController.Tasks is { BlocksSupport: true })
+                || WorldInteractionFocus.Suspended(this))
+            {
+                Reject(intent, "companion busy or unavailable");
+                return false;
+            }
             switch (intent)
             {
                 case "show_hint":
@@ -282,13 +297,18 @@ namespace Kuros.Companions
                     return true;
 
                 case "trigger_support_skill":
-                    return ExecuteSupportSkill(decision);
+                    var skill = EquippedSkillFor(decision.Target);
+                    if (skill?.AllowDecisionBridge != true || skill.Handler?.ManualOnly != false)
+                    {
+                        Reject(intent, "该技能未授权自动决策");
+                        return false;
+                    }
+                    return Cast(new(skill, skill.DisplayName, Actor.GlobalPosition), decision);
 
                 case "move_to":
-                    return ExecuteMoveTo(decision);
-
                 case "fetch_weapon":
-                    return ExecuteFetchWeapon(decision);
+                    Reject(intent, "requires an explicit companion command and target");
+                    return false;
 
                 default:
                     // 白名单外意图拒绝
@@ -301,118 +321,6 @@ namespace Kuros.Companions
             }
         }
 
-        /// <summary>执行拾取武器决策（fetch_weapon）：交给 P2WeaponCarrier 前往拾取并拖回玩家旁。</summary>
-        private bool ExecuteFetchWeapon(SupportDecision decision)
-        {
-            ResolveDependencies();
-            if (_weaponCarrier == null)
-            {
-                Reject("fetch_weapon", "weapon carrier not available");
-                return false;
-            }
-
-            if (_weaponCarrier.IsBusy || _weaponCarrier.IsCarrying)
-            {
-                Reject("fetch_weapon", "carrier busy or already carrying");
-                return false;
-            }
-
-            if (!_weaponCarrier.StartFetchNearestWeapon())
-            {
-                Reject("fetch_weapon", "范围内没有可拾取的武器");
-                return false;
-            }
-
-            _dialogue?.Speak(P2DialogueEvent.WeaponFetchStart); // 出发拾取气泡（fetch_weapon_N 随机变体）
-
-            if (EnableLogging)
-                GD.Print("[P2SupportExecutor] applied fetch_weapon");
-            LastAppliedDecisionJson = decision.ToJson(pretty: false);
-            LastRejectedReason = string.Empty;
-            LastResult = "applied";
-            LastActionDetail = "fetch_weapon";
-            TotalDecisionApplied++;
-            EmitSignal(SignalName.DecisionApplied, decision.ToJson(pretty: false));
-            return true;
-        }
-
-        /// <summary>执行移动决策（move_to）：解析目标世界坐标 → 交给 P2CompanionController.SetMoveTarget。
-        /// 目标语义：away_enemy = 远离最近敌人方向；offset:x:y = 相对玩家偏移。</summary>
-        private bool ExecuteMoveTo(SupportDecision decision)
-        {
-            ResolveDependencies();
-            if (_companionController == null)
-            {
-                Reject("move_to", "companion controller not available");
-                return false;
-            }
-
-            Vector2? target = ResolveMoveTarget(decision.Target);
-            if (!target.HasValue)
-            {
-                Reject("move_to", $"无法解析移动目标 '{decision.Target}'（支持 away_enemy / offset:x:y）");
-                return false;
-            }
-
-            _companionController.SetMoveTarget(target.Value);
-            if (EnableLogging)
-                GD.Print($"[P2SupportExecutor] applied move_to: {decision.Target} → {target.Value}");
-            LastAppliedDecisionJson = decision.ToJson(pretty: false);
-            LastRejectedReason = string.Empty;
-            LastResult = "applied";
-            LastActionDetail = decision.Target;
-            TotalDecisionApplied++;
-            EmitSignal(SignalName.DecisionApplied, decision.ToJson(pretty: false));
-            return true;
-        }
-
-        /// <summary>解析移动目标：away_enemy → 玩家位置 + 远离最近敌人方向 × MoveAwayDistance；offset:x:y → 玩家位置 + 偏移。</summary>
-        private Vector2? ResolveMoveTarget(string target)
-        {
-            if (_player == null) return null;
-
-            if (target == "away_enemy" || target == "nearest_enemy_away")
-            {
-                var enemy = FindNearestEnemy();
-                if (enemy == null) return null;
-                Vector2 away = (_player.GlobalPosition - enemy.GlobalPosition).Normalized();
-                if (away == Vector2.Zero) away = Vector2.Right;
-                return _player.GlobalPosition + away * MoveAwayDistance;
-            }
-
-            if (target.StartsWith("offset:", StringComparison.Ordinal))
-            {
-                string[] parts = target.Substring("offset:".Length).Split(':');
-                if (parts.Length == 2
-                    && float.TryParse(parts[0], out float x)
-                    && float.TryParse(parts[1], out float y))
-                {
-                    return _player.GlobalPosition + new Vector2(x, y);
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>查找距玩家最近的存活敌人（move_to away_enemy 用）。</summary>
-        private GameActor? FindNearestEnemy()
-        {
-            if (_player == null) return null;
-            GameActor? nearest = null;
-            float best = float.MaxValue;
-            foreach (Node node in GetTree().GetNodesInGroup("enemies"))
-            {
-                if (node is not GameActor actor || actor.IsDead || actor.IsDeathSequenceActive) continue;
-                float d = _player.GlobalPosition.DistanceTo(actor.GlobalPosition);
-                if (d < best)
-                {
-                    best = d;
-                    nearest = actor;
-                }
-            }
-            return nearest;
-        }
-
         /// <summary>统一拒绝处理：记录统计并发出 DecisionRejected 信号。</summary>
         private void Reject(string intent, string reason)
         {
@@ -423,284 +331,20 @@ namespace Kuros.Companions
             EmitSignal(SignalName.DecisionRejected, reason);
         }
 
-        /// <summary>执行护盾技能：解析技能 → 冷却检查 → 技能 Handler 执行 → 成功触发 action 动画 + 设置技能冷却。</summary>
-        private bool ExecuteSupportSkill(SupportDecision decision)
+        public bool HasEquippedSkill(string type) => EquippedSkillFor(type) != null;
+
+        private P2SupportSkillDefinition? EquippedSkillFor(string? requested)
         {
-            if (_player == null)
-            {
-                TotalDecisionRejected++;
-                LastRejectedReason = "player not available for support skill";
-                LastResult = "rejected";
-                LastActionDetail = "trigger_support_skill";
-                EmitSignal(SignalName.DecisionRejected, "player not available for support skill");
-                return false;
-            }
-
-            // 按决策目标解析技能（heal/shield 关键词），回退当前装备技能
-            var skill = ResolveSkillForDecision(decision.Target) ?? FindSkillById(EquippedSupportSkillId);
-            if (skill == null)
-            {
-                TotalDecisionRejected++;
-                LastRejectedReason = "no equipped support skill available";
-                LastResult = "rejected";
-                LastActionDetail = "trigger_support_skill";
-                EmitSignal(SignalName.DecisionRejected, "no equipped support skill available");
-                return false;
-            }
-
-            // 技能冷却检查
-            ulong now = Time.GetTicksMsec();
-            ulong nextAt = GetSupportSkillNextAvailableAtMs(skill);
-            if (now < nextAt)
-            {
-                float remain = (nextAt - now) / 1000f;
-                TotalDecisionRejected++;
-                LastRejectedReason = $"support skill on cooldown ({remain:0.0}s)";
-                LastResult = "rejected";
-                LastActionDetail = skill.SkillId;
-                EmitSignal(SignalName.DecisionRejected, LastRejectedReason);
-                return false;
-            }
-
-            // 技能 Handler 执行（如护盾 Handler → ApplyShield）
-            string detail = string.Empty;
-            string rejectReason = string.Empty;
-            bool executed = skill.Handler?.TryExecute(this, skill, out detail, out rejectReason) == true;
-            if (!executed)
-            {
-                TotalDecisionRejected++;
-                LastRejectedReason = string.IsNullOrWhiteSpace(rejectReason)
-                    ? $"support skill handler failed: {skill.SkillId}"
-                    : rejectReason;
-                LastResult = "rejected";
-                LastActionDetail = "trigger_support_skill";
-                EmitSignal(SignalName.DecisionRejected, LastRejectedReason);
-                return false;
-            }
-
-            if (EnableLogging)
-            {
-                GD.Print($"[P2SupportExecutor] applied trigger_support_skill: {detail}");
-            }
-
-            _companionController?.TriggerAction(); // 动作成功 → 两阶段 action 动画（接近玩家 → 播放）
-
-            LastAppliedDecisionJson = decision.ToJson(pretty: false);
-            LastRejectedReason = string.Empty;
-            LastResult = "applied";
-            LastActionDetail = detail;
-            TotalDecisionApplied++;
-            SetSupportSkillCooldown(skill, now); // 成功后设置冷却
-            EmitSignal(SignalName.DecisionApplied, decision.ToJson(pretty: false));
-            return true;
+            if (string.IsNullOrWhiteSpace(requested)) return null;
+            var exact = _slots.FirstOrDefault(s => s != null && string.Equals(s.SkillId, requested, StringComparison.OrdinalIgnoreCase));
+            if (exact != null) return exact;
+            var matches = _slots.Where(s => s != null && s.GetSkillTypeNormalized() == requested).ToArray();
+            return matches.Length == 1 ? matches[0] : null;
         }
 
-        /// <summary>
-        /// 施加护盾（技能 Handler 调用）：转为**次数盾**——经 <see cref="ChargeShieldController"/> 施加/覆盖
-        /// （与 A_009 对象转型同一控制器,互相覆盖不叠加）+ 气泡提示。
-        /// shieldAmount 参数保留兼容但不再使用（次数盾按"等级"计次，非点数）。
-        /// </summary>
-        public bool ApplyShield(int shieldAmount, float durationSeconds, string skillId, out string detail, out string rejectReason)
-        {
-            rejectReason = string.Empty;
-            if (_player == null)
-            {
-                rejectReason = "player not available for shield skill";
-                detail = "shield_player_missing";
-                return false;
-            }
-
-            if (_player.IsDeathSequenceActive || _player.IsDead)
-            {
-                rejectReason = "player is dying or dead, shield rejected";
-                detail = "shield_player_dead";
-                return false;
-            }
-
-            int charges = Mathf.Max(1, _shieldChargeLevel);
-
-            var controller = ChargeShieldController.GetOrCreate(_player);
-            controller.Apply(this, charges,
-                _companionController?.GetActionEffectScene(0), ShieldTierColors, // 等级配色分级(同 A_009)
-                ShieldImmunitySeconds, ShieldBlockFlashColor, ShieldBlockFlashDuration, ShieldPopScale);
-
-            _dialogue?.Speak(P2DialogueEvent.ShieldApplied, charges);
-            detail = $"{skillId}|charges={charges}";
-            return true;
-        }
-
-        /// <summary>
-        /// 护盾等级设置钩子(供后期升级系统调用):决定 P2 护盾的抵挡次数(1/2/3+),默认 2 次。
-        /// 经验升级接入时在外部调用本方法即可,无需改本类。
-        /// </summary>
-        public void SetShieldChargeLevel(int level)
-        {
-            _shieldChargeLevel = Mathf.Max(1, level);
-        }
-
-        /// <summary>当前 P2 护盾等级(默认 2)。</summary>
-        public int GetShieldChargeLevel() => _shieldChargeLevel;
-
-        /// <summary>
-        /// 治疗（技能 Handler 调用）：满血拒绝；按装备倍率计算治疗量并恢复玩家生命 + 气泡提示。
-        /// </summary>
-        public bool ApplyHeal(int healAmount, string skillId, out string detail, out string rejectReason)
-        {
-            rejectReason = string.Empty;
-            if (_player == null)
-            {
-                rejectReason = "player not available for heal skill";
-                detail = "heal_player_missing";
-                return false;
-            }
-
-            if (_player.IsDeathSequenceActive || _player.IsDead)
-            {
-                rejectReason = "player is dying or dead, heal rejected";
-                detail = "heal_player_dead";
-                return false;
-            }
-
-            if (_player.MaxHealth <= 0 || _player.CurrentHealth >= _player.MaxHealth)
-            {
-                rejectReason = "player hp already full for heal skill";
-                detail = "heal_full_hp";
-                return false;
-            }
-
-            float multiplier = GetCurrentHealPowerMultiplier();
-            int finalHeal = Mathf.Max(1, Mathf.RoundToInt(Mathf.Max(1, healAmount) * multiplier));
-            int nextHealth = Mathf.Min(_player.MaxHealth, _player.CurrentHealth + finalHeal);
-            _player.RestoreHealth(nextHealth, _player.MaxHealth);
-            TotalHealFromSkills += finalHeal;
-
-            // 治疗飘字（绿色 +数值 显示在玩家头上）
-            FloatingDamageTextManager.Instance?.ShowFloatingHealing(finalHeal, _player.GlobalPosition, 0f);
-            _companionController?.SpawnActionEffect(1); // 治疗特效（ActionEffectScenes[1]）
-
-            _dialogue?.Speak(P2DialogueEvent.Healed, finalHeal);
-            detail = $"{skillId}|heal={finalHeal}|mult={multiplier:0.00}";
-            return true;
-        }
-
-        /// <summary>兜底加载默认技能/装备（列表为空时），并修正装备 ID 有效性。</summary>
-        private void EnsureDefaultLoadoutResources()
-        {
-            if (SupportSkills.Count == 0)
-            {
-                var shieldSkill = GD.Load<P2SupportSkillDefinition>(ShieldSkillResourcePath);
-                var healSkill = GD.Load<P2SupportSkillDefinition>(HealSkillResourcePath);
-                if (shieldSkill != null)
-                {
-                    SupportSkills.Add(shieldSkill);
-                }
-
-                if (healSkill != null)
-                {
-                    SupportSkills.Add(healSkill);
-                }
-            }
-
-            if (SupportEquipments.Count == 0)
-            {
-                SupportEquipments.Add(new P2SupportEquipmentDefinition
-                {
-                    EquipmentId = "p2_equipment_none",
-                    DisplayName = "无装备",
-                    HealPowerMultiplier = 1.0f
-                });
-
-                var healAmp = GD.Load<P2SupportEquipmentDefinition>(HealAmpEquipmentResourcePath);
-                if (healAmp != null)
-                {
-                    SupportEquipments.Add(healAmp);
-                }
-            }
-
-            if (FindSkillById(EquippedSupportSkillId) == null && SupportSkills.Count > 0)
-            {
-                EquippedSupportSkillId = SupportSkills[0].SkillId;
-            }
-
-            if (FindEquipmentById(EquippedEquipmentId) == null && SupportEquipments.Count > 0)
-            {
-                EquippedEquipmentId = SupportEquipments[0].EquipmentId;
-            }
-        }
-
-        /// <summary>按决策目标解析技能：空/player/self → 当前装备；ID 直接匹配；含 heal → 治疗技能；含 shield/block → 护盾技能。</summary>
-        private P2SupportSkillDefinition? ResolveSkillForDecision(string rawTarget)
-        {
-            string target = (rawTarget ?? string.Empty).Trim().ToLowerInvariant();
-            if (string.IsNullOrWhiteSpace(target) || target == "player" || target == "self")
-            {
-                return FindSkillById(EquippedSupportSkillId);
-            }
-
-            var direct = FindSkillById(target);
-            if (direct != null)
-            {
-                return direct;
-            }
-
-            if (target.Contains("heal", StringComparison.Ordinal))
-            {
-                return FindSkillByType("heal") ?? FindSkillById(EquippedSupportSkillId);
-            }
-
-            if (target.Contains("shield", StringComparison.Ordinal) || target.Contains("block", StringComparison.Ordinal))
-            {
-                return FindSkillByType("shield") ?? FindSkillById(EquippedSupportSkillId);
-            }
-
-            return FindSkillById(EquippedSupportSkillId);
-        }
-
-        /// <summary>按技能类型名查找技能（如 heal/shield，依赖 P2SupportSkillDefinition.GetSkillTypeNormalized）。</summary>
-        private P2SupportSkillDefinition? FindSkillByType(string type)
-        {
-            string normalized = (type ?? string.Empty).Trim().ToLowerInvariant();
-            for (int i = 0; i < SupportSkills.Count; i++)
-            {
-                var skill = SupportSkills[i];
-                if (skill == null)
-                {
-                    continue;
-                }
-
-                if (skill.GetSkillTypeNormalized() == normalized)
-                {
-                    return skill;
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>按技能 ID 查找技能（忽略大小写）。</summary>
-        private P2SupportSkillDefinition? FindSkillById(string skillId)
-        {
-            if (string.IsNullOrWhiteSpace(skillId))
-            {
-                return null;
-            }
-
-            for (int i = 0; i < SupportSkills.Count; i++)
-            {
-                var skill = SupportSkills[i];
-                if (skill == null || string.IsNullOrWhiteSpace(skill.SkillId))
-                {
-                    continue;
-                }
-
-                if (string.Equals(skill.SkillId, skillId, StringComparison.OrdinalIgnoreCase))
-                {
-                    return skill;
-                }
-            }
-
-            return null;
-        }
+        private P2SupportSkillDefinition? FindSkillById(string skillId) =>
+            _slots.FirstOrDefault(s => s != null &&
+                string.Equals(s.SkillId, skillId, StringComparison.OrdinalIgnoreCase)) ?? Progression?.Find(skillId);
 
         /// <summary>按装备 ID 查找装备（忽略大小写）。</summary>
         private P2SupportEquipmentDefinition? FindEquipmentById(string equipmentId)
@@ -727,92 +371,20 @@ namespace Kuros.Companions
             return null;
         }
 
-        /// <summary>解析依赖引用：Controller（父节点）/ 武器搬运（AI_WeaponCarrier）/ 玩家（路径 → 组回退）。</summary>
-        private void ResolveDependencies()
+        internal void ResolveDependencies()
         {
-            if (_companionController != null && IsInstanceValid(_companionController) && _companionController.IsInsideTree())
-            {
-                ResolvePlayer();
-                return;
-            }
-
-            _companionController = GetNodeOrNull<P2CompanionController>(CompanionControllerPath)
-                ?? GetNodeOrNull<P2CompanionController>(NormalizeRelativePath(CompanionControllerPath));
-
-            _weaponCarrier ??= GetNodeOrNull<P2WeaponCarrier>(WeaponCarrierPath)
-                ?? GetNodeOrNull<P2WeaponCarrier>(NormalizeRelativePath(WeaponCarrierPath));
-
-            _dialogue ??= GetNodeOrNull<P2DialogueController>(DialogueControllerPath)
-                ?? GetNodeOrNull<P2DialogueController>(NormalizeRelativePath(DialogueControllerPath));
-
-            ResolvePlayer();
-        }
-
-        /// <summary>解析玩家引用（路径 → ../归一化 → "player" 组回退）；玩家变更时重绑护盾拦截。</summary>
-        private void ResolvePlayer()
-        {
-            if (_player != null && IsInstanceValid(_player) && _player.IsInsideTree())
-            {
-                return;
-            }
-
-            var nextPlayer = GetNodeOrNull<global::SamplePlayer>(PlayerPath)
-                ?? GetNodeOrNull<global::SamplePlayer>(NormalizeRelativePath(PlayerPath))
-                ?? GetTree().GetFirstNodeInGroup("player") as global::SamplePlayer;
-
-            if (!ReferenceEquals(_player, nextPlayer))
-                _player = nextPlayer;
-        }
-
-        /// <summary>相对路径归一化：无 ../ 前缀时补上（统一相对本节点的路径形式）。</summary>
-        private static NodePath NormalizeRelativePath(NodePath path)
-        {
-            string text = path.ToString();
-            if (string.IsNullOrWhiteSpace(text) || text.StartsWith("../", System.StringComparison.Ordinal))
-            {
-                return path;
-            }
-
-            return new NodePath($"../{text}");
-        }
-
-        /// <summary>秒 → 毫秒（clamp ≥ 0）。</summary>
-        private static ulong SecondsToMs(float seconds)
-        {
-            return (ulong)Mathf.RoundToInt(Mathf.Max(0f, seconds) * 1000f);
-        }
-
-        /// <summary>获取技能下一次可用的时间戳（无记录 = 0 = 立即可用）。</summary>
-        private ulong GetSupportSkillNextAvailableAtMs(P2SupportSkillDefinition? skill)
-        {
-            if (skill == null || string.IsNullOrWhiteSpace(skill.SkillId))
-            {
-                return 0;
-            }
-
-            if (_supportSkillCooldownsMs.TryGetValue(skill.SkillId, out ulong nextAt))
-            {
-                return nextAt;
-            }
-
-            return 0;
-        }
-
-        /// <summary>设置技能冷却：优先技能定义 CooldownSeconds，为 0 时用全局 SupportSkillCooldownSeconds。</summary>
-        private void SetSupportSkillCooldown(P2SupportSkillDefinition skill, ulong nowMs)
-        {
-            if (skill == null || string.IsNullOrWhiteSpace(skill.SkillId))
-            {
-                return;
-            }
-
-            float configured = skill.CooldownSeconds;
-            if (configured <= 0f)
-            {
-                configured = SupportSkillCooldownSeconds;
-            }
-
-            _supportSkillCooldownsMs[skill.SkillId] = nowMs + SecondsToMs(configured);
+            if (!WorldInteractionFocus.Valid(_companionController))
+                _companionController = GetNodeOrNull<P2CompanionController>(CompanionControllerPath);
+            var current = _companionController?.Player;
+            if (_player != current && IsInstanceValid(_player) && _player!.RequestFlightRescue == Rescue)
+                _player.RequestFlightRescue = null;
+            if (_player != current && IsInstanceValid(_player) && _player!.RequestRevival == Revive)
+                _player.RequestRevival = null;
+            _player = current;
+            if (_player != null && _companionController?.Tasks?.Skills == this)
+                _player.RequestRevival ??= Revive;
+            if (_player != null && _companionController?.Tasks?.Skills == this && _player.RequestFlightRescue == null)
+                _player.RequestFlightRescue = Rescue;
         }
     }
 }

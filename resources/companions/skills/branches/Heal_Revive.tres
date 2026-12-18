@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="P2SkillBranch" load_steps=5 format=3 uid="uid://b5dkg2n63a82s"]
+
+[ext_resource type="Script" uid="uid://d124vg730xpg2" path="res://scripts/companions/P2SkillBranch.cs" id="branch"]
+[ext_resource type="PackedScene" path="res://resources/effects/RevivalEffect.tscn" id="revival"]
+[ext_resource type="Script" uid="uid://dp7j5r38sd83t" path="res://scripts/companions/P2ReviveSkillHandler.cs" id="revive"]
+
+[sub_resource type="Resource" id="revive_handler"]
+script = ExtResource("revive")
+RevivalScene = ExtResource("revival")
+HandlerId = "heal"
+
+[resource]
+script = ExtResource("branch")
+OverrideHandler = SubResource("revive_handler")
+Id = "boost"
+Description = "受到致命伤时倒地，Yui 赶到身边施救，恢复一半最大生命。每局一次，眩晕或任务中仍可触发。"
+Title = "复活"

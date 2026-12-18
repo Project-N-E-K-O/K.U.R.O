@@ -108,7 +108,7 @@ namespace Kuros.Actors.Enemies.Attacks
         {
             if (Player == null) return false;
             if (AttackArea == null) return true; // 未配置不增加攻击盒起手条件（支持纯召唤/特效招式）。
-            return Player.IsHitByArea(AttackArea);
+            return Enemy.Distracted ? Enemy.TargetOverlaps(AttackArea) : Player.IsHitByArea(AttackArea);
         }
     }
 }

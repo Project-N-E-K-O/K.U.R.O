@@ -32,7 +32,8 @@ namespace Kuros.Builds.Normal
         {
             if (_player == null || !IsInstanceValid(_player)) return;
             var inventory = _player.InventoryComponent;
-            inventory?.UnlockWeaponSlot();
+            // 跨场景快照可能已恢复局内格数，重放同一层构筑不重复扩容。
+            if (inventory != null && inventory.RunSlots < CurrentStacks) inventory.UnlockWeaponSlot();
         }
     }
 }

@@ -1,0 +1,49 @@
+[gd_scene load_steps=8 format=3 uid="uid://h0minx77t4il"]
+
+[ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="2_251ki"]
+[ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="3_g5db2"]
+[ext_resource type="Script" uid="uid://5obw65hewcve" path="res://scripts/builds/buildcore/CorePickupZone.cs" id="action"]
+[ext_resource type="Shader" uid="uid://c8pk3bgx84cqs" path="res://shaders/materials/group_outline.gdshader" id="outline"]
+
+[sub_resource type="ShaderMaterial" id="focus_outline"]
+shader = ExtResource("outline")
+shader_parameter/outline_color = Color(1, 1, 1, 1)
+shader_parameter/outline_size = 4.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_1o82n"]
+shader = ExtResource("2_251ki")
+shader_parameter/softness = 0.3
+shader_parameter/alpha = 0.3
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
+
+[sub_resource type="CircleShape2D" id="near"]
+radius = 172.0
+
+[node name="CorePickup" type="Node2D" node_paths=PackedStringArray("Visual")]
+script = ExtResource("action")
+Visual = NodePath("Visual")
+FocusOutline = SubResource("focus_outline")
+
+[node name="Shadow" type="Sprite2D" parent="."]
+material = SubResource("ShaderMaterial_1o82n")
+scale = Vector2(2, 1.1)
+texture = ExtResource("3_g5db2")
+
+[node name="Visual" type="CanvasGroup" parent="."]
+position = Vector2(0, -57)
+scale = Vector2(0.52, 0.52)
+fit_margin = 12.0
+clear_margin = 12.0
+
+[node name="BubbleAnchor" type="Marker2D" parent="."]
+position = Vector2(0, -122)
+
+[node name="InteractArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 4
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="InteractArea"]
+shape = SubResource("near")
+
+[node name="HintLabel" type="Label" parent="."]
+visible = false

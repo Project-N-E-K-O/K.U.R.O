@@ -160,16 +160,12 @@ public partial class HomeComputerController : Node2D
         try
         {
             desktop = arrivalLayer == null ? DesktopScene.Instantiate<DesktopMenu>() : arrivalLayer.GetChild<DesktopMenu>(0);
-            if (!desktop.IsInGameComputer)
-            {
-                GD.PushError("[HomeComputer] 电脑桌面必须启用 IsInGameComputer");
-                return;
-            }
 
             if (roomZone != null) ctx.Manager.SetCameraReturnZone(roomZone);
             cameraMoved = true;
             if (arrivalLayer == null)
             {
+                desktop.IsInGameComputer = true;
                 // 从玩家实际看到的画面中心开始，避免停用死区和跟随平滑时跳镜。
                 camera.GlobalPosition = previousCenter;
                 camera.ResetSmoothing();

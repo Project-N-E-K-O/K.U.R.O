@@ -39,17 +39,54 @@ namespace Kuros.Controllers
 
 			if (TriggerArea != null)
 			{
-				TriggerArea.AreaEntered += OnTriggerAreaEntered;
+				// 轮询重叠区域而不是只靠 AreaEntered：相邻房间玩家进入长触发条后，
+				// 之后走入当前房间时不会再发一次 AreaEntered。
+				SetPhysicsProcess(true);
+				return;
 			}
+
+			if (DelayEnemySpawn <= 0f)
+				CallDeferred("DoSpawnDeferred");
 			else
 			{
-				if (DelayEnemySpawn <= 0f)
-					CallDeferred("DoSpawnDeferred");
-				else
-				{
-					var timer = GetTree().CreateTimer(DelayEnemySpawn);
-					timer.Timeout += DoSpawnDeferred;
-				}
+				var timer = GetTree().CreateTimer(DelayEnemySpawn);
+				timer.Timeout += DoSpawnDeferred;
+			}
+		}
+
+		public override void _PhysicsProcess(double delta)
+		{
+			if (_triggered || TriggerArea == null || EnemyScene == null) return;
+			foreach (Area2D area in TriggerArea.GetOverlappingAreas())
+			{
+				if (!IsInstanceValid(area) || area.GetParent() is not Node2D player || !player.IsInGroup("player"))
+					continue;
+				if (!IsPlayerInSameRoom(player)) continue;
+				Trigger();
+				return;
+			}
+		}
+
+		// 家具可能挂在房间场景内，也可能被玩家放置到 World 下；按几何房间范围判断，不依赖节点祖先所有者。
+		private bool IsPlayerInSameRoom(Node2D player)
+		{
+			if (Kuros.Scenes.RoomScope2D.TryResolve(this, out var room) && room != null)
+				return room.Contains(player.GlobalPosition);
+			return true; // 独立场景或未归属任何房间时保持原规则。
+		}
+
+		private void Trigger()
+		{
+			if (_triggered) return;
+			_triggered = true;
+			if (_rng.Randf() * 100f >= SpawnChance) return;
+
+			if (DelayEnemySpawn <= 0f)
+				DoSpawnDeferred();
+			else
+			{
+				var timer = GetTree().CreateTimer(DelayEnemySpawn);
+				timer.Timeout += DoSpawnDeferred;
 			}
 		}
 
@@ -83,28 +120,6 @@ namespace Kuros.Controllers
 					if (IsInstanceValid(target))
 						target!.QueueFree();
 				};
-			}
-		}
-
-		private void OnTriggerAreaEntered(Area2D area)
-		{
-			if (_triggered) return;
-			if (TriggerArea == null) return;
-
-			_triggered = true;
-			TriggerArea.AreaEntered -= OnTriggerAreaEntered;
-
-			var parent = area.GetParent();
-			if (parent == null || !parent.IsInGroup("player")) return;
-
-			if (_rng.Randf() * 100f >= SpawnChance) return;
-
-			if (DelayEnemySpawn <= 0f)
-				DoSpawnDeferred();
-			else
-			{
-				var timer = GetTree().CreateTimer(DelayEnemySpawn);
-				timer.Timeout += DoSpawnDeferred;
 			}
 		}
 

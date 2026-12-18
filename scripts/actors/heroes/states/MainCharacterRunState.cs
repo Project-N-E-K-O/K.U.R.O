@@ -52,7 +52,7 @@ namespace Kuros.Actors.Heroes.States
 			
 			// Run Logic (使用 MainCharacter 的 RunSpeedMultiplier)
 			Vector2 velocity = Actor.Velocity;
-			float runSpeed = Actor.Speed * MainCharacter.RunSpeedMultiplier;
+			float runSpeed = Actor.MovementBaseSpeed * MainCharacter.RunSpeedMultiplier;
 			velocity.X = input.X * runSpeed;
 			velocity.Y = input.Y * runSpeed;
 			

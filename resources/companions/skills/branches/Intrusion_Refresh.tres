@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="P2SkillBranch" load_steps=4 format=3 uid="uid://cqp2bqkcqoxgo"]
+
+[ext_resource type="Script" uid="uid://d124vg730xpg2" path="res://scripts/companions/P2SkillBranch.cs" id="branch"]
+[ext_resource type="Script" uid="uid://qhpx0flegmcp" path="res://scripts/companions/P2IntrusionSkillHandler.cs" id="crack"]
+
+[sub_resource type="Resource" id="refresh_handler"]
+script = ExtResource("crack")
+AllowChallengeRefresh = true
+HandlerId = "intrusion"
+
+[resource]
+script = ExtResource("branch")
+OverrideHandler = SubResource("refresh_handler")
+Price = 5
+Id = "boost"
+Title = "刷新挑战"

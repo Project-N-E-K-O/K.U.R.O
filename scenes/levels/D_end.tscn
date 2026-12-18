@@ -8,8 +8,8 @@
 [ext_resource type="Script" uid="uid://b3iq6dm2pc5y0" path="res://scripts/controllers/EnemySpawnManager.cs" id="5_ksden"]
 [ext_resource type="PackedScene" uid="uid://bpjv2iuy8x0hw" path="res://scenes/actors/characters/Enemy_D1_netAdmin.tscn" id="6_af2qn"]
 [ext_resource type="Script" uid="uid://b2ljc7aqvo6al" path="res://scripts/environments/ElevatorSceneLoader.cs" id="7_ywdm1"]
-[ext_resource type="Texture2D" uid="uid://cgw7csa67dgn4" path="res://assets/environments/scene_4_hotel/floor2.png" id="8_qabdi"]
 [ext_resource type="Texture2D" uid="uid://bmoau1a7flcvs" path="res://assets/environments/scene_4_hotel/wall5.png" id="9_bbiyg"]
+[ext_resource type="Texture2D" uid="uid://beh5ya8u5t3lx" path="res://assets/environments/scene_4_hotel/floor1.png" id="10_bbiyg"]
 [ext_resource type="PackedScene" uid="uid://cn3woqsyy4see" path="res://scenes/environments/elevatorGate_D.tscn" id="10_jogmq"]
 [ext_resource type="PackedScene" uid="uid://bah3sya2wxtwv" path="res://scenes/items/Furniture_D_tableOfficeB.tscn" id="13_wglre"]
 [ext_resource type="PackedScene" uid="uid://o7ewxdu8bt76" path="res://scenes/items/Furniture_D_tableOfficeB_bwd.tscn" id="14_ms071"]
@@ -17,7 +17,7 @@
 [ext_resource type="PackedScene" uid="uid://c6hw6lffbuhlb" path="res://scenes/items/Furniture_D_chairOfficeC.tscn" id="16_bbiyg"]
 [ext_resource type="PackedScene" uid="uid://dugfq8qy1okf1" path="res://scenes/items/Furniture_A_chairOfficeB.tscn" id="17_jogmq"]
 [ext_resource type="PackedScene" uid="uid://diism2n4xtftt" path="res://scenes/items/Furniture_A_chairOfficeB_fwd.tscn" id="17_qabdi"]
-[ext_resource type="Script" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry_config"]
+[ext_resource type="Script" uid="uid://d4besm4khxgx2" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry_config"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1mlw7"]
 size = Vector2(5500, 2800)
@@ -30,6 +30,11 @@ size = Vector2(300, 2500)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_mxkb7"]
 size = Vector2(5300, 2800)
+
+[sub_resource type="Resource" id="WaveSpawnEntry_migrated_01"]
+script = ExtResource("wave_entry_config")
+WaveName = "Wave 1"
+SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawneManager")])
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_7mqiy"]
 size = Vector2(400, 2500)
@@ -55,11 +60,6 @@ polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Arr
 outlines = Array[PackedVector2Array]([PackedVector2Array(-2674, -1241, 2486, -1224, 2485, 1762, -2674, 1754)])
 source_geometry_mode = 2
 agent_radius = 80.0
-
-[sub_resource type="Resource" id="WaveSpawnEntry_migrated_01"]
-script = ExtResource("wave_entry_config")
-WaveName = "Wave 1"
-SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawneManager")])
 
 [node name="DEnd" type="Node2D"]
 y_sort_enabled = true
@@ -124,7 +124,6 @@ shape = SubResource("RectangleShape2D_mxkb7")
 [node name="WaveSpawnManager" type="Node2D" parent="." node_paths=PackedStringArray("TriggerArea")]
 script = ExtResource("4_6uib4")
 WavePaths = Array[ExtResource("wave_entry_config")]([SubResource("WaveSpawnEntry_migrated_01")])
-
 WaveClearDelay = 0.0
 PollInterval = 0.30000000000000004
 TriggerArea = NodePath("TriggerArea")
@@ -154,10 +153,8 @@ EnableTrigger = false
 SpawnAreaExtents = Vector2(100, 100)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
-EnemyAppearDelay = 1.0
 AutoLowerFrontEffectAfterEnemySpawn = true
 ShowDebugOverlay = false
-ShowDebugOverlayInGame = false
 DebugLineWidth = 8.0
 
 [node name="LoadingElevator" type="Node2D" parent="."]
@@ -172,7 +169,7 @@ position = Vector2(0, 340)
 
 [node name="Floor" type="Sprite2D" parent="Environments"]
 position = Vector2(0.5, 26.5)
-texture = ExtResource("8_qabdi")
+texture = ExtResource("10_bbiyg")
 
 [node name="Wall2" type="Sprite2D" parent="Environments"]
 position = Vector2(-2420.5, -1349.5)

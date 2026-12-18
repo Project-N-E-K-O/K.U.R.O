@@ -8,6 +8,7 @@ using Kuros.Systems.Inventory;
 using Kuros.Actors.Heroes;
 using Kuros.Core;
 using Kuros.Items;
+using Kuros.Companions;
 
 namespace Kuros.Managers
 {
@@ -335,7 +336,7 @@ namespace Kuros.Managers
             var data = InventoryTransitData.CaptureFrom(inv);
             // 直接从 player 拿 HP，不依赖 GetParent()
             data.CurrentHealth = player.CurrentHealth;
-            data.MaxHealth     = player.MaxHealth;
+            data.MaxHealth     = player.NaturalMaxHealth;
             PendingInventoryTransit = data;
         }
 
@@ -359,11 +360,37 @@ namespace Kuros.Managers
             return SaveGame(CurrentGameData.SlotIndex, CurrentGameData);
         }
 
-        internal void BeginRun()
+        internal void BeginRun(P2ProgressionRules? rules = null)
         {
             if (CurrentGameData == null) return;
             if (_run?.FinalRecord is { } pending && !FinishRun(pending.Outcome, _run.CountDeath)) return;
-            _run = new RunSession(CurrentPlayTime);
+            _run = new RunSession(CurrentPlayTime, rules);
+        }
+
+        internal RunSession? ActiveRun => HasActiveRun ? _run : null;
+        internal bool OwnsRun(RunSession run) => _run == run;
+
+        internal bool EditCompanion(GameSaveData expected, Func<P2Progress, bool> edit)
+        {
+            return !HasRunToFinish && CommitCompanionEdit(expected, edit);
+        }
+
+#if DEBUG
+        internal bool DebugEditCompanion(GameSaveData expected, Func<P2Progress, bool> edit)
+        {
+            if (HasRunToFinish && !HasActiveRun) return false;
+            return CommitCompanionEdit(expected, p => { p.EnableTestPurchases(); return edit(p); });
+        }
+#endif
+
+        private bool CommitCompanionEdit(GameSaveData expected, Func<P2Progress, bool> edit)
+        {
+            if (CurrentGameData != expected) return false;
+            var progress = P2Progress.Read(expected);
+            if (!edit(progress)) return false;
+            var updated = GameSaveData.FromDictionary(expected.ToDictionary());
+            updated.Companion = progress.Encode();
+            return CommitProgress(updated);
         }
 
         internal void RecordRunGold(int amount) => _run?.AddGold(amount);
@@ -373,6 +400,9 @@ namespace Kuros.Managers
         internal bool HasActiveRun => _run is { FinalRecord: null };
 
         internal bool HasRunToFinish => _run != null;
+
+        internal bool HasSavedDeathRecord => _run is { CountDeath: true, FinalRecord: { } record }
+            && CurrentGameData?.HasRunRecord(record.Id) == true;
 
         internal void ResetRunState()
         {
@@ -391,12 +421,25 @@ namespace Kuros.Managers
 
             var updated = GameSaveData.FromDictionary(current.ToDictionary());
             updated.AppendRunRecord(record);
+            var progress = P2Progress.Read(current);
+            progress.Credit(record.Growth);
+            updated.Companion = progress.Encode();
             if (record.Outcome == RunOutcome.Cleared) updated.ClearCount++;
             if (_run.CountDeath) updated.CycleCount++;
+            return CommitProgress(updated);
+        }
+
+        internal event Action? CurrentSaveSelected;
+        internal event Action? EquipmentRewardsChanged;
+        internal int PermanentWeaponSlots => CurrentGameData is { } data ? P2Progress.Read(data).PermanentSlots : 0;
+
+        private bool CommitProgress(GameSaveData updated)
+        {
             updated.SaveTime = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
             updated.PlayTimeSeconds = _totalPlayTimeSeconds;
             if (!SaveGame(updated.SlotIndex, updated)) return false;
             CurrentGameData = updated;
+            EquipmentRewardsChanged?.Invoke();
             return true;
         }
 
@@ -413,6 +456,7 @@ namespace Kuros.Managers
                 CycleCount = 0,
                 MaxStageReached = 1,
             };
+            data.Companion = new P2Progress().Encode();
             if (!SaveGame(slotIndex, data)) return false;
             SetCurrentGameData(data);
             return true;
@@ -437,7 +481,17 @@ namespace Kuros.Managers
         public void SetCurrentGameData(GameSaveData? data)
         {
             _run = null;
+            // 只在正式选档时迁移，浏览存档列表不写盘。
+            if (data != null && P2Progress.NeedsMigration(data))
+            {
+                var migrated = GameSaveData.FromDictionary(data.ToDictionary());
+                migrated.Companion = P2Progress.Read(data).Encode();
+                if (SaveGame(data.SlotIndex, migrated)) data.Companion = migrated.Companion;
+                else GD.PushWarning("Yui 进度迁移未写入，下次选档重试。");
+            }
             CurrentGameData = data;
+            CurrentSaveSelected?.Invoke();
+            EquipmentRewardsChanged?.Invoke();
             if (data != null)
             {
                 // 恢复游戏时间
@@ -467,6 +521,8 @@ namespace Kuros.Managers
         {
             _run = null;
             CurrentGameData = null;
+            CurrentSaveSelected?.Invoke();
+            EquipmentRewardsChanged?.Invoke();
         }
 
     }
@@ -480,7 +536,8 @@ namespace Kuros.Managers
     /// </summary>
     public class InventoryTransitData
     {
-        public record SlotEntry(string ItemPath, int Quantity);
+        public record SlotEntry(string ItemPath, int Quantity, float Cooldown = 0);
+        private int _runSlots;
 
         public List<SlotEntry?> QuickBarSlots  { get; } = new();
         public List<SlotEntry?> BackpackSlots  { get; } = new();
@@ -496,6 +553,7 @@ namespace Kuros.Managers
         {
             var data = new InventoryTransitData
             {
+                _runSlots = inv.RunSlots,
                 SelectedQuickBarSlot = inv.SelectedQuickBarSlot
             };
             // 注意：HP 由 CaptureInventoryTransit 调用方直接写入，此处不获取
@@ -508,7 +566,7 @@ namespace Kuros.Managers
                     if (stack == null || stack.IsEmpty || string.IsNullOrEmpty(stack.Item.ResourcePath))
                         data.QuickBarSlots.Add(null);
                     else
-                        data.QuickBarSlots.Add(new SlotEntry(stack.Item.ResourcePath, stack.Quantity));
+                        data.QuickBarSlots.Add(new SlotEntry(stack.Item.ResourcePath, stack.Quantity, stack.ThrowCooldownRemaining));
                 }
             }
 
@@ -539,6 +597,7 @@ namespace Kuros.Managers
             // ── 快捷栏 ──────────────────────────────────────────
             if (inv.QuickBar != null && QuickBarSlots.Count > 0)
             {
+                for (int i = inv.RunSlots; i < _runSlots; i++) inv.UnlockWeaponSlot();
                 for (int i = 0; i < QuickBarSlots.Count && i < inv.QuickBar.Slots.Count; i++)
                 {
                     var entry = QuickBarSlots[i];
@@ -551,7 +610,7 @@ namespace Kuros.Managers
                         GD.PushWarning($"[InventoryTransitData] 快捷栏槽位 {i} 资源加载失败：{entry.ItemPath}");
                         continue;
                     }
-                    inv.QuickBar.TryAddItemToSlot(item, entry.Quantity, i);
+                    inv.QuickBar.SetStack(i, new InventoryItemStack(item, entry.Quantity) { ThrowCooldownRemaining = entry.Cooldown });
                 }
             }
 
@@ -592,6 +651,7 @@ namespace Kuros.Managers
 
             // ── 恢复选中槽位 ────────────────────────────────────
             inv.SelectedQuickBarSlot = SelectedQuickBarSlot;
+            if (owner is SamplePlayer player) player.TrySwitchQuickBarSlot(inv.SelectedQuickBarSlot);
         }
     }
 
@@ -612,6 +672,15 @@ namespace Kuros.Managers
         public int HighScore       { get => Get<int>("HighScore"); set => Set("HighScore", value); }
         public int ClearCount      { get => Get<int>("ClearCount"); set => Set("ClearCount", value); }
         public int CycleCount      { get => Get<int>("CycleCount"); set => Set("CycleCount", value); }
+
+        internal Godot.Collections.Dictionary Companion
+        {
+            get => _data.TryGetValue("Companion", out var value) && value.VariantType == Variant.Type.Dictionary
+                ? value.AsGodotDictionary() : new();
+            set => _data["Companion"] = value;
+        }
+
+        internal bool HasCompletedRun => ReadRunEntries().Count > 0 || ClearCount > 0 || CycleCount > 0;
 
         internal IEnumerable<RunRecord> ReadRunHistory()
         {

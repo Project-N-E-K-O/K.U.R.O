@@ -55,11 +55,6 @@ namespace Kuros.Actors.Enemies
 		[Export(PropertyHint.Range, "0,100,1")] public int DownZIndexDecrease { get; set; }
 
 		[ExportCategory("Debug 排查")]
-		/// <summary>调试：每按一次 <see cref="DebugDamageKey"/> 对本体直扣的伤害（**绕过免伤门**——便于在 up 形态
-		/// 排查 down 转换 / 血条 / 死亡流程）；0 = 关闭。仅调试用。</summary>
-		[Export(PropertyHint.Range, "0,1000,1")] public int DebugDamagePerPress { get; set; }
-		/// <summary>调试按键。</summary>
-		[Export] public Key DebugDamageKey { get; set; } = Key.K;
 		/// <summary>调试：下砸攻击运行期间每物理帧打印本体坐标/路径/实例 ID，用于核对冲击波生成点。</summary>
 		[Export] public bool DebugLogSlamPosition { get; set; } = false;
 
@@ -311,21 +306,6 @@ namespace Kuros.Actors.Enemies
 				&& _formPhase == FormPhase.Down
 				&& _armorBroken
 				&& _armorBreakInvincibilityRemaining <= 0f;
-
-		/// <summary>调试排查键：按一次直扣 <see cref="DebugDamagePerPress"/>（绕过免伤门；忽略长按重复）。</summary>
-		public override void _UnhandledKeyInput(InputEvent @event)
-		{
-			if (DebugDamagePerPress <= 0) return;
-			if (@event is not InputEventKey key || !key.Pressed || key.Echo) return;
-			if (key.Keycode != DebugDamageKey) return;
-			if (IsDeadOrDying) return;
-
-			CurrentHealth = Mathf.Max(0, CurrentHealth - DebugDamagePerPress);
-			NotifyHealthChanged();
-			GD.Print($"[Debug] {Name} 排查伤害 -{DebugDamagePerPress} → HP {CurrentHealth}/{MaxHealth}");
-			if (CurrentHealth <= 0)
-				Die();
-		}
 
 		/// <summary>部件阵亡 → 本体掉血（免伤核心的专用通道：直扣血量、不走 TakeDamage）。</summary>
 		private void OnPartDeathFinalized(GameActor actor)

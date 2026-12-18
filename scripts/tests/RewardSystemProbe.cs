@@ -74,9 +74,10 @@ public partial class ChallengeRoomProbe
             "invalid probability diagnostics identify the field instead of blaming challenge completion");
         invalidProfile.BaseRareChance=profile.BaseRareChance;invalidProfile.CoinScene=null;
         Check(!invalidProfile.Validate(out var sceneError) && sceneError.Contains("CoinScene"),"missing coin scene has a distinct diagnostic");
+        var fallback = profile.Entries.First(e => e.Rarity == RewardRarity.Common && e.Reward is ExperienceRewardDefinition).Reward;
         var fallbackEntry = new ChestRewardEntry { EntryId="fallback_probe", Reward=profile.Catalog!.Find("build_upgraderandom"),
-            Fallback=profile.Catalog.Find("experience_500"),UnavailablePolicy=UnavailableRewardPolicy.UseFallback };
-        Check(fallbackEntry.Applicable(_player)?.RewardId=="experience_500","chest source can configure a fallback without cloning the upgrade definition");
+            Fallback=fallback,UnavailablePolicy=UnavailableRewardPolicy.UseFallback };
+        Check(ReferenceEquals(fallbackEntry.Applicable(_player), fallback),"chest source can configure a fallback without cloning the upgrade definition");
         var copy=(ChestRewardProfile)profile.Duplicate();copy.Entries=new(profile.Entries);
         for(int i=0;i<12;i++)copy.Entries.Add(new(){EntryId="extra_"+i,Reward=profile.CommonFallback,Rarity=RewardRarity.Common,WeightWithinRarity=50});
         var random=new RandomNumberGenerator{Seed=1773};int rare=0;

@@ -19,6 +19,9 @@ namespace Kuros.Actors.Enemies
 	[GlobalClass]
 	public partial class EnemyF1RogueAIMagnet : SampleEnemy
 	{
+#if DEBUG
+		internal override bool AllowsDebugSweep => false;
+#endif
 		public enum RailEnd { Near, Far }
 		public enum MagnetPhase { Retreat, Approach }
 

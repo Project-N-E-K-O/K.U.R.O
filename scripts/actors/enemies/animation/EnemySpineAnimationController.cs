@@ -43,6 +43,14 @@ namespace Kuros.Actors.Enemies.Animation
 			base._Ready();
 			Enemy = Owner as SampleEnemy ?? GetParent() as SampleEnemy ?? GetNodeOrNull<SampleEnemy>("..");
 
+			// 子类在 OnControllerReady 中按路径订阅 hit_received。合成组与动画播放共用
+			// 同一个主骨架引用，配置失效时不改订其他精灵。旧场景保留原路径。
+			if (Enemy?.VisualGroup != null)
+			{
+				var spine = Enemy.ResolveSpineSprite();
+				SpineSpritePath = spine != null ? GetPathTo(spine) : new NodePath();
+			}
+
 			// Load helper
 			var spineScript = GD.Load<GDScript>("res://scripts/utils/SpineWrapper.gd");
 			if (spineScript != null)

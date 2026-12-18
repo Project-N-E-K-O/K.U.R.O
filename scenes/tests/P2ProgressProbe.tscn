@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/tests/P2ProgressProbe.cs" id="probe"]
+
+[node name="P2ProgressProbe" type="Node2D"]
+script = ExtResource("probe")

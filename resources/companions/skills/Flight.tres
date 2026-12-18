@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="P2SupportSkillDefinition" load_steps=6 format=3 uid="uid://c0qabticfwd16"]
+
+[ext_resource type="Script" uid="uid://d124vg730xpg2" path="res://scripts/companions/P2SkillBranch.cs" id="branch"]
+[ext_resource type="Script" uid="uid://q2fsx1yttgkd" path="res://scripts/companions/P2FlightSkillHandler.cs" id="flight"]
+[ext_resource type="Resource" uid="uid://cgi4qfmbqulh2" path="res://resources/companions/skills/branches/Flight_Rescue.tres" id="Flight_Rescue"]
+[ext_resource type="Script" uid="uid://l73cfa0sxqwa" path="res://scripts/companions/P2SupportSkillDefinition.cs" id="skill"]
+
+[sub_resource type="Resource" id="settings"]
+script = ExtResource("flight")
+CarryOffset = Vector2(0, -395)
+ReleaseLift = 600.0
+HandlerId = "flight"
+
+[resource]
+script = ExtResource("skill")
+SkillId = "support_flight"
+DisplayName = "飞行支援"
+Description = "Yui 赶到身边后带你越过家具与坑洞，移动方向由你控制。"
+CooldownSeconds = 10.0
+CastRange = 0.0
+AllowWhileMovingTask = true
+Handler = SubResource("settings")
+UnlockPrice = 3
+Branches = Array[ExtResource("branch")]([ExtResource("Flight_Rescue")])

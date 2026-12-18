@@ -1223,7 +1223,7 @@ layout_mode = 1
 pivot_offset = Vector2(80, 80)
 KeyOnly = true
 ActionName = "interact"
-KeySize = 100.0
+KeySize = 60.0
 
 [node name="CabinPoint" type="Marker2D" parent="."]
 position = Vector2(0, -25)

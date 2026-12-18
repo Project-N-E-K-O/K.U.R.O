@@ -65,30 +65,59 @@ namespace Kuros.Managers
         {
             if (_roomCameraAreas is not { Count: > 0 } || Player == null || !IsInstanceValid(Player)) return;
             CameraZoneArea? selected = _selectedRoomCamera;
-            // 重叠时保持当前区域；离开后按场景顺序选择，空隙使用第一个区域兜底。
-            if (selected == null || !IsInstanceValid(selected) || !selected.ContainsWorldPoint(Player.GlobalPosition))
+            var point = Player.GlobalPosition;
+            // 先保留仍覆盖玩家的区域，再按场景顺序查找命中。门口空隙可能在进出两个方向出现。
+            if (!Usable(selected) || !selected!.ContainsWorldPoint(point))
             {
                 selected = null;
                 foreach (var area in _roomCameraAreas)
-                    if (IsInstanceValid(area) && area.ContainsWorldPoint(Player.GlobalPosition)) { selected = area; break; }
-                selected ??= _roomCameraAreas[0];
+                    if (Usable(area) && area.ContainsWorldPoint(point)) { selected = area; break; }
+                if (selected == null)
+                {
+                    float best = float.PositiveInfinity;
+                    foreach (var area in _roomCameraAreas)
+                    {
+                        if (!Usable(area)) continue;
+                        float distance = area.DistanceSquaredToCoverage(point);
+                        if (distance >= best) continue;
+                        selected = area;
+                        best = distance;
+                    }
+                }
             }
-            if (!IsInstanceValid(selected)) return;
+            if (selected == null) return;
             if (_selectedRoomCamera != selected)
             {
                 _selectedRoomCamera = selected;
-                RegisterZone(selected.ZoneName, selected.ComputeWorldBounds(), selected.ZoomLevel);
-                RegisterZone("Stage_Global", selected.ComputeWorldBounds(), selected.ZoomLevel);
+                var bounds = selected.ComputeWorldBounds();
+                RegisterZone(selected.ZoneName, bounds, selected.ZoomLevel);
+                RegisterZone("Stage_Global", bounds, selected.ZoomLevel);
             }
             if (_zoneLocked || (_currentZone != null && _temporaryCameraZones.ContainsKey(_currentZone.Name))) return;
             SwitchToZone(selected.ZoneName, zoomDuration: 0f);
         }
 
+        private static bool Usable(CameraZoneArea? area) =>
+            IsInstanceValid(area) && area!.IsInsideTree() && !area.IsQueuedForDeletion();
+
         /// <summary>当前激活的相机区域名称。</summary>
         public string? CurrentZoneName => _currentZone?.Name;
 
         /// <summary>区域目标缩放，不是 Tween 过渡中的相机实时值。</summary>
+#if DEBUG
+        internal float? TestZoom { get; private set; }
+        private float? _originalZoom;
+        internal void OverrideZoom(float? zoom)
+        {
+            if (TestZoom == zoom) return;
+            if (TestZoom == null) _originalZoom = TargetCamera?.Zoom.X;
+            TestZoom = zoom;
+            if ((CurrentTargetZoom ?? _originalZoom) is float value) SetZoom(value, 0);
+        }
+        public float? CurrentTargetZoom => TestZoom ?? _currentZone?.ZoomLevel;
+#else
         public float? CurrentTargetZoom => _currentZone?.ZoomLevel;
+#endif
 
         /// <summary>锁定区域切换，过场动画接管摄像机时调用。</summary>
         public void LockZone()
@@ -356,6 +385,9 @@ namespace Kuros.Managers
 
             _zoomTween?.Kill();
 
+#if DEBUG
+            zoom = TestZoom ?? zoom;
+#endif
             var target = new Vector2(zoom, zoom);
             if (duration <= 0f)
             {

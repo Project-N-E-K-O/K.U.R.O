@@ -1,11 +1,7 @@
-[gd_scene load_steps=48 format=3 uid="uid://lykyu1uwxgs4"]
+[gd_scene load_steps=44 format=3 uid="uid://lykyu1uwxgs4"]
 
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_jvbn3"]
-[ext_resource type="Script" uid="uid://cko7j0qjy4k82" path="res://scripts/scenes/GridWallVisual.cs" id="2_imk8g"]
-[ext_resource type="Resource" uid="uid://ctov1nr1cfot5" path="res://resources/stages/floor_c_exterior_north_wall.tres" id="3_81jdq"]
-[ext_resource type="Resource" path="res://resources/stages/floor_c_exterior_east_wall.tres" id="4_wghej"]
-[ext_resource type="Resource" path="res://resources/stages/floor_normal_exterior_south_wall.tres" id="5_3fa42"]
-[ext_resource type="Resource" uid="uid://eqlvwbppnls8" path="res://resources/stages/floor_c_exterior_west_wall.tres" id="6_j3nxe"]
+[ext_resource type="PackedScene" uid="uid://eh14o5h1x2oo" path="res://scenes/actors/etc/WarmingC.tscn" id="6_3l3ev"]
 [ext_resource type="Script" uid="uid://d4besm4khxgx2" path="res://scripts/controllers/WaveSpawnEntry.cs" id="14_brrmf"]
 [ext_resource type="Texture2D" uid="uid://dltdv5y6eqawb" path="res://assets/environments/scene_3_hotel/地面A.png" id="16_gemlf"]
 [ext_resource type="Script" uid="uid://d1rj05i2ikhu2" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="17_qsk1t"]
@@ -36,7 +32,7 @@
 [ext_resource type="PackedScene" uid="uid://c6utv5iecwj8x" path="res://scenes/environments/HologramExitGate.tscn" id="hologram_gate"]
 
 [sub_resource type="RectangleShape2D" id="ArenaShape"]
-size = Vector2(11000, 3000)
+size = Vector2(11000, 2200)
 
 [sub_resource type="Resource" id="Resource_wghej"]
 script = ExtResource("14_brrmf")
@@ -103,12 +99,12 @@ size = Vector2(500, 900)
 y_sort_enabled = true
 script = ExtResource("1_jvbn3")
 Footprint = Vector2i(2, 1)
-WallVisuals = Array[ExtResource("2_imk8g")]([ExtResource("3_81jdq"), ExtResource("4_wghej"), ExtResource("5_3fa42"), ExtResource("6_j3nxe")])
 HiddenPortalAnchors = [NodePath("HiddenEntrances/TeleportAnchor")]
 
 [node name="RoomCompletion" type="Node" parent="."]
 script = ExtResource("completion")
 CompletionTrigger = 1
+DisableCompanionOpenOnWaveStart = true
 ClearAttackEffectsOnCompletion = false
 
 [node name="CorridorGates" type="Node2D" parent="."]
@@ -123,11 +119,13 @@ position = Vector2(4800, 350)
 scale = Vector2(-1, 1)
 
 [node name="BattleArena" type="Area2D" parent="."]
-visible = false
+position = Vector2(0, 300)
 script = ExtResource("19_fs13p")
-ArenaSize = Vector2(11000, 3000)
+ArenaSize = Vector2(11000, 2200)
 BoundaryCollisionLayer = 6
 BoundaryCollisionMask = 6
+BoundaryThickness = 200.0
+BlockedWarningScene = ExtResource("6_3l3ev")
 EnemyDetectionMask = 2
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="BattleArena"]
@@ -163,7 +161,6 @@ SpawnAreaExtents = Vector2(600, 50)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
 MinEnemySpacing = 180.0
-EnemyAppearDelay = 0.3
 DebugLineWidth = 8.0
 
 [node name="EnemySpawnManager_BaseWave1_type2" type="Node2D" parent="."]
@@ -180,7 +177,6 @@ SpawnAreaExtents = Vector2(600, 50)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
 MinEnemySpacing = 180.0
-EnemyAppearDelay = 0.3
 DebugLineWidth = 8.0
 
 [node name="EnemySpawnManager_BaseWave1_type3" type="Node2D" parent="."]
@@ -197,7 +193,6 @@ SpawnAreaExtents = Vector2(600, 50)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
 MinEnemySpacing = 180.0
-EnemyAppearDelay = 0.3
 DebugLineWidth = 8.0
 
 [node name="EnemySpawnManager_BaseWave1_type4" type="Node2D" parent="."]
@@ -214,7 +209,6 @@ SpawnAreaExtents = Vector2(600, 50)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
 MinEnemySpacing = 180.0
-EnemyAppearDelay = 0.3
 DebugLineWidth = 8.0
 
 [node name="EnemySpawnManager_BaseWave1_type5" type="Node2D" parent="."]
@@ -231,7 +225,6 @@ SpawnAreaExtents = Vector2(600, 50)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
 MinEnemySpacing = 180.0
-EnemyAppearDelay = 0.3
 DebugLineWidth = 8.0
 
 [node name="EnemySpawnManager_BaseWave1_type6" type="Node2D" parent="."]
@@ -248,7 +241,6 @@ SpawnAreaExtents = Vector2(600, 50)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
 MinEnemySpacing = 180.0
-EnemyAppearDelay = 0.3
 DebugLineWidth = 8.0
 
 [node name="EnemySpawnManager_BaseWave1_type7" type="Node2D" parent="."]
@@ -265,7 +257,6 @@ SpawnAreaExtents = Vector2(600, 50)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
 MinEnemySpacing = 180.0
-EnemyAppearDelay = 0.3
 DebugLineWidth = 8.0
 
 [node name="EnemySpawnManager_BaseWave1_type8" type="Node2D" parent="."]
@@ -282,7 +273,6 @@ SpawnAreaExtents = Vector2(600, 50)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
 MinEnemySpacing = 180.0
-EnemyAppearDelay = 0.3
 DebugLineWidth = 8.0
 
 [node name="EnemySpawnManager_BaseWave1_type9" type="Node2D" parent="."]
@@ -299,7 +289,6 @@ SpawnAreaExtents = Vector2(600, 50)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
 MinEnemySpacing = 180.0
-EnemyAppearDelay = 0.3
 DebugLineWidth = 8.0
 
 [node name="EnemySpawnManager_BaseWave1_type10" type="Node2D" parent="."]
@@ -316,7 +305,6 @@ SpawnAreaExtents = Vector2(600, 50)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
 MinEnemySpacing = 180.0
-EnemyAppearDelay = 0.3
 DebugLineWidth = 8.0
 
 [node name="EnemySpawnManager_BaseWave1_type11" type="Node2D" parent="."]
@@ -333,7 +321,6 @@ SpawnAreaExtents = Vector2(600, 50)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
 MinEnemySpacing = 180.0
-EnemyAppearDelay = 0.3
 DebugLineWidth = 8.0
 
 [node name="EnemySpawnManager_BaseWave1_type12" type="Node2D" parent="."]
@@ -350,7 +337,6 @@ SpawnAreaExtents = Vector2(600, 50)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
 MinEnemySpacing = 180.0
-EnemyAppearDelay = 0.3
 DebugLineWidth = 8.0
 
 [node name="HiddenEntrances" type="Node2D" parent="."]

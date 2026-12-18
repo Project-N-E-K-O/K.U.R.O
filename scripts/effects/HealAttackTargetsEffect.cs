@@ -32,8 +32,11 @@ namespace Kuros.Effects
             if (Actor == null || attacker != Actor) return;
             if (target == null || HealAmount <= 0) return;
 
+            int before = target.CurrentHealth;
             int newHealth = Mathf.Clamp(target.CurrentHealth + HealAmount, 0, target.MaxHealth);
             target.RestoreHealth(newHealth);
+            if (target.CurrentHealth > before)
+                Kuros.Fx.HealingBurstFx.Spawn(target);
         }
     }
 }

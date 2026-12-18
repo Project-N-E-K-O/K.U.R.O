@@ -1,7 +1,5 @@
 [gd_scene load_steps=35 format=3 uid="uid://cb4xinggegye7"]
 
-[ext_resource type="Script" path="res://scripts/core/CollisionNavigationObstacle2D.cs" id="nav_collision"]
-
 [ext_resource type="Texture2D" uid="uid://gxc75o5wrtfl" path="res://assets/environments/scene_2_hotel/酒店大门口.png" id="1_ahd7w"]
 [ext_resource type="Shader" uid="uid://caxdo713k5kug" path="res://shaders/materials/sparkling.gdshader" id="1_gxwh4"]
 [ext_resource type="Texture2D" uid="uid://csr8w1j7uq8x0" path="res://assets/environments/scene_2_hotel/破损的酒店大门口.png" id="1_sqrjw"]
@@ -10,6 +8,7 @@
 [ext_resource type="Texture2D" uid="uid://b6qys2indga4q" path="res://assets/effect/LightEffect/开门光.png" id="3_xttcx"]
 [ext_resource type="Script" uid="uid://b2sqtcg0odsrt" path="res://scripts/environments/DestructibleStageController.cs" id="14_gatectrl"]
 [ext_resource type="Script" uid="uid://elxwhcec5gcr" path="res://scripts/environments/DestructibleStage.cs" id="15_dstage"]
+[ext_resource type="Script" uid="uid://c1tj7rkiay8rg" path="res://scripts/core/CollisionNavigationObstacle2D.cs" id="nav_collision"]
 
 [sub_resource type="Resource" id="Resource_gate_stage1"]
 script = ExtResource("15_dstage")
@@ -783,6 +782,7 @@ material = SubResource("ShaderMaterial_o8x55")
 texture = ExtResource("1_ahd7w")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+z_index = 10
 position = Vector2(0, 74.5)
 shape = SubResource("RectangleShape2D_algbx")
 
@@ -810,6 +810,7 @@ libraries = {
 }
 
 [node name="NavigationObstacle2D" type="NavigationObstacle2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+vertices = PackedVector2Array(-200, -751, 200, -751, 200, 900, -200, 900)
+affect_navigation_mesh = true
 avoidance_enabled = false
 script = ExtResource("nav_collision")
-CollisionShapePath = NodePath("../CollisionShape2D")

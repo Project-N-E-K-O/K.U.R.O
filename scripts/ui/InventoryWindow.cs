@@ -8,7 +8,7 @@ using Kuros.Items.World;
 namespace Kuros.UI
 {
     /// <summary>
-    /// 物品栏窗口，包含16个物品栏槽位和5个快捷栏槽位
+    /// 物品栏窗口，包含16个物品栏槽位和可用快捷栏槽位
     /// </summary>
     public partial class InventoryWindow : Control
     {
@@ -20,7 +20,7 @@ namespace Kuros.UI
         [Export] public ConfirmationDialog DeleteConfirmDialog { get; private set; } = null!;
 
         private const int InventorySlotCount = 16; // 4x4 网格
-        private const int QuickBarSlotCount = 5;
+        private const int QuickBarSlotCount = Kuros.Actors.Heroes.PlayerInventoryComponent.QuickBarCapacity;
         private const string LockedQuickBarSlotItemId = "default_wooden_sword";
 
         private readonly ItemSlot[] _inventorySlots = new ItemSlot[InventorySlotCount];
@@ -74,6 +74,7 @@ namespace Kuros.UI
         {
             // 清理玩家金币变化信号连接，防止内存泄漏
             DisconnectPlayerGoldSignal();
+            UnbindContainers();
             base._ExitTree();
         }
 
@@ -149,6 +150,7 @@ namespace Kuros.UI
                 {
                     var slot = CreateItemSlot(i, false);
                     _quickBarSlots[i] = slot;
+                    slot.Visible = false;
                     QuickBarContainer.AddChild(slot);
                 }
             }
@@ -171,6 +173,7 @@ namespace Kuros.UI
 
         public void SetInventoryContainer(InventoryContainer inventory, InventoryContainer quickBar)
         {
+            UnbindContainers();
             _inventoryContainer = inventory;
             _quickBarContainer = quickBar;
 
@@ -190,6 +193,22 @@ namespace Kuros.UI
             RefreshAllSlots();
         }
 
+        private void UnbindContainers()
+        {
+            if (IsInstanceValid(_inventoryContainer))
+            {
+                _inventoryContainer!.SlotChanged -= OnInventorySlotChanged;
+                _inventoryContainer.InventoryChanged -= OnInventoryChanged;
+            }
+            if (IsInstanceValid(_quickBarContainer))
+            {
+                _quickBarContainer!.SlotChanged -= OnQuickBarSlotChanged;
+                _quickBarContainer.InventoryChanged -= OnQuickBarChanged;
+            }
+            _inventoryContainer = null;
+            _quickBarContainer = null;
+        }
+
         private void RefreshAllSlots()
         {
             // 刷新物品栏
@@ -204,8 +223,9 @@ namespace Kuros.UI
             // 刷新快捷栏
             if (_quickBarContainer != null)
             {
-                for (int i = 0; i < QuickBarSlotCount && i < _quickBarContainer.Slots.Count; i++)
+                for (int i = 0; i < QuickBarSlotCount; i++)
                 {
+                    if (_quickBarSlots[i] != null) _quickBarSlots[i].Visible = i < _quickBarContainer.SlotCount;
                     _quickBarSlots[i]?.SetItemStack(_quickBarContainer.GetStack(i));
                 }
             }
@@ -514,7 +534,7 @@ namespace Kuros.UI
             // 检查快捷栏槽位
             foreach (var slot in _quickBarSlots)
             {
-                if (slot != null)
+                if (slot?.Visible == true)
                 {
                     var rect = new Rect2(slot.GlobalPosition, slot.Size);
                     if (rect.HasPoint(globalPosition))
@@ -550,7 +570,8 @@ namespace Kuros.UI
             var fromContainer = fromInventory ? _inventoryContainer : _quickBarContainer;
             var toContainer = toInventory ? _inventoryContainer : _quickBarContainer;
 
-            if (fromContainer == null || toContainer == null) return;
+            if (fromContainer == null || toContainer == null ||
+                (uint)toIndex >= toContainer.SlotCount || (uint)fromIndex >= fromContainer.SlotCount) return;
 
             var fromStack = fromContainer.GetStack(fromIndex);
             var toStack = toContainer.GetStack(toIndex);
@@ -562,7 +583,7 @@ namespace Kuros.UI
             if (toStack == null || toStack.IsEmpty)
             {
                 // 创建新的堆叠副本
-                var newStack = new InventoryItemStack(fromStack.Item, fromStack.Quantity);
+                var newStack = new InventoryItemStack(fromStack);
                 
                 // 清空源槽位
                 fromContainer.SetStack(fromIndex, null);
@@ -573,8 +594,8 @@ namespace Kuros.UI
             else
             {
                 // 交换两个槽位的内容
-                var tempStack = new InventoryItemStack(fromStack.Item, fromStack.Quantity);
-                var toStackCopy = new InventoryItemStack(toStack.Item, toStack.Quantity);
+                var tempStack = new InventoryItemStack(fromStack);
+                var toStackCopy = new InventoryItemStack(toStack);
 
                 // 交换设置
                 fromContainer.SetStack(fromIndex, toStackCopy);
@@ -612,11 +633,11 @@ namespace Kuros.UI
 
             if (stack1 != null && !stack1.IsEmpty)
             {
-                stack1Copy = new InventoryItemStack(stack1.Item, stack1.Quantity);
+                stack1Copy = new InventoryItemStack(stack1);
             }
             if (stack2 != null && !stack2.IsEmpty)
             {
-                stack2Copy = new InventoryItemStack(stack2.Item, stack2.Quantity);
+                stack2Copy = new InventoryItemStack(stack2);
             }
 
             // 交换设置
@@ -706,7 +727,7 @@ namespace Kuros.UI
             }
 
             // 獲取玩家位置
-            var player = GetTree().GetFirstNodeInGroup("player") as Node2D;
+            var player = _player;
             if (player == null)
             {
                 GD.PrintErr("無法找到玩家，無法生成世界掉落物");
@@ -805,7 +826,15 @@ namespace Kuros.UI
             DisconnectPlayerGoldSignal();
             
             // 获取玩家引用
-            _player = GetTree().GetFirstNodeInGroup("player") as SamplePlayer;
+            foreach (var node in GetTree().GetNodesInGroup("player"))
+            {
+                if (node is not SamplePlayer candidate || candidate.InventoryComponent is not { QuickBar: { } bar } inventory) continue;
+                if (IsInstanceValid(_quickBarContainer) && _quickBarContainer != bar) continue;
+                if (_player != null) { _player = null; break; }
+                _player = candidate;
+            }
+            if (_player?.InventoryComponent is { QuickBar: { } boundBar } bound)
+                SetInventoryContainer(bound.Backpack, boundBar);
             
             // 连接信号
             if (_player != null)
@@ -841,7 +870,7 @@ namespace Kuros.UI
         private void UpdateGoldDisplay()
         {
             // 尝试从场景中获取玩家
-            var player = GetTree().GetFirstNodeInGroup("player") as SamplePlayer;
+            var player = _player;
             if (player != null && GoldLabel != null)
             {
                 int gold = player.GetGold();

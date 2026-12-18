@@ -32,6 +32,7 @@
 shader = ExtResource("1_vl1ej")
 shader_parameter/softness = 0.5
 shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_hb3uy"]
 shader = ExtResource("3_00tm6")

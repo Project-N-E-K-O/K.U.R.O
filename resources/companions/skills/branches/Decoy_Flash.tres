@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="P2SkillBranch" load_steps=6 format=3 uid="uid://dlash0decoy7f"]
+
+[ext_resource type="Script" uid="uid://d124vg730xpg2" path="res://scripts/companions/P2SkillBranch.cs" id="branch"]
+[ext_resource type="PackedScene" uid="uid://bsyv4oaosn2gp" path="res://resources/effects/DiscoFlashRays.tscn" id="flash"]
+[ext_resource type="Script" uid="uid://c7dk0wyq2m4pa" path="res://scripts/companions/P2DecoySkillHandler.cs" id="handler"]
+[ext_resource type="PackedScene" uid="uid://dxxx13bcrqckh" path="res://resources/effects/YuiHologram.tscn" id="hologram"]
+
+[sub_resource type="Resource" id="settings"]
+script = ExtResource("handler")
+HologramScene = ExtResource("hologram")
+FlashRadius = 600.0
+StunSeconds = 3.0
+FlashEffect = ExtResource("flash")
+HandlerId = "decoy"
+
+[resource]
+script = ExtResource("branch")
+OverrideHandler = SubResource("settings")
+Price = 5
+Id = "flash"
+Description = "到期或被玩家指令打断时闪光，附近敌人眩晕 3 秒。"
+Title = "闪光诱饵"

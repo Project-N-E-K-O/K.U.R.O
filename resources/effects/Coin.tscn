@@ -77,7 +77,7 @@ frame_progress = 0.07227039
 [node name="AttractionArea" type="Area2D" parent="."]
 visible = false
 collision_layer = 0
-collision_mask = 4
+collision_mask = 2097156
 monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AttractionArea"]

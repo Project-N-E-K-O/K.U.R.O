@@ -12,6 +12,14 @@ namespace Kuros.Systems.Cutscene
         /// <summary>唯一 ID，用于信号区分。</summary>
         [Export] public string SequenceId { get; set; } = "";
 
+        /// <summary>作为云层换场后的首段入场过场，继承本次跳过及长按进度。</summary>
+        [Export] public bool ContinueCloudSkip { get; set; }
+
+        /// <summary>同场景连续演出：允许落点触发器继承跳过状态。路径相对 CutsceneManager，不主动触发。</summary>
+        [Export] public NodePath SkipContinuationTrigger { get; set; } = new();
+        /// <summary>从本段结束到落点触发器收到请求的最大物理帧间隔，包含传送后的碰撞同步。</summary>
+        [Export(PropertyHint.Range, "0,30,1")] public int SkipContinuationFrames { get; set; } = 6;
+
         /// <summary>步骤列表，按顺序执行。</summary>
         [Export] public Array<CutsceneStep> Steps { get; set; } = new();
 

@@ -1,0 +1,47 @@
+[gd_scene load_steps=3 format=3 uid="uid://unrh4y63unbe"]
+
+[ext_resource type="Texture2D" uid="uid://k45cthgn2dgq" path="res://assets/environments/scene_2_hotel/墙面.png" id="1_a0pbw"]
+[ext_resource type="Texture2D" uid="uid://cu2c3j0gpbqhb" path="res://assets/environments/scene_2_hotel/无缝窗户模块.png" id="2_638n3"]
+
+[node name="HorExtWall_B" type="Node2D"]
+z_index = -1
+
+[node name="WallAnchor" type="Marker2D" parent="."]
+
+[node name="WallLayers" type="Node2D" parent="."]
+
+[node name="WallFrame" type="Sprite2D" parent="WallLayers"]
+position = Vector2(0, -25)
+scale = Vector2(1, 0.85)
+texture = ExtResource("1_a0pbw")
+
+[node name="window_outline" type="Sprite2D" parent="WallLayers"]
+modulate = Color(0, 0, 0, 0.39215687)
+position = Vector2(-1175, 10)
+scale = Vector2(1.21, 1.03)
+texture = ExtResource("2_638n3")
+region_enabled = true
+region_rect = Rect2(0, 0, 1996, 766)
+
+[node name="window_outline2" type="Sprite2D" parent="WallLayers"]
+modulate = Color(0, 0, 0, 0.39215687)
+position = Vector2(1185, 10)
+rotation = 3.1415927
+scale = Vector2(1.21, -1.03)
+texture = ExtResource("2_638n3")
+region_enabled = true
+region_rect = Rect2(0, 0, 1996, 766)
+
+[node name="window" type="Sprite2D" parent="WallLayers"]
+position = Vector2(-1195, 10)
+scale = Vector2(1.2, 1.05)
+texture = ExtResource("2_638n3")
+region_enabled = true
+region_rect = Rect2(0, 0, 1996, 766)
+
+[node name="window2" type="Sprite2D" parent="WallLayers"]
+position = Vector2(1195, 10)
+scale = Vector2(-1.2, 1.05)
+texture = ExtResource("2_638n3")
+region_enabled = true
+region_rect = Rect2(0, 0, 1996, 766)

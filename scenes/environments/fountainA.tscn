@@ -74,7 +74,7 @@ autoplay = "default"
 frame_progress = 0.31446132
 offset = Vector2(0, -180)
 
-[node name="StaticBody2D" type="StaticBody2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+[node name="StaticBody2D" type="StaticBody2D" parent="." groups=["flight_passable", "navigation_polygon_source_geometry_group"]]
 visible = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D"]

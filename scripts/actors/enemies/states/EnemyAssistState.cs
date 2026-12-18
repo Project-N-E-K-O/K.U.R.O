@@ -423,7 +423,10 @@ namespace Kuros.Actors.Enemies.States
 
             int amount = Mathf.Max(1, Mathf.RoundToInt(_cachedTarget.MaxHealth * HealPercent / 100f));
             Vector2 healPosition = _cachedTarget.GlobalPosition;
+            int before = _cachedTarget.CurrentHealth;
             _cachedTarget.RestoreHealth(_cachedTarget.CurrentHealth + amount);
+            if (_cachedTarget.CurrentHealth > before)
+                Kuros.Fx.HealingBurstFx.Spawn(_cachedTarget);
             FloatingDamageTextManager.Instance.ShowFloatingHealing(amount, healPosition, 0f);
             _cachedTarget = null;
             _hasValidTarget = false;

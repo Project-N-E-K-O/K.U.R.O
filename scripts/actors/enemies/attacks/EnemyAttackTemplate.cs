@@ -270,7 +270,7 @@ namespace Kuros.Actors.Enemies.Attacks
             if (TriggerAreaPath == null || TriggerAreaPath.IsEmpty) return true;
             if (!GodotObject.IsInstanceValid(TriggerArea)) return false;
             if (Player == null) return false;
-            return TriggerArea.OverlapsBody(Player) || Player.IsHitByArea(TriggerArea);
+            return Enemy.TargetOverlaps(TriggerArea);
         }
 
         /// <summary>诊断（一次性提示，不影响运行）：区域路径解析不到、或解析结果与敌人根节点 AttackArea 不同时各打一行，
@@ -308,6 +308,7 @@ namespace Kuros.Actors.Enemies.Attacks
         // 非虚入口：子类只能扩展 Core，不能跳过公共区域规则。
         public bool IsPlayerInDetectionRange() => Enemy != null && !Enemy.IsDeadOrDying && !Enemy.IsDead
             && Enemy is not EnemyF1RogueAITurret { IsAIShutdown: true }
+            && (Enemy.Distracted || Player is not { IsDowned: true })
             && AreasValid() && IsPlayerInTriggerArea() && IsPlayerInDetectionRangeCore();
         protected virtual bool IsPlayerInDetectionRangeCore() => true;
 
@@ -315,6 +316,7 @@ namespace Kuros.Actors.Enemies.Attacks
         {
             if (Enemy is EnemyF1RogueAITurret { IsAIShutdown: true }) return false;
             if (Enemy == null || Enemy.IsDeadOrDying || Enemy.IsDead || IsRunning || IsOnCooldown) return false;
+            if (!Enemy.Distracted && Player is { IsDowned: true }) return false;
             if (!AreasValid() || !IsPlayerInTriggerArea()) return false;
             return CanStartCore();
         }

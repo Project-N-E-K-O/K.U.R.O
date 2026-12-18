@@ -14,8 +14,11 @@ uniform float inset : hint_range(0, 1) = 0.0;
 
 varying vec2 offset;
 varying vec3 world_pos_3d;
+// fragment 的 COLOR 已含贴图采样，不能直接乘；节点颜色只能在 vertex 阶段取。
+varying vec4 node_color;
 
 void vertex() {
+	node_color = COLOR;
 	float rot_y_rad = radians(rot_y_deg);
 	float rot_x_rad = radians(rot_x_deg);
 
@@ -46,8 +49,8 @@ void fragment() {
 		discard;
 
 	if (use_front) {
-		COLOR = texture(TEXTURE, projected_uv);
+		COLOR = texture(TEXTURE, projected_uv) * node_color;
 	} else {
-		COLOR = texture(TEXTURE, vec2(1.0 - projected_uv.x, projected_uv.y));
+		COLOR = texture(TEXTURE, vec2(1.0 - projected_uv.x, projected_uv.y)) * node_color;
 	}
 }

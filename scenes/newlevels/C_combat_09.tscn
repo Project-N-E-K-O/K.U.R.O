@@ -1,7 +1,6 @@
-[gd_scene load_steps=23 format=3 uid="uid://draoerejyf0or"]
+[gd_scene load_steps=18 format=3 uid="uid://draoerejyf0or"]
 
 [ext_resource type="Script" uid="uid://dmqu7phxi8gbi" path="res://scripts/managers/BattleArena.cs" id="2_gpctq"]
-[ext_resource type="Script" uid="uid://cko7j0qjy4k82" path="res://scripts/scenes/GridWallVisual.cs" id="2_vtgge"]
 [ext_resource type="Script" uid="uid://orymlwdqv2xq" path="res://scripts/controllers/WaveSpawnManager.cs" id="3_7bg64"]
 [ext_resource type="Script" uid="uid://b3iq6dm2pc5y0" path="res://scripts/controllers/EnemySpawnManager.cs" id="4_aelup"]
 [ext_resource type="PackedScene" uid="uid://byi2utn347fwu" path="res://scenes/actors/characters/Enemy_Normal_guard1.tscn" id="5_mtdqk"]
@@ -12,15 +11,11 @@
 [ext_resource type="Texture2D" uid="uid://dltdv5y6eqawb" path="res://assets/environments/scene_3_hotel/地面A.png" id="16_n6du7"]
 [ext_resource type="Texture2D" uid="uid://dbhcl6rl5ft0t" path="res://assets/environments/scene_3_hotel/地面A_反射.png" id="18_6cks2"]
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="24_grid_room_content"]
-[ext_resource type="Resource" uid="uid://cu3oxbo0j5jnm" path="res://resources/stages/floor_normal_interior_north_wall.tres" id="25_inside_north"]
-[ext_resource type="Resource" uid="uid://d4ihd2e7k3rbv" path="res://resources/stages/floor_normal_interior_east_wall.tres" id="26_inside_east"]
-[ext_resource type="Resource" uid="uid://b0s205sssp4hg" path="res://resources/stages/floor_normal_interior_south_wall.tres" id="27_inside_south"]
-[ext_resource type="Resource" uid="uid://dkbikq6p54py8" path="res://resources/stages/floor_normal_interior_west_wall.tres" id="28_inside_west"]
 [ext_resource type="Script" uid="uid://d1rj05i2ikhu2" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual_script"]
 [ext_resource type="Script" uid="uid://d4besm4khxgx2" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry_config"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_g7ifb"]
-size = Vector2(5000, 3000)
+size = Vector2(5000, 2200)
 
 [sub_resource type="Resource" id="WaveSpawnEntry_migrated_01"]
 script = ExtResource("wave_entry_config")
@@ -41,18 +36,17 @@ agent_radius = 80.0
 [node name="C_combat_09" type="Node2D"]
 y_sort_enabled = true
 script = ExtResource("24_grid_room_content")
-WallVisuals = Array[ExtResource("2_vtgge")]([ExtResource("25_inside_north"), ExtResource("26_inside_east"), ExtResource("27_inside_south"), ExtResource("28_inside_west")])
 
 [node name="BattleArena" type="Area2D" parent="." node_paths=PackedStringArray("TriggerArea")]
-visible = false
 z_index = 10
+position = Vector2(0, 300)
 script = ExtResource("2_gpctq")
-ArenaSize = Vector2(5000, 3000)
+ArenaSize = Vector2(5000, 2200)
 BoundaryCollisionLayer = 6
 BoundaryCollisionMask = 6
+BoundaryThickness = 200.0
 EnemyDetectionMask = 2
 TriggerArea = NodePath("../WaveSpawnManager/TriggerArea")
-ShowDebugOverlayInGame = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="BattleArena"]
 shape = SubResource("RectangleShape2D_g7ifb")
@@ -89,7 +83,6 @@ EnableTrigger = false
 SpawnAreaExtents = Vector2(2400, 1000)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
-EnemyAppearDelay = 1.0
 AutoLowerFrontEffectAfterEnemySpawn = true
 DebugLineWidth = 8.0
 
@@ -107,7 +100,6 @@ EnableTrigger = false
 SpawnAreaExtents = Vector2(2400, 1000)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
-EnemyAppearDelay = 1.0
 AutoLowerFrontEffectAfterEnemySpawn = true
 DebugLineWidth = 8.0
 

@@ -20,7 +20,10 @@ namespace Kuros.Effects
                 return;
             }
 
+            int before = Actor.CurrentHealth;
             Actor.RestoreHealth(Actor.MaxHealth);
+            if (Actor.CurrentHealth > before)
+                Kuros.Fx.HealingBurstFx.Spawn(Actor);
             Controller?.RemoveEffect(this);
         }
     }

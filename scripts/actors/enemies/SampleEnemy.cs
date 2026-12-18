@@ -9,6 +9,18 @@ using Kuros.Actors.Enemies;
 
 public partial class SampleEnemy : GameActor
 {
+	private bool _allowFlyOver = true;
+	/// <summary>允许飞行中的玩家穿过本体。不会改变攻击区域或地面碰撞层。</summary>
+	[Export] public bool AllowFlyOver
+	{
+		get => _allowFlyOver;
+		set
+		{
+			_allowFlyOver = value;
+			FlightPassage.SetAllowed(this, value);
+		}
+	}
+
 	[ExportCategory("Behavior")]
 	[Export] public EnemyBehaviorConfig? BehaviorConfig { get; set; }
 
@@ -38,6 +50,7 @@ public partial class SampleEnemy : GameActor
 
 	[ExportCategory("Score")]
 	[Export] public int ScoreValue = 10;
+	[Export] public bool GrantsCompanionStar { get; set; }
 
 	/// <summary>死亡时是否给玩家加分数。测试控制台（EnemySpawnConsole）生成的敌人置 false——清场/击杀不应获得分数。</summary>
 	public bool GrantsScore { get; set; } = true;
@@ -100,6 +113,7 @@ public partial class SampleEnemy : GameActor
 	{
 		ApplyStageScaling();
 		base._Ready();
+		FlightPassage.SetAllowed(this, AllowFlyOver);
 		if (!IsInGroup("enemies"))
 		{
 			AddToGroup("enemies");
@@ -137,6 +151,18 @@ public partial class SampleEnemy : GameActor
 
 	/// <summary>覆盖层文本（由 <see cref="EnemyStateDebugOverlay"/> 读取绘制）。</summary>
 	public string DebugOverlayText => _debugOverlayText;
+#if DEBUG
+	// 部件可自行退出清场操作，避免间接跳过本体免伤阶段。
+	internal virtual bool AllowsDebugSweep => !IsBoss && !GrantsCompanionStar;
+	internal virtual bool AllowsDebugQuarter => IsBoss || GrantsCompanionStar;
+
+	internal void ShowTestState(bool show)
+	{
+		EnableStateDebugOverlay = show;
+		EnsureDebugOverlay();
+		if (_debugOverlay != null) _debugOverlay.Visible = show;
+	}
+#endif
 
 	/// <summary>创建调试覆盖层节点：独立 z（ZAsRelative = false）——覆盖层不能被敌人自己的 z_index 决定可见性。</summary>
 	private void EnsureDebugOverlay()
@@ -155,6 +181,54 @@ public partial class SampleEnemy : GameActor
 
 	public SamplePlayer? PlayerTarget => _player;
 
+	// 仅改变行动目标。玩家的伤害、积分和房间所有权保持独立。
+	[Export] public bool AllowDistraction { get; set; }
+	private object? _attentionOwner;
+	private Node2D? _attentionTarget;
+	private Area2D? _attentionArea;
+	public bool Distracted => AllowDistraction && IsInstanceValid(_attentionTarget)
+		&& _attentionTarget!.IsInsideTree() && !_attentionTarget.IsQueuedForDeletion()
+		&& IsInstanceValid(_attentionArea) && _attentionArea!.IsInsideTree();
+	public Node2D? CombatTarget => Distracted ? _attentionTarget : _player;
+	public Vector2 AimPosition => CombatTarget?.GlobalPosition ?? GlobalPosition;
+	public bool TargetOverlaps(Area2D area) => Distracted
+		? area.OverlapsArea(_attentionArea!) || ShapesOverlap(area, _attentionArea!)
+		: _player != null && (area.OverlapsBody(_player) || _player.IsHitByArea(area));
+
+	// 选招检测区通常只检测玩家身体层。同伴没有实体碰撞，按受击区的实际形状判断。
+	private static bool ShapesOverlap(Area2D a, Area2D b)
+	{
+		foreach (uint left in a.GetShapeOwners())
+		foreach (uint right in b.GetShapeOwners())
+		{
+			if (a.IsShapeOwnerDisabled(left) || b.IsShapeOwnerDisabled(right)) continue;
+			var x = a.GlobalTransform * a.ShapeOwnerGetTransform(left);
+			var y = b.GlobalTransform * b.ShapeOwnerGetTransform(right);
+			for (int i = 0; i < a.ShapeOwnerGetShapeCount(left); i++)
+			for (int j = 0; j < b.ShapeOwnerGetShapeCount(right); j++)
+				if (a.ShapeOwnerGetShape(left, i).Collide(x, b.ShapeOwnerGetShape(right, j), y)) return true;
+		}
+		return false;
+	}
+
+	internal bool TryDistract(object owner, Node2D target, Area2D area)
+	{
+		RefreshPlayerReference();
+		if (!AllowDistraction || Distracted || IsDeadOrDying || _player == null || !target.IsAncestorOf(area)) return false;
+		_attentionOwner = owner;
+		_attentionTarget = target;
+		_attentionArea = area;
+		return true;
+	}
+
+	internal void ReleaseDistraction(object owner)
+	{
+		if (!ReferenceEquals(owner, _attentionOwner)) return;
+		_attentionOwner = null;
+		_attentionTarget = null;
+		_attentionArea = null;
+	}
+
 	/// <summary>
 	/// 检查玩家是否在检测范围内。使用 DetectionArea 碰撞检测。
 	/// 子类可重写以整体关闭追踪（返回 false 即"看不见玩家"：追击、选招、攻击状态的进出都会随之停摆）。
@@ -163,7 +237,7 @@ public partial class SampleEnemy : GameActor
 	{
 		RefreshPlayerReference();
 		if (_player == null || DetectionArea == null) return false;
-		return DetectionArea.OverlapsBody(_player);
+		return Distracted || DetectionArea.OverlapsBody(_player);
 	}
 
 	/// <summary>
@@ -173,7 +247,7 @@ public partial class SampleEnemy : GameActor
 	{
 		RefreshPlayerReference();
 		if (_player == null || AttackArea == null) return false;
-		return _player.IsHitByArea(AttackArea);
+		return Distracted ? TargetOverlaps(AttackArea) : _player.IsHitByArea(AttackArea);
 	}
 
 	public bool IsPlayerWithinStoppingRange()
@@ -189,7 +263,7 @@ public partial class SampleEnemy : GameActor
 			stopDist = Mathf.Max(rect.Size.X, rect.Size.Y);
 		}
 
-		return GlobalPosition.DistanceSquaredTo(_player.GlobalPosition) <= stopDist * stopDist;
+		return GlobalPosition.DistanceSquaredTo(AimPosition) <= stopDist * stopDist;
 	}
 
 	/// <summary>
@@ -253,7 +327,7 @@ public partial class SampleEnemy : GameActor
 		RefreshPlayerReference();
 		if (_player == null) return GlobalPosition;
 
-		float dx = GlobalPosition.X - _player.GlobalPosition.X;
+		float dx = GlobalPosition.X - AimPosition.X;
 		float sideSign;
 		if (Mathf.Abs(dx) >= 1f)
 		{
@@ -269,12 +343,12 @@ public partial class SampleEnemy : GameActor
 		}
 
 		float offset = GetHitAreaHalfWidth();
-		return _player.GlobalPosition + new Vector2(offset * sideSign, 0);
+		return AimPosition + new Vector2(offset * sideSign, 0);
 	}
 
 	private float GetHitAreaHalfWidth()
 	{
-		var hitArea = _player?.HitArea;
+		var hitArea = Distracted ? _attentionArea : _player?.HitArea;
 		if (hitArea == null) return 300f;
 		var shapeNode = hitArea.GetNodeOrNull<CollisionShape2D>("CollisionShape2D");
 		if (shapeNode?.Shape == null) return 300f;
@@ -291,7 +365,7 @@ public partial class SampleEnemy : GameActor
 	{
 		RefreshPlayerReference();
 		if (_player == null) return Vector2.Zero;
-		Vector2 direction = (_player.GlobalPosition - GlobalPosition);
+		Vector2 direction = (AimPosition - GlobalPosition);
 		return direction == Vector2.Zero ? Vector2.Zero : direction.Normalized();
 	}
 
@@ -362,6 +436,8 @@ public partial class SampleEnemy : GameActor
 
 	protected override void Die()
 	{
+		if (!IsDeadOrDying && GrantsCompanionStar && GrantsScore && DefeatedByPlayer)
+			Kuros.Managers.SaveManager.Instance?.ActiveRun?.RecordEliteDefeat();
 		GameLogger.Info(nameof(SampleEnemy), "Enemy died!");
 		base.Die();
 	}

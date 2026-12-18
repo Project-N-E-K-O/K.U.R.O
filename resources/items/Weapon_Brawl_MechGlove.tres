@@ -18,6 +18,7 @@ ItemId = "Weapon_Brawl_MechGlove"
 DisplayName = "机械冲撞臂"
 Description = "稀有类拳套武器：机械冲撞臂。攻速中。距离较近。攻击到敌人后造成击退，三段攻击全部命中敌人时最后一段伤害触发暴击"
 Icon = ExtResource("3_1j4ax")
+CompanionHoldOffset = Vector2(0, 100)
 Category = "Weapon"
 Tags = Array[String](["tag_weapon", "tag_brawl", "hit_3"])
 MaxStackSize = 1

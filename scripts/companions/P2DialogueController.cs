@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using Kuros.Utils;
 
 namespace Kuros.Companions
 {
@@ -31,6 +32,8 @@ namespace Kuros.Companions
     [GlobalClass]
     public partial class P2DialogueController : Node
     {
+        [Export] public bool EnableHints { get; set; } = true;
+        [Export] public string HintStyle { get; set; } = "textbubble_A";
         /// <summary>P2 的 Dialogic 角色资源路径（.dch）。气泡会跟随 BubbleAnchorPath 节点位置显示。</summary>
         [Export(PropertyHint.File, "*.dch")] public string P2CharacterPath { get; set; } = "res://dialogic/character/P2.dch";
         /// <summary>气泡锚点节点（相对本节点；P2.tscn 的 Anchor_Hint 在 P2 根下，需 ../ 回根）。</summary>
@@ -42,33 +45,31 @@ namespace Kuros.Companions
         /// <summary>气泡队列最大长度（超出丢弃新 hint）。</summary>
         [Export(PropertyHint.Range, "1,20,1")] public int MaxHintQueueSize { get; set; } = 6;
 
-        private GodotObject? _dialogic;            // /root/Dialogic 单例引用
-        private Callable _timelineEndedCallable;
-        private readonly List<string> _hintQueue = new();
-        private bool _dialogicBusy;                // 气泡正在播放
-        private bool _waitingForHintEnd;           // 等待当前气泡结束
-        private int _hintGeneration;               // 气泡代际：抢占/取消时递增，失效旧气泡的自动结束计时器
+        private Node? _bridge;
+        private long _playback;
+        internal Node2D? HintAnchor => BubbleAnchorPath.IsEmpty ? null : GetNodeOrNull<Node2D>(BubbleAnchorPath);
+        internal bool IsShowingHint => _playback != 0;
+        private bool _hintsSuppressed;
 
-        public override void _Ready()
+        internal void SuppressHints(bool suppress)
         {
-            // 订阅 Dialogic 的 timeline 结束信号（气泡队列推进）
-            _dialogic = GetNodeOrNull("/root/Dialogic");
-            if (_dialogic != null)
-            {
-                _timelineEndedCallable = Callable.From(OnDialogicTimelineEnded);
-                _dialogic.Connect("timeline_ended", _timelineEndedCallable);
-            }
+            if (_hintsSuppressed == suppress) return;
+            _hintsSuppressed = suppress;
+            if (suppress) CancelActiveHint();
         }
+        private readonly List<string> _hintQueue = new();
+
+        public override void _Ready() => _bridge = DialogicUtils.Bridge(this);
 
         public override void _ExitTree()
         {
-            // 退订 Dialogic 信号，防止悬挂回调
-            if (_dialogic != null && IsInstanceValid(_dialogic)
-                && _dialogic.IsConnected("timeline_ended", _timelineEndedCallable))
-            {
-                _dialogic.Disconnect("timeline_ended", _timelineEndedCallable);
-            }
+            CancelActiveHint();
+            _playback = 0;
         }
+
+        internal bool CommandPrompt { get; set; }
+        private bool CanSpeak() => !CommandPrompt && !_hintsSuppressed && IsInsideTree() && IsInstanceValid(_bridge)
+            && (_playback != 0 || !_bridge!.Call("is_busy").AsBool());
 
         /// <summary>逻辑对话统一接口：每个逻辑状态通过枚举触发对应文本。
         /// 全部文本统一在 p2_hint.dtl 中维护（label 方式）。调用方只写无后缀 key，
@@ -177,6 +178,7 @@ namespace Kuros.Companions
         /// 变体即可扩展台词，无需修改代码。文本在 dialogic/timeline/p2_hint.dtl 维护。</summary>
         public void PushHint(string hintKey)
         {
+            if (!EnableHints) return;
             if (string.IsNullOrWhiteSpace(hintKey))
                 return;
 
@@ -187,17 +189,10 @@ namespace Kuros.Companions
             if (cutsceneManager is Kuros.Systems.Cutscene.CutsceneManager cm && cm.IsPlaying)
                 return;
 
-            _dialogic ??= GetNodeOrNull("/root/Dialogic");
-            if (_dialogic == null || !IsInstanceValid(_dialogic))
-                return;
-
-            // 如果 Dialogic 正在播放非本 hint 的 Timeline（例如剧情对话），则放弃
-            var currentTimeline = _dialogic.Get("current_timeline");
-            if (currentTimeline.VariantType != Variant.Type.Nil && !_waitingForHintEnd)
-                return;
+            if (!CanSpeak()) return;
 
             // 气泡播放中：入队等待（超队列上限丢弃）
-            if (_dialogicBusy)
+            if (_playback != 0)
             {
                 if (_hintQueue.Count < Mathf.Max(1, MaxHintQueueSize))
                     _hintQueue.Add(hintKey);
@@ -213,28 +208,21 @@ namespace Kuros.Companions
         /// AI 文本优先：正在播放时插到队列队首（先显示），队列满时丢弃队尾的普通内置文本腾位。</summary>
         public void PushHintDirect(string rawText)
         {
+            if (!EnableHints) return;
             if (string.IsNullOrWhiteSpace(rawText))
                 return;
 
-            _dialogic ??= GetNodeOrNull("/root/Dialogic");
-            if (_dialogic == null || !IsInstanceValid(_dialogic))
-                return;
+            if (!CanSpeak()) return;
 
             // 过场播放期间禁止触发 hint
             var cutsceneManager = GetTree().GetFirstNodeInGroup("cutscene_manager");
             if (cutsceneManager is Kuros.Systems.Cutscene.CutsceneManager cm && cm.IsPlaying)
                 return;
 
-            // 如果 Dialogic 正在播放非本 hint 的 Timeline（例如剧情对话），则放弃
-            var currentTimeline = _dialogic.Get("current_timeline");
-            if (currentTimeline.VariantType != Variant.Type.Nil && !_waitingForHintEnd)
-                return;
-
-            // 在启动 timeline 前注入变量，label:direct 中的 {p2_hint_text} 会读取该值
-            _dialogic.Get("VAR").AsGodotObject()?.Call("set_variable", "p2_hint_text", rawText);
+            GetNodeOrNull("/root/Dialogic")?.Get("VAR").AsGodotObject()?.Call("set_variable", "p2_hint_text", rawText);
 
             // 气泡播放中：AI 文本插队首（优先显示）；队列满丢弃队尾普通内置文本腾位
-            if (_dialogicBusy)
+            if (_playback != 0)
             {
                 if (_hintQueue.Count >= Mathf.Max(1, MaxHintQueueSize))
                     _hintQueue.RemoveAt(_hintQueue.Count - 1);
@@ -249,95 +237,59 @@ namespace Kuros.Companions
         public void CancelActiveHint()
         {
             _hintQueue.Clear();
-            if (!_waitingForHintEnd) return;
-            _waitingForHintEnd = false;
-            _dialogicBusy = false;
-            _hintGeneration++; // 失效旧气泡的自动结束计时器
-            _dialogic ??= GetNodeOrNull("/root/Dialogic");
-            if (_dialogic != null && IsInstanceValid(_dialogic) && _dialogic.HasMethod("end_timeline"))
-                _dialogic.Call("end_timeline");
+            EndOwnHint();
         }
+
+        private void EndOwnHint() => DialogicUtils.RequestEnd(_bridge, _playback);
 
         /// <summary>抢占式提示：清空排队 + 打断 P2 自己的气泡后立即播放（玩家死亡等终局事件用，
         /// 保证及时显示而非排队等待）。若 Dialogic 正在播放剧情 timeline（非 P2 气泡）则不打断，
         /// 按普通 PushHint 路径处理（被门控丢弃，不破坏剧情流程）。</summary>
         public void PushHintUrgent(string hintKey)
         {
+            if (!EnableHints) return;
             if (string.IsNullOrWhiteSpace(hintKey))
                 return;
 
             hintKey = ResolveVariant(hintKey);
 
-            _dialogic ??= GetNodeOrNull("/root/Dialogic");
-            if (_dialogic == null || !IsInstanceValid(_dialogic))
-                return;
+            if (!CanSpeak()) return;
 
-            // 清空排队中的旧气泡
             _hintQueue.Clear();
-
-            if (_waitingForHintEnd)
+            if (_playback != 0)
             {
-                // 打断 P2 自己的气泡并立即播放抢占内容
-                _waitingForHintEnd = false;
-                _dialogicBusy = false;
-                _hintGeneration++; // 失效旧气泡的自动结束计时器
-                if (_dialogic.HasMethod("end_timeline"))
-                    _dialogic.Call("end_timeline");
-            }
-            else if (_dialogic.Get("current_timeline").VariantType != Variant.Type.Nil)
-            {
-                // 剧情 timeline 播放中：不打断剧情，走普通路径（被门控丢弃）
-                PushHint(hintKey);
+                _hintQueue.Add(hintKey);
+                EndOwnHint();
                 return;
             }
 
             StartDialogicHint(hintKey);
         }
 
-        /// <summary>启动一条 Dialogic 气泡（标记忙碌 → 定位角色 → 到时自动结束）。</summary>
         private void StartDialogicHint(string hintKey)
         {
-            if (_dialogic == null || !IsInstanceValid(_dialogic))
-                return;
+            if (!EnableHints || !CanSpeak()) return;
+            var anchor = HintAnchor;
+            var bridge = _bridge!;
+            var playback = DialogicUtils.Play(bridge, HintTimelinePath, hintKey,
+                string.IsNullOrWhiteSpace(HintStyle) ? "" : HintStyle, P2CharacterPath, anchor,
+                new Callable(this, MethodName.OnPlaybackFinished));
+            if (playback == 0) return;
+            _playback = playback;
 
-            _dialogicBusy = true;
-            _waitingForHintEnd = true;
-            int generation = ++_hintGeneration; // 本气泡的代际：自动结束计时器只对当前代际生效
-
-            // 若还没有激活的 Layout，先加载 textbubble_A 样式
-            var styles = _dialogic.Get("Styles").AsGodotObject();
-            if (styles != null && !(bool)styles.Call("has_active_layout_node"))
-                styles.Call("load_style", "textbubble_A");
-
-            // 以 label 为入口启动 p2_hint timeline（文本全部定义在 dtl 文件中）
-            var layoutNode = _dialogic.Call("start", "p2_hint", hintKey).AsGodotObject() as Node;
-
-            // 将气泡定位到 BubbleAnchorPath 指定节点
-            if (!string.IsNullOrEmpty(P2CharacterPath) && !BubbleAnchorPath.IsEmpty && layoutNode != null)
-            {
-                var anchor = GetNodeOrNull<Node2D>(BubbleAnchorPath);
-                if (anchor != null)
-                    layoutNode.CallDeferred("register_character", P2CharacterPath, anchor);
-            }
-
-            // 到时后自动结束（若玩家未手动推进）；代际校验防止旧气泡计时器误杀抢占后的新气泡
-            float delay = Mathf.Max(0.5f, HintDisplaySeconds);
-            GetTree().CreateTimer(delay).Timeout += () =>
-            {
-                if (_waitingForHintEnd && generation == _hintGeneration
-                    && _dialogic != null && IsInstanceValid(_dialogic))
-                    _dialogic.Call("end_timeline");
-            };
+            // 计时器只持有本次播放凭据，不引用可能已卸载的同伴。
+            GetTree().CreateTimer(Mathf.Max(0.5f, HintDisplaySeconds)).Timeout +=
+                () => DialogicUtils.RequestEnd(bridge, playback);
         }
 
-        /// <summary>Dialogic timeline 结束回调：解除忙碌并推进队列中的下一条气泡。</summary>
-        private void OnDialogicTimelineEnded()
+        private void OnPlaybackFinished(bool interrupted)
         {
-            if (!_waitingForHintEnd)
+            _playback = 0;
+            if (interrupted || !IsInsideTree() || IsQueuedForDeletion() || !EnableHints)
+            {
+                _hintQueue.Clear();
                 return;
-
-            _waitingForHintEnd = false;
-            _dialogicBusy = false;
+            }
 
             if (_hintQueue.Count > 0)
             {

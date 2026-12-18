@@ -6,8 +6,8 @@ namespace Kuros.Companions
     public interface ICompanionStateSource
     {
         string CompanionName { get; }
-        int CurrentHp { get; }
-        int MaxHp { get; }
+        bool IsStunned { get; }
+        string CurrentTask { get; }
         bool IsCompanionAvailable { get; }
         string CompanionRole { get; }
     }

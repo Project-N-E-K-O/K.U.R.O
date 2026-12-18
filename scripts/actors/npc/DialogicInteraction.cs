@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using Godot;
+using Kuros.Utils;
 using Kuros.Actors.Heroes;
 
 namespace Kuros.Actors.Npc
@@ -6,7 +8,7 @@ namespace Kuros.Actors.Npc
 	/// <summary>
 	/// 使用 Dialogic 插件的 NPC 交互组件。
 	/// 当玩家进入 Area2D 范围并按下交互键时启动 Dialogic Timeline。
-	/// 当玩家离开范围时立即结束对话。
+	/// 玩家完全离开范围时，只结束本次交互启动的对白。
 	/// </summary>
 	public partial class DialogicInteraction : Node2D
 	{
@@ -44,40 +46,18 @@ namespace Kuros.Actors.Npc
 		[Export] public bool TriggerOnce { get; set; } = false;
 
 		private Area2D? _area;
-		private bool _playerInRange = false;
+		private readonly HashSet<ulong> _contacts = new();
+		private bool PlayerInRange => _contacts.Count > 0;
 		private bool _hasTriggered = false;
 		private Label? _promptLabel;
 		private Kuros.Core.GameActor? _parentActor;
-		private bool _dialogueActive = false;
+		private long _playback;
+		private Node? _bridge;
 
 		public override void _ExitTree()
 		{
-			// 立即结束正在进行的对话
-			if (_dialogueActive)
-			{
-				try
-				{
-					ForceEndDialogueImmediate();
-				}
-				catch (System.Exception ex)
-				{
-					GD.PrintErr($"DialogicInteraction: _ExitTree 结束对话时出错：{ex.Message}");
-				}
-			}
-
-			// 清理信号连接
-			try
-			{
-				var dialogic = GetNodeOrNull("/root/Dialogic");
-				if (dialogic != null && dialogic.IsConnected("timeline_ended", new Callable(this, MethodName.OnTimelineEnded)))
-				{
-					dialogic.Disconnect("timeline_ended", new Callable(this, MethodName.OnTimelineEnded));
-				}
-			}
-			catch (System.Exception ex)
-			{
-				GD.PrintErr($"DialogicInteraction: _ExitTree 清理时出错：{ex.Message}");
-			}
+			_contacts.Clear();
+			EndDialogue();
 
 			// 清理 Area2D 信号
 			if (_area != null)
@@ -102,6 +82,7 @@ namespace Kuros.Actors.Npc
 
 		public override void _Ready()
 		{
+			_bridge = DialogicUtils.Bridge(this);
 			_area = GetNodeOrNull<Area2D>("Area2D");
 			if (_area == null)
 			{
@@ -126,16 +107,14 @@ namespace Kuros.Actors.Npc
 
 		public override void _Process(double delta)
 		{
-			// 监测敌人死亡，立即结束对话并销毁自身
-			// text_bubble.gd 中已有 is_inside_tree() 守卫，end_timeline 可安全同步调用
-			if (_dialogueActive && _parentActor != null && _parentActor.IsDeadOrDying)
+			if (_playback != 0 && _parentActor != null && _parentActor.IsDeadOrDying)
 			{
-				ForceEndDialogueImmediate();
+				EndDialogue();
 				QueueFree();
 				return;
 			}
 
-			if (!string.IsNullOrEmpty(PromptText) && _playerInRange && SamplePlayer.IsActionJustPressedGlobal("interact"))
+			if (!string.IsNullOrEmpty(PromptText) && PlayerInRange && SamplePlayer.IsActionJustPressedGlobal("interact"))
 			{
 				StartDialogue();
 			}
@@ -144,185 +123,68 @@ namespace Kuros.Actors.Npc
 		private void OnAreaEntered(Area2D area)
 		{
 			if (area.Name == "GrabArea" && area.GetParent()?.IsInGroup("player") == true)
-			{
-				_playerInRange = true;
-				UpdatePrompt();
-				if (string.IsNullOrEmpty(PromptText))
-					StartDialogue();
-			}
+				EnterRange(area);
 		}
 
-		private void OnAreaExited(Area2D area)
-		{
-			if (area.Name == "GrabArea" && area.GetParent()?.IsInGroup("player") == true)
-			{
-				_playerInRange = false;
-				UpdatePrompt();
-				ForceEndDialogue();
-			}
-		}
+		private void OnAreaExited(Area2D area) => LeaveRange(area);
 
 		private void OnBodyEntered(Node2D body)
 		{
 			if (body.IsInGroup("player"))
-			{
-				_playerInRange = true;
-				UpdatePrompt();
-				if (string.IsNullOrEmpty(PromptText))
-					StartDialogue();
-			}
+				EnterRange(body);
 		}
 
-		private void OnBodyExited(Node2D body)
+		private void OnBodyExited(Node2D body) => LeaveRange(body);
+
+		// 同一角色的 Body 和 Area 可能同时命中，只处理第一次进入和最后一次离开。
+		private void EnterRange(Node2D contact)
 		{
-			if (body.IsInGroup("player"))
-			{
-				_playerInRange = false;
-				UpdatePrompt();
-				ForceEndDialogue();
-			}
+			if (!_contacts.Add(contact.GetInstanceId()) || _contacts.Count != 1)
+				return;
+			UpdatePrompt();
+			if (string.IsNullOrEmpty(PromptText))
+				StartDialogue();
+		}
+
+		private void LeaveRange(Node2D contact)
+		{
+			if (!_contacts.Remove(contact.GetInstanceId()) || PlayerInRange)
+				return;
+			UpdatePrompt();
+			EndDialogue();
 		}
 
 		private void StartDialogue()
 		{
-			if (string.IsNullOrEmpty(TimelinePath))
+			if (_playback != 0 || (TriggerOnce && _hasTriggered))
+				return;
+			if (string.IsNullOrWhiteSpace(TimelinePath) || !IsInstanceValid(_bridge))
 			{
-				GD.PrintErr("DialogicInteraction: TimelinePath 未设置！请在编辑器中填写 Timeline 路径。");
+				GD.PushError("DialogicInteraction: 请检查 TimelinePath 和 DialogicBridge。");
 				return;
 			}
 
-			if (TriggerOnce && _hasTriggered)
-				return;
-
+			var anchor = BubbleAnchorPath.IsEmpty ? null : GetNodeOrNull(BubbleAnchorPath);
+			_playback = DialogicUtils.Play(_bridge!, TimelinePath, character: CharacterPath, anchor: anchor,
+				finished: new Callable(this, MethodName.OnPlaybackFinished));
+			if (_playback == 0) return;
 			_hasTriggered = true;
-			_dialogueActive = true;
 			UpdatePrompt();
-
-			try
-			{
-				var dialogic = GetNodeOrNull("/root/Dialogic");
-				if (dialogic == null)
-				{
-					GD.PrintErr("DialogicInteraction: 找不到 Dialogic autoload！请确认 project.godot 中已启用 Dialogic。");
-					_dialogueActive = false;
-					return;
-				}
-
-				// 连接 timeline_ended 信号
-				if (!dialogic.IsConnected("timeline_ended", new Callable(this, MethodName.OnTimelineEnded)))
-				{
-					dialogic.Connect("timeline_ended", new Callable(this, MethodName.OnTimelineEnded));
-				}
-
-				// 启动对话，start() 返回布局节点（Style 的根场景）
-				var layoutVariant = dialogic.Call("start", TimelinePath);
-
-				// 将 Marker2D 注册到布局节点，让气泡对话框定位到 Marker2D
-				// 必须在 start() 之后，且用 CallDeferred 等布局节点就绪后再注册
-				if (!string.IsNullOrEmpty(CharacterPath) && layoutVariant.AsGodotObject() is Node layoutNode)
-				{
-					var anchor = GetNodeOrNull(BubbleAnchorPath);
-					if (anchor != null && IsInstanceValid(anchor))
-					{
-						// register_character(角色资源路径, 锚点节点) 告诉 Dialogic 气泡在哪显示
-						layoutNode.CallDeferred("register_character", CharacterPath, anchor);
-					}
-					else
-					{
-						GD.PrintErr($"DialogicInteraction: 找不到或锚点节点无效 '{BubbleAnchorPath}'，气泡将显示在默认位置。");
-					}
-				}
-			}
-			catch (System.Exception ex)
-			{
-				GD.PrintErr($"DialogicInteraction: StartDialogue 时出错：{ex.Message}");
-				_hasTriggered = false; // 恢复状态，允许重试
-				_dialogueActive = false;
-			}
 		}
 
-		/// <summary>
-		/// 强制结束当前对话（玩家离开范围时调用）
-		/// </summary>
-		private void ForceEndDialogue()
+		private void EndDialogue()
 		{
-			if (!IsInstanceValid(this) || GetTree() == null)
-				return;
-
-			ForceEndDialogueImmediate();
+			if (_playback == 0) return;
+			DialogicUtils.RequestEnd(_bridge, _playback);
+			_playback = 0;
 		}
 
-		/// <summary>
-		/// 立即结束对话的核心逻辑（可被 _ExitTree 直接调用）
-		/// </summary>
-		private void ForceEndDialogueImmediate()
+		private void OnPlaybackFinished(bool interrupted)
 		{
-			_dialogueActive = false;
-
-			// 防止节点销毁过程中的访问错误
-			if (!IsInstanceValid(this))
-				return;
-
-			var dialogic = GetNodeOrNull("/root/Dialogic");
-			if (dialogic == null)
-				return;
-
-			try
-			{
-				// 检查是否有正在运行的对话
-				var currentTimeline = dialogic.Get("current_timeline");
-				if (currentTimeline.AsGodotObject() == null)
-					return; // 没有正在运行的对话
-
-				// 清理信号连接
-				if (dialogic.IsConnected("timeline_ended", new Callable(this, MethodName.OnTimelineEnded)))
-				{
-					dialogic.Disconnect("timeline_ended", new Callable(this, MethodName.OnTimelineEnded));
-				}
-
-				// 安全地调用 end_timeline
-				if (dialogic.HasMethod("end_timeline"))
-				{
-					dialogic.Call("end_timeline");
-					GD.Print("DialogicInteraction: 对话已通过 end_timeline 结束");
-				}
-			}
-			catch (System.Exception ex)
-			{
-				GD.PrintErr($"DialogicInteraction: ForceEndDialogueImmediate 时出错：{ex.Message}");
-			}
-		}
-
-		private void OnTimelineEnded()
-		{
-			_dialogueActive = false;
-
-			if (!IsInstanceValid(this))
-				return;
-
-			try
-			{
-				var dialogic = GetNodeOrNull("/root/Dialogic");
-				if (dialogic != null && dialogic.IsConnected("timeline_ended", new Callable(this, MethodName.OnTimelineEnded)))
-				{
-					dialogic.Disconnect("timeline_ended", new Callable(this, MethodName.OnTimelineEnded));
-				}
-			}
-			catch (System.Exception ex)
-			{
-				GD.PrintErr($"DialogicInteraction: OnTimelineEnded 清理连接时出错：{ex.Message}");
-			}
-
-			if (TriggerOnce)
-			{
-				if (_area != null)
-					_area.SetDeferred(Area2D.PropertyName.Monitoring, false);
-			}
-			else
-			{
-				_hasTriggered = false;
-			}
-
+			_playback = 0;
+			if (!IsInsideTree() || IsQueuedForDeletion()) return;
+			if (TriggerOnce && IsInstanceValid(_area))
+				_area!.SetDeferred(Area2D.PropertyName.Monitoring, false);
 			UpdatePrompt();
 		}
 
@@ -353,7 +215,7 @@ namespace Kuros.Actors.Npc
 		private void UpdatePrompt()
 		{
 			if (_promptLabel == null) return;
-			bool canInteract = _playerInRange && !(TriggerOnce && _hasTriggered);
+			bool canInteract = PlayerInRange && !(TriggerOnce && _hasTriggered);
 			_promptLabel.Visible = canInteract;
 		}
 	}

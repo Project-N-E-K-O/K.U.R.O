@@ -9,6 +9,7 @@ using Kuros.Scenes;
 using Kuros.Systems.Cutscene;
 using System.Linq;
 using Kuros.Utils;
+using Kuros.Companions;
 
 namespace Kuros.Systems.Stage
 {
@@ -31,6 +32,10 @@ namespace Kuros.Systems.Stage
 
         /// <summary>楼层难度系数（敌人血量/伤害随层数增长）。留空 = 一律 ×1。</summary>
         [Export] public StageDifficultyConfig? Difficulty { get; set; }
+        [Export] public P2ProgressionRules? Progression { get; set; }
+        [Export] public P2SupportExecutor? CompanionSkills { get; set; }
+        [Export] public Node2D? ProgressPlayer { get; set; }
+        private FirstFloorProgress? _firstFloor;
 
         /// <summary>F1/F2 调试键在全部关卡间遍历（数字键已归电梯选关）。</summary>
         [Export] public bool DebugKeysEnabled { get; set; } = true;
@@ -116,6 +121,7 @@ namespace Kuros.Systems.Stage
 
         public override void _ExitTree()
         {
+            _firstFloor?.Dispose();
             if (Current == this)
                 Current = null;
 
@@ -126,23 +132,23 @@ namespace Kuros.Systems.Stage
             }
         }
 
-        public override void _UnhandledInput(InputEvent @event)
+#if DEBUG
+        internal bool DebugStage(bool hidden, int index = -1)
         {
-            if (!DebugKeysEnabled || _generator == null || AllConfigs.Count == 0) return;
-            if (@event is not InputEventKey key || !key.Pressed || key.Echo) return;
-
-            if (key.Keycode == Key.F1 || key.Keycode == Key.F2)
-                CycleDebugConfig();
-            if (key.Keycode == Key.F3)
-                ActivateAllHiddenFloorsDebug();
+            if (!DebugKeysEnabled || _generator == null || AllConfigs.Count == 0 || _transitionInProgress) return false;
+            if (hidden)
+            {
+                foreach (var config in AllConfigs)
+                    if (config?.IsHiddenFloor == true) UnlockHiddenFloor(config);
+                return true;
+            }
+            if (index < 0) index = (_debugIndex + 1) % AllConfigs.Count;
+            if (index >= AllConfigs.Count || AllConfigs[index] == null) return false;
+            _debugIndex = index;
+            ApplyStageAsync(AllConfigs[index]);
+            return true;
         }
-
-        private void ActivateAllHiddenFloorsDebug()
-        {
-            foreach (var config in AllConfigs)
-                if (config?.IsHiddenFloor == true)
-                    UnlockHiddenFloor(config);
-        }
+#endif
 
         public int PrepareElevatorOptions()
         {
@@ -235,15 +241,62 @@ namespace Kuros.Systems.Stage
             return load;
         }
 
+        // 只读目标场景导出的首层与目录，不在住宅实例化酒店、生成方案或消耗随机数。
+        internal static async Task<PackedScene?[]> WarmEntryAsync(SceneTree tree, PackedScene shell)
+        {
+            try
+            {
+                var state = shell.GetState();
+                StageConfig? first = null;
+                RoomCatalog? catalog = null;
+                for (int i = 0; i < state.GetNodeCount(); i++)
+                for (int j = 0; j < state.GetNodePropertyCount(i); j++)
+                {
+                    var name = state.GetNodePropertyName(i, j);
+                    if (name == nameof(StartStage) && state.GetNodePropertyValue(i, j).AsGodotObject() is StageConfig config)
+                    {
+                        if (first != null) return [];
+                        first = config;
+                    }
+                    if (name == nameof(StageGeneratorManager.Catalog) && state.GetNodePropertyValue(i, j).AsGodotObject() is RoomCatalog rooms)
+                    {
+                        if (catalog != null) return [];
+                        catalog = rooms;
+                    }
+                }
+                if (first?.RouteMode != StageRouteMode.Grid || catalog == null) return [];
+                var sources = StageGeneratorManager.GridSources(catalog, first);
+                var paths = sources.Candidates.Where(c => c.RoomType switch {
+                    RoomType.Hidden => first.GridFloor?.HiddenRooms?.MaxRooms > 0,
+                    RoomType.Challenge => ChallengeRoomSelection.IsEnabled(c.Definition!, first),
+                    RoomType.Begin or RoomType.End => true,
+                    _ => c.RoomType.IsRandomMiddle()
+                }).Select(c => c.ScenePath).Distinct();
+                var loaded = await Task.WhenAll(paths.Select(path => LoadResourceAsync(tree, path, null)));
+                GD.Print($"[StageSession] {first.StageId} 首层规划资源预热 {loaded.Count(room => room != null)}/{loaded.Length}");
+                return loaded;
+            }
+            catch (Exception ex)
+            {
+                GD.PushWarning($"[StageSession] 首层预热失败，保留正常规划加载：{ex.Message}");
+                return [];
+            }
+        }
+
         private async Task<PackedScene?> LoadRoomAsync(string path)
         {
-            var tree = GetTree();
+            try { return await LoadResourceAsync(GetTree(), path, this); }
+            finally { _roomLoads.Remove(path); }
+        }
+
+        private static async Task<PackedScene?> LoadResourceAsync(SceneTree tree, string path, StageSession? owner)
+        {
             bool loadStarted = false;
             try
             {
                 // 首次等待后才进入 finally，确保并行请求能先登记。
                 await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
-                if (!GodotObject.IsInstanceValid(this) || !IsInsideTree()) return null;
+                if (owner != null && (!GodotObject.IsInstanceValid(owner) || !owner.IsInsideTree())) return null;
                 if (ResourceLoader.LoadThreadedRequest(path, "PackedScene") != Error.Ok) return null;
                 loadStarted = true;
                 _activeRoomLoads++;
@@ -253,7 +306,7 @@ namespace Kuros.Systems.Stage
                     {
                         case ResourceLoader.ThreadLoadStatus.Loaded:
                             var scene = ResourceLoader.LoadThreadedGet(path) as PackedScene;
-                            return GodotObject.IsInstanceValid(this) && IsInsideTree() ? scene : null;
+                            return owner == null || GodotObject.IsInstanceValid(owner) && owner.IsInsideTree() ? scene : null;
                         case ResourceLoader.ThreadLoadStatus.InProgress:
                             // 即使会话退出，已发出的资源请求也要等到结束才允许同步预热。
                             await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
@@ -267,15 +320,7 @@ namespace Kuros.Systems.Stage
             finally
             {
                 if (loadStarted) _activeRoomLoads--;
-                _roomLoads.Remove(path);
             }
-        }
-
-        private void CycleDebugConfig()
-        {
-            if (_generator == null || AllConfigs.Count == 0 || _transitionInProgress) return;
-            _debugIndex = (_debugIndex + 1) % AllConfigs.Count;
-            ApplyStageAsync(AllConfigs[_debugIndex]);
         }
 
         private async void ApplyStageAsync(StageConfig config, Vector2? landingPosition = null)
@@ -290,6 +335,12 @@ namespace Kuros.Systems.Stage
             _transitionInProgress = true;
             var rooms = await LoadPlanAsync(plan);
             if (!GodotObject.IsInstanceValid(this) || !IsInsideTree()) return;
+            // 命中预热缓存时，不把首层整批装配挤在酒店入树的同一帧。
+            if (!_runStarted && plan.GridLayout != null && rooms != null)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (!GodotObject.IsInstanceValid(this) || !IsInsideTree()) return;
+            }
             _transitionInProgress = false;
             if (rooms != null && source == _currentConfig)
             {
@@ -340,6 +391,8 @@ namespace Kuros.Systems.Stage
             foreach (var root in GetTree().GetNodesInGroup(CutsceneManager.SpawnedRootsGroup))
                 if (GodotObject.IsInstanceValid(root)) root.QueueFree();
 
+            _firstFloor?.Dispose();
+            _firstFloor = null;
             _generator!.ClearWorldRemnants();
             Kuros.Items.World.WorldItemSpawner.ClearStageWorldItems(this);
             _generatingPlan = plan;
@@ -442,8 +495,14 @@ namespace Kuros.Systems.Stage
             if (!_runStarted)
             {
                 _runStarted = true;
-                SaveManager.Instance?.BeginRun();
+                var saves = SaveManager.Instance;
+                saves?.BeginRun(Progression);
+                if (Progression != null && saves?.CurrentGameData is { } data && saves.HasActiveRun)
+                    CompanionSkills?.ApplyRunLoadout(Progression, P2Progress.Read(data));
             }
+            if (_generatingPlan is { } plan && SaveManager.Instance?.ActiveRun is { } run
+                && run.EnterFloor(plan.Config) && ProgressPlayer != null)
+                _firstFloor = new FirstFloorProgress(run, ProgressPlayer, _generator!.MountedRooms(plan));
             RecordRoomHistory();
             _transitionInProgress = false;
             if (_currentConfig is { } config && GetParent() is BattleSceneManager { AutoShowLevelName: true } manager)

@@ -18,6 +18,7 @@ ItemId = "Weapon_Brawl_RiotGlove"
 DisplayName = "镇暴拳套"
 Description = "普通类拳套武器：镇暴拳套。攻速快。距离近。攻击到敌人时有概率触发暴击"
 Icon = ExtResource("3_xo4q0")
+CompanionHoldOffset = Vector2(0, 100)
 Category = "Weapon"
 Tags = Array[String](["tag_weapon", "tag_brawl", "hit_2"])
 MaxStackSize = 1

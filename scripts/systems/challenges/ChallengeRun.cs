@@ -9,7 +9,7 @@ public readonly record struct ChallengeObjectiveResult(ChallengeDefinition Defin
 /// <summary>只记录事实，全部清场后一次评定词条，不查询世界或发奖。</summary>
 public sealed class ChallengeRun
 {
-    public IReadOnlyList<ChallengeDefinition> Definitions { get; }
+    public IReadOnlyList<ChallengeDefinition> Definitions { get; private set; }
     public ChallengeDefinition Definition => Definitions[0];
     public IReadOnlyList<ChallengeObjectiveResult> Results { get; private set; } = Array.Empty<ChallengeObjectiveResult>();
     public ChallengeState State { get; private set; }
@@ -31,6 +31,8 @@ public sealed class ChallengeRun
         Definitions = definitions.Select(definition => (ChallengeDefinition)definition.Duplicate()).ToArray();
         RequiredCompletedObjectives = requiredCompletedObjectives;
     }
+    internal void UpdateRunningObjectives(ChallengeDefinition[] definitions) => Definitions = definitions;
+
     public bool Start(int furnitureCount = 0)
     {
         if (State != ChallengeState.Ready || Definitions.Count == 0 || Definitions.Any(d => !d.IsValid)

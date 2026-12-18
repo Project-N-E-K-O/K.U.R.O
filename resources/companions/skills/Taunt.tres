@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="P2SupportSkillDefinition" load_steps=8 format=3 uid="uid://bb634dti6ug4e"]
+
+[ext_resource type="Script" uid="uid://d124vg730xpg2" path="res://scripts/companions/P2SkillBranch.cs" id="branch"]
+[ext_resource type="Resource" uid="uid://dexpl0decoy8e" path="res://resources/companions/skills/branches/Decoy_Explode.tres" id="explode"]
+[ext_resource type="Resource" uid="uid://dlash0decoy7f" path="res://resources/companions/skills/branches/Decoy_Flash.tres" id="flash"]
+[ext_resource type="Script" uid="uid://c7dk0wyq2m4pa" path="res://scripts/companions/P2DecoySkillHandler.cs" id="handler"]
+[ext_resource type="PackedScene" uid="uid://dxxx13bcrqckh" path="res://resources/effects/YuiHologram.tscn" id="hologram"]
+[ext_resource type="Script" uid="uid://l73cfa0sxqwa" path="res://scripts/companions/P2SupportSkillDefinition.cs" id="skill"]
+
+[sub_resource type="Resource" id="settings"]
+script = ExtResource("handler")
+HologramScene = ExtResource("hologram")
+HandlerId = "decoy"
+
+[resource]
+script = ExtResource("skill")
+SkillId = "support_taunt"
+DisplayName = "诱饵"
+Description = "Yui 化为玩家全息投影，吸引附近允许转移目标的敌人 8 秒，期间免眩晕。冷却 45 秒。"
+CooldownSeconds = 1.0
+CastRange = 0.0
+ShowInCommandWheel = false
+Handler = SubResource("settings")
+UnlockPrice = 3
+Branches = Array[ExtResource("branch")]([ExtResource("flash"), ExtResource("explode")])

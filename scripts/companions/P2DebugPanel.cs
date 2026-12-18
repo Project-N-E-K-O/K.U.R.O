@@ -37,6 +37,7 @@ namespace Kuros.Companions
 
         public override void _Ready()
         {
+            if (!OS.IsDebugBuild()) { Hide(); QueueFree(); return; }
             ResolveDependencies();
 
             _toggleButton = GetNodeOrNull<Button>(ToggleButtonPath);
@@ -164,8 +165,13 @@ namespace Kuros.Companions
             {
                 sb.AppendLine($"result: {Safe(_executor.LastResult)}");
                 sb.AppendLine($"action: {Safe(_executor.LastIntent)}");
-                sb.AppendLine($"loadout: skill={Safe(_executor.GetEquippedSupportSkillId())} | equip={Safe(_executor.GetEquippedEquipmentId())}");
-                sb.AppendLine($"cooldown: skill={_executor.GetSupportSkillCooldownRemainingSeconds():0.0}s");
+                sb.AppendLine($"equipment: {Safe(_executor.GetEquippedEquipmentId())}");
+                for (int i = 0; i < _executor.AvailableSlots; i++)
+                {
+                    var skill = _executor.GetSlot(i);
+                    sb.AppendLine(skill == null ? $"slot {i + 1}: —" :
+                        $"slot {i + 1}: {skill.DisplayName} {_executor.GetSupportSkillCooldownRemainingSeconds(skill.SkillId):0.0}s");
+                }
                 sb.AppendLine($"shield: {_executor.GetActiveShieldPoints()} | remain={_executor.GetShieldRemainingSeconds():0.0}s");
                 sb.AppendLine($"exec_stats: req={_executor.TotalDecisionRequests} apply={_executor.TotalDecisionApplied} reject={_executor.TotalDecisionRejected}");
                 sb.AppendLine($"exec_stats2: absorbed={_executor.TotalShieldAbsorbedDamage} heal_skill={_executor.TotalHealFromSkills}");

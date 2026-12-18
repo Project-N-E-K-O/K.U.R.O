@@ -1,5 +1,6 @@
 using System.Threading.Tasks;
 using Godot;
+using Kuros.Utils;
 
 namespace Kuros.Systems.Cutscene
 {
@@ -12,8 +13,8 @@ namespace Kuros.Systems.Cutscene
     ///   BubbleAnchorPath → 气泡锚点节点路径（配合 CharacterPath 使用）
     ///
     /// 行为：
-    ///   - Execute() 启动 Timeline，并等待 timeline_ended 信号
-    ///   - IsSkipping 时立即调用 end_timeline() 结束对话
+    ///   - Execute() 启动 Timeline，并按播放编号等待结束
+    ///   - 跳过和超时只结束本步骤启动的对白
     /// </summary>
     [GlobalClass]
     public partial class DialogicStep : CutsceneStep
@@ -46,7 +47,7 @@ namespace Kuros.Systems.Cutscene
 
         /// <summary>
         /// 定时结束（秒）：0 = 不超时。大于 0 时，Timeline 启动后超过此时长（无论玩家是否看完文本）
-        /// 强制调用 end_timeline() 结束对话，继续后续过场步骤。用于防止过长对话卡住流程。
+        /// 请求结束本次对话，继续后续过场步骤。用于防止过长对话卡住流程。
         /// </summary>
         [Export(PropertyHint.Range, "0,120,0.5")] public float TimeoutSeconds { get; set; } = 0f;
 
@@ -64,94 +65,40 @@ namespace Kuros.Systems.Cutscene
                 return;
             }
 
-            var dialogic = ctx.Manager.GetNodeOrNull("/root/Dialogic");
-            if (dialogic == null)
+            if (ctx.IsCancelled) return;
+            var bridge = DialogicUtils.Bridge(ctx.Manager);
+            if (bridge == null)
             {
-                GD.PushError("[DialogicStep] 找不到 Dialogic autoload！请确认 project.godot 中已启用 Dialogic。");
+                GD.PushError("[DialogicStep] 找不到 DialogicBridge autoload。");
                 return;
             }
 
-            bool timelineEnded = false;
+            var anchor = BubbleAnchorPath.IsEmpty ? null : ctx.Manager.GetNodeOrNull<Node2D>(BubbleAnchorPath);
+            if (!BubbleAnchorPath.IsEmpty && anchor == null)
+                GD.PushWarning($"[DialogicStep] 找不到气泡锚点节点：{BubbleAnchorPath}");
 
-            // 监听 timeline_ended 信号
-            Callable onEnded = Callable.From(() => { timelineEnded = true; });
-            dialogic.Connect("timeline_ended", onEnded, (uint)GodotObject.ConnectFlags.OneShot);
+            var playback = DialogicUtils.Play(bridge, TimelinePath, style: StyleName,
+                character: CharacterPath, anchor: anchor);
+            if (playback == 0) return;
 
-            // 切换到指定样式（在 start() 之前），防止使用全屏默认样式遮挡游戏画面
-            if (!string.IsNullOrWhiteSpace(StyleName))
-            {
-                var styles = dialogic.Get("Styles").AsGodotObject();
-                if (styles != null)
-                    styles.Call("load_style", StyleName);
-            }
-
-            // 启动 Timeline
-            GD.Print($"[DialogicStep] 启动 Timeline: {TimelinePath}");
-            var layoutVariant = dialogic.Call("start", TimelinePath);
-
-            // 注册气泡锚点（如有配置）
-            if (!string.IsNullOrEmpty(CharacterPath)
-                && !BubbleAnchorPath.IsEmpty
-                && layoutVariant.AsGodotObject() is Node layoutNode)
-            {
-                var anchor = ctx.Manager.GetNodeOrNull<Node2D>(BubbleAnchorPath);
-                if (anchor != null)
-                    layoutNode.CallDeferred("register_character", CharacterPath, anchor);
-                else
-                    GD.PushWarning($"[DialogicStep] 找不到气泡锚点节点：{BubbleAnchorPath}");
-            }
-
-            // 非阻塞模式：启动后立即返回，对话在后台继续
             if (!WaitForCompletion)
             {
-                // 非阻塞 + 定时结束：后台定时器到时强制 end_timeline（timelineEnded 已结束则跳过）
                 if (TimeoutSeconds > 0f)
-                {
-                    GD.Print($"[DialogicStep] 非阻塞 + 定时结束（{TimeoutSeconds} 秒）: {TimelinePath}");
-                    ctx.Manager.GetTree().CreateTimer(TimeoutSeconds).Timeout += () =>
-                    {
-                        if (timelineEnded) return;
-                        if (dialogic.HasMethod("end_timeline"))
-                        {
-                            dialogic.Call("end_timeline");
-                            GD.Print($"[DialogicStep] 非阻塞超时（{TimeoutSeconds} 秒），已调用 end_timeline");
-                        }
-                    };
-                }
-                GD.Print($"[DialogicStep] 非阻塞模式，Timeline 已启动: {TimelinePath}");
+                    ctx.Tree.CreateTimer(TimeoutSeconds).Timeout += () => DialogicUtils.RequestEnd(bridge, playback);
                 return;
             }
 
-            // 阻塞模式：等待 timeline_ended / skip / 超时
             ulong startMs = Time.GetTicksMsec();
-            float timeoutMs = TimeoutSeconds > 0f ? TimeoutSeconds * 1000f : 0f;
-            bool timedOut = false;
-            while (!timelineEnded && !ctx.IsSkipping)
+            while (GodotObject.IsInstanceValid(bridge) && bridge.Get("active_id").AsInt64() == playback)
             {
-                if (timeoutMs > 0f && Time.GetTicksMsec() - startMs >= timeoutMs)
+                if (ctx.IsCancelled || ctx.IsSkipping ||
+                    (TimeoutSeconds > 0f && Time.GetTicksMsec() - startMs >= TimeoutSeconds * 1000f))
                 {
-                    timedOut = true;
-                    GD.Print($"[DialogicStep] 超时（{TimeoutSeconds} 秒），强制结束 Timeline: {TimelinePath}");
-                    break;
+                    DialogicUtils.RequestEnd(bridge, playback);
+                    return;
                 }
                 await ctx.NextFrame();
             }
-
-            // 若被 skip 或超时，强制结束 Timeline
-            if ((ctx.IsSkipping || timedOut) && !timelineEnded)
-            {
-                // 断开信号防止重复触发
-                if (dialogic.IsConnected("timeline_ended", onEnded))
-                    dialogic.Disconnect("timeline_ended", onEnded);
-
-                if (dialogic.HasMethod("end_timeline"))
-                {
-                    dialogic.Call("end_timeline");
-                    GD.Print($"[DialogicStep] 强制结束（skip={(ctx.IsSkipping ? "y" : "n")} timeout={(timedOut ? "y" : "n")}），已调用 end_timeline");
-                }
-            }
-
-            GD.Print($"[DialogicStep] Timeline 结束: {TimelinePath}");
         }
     }
 }

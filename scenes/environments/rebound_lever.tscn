@@ -1,0 +1,60 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/environments/ReboundLever.cs" id="1_lever"]
+[ext_resource type="Script" path="res://scripts/environments/ReboundLeverVisual.cs" id="2_art"]
+[ext_resource type="Script" path="res://scripts/companions/CompanionInteractable2D.cs" id="3_handle"]
+[ext_resource type="PackedScene" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="4_hint"]
+[ext_resource type="AudioStream" path="res://assets/audio/lever_last_second.wav" id="5_tone"]
+
+[sub_resource type="CircleShape2D" id="Circle_lever"]
+radius = 260.0
+
+[node name="ReboundLever" type="Node2D" node_paths=PackedStringArray("CompanionHandle", "WarningSound")]
+script = ExtResource("1_lever")
+CompanionHandle = NodePath("CompanionHandle")
+WarningSound = NodePath("WarningSound")
+
+[node name="WarningSound" type="AudioStreamPlayer2D" parent="."]
+stream = ExtResource("5_tone")
+volume_db = -6.0
+max_distance = 4400.0
+
+[node name="Visual" type="Node2D" parent="."]
+script = ExtResource("2_art")
+
+[node name="InteractArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 4
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="InteractArea"]
+shape = SubResource("Circle_lever")
+
+[node name="CompanionStand" type="Marker2D" parent="."]
+position = Vector2(-196, 0)
+
+[node name="CompanionHandle" type="Node2D" parent="." node_paths=PackedStringArray("ActionPoint", "HighlightReceiver")]
+position = Vector2(0, -130)
+script = ExtResource("3_handle")
+Mode = 1
+ActionPoint = NodePath("../CompanionStand")
+HighlightReceiver = NodePath("../Visual")
+AimRadius = 210.0
+OrderHint = "order_lever"
+Reach = 50.0
+
+[node name="HintLabel" type="Label" parent="."]
+z_index = 10
+z_as_relative = false
+offset_left = -480.0
+offset_top = -492.0
+offset_right = 480.0
+offset_bottom = -372.0
+horizontal_alignment = 1
+
+[node name="KeyHintDisplay" parent="HintLabel" instance=ExtResource("4_hint")]
+texture_filter = 2
+layout_mode = 1
+pivot_offset = Vector2(480, 60)
+ActionName = "interact"
+KeySize = 120.0
+GlyphFillAlpha = 100

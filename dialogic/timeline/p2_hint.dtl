@@ -113,3 +113,47 @@ P2: 怎么回事喵TT
 label direct
 P2: {p2_hint_text}
 [end_timeline]
+
+label order_move
+P2: 这就过去喵！
+[end_timeline]
+
+label order_stay
+P2: 我去守着那儿！
+[end_timeline]
+
+label order_recall
+P2: 来啦喵！
+[end_timeline]
+
+label order_lever
+P2: 我去压住拉杆！
+[end_timeline]
+
+label order_chest
+P2: 我去开箱，帮你带回来！
+[end_timeline]
+
+label order_wait_unlock
+P2: 到啦，等你解锁喵！
+[end_timeline]
+
+label order_fetch
+P2: 我去拿！
+[end_timeline]
+
+label order_delivered
+P2: 给你放这儿啦！
+[end_timeline]
+
+label order_use
+P2: 交给我吧喵！
+[end_timeline]
+
+label order_aim
+P2: 指给我看看喵？
+[end_timeline]
+
+label order_failed
+P2: 现在还办不到喵……
+[end_timeline]

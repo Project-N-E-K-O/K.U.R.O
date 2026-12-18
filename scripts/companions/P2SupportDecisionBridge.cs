@@ -30,15 +30,12 @@ namespace Kuros.Companions
             // Map combat intents into companion-support intents.
             string mappedIntent = intent switch
             {
-                "retreat" => "move_to",       // 远离敌人（移动决策）
-                "reposition" => "move_to",    // 重新站位（移动决策）
-                "loot" => "fetch_weapon",     // 拾取武器（实际前往拾取并拖回）
+                "retreat" or "reposition" => "suggest_retreat",
+                "loot" => "suggest_pickup",
                 "use_skill" => "trigger_support_skill",
                 "use_support_item" => "trigger_support_skill",  // 治疗统一走技能路径（食物路径已废弃）
                 "heal" => "trigger_support_skill",
                 "use_item" => "trigger_support_skill",
-                "attack" => "hold",
-                "switch_weapon" => "hold",
                 _ => intent
             };
 

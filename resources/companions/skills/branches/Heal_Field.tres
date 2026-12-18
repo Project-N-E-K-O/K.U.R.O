@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="P2SkillBranch" load_steps=6 format=3 uid="uid://b247aryau6x76"]
+
+[ext_resource type="PackedScene" uid="uid://dhlrurhxvn6na" path="res://resources/effects/HealingArea.tscn" id="area_fx"]
+[ext_resource type="Script" uid="uid://d124vg730xpg2" path="res://scripts/companions/P2SkillBranch.cs" id="branch"]
+[ext_resource type="Script" uid="uid://cq1tcfbefppr4" path="res://scripts/companions/P2HealingFieldHandler.cs" id="field"]
+[ext_resource type="PackedScene" uid="uid://cv202vm8wtcy6" path="res://resources/effects/HealingTick.tscn" id="heal_fx"]
+
+[sub_resource type="Resource" id="field_handler"]
+script = ExtResource("field")
+Radius = 400.0
+DepthRatio = 0.7
+HoverHeight = 500.0
+ShadowScale = 0.5
+TickEffect = ExtResource("heal_fx")
+FieldEffect = ExtResource("area_fx")
+HandlerId = "heal"
+
+[resource]
+script = ExtResource("branch")
+OverrideHandler = SubResource("field_handler")
+Id = "quick"
+Description = "生命低于 1/3 时，Yui 持续跟随玩家，靠近后生成随自身移动的治疗圈，持续 10 秒。圈内每秒恢复 6 点，冷却 60 秒。"
+Title = "持续治疗圈"

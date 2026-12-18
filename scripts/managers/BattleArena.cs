@@ -38,6 +38,18 @@ namespace Kuros.Managers
         [Export(PropertyHint.Range, "0,100,1,or_greater")]
         public float PlayerEntryInset { get; set; } = 12f;
 
+        [ExportCategory("Blocked Warning")]
+        /// <summary>接触点特效场景，根节点为 Node2D。特效可自行响应墙面方向，留空不启用。</summary>
+        [Export] public PackedScene? BlockedWarningScene { get; set; }
+        /// <summary>警告相对接触点的额外世界偏移。</summary>
+        [Export] public Vector2 BlockedWarningOffset { get; set; } = Vector2.Zero;
+        /// <summary>沿墙法线向房间内的内缩距离，避免特效埋进墙里。</summary>
+        [Export] public float BlockedWarningInset { get; set; }
+        /// <summary>离开墙面后的淡出时长（秒）。</summary>
+        [Export(PropertyHint.Range, "0,2,0.01")] public float BlockedWarningFadeSeconds { get; set; } = 0.25f;
+        /// <summary>停止推墙但身体仍贴墙该距离内时保持显示。</summary>
+        [Export(PropertyHint.Range, "0,100,1")] public float BlockedWarningStayDistance { get; set; } = 8f;
+
         /// <summary>检测敌人的碰撞掩码。</summary>
         [Export(PropertyHint.Layers2DPhysics)]
         public uint EnemyDetectionMask { get; set; } = 0; // Layer 2 - 敌人
@@ -250,7 +262,8 @@ namespace Kuros.Managers
             // 进入信号在物理查询回调中发出，结束查询后才能注册新的空气墙。
             Callable.From(() =>
             {
-                if (IsInstanceValid(this) && IsInsideTree())
+                if (IsInstanceValid(this) && IsInsideTree() && !IsQueuedForDeletion()
+                    && Kuros.Scenes.RoomScope2D.AcceptsEntry(TriggerArea, body))
                     TriggerBattleOnce(TriggerDurationSeconds);
             }).CallDeferred();
         }
@@ -306,7 +319,12 @@ namespace Kuros.Managers
                 CollisionLayer = BoundaryCollisionLayer,
                 CollisionMask = BoundaryCollisionMask,
                 AllowPlayerEntryFromOutside = AllowPlayerEntryFromOutside,
-                PlayerEntryInset = PlayerEntryInset
+                PlayerEntryInset = PlayerEntryInset,
+                BlockedWarningScene = BlockedWarningScene,
+                BlockedWarningOffset = BlockedWarningOffset,
+                BlockedWarningInset = BlockedWarningInset,
+                BlockedWarningFadeSeconds = BlockedWarningFadeSeconds,
+                BlockedWarningStayDistance = BlockedWarningStayDistance
             };
 
             GetParent()?.AddChild(_boundaryWalls);

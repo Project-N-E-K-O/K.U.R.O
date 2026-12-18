@@ -19,6 +19,7 @@ uniform float speed = 1.;
 uniform float seed = 0.0;
 uniform float position : hint_range(0.0, 1.0, 0.05) = 0.5;
 uniform bool horizontal = false;
+uniform bool pin_endpoints = false;
 uniform float edge_dispersion : hint_range(0.0, 5.0, 0.05) = 1.0;
 
 float random (vec2 uv) {
@@ -42,6 +43,9 @@ void fragment() {
 		float offset_x = random(vec2(time));
 		vec2 noise_coords = vec2(time * .4 * (.5 + fract(sin(float(i) * 50.))), abs(uv.y - 0.5));
 		float edge_factor = 1.0 + uv.y * edge_dispersion;
+		if (pin_endpoints) {
+			edge_factor *= smoothstep(0.0, 0.15, min(uv.y, 1.0 - uv.y));
+		}
 		vec2 offset = (texture(lightning_noise, noise_coords).rg - vec2(0.5)) * intensive * edge_factor;
 		vec2 uv_off = uv + offset;
 		float dist_x = abs(uv_off.x - position) * lightning_thin;

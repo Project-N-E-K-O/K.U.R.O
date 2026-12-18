@@ -69,7 +69,7 @@ namespace Kuros.Actors.Enemies.States
 			}
 
 			// 始终背对玩家，避免墙角速度突变导致翻转抽搐
-			Vector2 toPlayer = Player.GlobalPosition - Enemy.GlobalPosition;
+			Vector2 toPlayer = Enemy.AimPosition - Enemy.GlobalPosition;
 			if (FlipFacing && Mathf.Abs(toPlayer.X) > 0.1f)
 				Enemy.FlipFacing(toPlayer.X < 0);
 

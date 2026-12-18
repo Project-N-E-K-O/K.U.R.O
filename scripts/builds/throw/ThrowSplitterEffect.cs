@@ -122,6 +122,8 @@ namespace Kuros.Builds.Throw
             }
 
             clone.LastDroppedBy = Actor;
+            if (original.HasMeta(RigidBodyWorldItemEntity.CoreSourceMeta))
+                clone.SetMeta(RigidBodyWorldItemEntity.CoreSourceMeta, original.GetMeta(RigidBodyWorldItemEntity.CoreSourceMeta));
             clone.Modifiers = original.Modifiers;
             clone.IsDisposableCopy = original.IsDisposableCopy;
             clone.LandingOffsetYDelta = landingDeltaY; // 落点纵向错开(发射前设,抛物线重算落点即生效)

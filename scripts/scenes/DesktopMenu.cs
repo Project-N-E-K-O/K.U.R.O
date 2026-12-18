@@ -17,8 +17,7 @@ public partial class DesktopMenu : Control
     [Export] public PackedScene CompendiumScene { get; set; } = null!;
     [Export] public PackedScene RunHistoryScene { get; set; } = null!;
 
-    [Export] public bool IsInGameComputer { get; set; }
-    internal bool IsHomeEntry { get; set; }
+    internal bool IsInGameComputer { get; set; }
     internal HomeDesktopPage InitialPage { get; set; }
 
     private Control _desktop = null!;
@@ -88,40 +87,36 @@ public partial class DesktopMenu : Control
             else EnterHome();
         };
 
-        if (IsInGameComputer && !IsHomeEntry)
+        if (IsInGameComputer && InitialPage == HomeDesktopPage.None)
         {
-            returnButton.Hide();
-            quitButton.Hide();
             _start.TooltipText = "关闭电脑并返回当前游戏";
             _start.AccessibilityName = "返回游戏";
         }
-        else
+        else if (InitialPage == HomeDesktopPage.RunHistory)
         {
-            if (IsHomeEntry && InitialPage == HomeDesktopPage.RunHistory)
-            {
-                _start.TooltipText = string.Empty;
-                _start.AccessibilityName = "返回住宅区";
-            }
-            returnButton.Pressed += () =>
-            {
-                CloseActionMenu();
-                ReturnToTitle();
-            };
-            quitButton.Pressed += () =>
-            {
-                CloseActionMenu();
-                quit.PopupCentered();
-            };
-            quit.Canceled += _startButton.GrabFocus;
-            quit.Confirmed += () => GetTree().Quit();
-            quit.WindowInput += input =>
-            {
-                if (!IsEscapePressed(input)) return;
-                quit.SetInputAsHandled();
-                quit.Hide();
-                _startButton.GrabFocus();
-            };
+            _start.TooltipText = string.Empty;
+            _start.AccessibilityName = "返回住宅区";
         }
+
+        returnButton.Pressed += () =>
+        {
+            CloseActionMenu();
+            ReturnToTitle();
+        };
+        quitButton.Pressed += () =>
+        {
+            CloseActionMenu();
+            quit.PopupCentered();
+        };
+        quit.Canceled += _startButton.GrabFocus;
+        quit.Confirmed += () => GetTree().Quit();
+        quit.WindowInput += input =>
+        {
+            if (!IsEscapePressed(input)) return;
+            quit.SetInputAsHandled();
+            quit.Hide();
+            _startButton.GrabFocus();
+        };
 
         RefreshDesktop();
         if (_start.Disabled)
@@ -131,7 +126,7 @@ public partial class DesktopMenu : Control
         else
         {
             _startButton.GrabFocus();
-            // 从结算或暂停菜单返回桌面时可能已有当前档案。
+            // 从结算返回桌面时可能已有当前档案。
             if (!IsInGameComputer) Callable.From(EnterHome).CallDeferred();
         }
     }
@@ -270,7 +265,7 @@ public partial class DesktopMenu : Control
 
     private void ReturnToTitle()
     {
-        if ((IsInGameComputer && !IsHomeEntry) || _enteringGame) return;
+        if (_enteringGame) return;
 
         var error = GetTree().ChangeSceneToFile(TitleScreen.ScenePath);
         if (error == Error.Ok)

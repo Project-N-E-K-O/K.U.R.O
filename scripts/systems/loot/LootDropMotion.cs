@@ -103,15 +103,17 @@ public partial class LootDropMotion : Node
         foreach (var state in _bodies)
             if (GodotObject.IsInstanceValid(state.Node)) state.Node.Transform = state.Transform;
         CurrentHeight = Plan.HeightAt(progress);
+        var visualOffset = Plan.InitialVisualOffset * (1 - progress) + Vector2.Up * CurrentHeight;
         foreach (var state in _visuals)
         {
             if (!GodotObject.IsInstanceValid(state.Node)) continue;
             if (state.Node.GetParent() is Node2D parent)
-                state.Node.GlobalPosition = parent.ToGlobal(state.Position) + Vector2.Up * CurrentHeight;
-            else state.Node.Position = state.Position + Vector2.Up * CurrentHeight;
+                state.Node.GlobalPosition = parent.ToGlobal(state.Position) + visualOffset;
+            else state.Node.Position = state.Position + visualOffset;
         }
         if (GodotObject.IsInstanceValid(_shadow))
-            _shadow!.Scale = _shadowScale * Mathf.Lerp(1, Plan.ShadowMinScale, Plan.Height > 0 ? CurrentHeight / Plan.Height : 0);
+            _shadow!.Scale = _shadowScale * Mathf.Lerp(1, Plan.ShadowMinScale,
+                Plan.Height > 0 ? Mathf.Clamp(-visualOffset.Y / Plan.Height, 0, 1) : 0);
     }
 
     private void Finish()

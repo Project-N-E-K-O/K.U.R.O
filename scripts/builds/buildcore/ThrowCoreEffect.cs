@@ -32,6 +32,7 @@ namespace Kuros.Builds.BuildCore
 
         /// <summary>本效果生成家具的组:长按 F 销毁 / 追踪用(离树自动移除)。</summary>
         public const string ThrowCoreFurnitureGroup = Kuros.Items.World.RigidBodyWorldItemEntity.ThrowCorePieceTag;
+        private readonly string _pieceSource = System.Guid.NewGuid().ToString("N");
 
         // ── 生成聚合运行字段(BuildThrow 卡写入,ThrowCoreEffect 生成时单点读取)──
         /// <summary>生成件档位覆盖(0=默认 FurnitureScene;2/3=从该档家具池随机一件生成,由 A_006 写入)。</summary>
@@ -288,6 +289,7 @@ namespace Kuros.Builds.BuildCore
             // 进换关清场组(换关残留清理) + 本效果专属组(长按 F 销毁)
             furniture.AddToGroup(Kuros.Items.World.WorldItemSpawner.StageWorldItemsGroup);
             furniture.AddToGroup(ThrowCoreFurnitureGroup);
+            furniture.SetMeta(Kuros.Items.World.RigidBodyWorldItemEntity.CoreSourceMeta, _pieceSource);
             furniture.AddToGroup(Kuros.Items.World.RigidBodyWorldItemEntity.ThrowCorePieceIdentityTag); // 件身份(摧毁爆炸;投掷/放置通用)
             furniture.SetMeta("throwcore_born_ms", Time.GetTicksMsec()); // A_004 误爆防护(刚生成不炸)
             if (isCopy)
@@ -379,6 +381,15 @@ namespace Kuros.Builds.BuildCore
 
         public override void OnRemoved()
         {
+            // 换核收回临时件，避免触发正常摧毁的奖励和连锁效果。
+            if (IsInsideTree())
+            {
+                const string key = Kuros.Items.World.RigidBodyWorldItemEntity.CoreSourceMeta;
+                foreach (var piece in GetTree().GetNodesInGroup(Kuros.Items.World.RigidBodyWorldItemEntity.ThrowCorePieceIdentityTag))
+                    if (piece.HasMeta(key) && piece.GetMeta(key).AsString() == _pieceSource) piece.QueueFree();
+                if (GetMainCharacter() is { } player && player.InventoryComponent is { } inv &&
+                    inv.FurnitureSlotStack?.CoreSource == _pieceSource) inv.ClearFurnitureSlot(player);
+            }
             if (_indicatorEnabled)
                 GetMainCharacter()?.EnableThrowIndicator(false);
             base.OnRemoved();

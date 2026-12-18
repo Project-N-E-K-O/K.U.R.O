@@ -208,7 +208,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
 			float damage = GetDamage();
 			if (damage <= 0f) return;
-			if (!DamageDispatcher.DealDamage(Player, damage, closest, Enemy, DamageSource.DirectAttack,
+			if (!DamageDispatcher.DealDamage(Player, damage, closest, Enemy, DamageSource.MeleeContact,
 					TargetableFactions.Player, AllowSelfDamage, null, _blinkDirection))
 			{
 				return;

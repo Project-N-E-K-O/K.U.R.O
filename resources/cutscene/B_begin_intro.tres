@@ -44,6 +44,7 @@ metadata/_custom_type_script = "uid://5xu2sir0yhv1"
 [resource]
 script = ExtResource("2_87567")
 SequenceId = "B_begin_intro"
+ContinueCloudSkip = true
 Steps = Array[ExtResource("1_ref6e")]([SubResource("Resource_bcybp"), SubResource("Resource_ref6e"), SubResource("Resource_a6q5w"), SubResource("Resource_7qph7"), SubResource("Resource_w0u1a")])
 HideNodePaths = Array[NodePath]([NodePath("../World/P2")])
 TakeOverCamera = true

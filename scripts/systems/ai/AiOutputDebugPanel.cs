@@ -48,6 +48,7 @@ namespace Kuros.Systems.AI
 
         public override void _Ready()
         {
+            if (!OS.IsDebugBuild()) { Hide(); QueueFree(); return; }
             _bridge = GetNodeOrNull<AiDecisionBridge>(AiDecisionBridgePath)
                 ?? GetNodeOrNull<AiDecisionBridge>(NormalizeRelativePath(AiDecisionBridgePath));
             _outputLabel = GetNodeOrNull<RichTextLabel>(OutputLabelPath);
