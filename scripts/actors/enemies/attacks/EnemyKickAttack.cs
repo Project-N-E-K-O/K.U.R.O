@@ -240,7 +240,7 @@ namespace Kuros.Actors.Enemies.Attacks
 			if (Enemy.PlayerTarget != null)
 			{
 				// 快照玩家位置方向，冲刺期间不实时追踪。
-				direction = Enemy.PlayerTarget.GlobalPosition - dashStart;
+				direction = Enemy.AimPosition - dashStart;
 			}
 			else
 			{

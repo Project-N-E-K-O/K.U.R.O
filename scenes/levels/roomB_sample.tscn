@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=5 format=3 uid="uid://d2xq8kwhhnoui"]
 
 [ext_resource type="Script" uid="uid://cra7y7mt0x1j8" path="res://scripts/managers/CameraZoneArea.cs" id="1_us3fr"]
 [ext_resource type="Script" uid="uid://dprkkl72f62vr" path="res://scripts/scenes/GridRoomTemplate.cs" id="2_template"]
@@ -7,7 +7,7 @@
 size = Vector2(11500, 3250)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_camera_bounds"]
-size = Vector2(11000, 3000)
+size = Vector2(11250, 3000)
 
 [node name="roomB_sample" type="Node2D"]
 y_sort_enabled = true

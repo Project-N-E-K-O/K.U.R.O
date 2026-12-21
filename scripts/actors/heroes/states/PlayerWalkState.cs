@@ -77,7 +77,7 @@ namespace Kuros.Actors.Heroes.States
 			
 			// Movement Logic（含 SpeedBonusPercent 加法加成）
 			Vector2 velocity = Actor.Velocity;
-			float speed = Actor.Speed * (1f + Actor.SpeedBonusPercent / 100f);
+			float speed = Actor.MovementBaseSpeed * (1f + Actor.SpeedBonusPercent / 100f);
 			velocity.X = input.X * speed;
 			velocity.Y = input.Y * speed;
 

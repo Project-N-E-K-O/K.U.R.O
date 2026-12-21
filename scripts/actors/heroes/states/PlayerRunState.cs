@@ -146,7 +146,7 @@ namespace Kuros.Actors.Heroes.States
             // Run Logic：读取 MainCharacter.RunSpeedMultiplier（与 MainCharacterRunState 一致，
             // 供构筑效果重载；非 MainCharacter 回退默认 2x）+ SpeedBonusPercent 加法加成
             float runMultiplier = (Actor as MainCharacter)?.RunSpeedMultiplier ?? 2.0f;
-            float speed = Actor.Speed * runMultiplier * (1f + Actor.SpeedBonusPercent / 100f);
+            float speed = Actor.MovementBaseSpeed * runMultiplier * (1f + Actor.SpeedBonusPercent / 100f);
             Vector2 velocity = Actor.Velocity;
             velocity.X = input.X * speed;
             velocity.Y = input.Y * speed;

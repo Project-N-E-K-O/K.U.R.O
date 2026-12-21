@@ -32,4 +32,4 @@ y_sort_enabled = true
 script = ExtResource("4_portal_anchor")
 
 [node name="ArrivalPoint" type="Marker2D" parent="HiddenEntrances/TeleportAnchor"]
-position = Vector2(0, 300)
+position = Vector2(0, 150)

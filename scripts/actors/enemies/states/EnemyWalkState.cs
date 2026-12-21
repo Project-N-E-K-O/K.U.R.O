@@ -42,7 +42,7 @@ namespace Kuros.Actors.Enemies.States
 			// 远程/保持距离型敌人：玩家在攻击范围内且靠太近时，优先于攻击触发后撤
 			if (config != null && config.Positioning != EnemyBehaviorConfig.PositioningStrategy.CloseIn)
 			{
-				float dist = Enemy.GlobalPosition.DistanceTo(Player!.GlobalPosition);
+				float dist = Enemy.GlobalPosition.DistanceTo(Enemy.AimPosition);
 				if (dist <= config.MinComfortDistance && Enemy.IsPlayerInAttackRange()
 					&& Enemy.StateMachine.HasState("KeepDistance")
 					&& Enemy.KeepDistanceCooldownRemaining <= 0f)

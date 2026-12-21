@@ -9,5 +9,6 @@ StageId = "stageExitA"
 DisplayName = "???"
 LevelDescription = "酒店大堂后门"
 Floor = 5
+CountsForProgress = false
 FloorTheme = "Z"
 RoomSequence = Array[int]([0])

@@ -24,6 +24,10 @@ namespace Kuros.Items
         [ExportGroup("Presentation")]
         [Export] public Texture2D? Icon { get; set; }
         [Export(PropertyHint.File, "*.tscn")] public string HoldScenePath { get; set; } = string.Empty;
+        /// <summary>同伴手部挂点下的局部偏移，不影响玩家持有和地面摆放。</summary>
+        [Export] public Vector2 CompanionHoldOffset { get; set; }
+        /// <summary>手持动画含玩家专属效果时，同伴优先展示静态图标。</summary>
+        [Export] public bool CompanionPreferIcon { get; set; }
         [Export] public string Category { get; set; } = "General";
         [Export] public Godot.Collections.Array<string> Tags
         {

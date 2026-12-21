@@ -14,6 +14,7 @@
 shader = ExtResource("3_3jtwq")
 shader_parameter/softness = 0.5
 shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [sub_resource type="CompressedTexture2D" id="CompressedTexture2D_m1u32"]
 load_path = "res://.godot/imported/影子.png-ff14a7a2861f691fc06fc4544603034d.ctex"
@@ -56,6 +57,9 @@ position = Vector2(0, 45)
 scale = Vector2(3, 1.2)
 texture = SubResource("CompressedTexture2D_m1u32")
 
+[node name="ShadowGroundController" type="Node" parent="Shadow"]
+script = ExtResource("shadow_ground_ctrl")
+
 [node name="Outline" type="Sprite2D" parent="."]
 material = SubResource("ShaderMaterial_2q28g")
 scale = Vector2(0.33, 0.33)
@@ -90,6 +94,3 @@ script = ExtResource("7_odxds")
 GroundAnchor = NodePath("../Marker2D")
 FallEffectScene = ExtResource("8_odbs7")
 FallAnimationName = "fall_disco_ball"
-
-[node name="ShadowGroundController" type="Node" parent="Shadow"]
-script = ExtResource("shadow_ground_ctrl")

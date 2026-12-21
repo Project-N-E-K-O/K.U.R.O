@@ -7,12 +7,14 @@ using Kuros.Systems.Inventory;
 namespace Kuros.UI
 {
 	/// <summary>
-	/// 快捷栏面板（当前使用的背包 UI）：5 个快捷槽位展示（图标/名称/高亮/锁定/投掷 CD 覆盖层）
+	/// 快捷栏面板（当前使用的背包 UI）：可用快捷槽位展示（图标/名称/高亮/锁定/投掷 CD 覆盖层）
 	/// + 金币显示。从 BattleHUD 独立出来的组件，交互功能（拖拽/丢弃/删除）在此扩展。
 	/// </summary>
 	public partial class QuickBarPanel : Control
 	{
+		private const int Capacity = PlayerInventoryComponent.QuickBarCapacity;
 		[ExportCategory("Styles")]
+		[Export] public Color PermanentTint { get; set; } = new("79e6db");
 		// 快捷物品栏整体面板样式（例如使用武器栏底图做 StyleBoxTexture）
 		[Export] public StyleBox? QuickBarPanelStyle { get; set; }
 		// 非锁定武器槽的底层空白方块纹理（在所有已解锁槽位上持续显示，位于武器图标下方）
@@ -49,15 +51,15 @@ namespace Kuros.UI
 		private bool _dialogPauseRestored = false;
 
 		// 快捷栏UI引用
-		private readonly Label[] _quickSlotLabels = new Label[5];
-		private readonly Panel[] _quickSlotPanels = new Panel[5];
-		private readonly TextureRect[] _quickSlotIcons = new TextureRect[5];
+		private readonly Label[] _quickSlotLabels = new Label[Capacity];
+		private readonly Panel[] _quickSlotPanels = new Panel[Capacity];
+		private readonly TextureRect[] _quickSlotIcons = new TextureRect[Capacity];
 		// 槽位框架（SlotFrame）纹理：选中框/锁定遮罩由导出属性配置；解锁未选中槽无框
-		private readonly TextureRect?[] _quickSlotFrames = new TextureRect?[5];
+		private readonly TextureRect?[] _quickSlotFrames = new TextureRect?[Capacity];
 		private int _leftHandSlotIndex = -1;
 		private int _rightHandSlotIndex = -1;
 		// 投掷武器冷却遮罩覆盖层（每个快捷槽一个）
-		private readonly ThrowCooldownOverlay?[] _quickSlotCooldownOverlays = new ThrowCooldownOverlay?[5];
+		private readonly ThrowCooldownOverlay?[] _quickSlotCooldownOverlays = new ThrowCooldownOverlay?[Capacity];
 		private float _throwCooldownUpdateTimer = 0f;
 		private const float ThrowCooldownUpdateInterval = 0.05f;
 
@@ -68,6 +70,7 @@ namespace Kuros.UI
 		{
 			SetProcessUnhandledInput(true); // 接收滚轮切换武器槽（GUI 之后，槽位只消费左键，滚轮可达）
 			CacheQuickBarLabels();
+			UpdateSlotFrames();
 			GoldLabel ??= GetNodeOrNull<Label>("GoldSection/GoldLabel");
 			TrashBin ??= GetNodeOrNull<Control>("TrashBin");
 			DeleteConfirmDialog ??= GetNodeOrNull<ConfirmationDialog>("DeleteConfirmDialog");
@@ -75,7 +78,7 @@ namespace Kuros.UI
 			ApplyCustomStyles();
 
 			// 槽位鼠标交互（拖拽）+ hover 计数（面板非 Button/Slider，需自管 IsMouseOverUI 抑制攻击）
-			for (int i = 0; i < 5; i++)
+			for (int i = 0; i < Capacity; i++)
 			{
 				int index = i;
 				if (_quickSlotPanels[i] != null)
@@ -295,7 +298,8 @@ namespace Kuros.UI
 		/// </summary>
 		private void SwapSlots(int index1, int index2)
 		{
-			if (_quickBarContainer == null || index1 == index2) return;
+			if (_quickBarContainer == null || index1 == index2 ||
+				_player?.InventoryComponent?.ReservedQuickBarSlots.Contains(index2) == true) return;
 
 			var stack1 = _quickBarContainer.GetStack(index1);
 			var stack2 = _quickBarContainer.GetStack(index2);
@@ -401,9 +405,9 @@ namespace Kuros.UI
 
 		private int FindSlotAtPosition(Vector2 globalPosition)
 		{
-			for (int i = 0; i < 5; i++)
+			for (int i = 0; i < Capacity; i++)
 			{
-				if (_quickSlotPanels[i] != null && IsPointInControl(_quickSlotPanels[i], globalPosition))
+				if (_quickSlotPanels[i]?.IsVisibleInTree() == true && IsPointInControl(_quickSlotPanels[i], globalPosition))
 					return i;
 			}
 			return -1;
@@ -414,6 +418,11 @@ namespace Kuros.UI
 		/// </summary>
 		public void SetQuickBarContainer(InventoryContainer container)
 		{
+			if (IsInstanceValid(_quickBarContainer))
+			{
+				_quickBarContainer!.SlotChanged -= OnQuickBarSlotChanged;
+				_quickBarContainer.InventoryChanged -= OnQuickBarChanged;
+			}
 			_quickBarContainer = container;
 			if (_quickBarContainer != null)
 			{
@@ -428,11 +437,14 @@ namespace Kuros.UI
 		/// </summary>
 		public void ConnectPlayer(SamplePlayer player)
 		{
+			if (_player != null) DisconnectPlayer(_player);
 			_player = player;
 			if (_player != null)
 			{
 				_player.GoldChanged -= OnPlayerGoldChanged;
 				_player.GoldChanged += OnPlayerGoldChanged;
+				if (_player.InventoryComponent is { } inventory) inventory.SlotsShifted += ShiftSlots;
+				UpdateSlotFrames();
 				UpdateGoldDisplay(_player.GetGold());
 			}
 		}
@@ -445,13 +457,15 @@ namespace Kuros.UI
 			if (_player != null)
 			{
 				_player.GoldChanged -= OnPlayerGoldChanged;
+				if (_player.InventoryComponent is { } inventory) inventory.SlotsShifted -= ShiftSlots;
 				_player = null;
+				UpdateSlotFrames();
 			}
 		}
 
 		private void CacheQuickBarLabels()
 		{
-			for (int i = 0; i < 5; i++)
+			for (int i = 0; i < Capacity; i++)
 			{
 				_quickSlotLabels[i] = GetNodeOrNull<Label>($"QuickBarContainer/QuickSlot{i + 1}/QuickSlotLabel{i + 1}");
 				_quickSlotPanels[i] = GetNodeOrNull<Panel>($"QuickBarContainer/QuickSlot{i + 1}");
@@ -503,7 +517,7 @@ namespace Kuros.UI
 				return;
 			}
 
-			for (int i = 0; i < 5; i++)
+			for (int i = 0; i < Capacity; i++)
 			{
 				UpdateQuickBarSlot(i);
 			}
@@ -527,17 +541,9 @@ namespace Kuros.UI
 		/// </summary>
 		public override void _UnhandledInput(InputEvent @event)
 		{
-			if (@event is not InputEventMouseButton mouseBtn || !mouseBtn.Pressed) return;
-			if (_player == null) return;
-			// 树暂停（构筑选择/背包/暂停菜单等）时不响应——QuickBarPanel 默认 INHERIT 暂停时不触发，此处双重保险
-			if (PauseManager.Instance != null && PauseManager.Instance.IsPaused) return;
-
-			int direction = mouseBtn.ButtonIndex switch
-			{
-				MouseButton.WheelUp => -1,
-				MouseButton.WheelDown => 1,
-				_ => 0,
-			};
+			if (_player == null || _player.AiInputOverrideEnabled || PauseManager.Instance?.IsPaused == true) return;
+			int direction = @event.IsActionPressed(Kuros.Core.InputActions.QuickPrevious) ? -1 :
+				@event.IsActionPressed(Kuros.Core.InputActions.QuickNext) ? 1 : 0;
 			if (direction == 0) return;
 
 			CycleWeaponSlot(direction);
@@ -547,23 +553,18 @@ namespace Kuros.UI
 		/// <summary>从当前视觉选中槽位沿方向循环，跳到最近的已解锁槽位（跳过未解锁/锁定的槽位）。</summary>
 		private void CycleWeaponSlot(int direction)
 		{
-			int unlocked = _player?.InventoryComponent?.GetUnlockedWeaponSlots() ?? 5;
+			int unlocked = _player?.InventoryComponent?.GetUnlockedWeaponSlots() ?? 0;
 			// 用视觉槽位（预输入优先）：攻击中连续滚轮以当前高亮为起点，方向感一致
 			int current = _player?.VisualQuickBarSlot ?? 0;
-			int target = current;
-			for (int step = 0; step < 5; step++)
-			{
-				target = (target + direction + 5) % 5;
-				if (target < unlocked)
-					break;
-			}
+			int target = current < 0 ? (direction > 0 ? 0 : unlocked - 1)
+				: (current + direction + unlocked) % unlocked;
 			if (target == current) return;
 			_player?.TrySwitchQuickBarSlot(target);
 		}
 
 		public void UpdateQuickBarSlot(int slotIndex)
 		{
-			if (slotIndex < 0 || slotIndex >= 5) return;
+			if (slotIndex < 0 || slotIndex >= Capacity) return;
 			if (_quickBarContainer == null)
 			{
 				GD.PrintErr($"UpdateQuickBarSlot: QuickBarContainer is null for slot {slotIndex}");
@@ -608,7 +609,7 @@ namespace Kuros.UI
 		/// <summary>
 		/// 更新左右手选择的快捷栏高亮（保存选中索引并刷新槽位框架纹理）
 		/// </summary>
-		/// <param name="leftHandSlotIndex">左手选择的槽位索引（0-4，-1表示未选择）</param>
+		/// <param name="leftHandSlotIndex">左手选择的槽位索引（-1 表示未选择）</param>
 		/// <param name="rightHandSlotIndex">右手选择的槽位索引（-1表示不高亮右手）</param>
 		public void UpdateHandSlotHighlight(int leftHandSlotIndex, int rightHandSlotIndex = -1)
 		{
@@ -617,35 +618,41 @@ namespace Kuros.UI
 			UpdateSlotFrames();
 		}
 
-		/// <summary>
-		/// 刷新 5 个槽位的框架纹理（底图不含槽位图案，槽位背景由纹理层负责）：
-		/// 锁定空槽 → 锁定遮罩（LockedFrameTexture）；锁定槽有物品 → 不遮掩（物品优先）；
-		/// 解锁槽被选中 → 选中框（SelectedFrameTexture，替换空白方块）；
-		/// 其余已解锁槽 → 空白方块（EmptySlotFrameTexture，持续显示在武器图标下方）。
-		/// 解锁数量来自玩家 GetUnlockedWeaponSlots（初始 3，Build 每次升级 +1）。
-		/// </summary>
+		private void ShiftSlots(int start, int delta)
+		{
+			_leftHandSlotIndex = PlayerInventoryComponent.ShiftSlot(_leftHandSlotIndex, start, delta);
+			_rightHandSlotIndex = PlayerInventoryComponent.ShiftSlot(_rightHandSlotIndex, start, delta);
+			_draggingSlotIndex = PlayerInventoryComponent.ShiftSlot(_draggingSlotIndex, start, delta);
+			if (_draggingSlotIndex < 0 && _draggingStack != null)
+			{
+				DestroyDragPreview();
+				_draggingStack = null;
+				if (TrashBin != null) TrashBin.Visible = false;
+				UpdateMouseOverUI();
+			}
+			_pendingDeleteSlotIndex = PlayerInventoryComponent.ShiftSlot(_pendingDeleteSlotIndex, start, delta);
+		}
+
+		public override void _ExitTree()
+		{
+			if (_player != null) DisconnectPlayer(_player);
+			base._ExitTree();
+		}
+
 		public void UpdateSlotFrames()
 		{
-			int unlocked = _player?.InventoryComponent?.GetUnlockedWeaponSlots() ?? 5;
-
-			for (int i = 0; i < 5; i++)
+			var inventory = _player?.InventoryComponent;
+			int unlocked = inventory?.GetUnlockedWeaponSlots() ?? 0;
+			for (int i = 0; i < Capacity; i++)
 			{
+				if (_quickSlotPanels[i] == null) continue;
+				_quickSlotPanels[i].Visible = i < unlocked;
 				var frame = _quickSlotFrames[i];
-				if (frame == null) continue;
-
-				bool hasItem = _player?.InventoryComponent?.QuickBar?.GetStack(i) is { } stack
-					&& !stack.IsEmpty && stack.Item.ItemId != "empty_item";
-
-				// 锁定遮罩只作用于空槽：有物品的槽位即使判定锁定也不遮掩
-				if (i >= unlocked && !hasItem)
-				{
-					frame.Texture = LockedFrameTexture;
-					continue;
-				}
-
+				if (frame == null || i >= unlocked) continue;
 				bool selected = (i == _rightHandSlotIndex && _rightHandSlotIndex >= 0)
 					|| (i == _leftHandSlotIndex && _leftHandSlotIndex >= 0);
 				// 选中时用选中框替换空白方块，其余解锁槽持续显示空白方块
+				frame.SelfModulate = !selected && i >= inventory!.PermanentStart ? PermanentTint : Colors.White;
 				frame.Texture = selected ? SelectedFrameTexture : EmptySlotFrameTexture;
 			}
 		}
@@ -675,7 +682,7 @@ namespace Kuros.UI
 			if (_throwCooldownUpdateTimer <= 0f)
 			{
 				_throwCooldownUpdateTimer = ThrowCooldownUpdateInterval;
-				for (int i = 0; i < 5; i++)
+				for (int i = 0; i < Capacity; i++)
 				{
 					var qbStack = _player?.InventoryComponent?.QuickBar?.GetStack(i);
 					if (qbStack != null)

@@ -4,5 +4,6 @@
 
 [node name="BackpackExpandEffect" type="Node"]
 script = ExtResource("1")
+MaxStacks = 2
 EffectId = "2c8207de-8b3f-4a8f-9847-1823ee8159ef"
 Description = "增加背包栏数量"

@@ -1,0 +1,123 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/companions/P2CommandController.cs" id="command"]
+[ext_resource type="FontFile" path="res://assets/fonts/TsangerYuMoW04.ttf" id="font"]
+[ext_resource type="PackedScene" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="hint"]
+
+[ext_resource type="PackedScene" path="res://addons/dialogic/Modules/DefaultLayoutParts/Layer_Textbubble/text_bubble.tscn" id="bubble"]
+[ext_resource type="Script" path="res://scripts/ui/p2_home_bubble.gd" id="bubble_script"]
+
+[sub_resource type="StyleBoxFlat" id="pill"]
+content_margin_top = 5.0
+content_margin_bottom = 5.0
+bg_color = Color(1, 1, 1, 0.97)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.08, 0.07, 0.11, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+shadow_color = Color(0.08, 0.07, 0.11, 0.55)
+shadow_size = 2
+shadow_offset = Vector2(0, 4)
+
+[node name="P2CommandMenu" type="CanvasLayer" node_paths=PackedStringArray("Menu", "KeyHint", "Recall", "Move", "Notice", "Skill", "ChallengeBubble")]
+layer = 8
+script = ExtResource("command")
+Menu = NodePath("Menu")
+KeyHint = NodePath("Menu/Key")
+Recall = NodePath("Menu/Recall")
+Move = NodePath("Menu/Move")
+Notice = NodePath("Notice")
+Skill = NodePath("Menu/Skill")
+ChallengeBubble = NodePath("ChallengeBubble")
+
+[node name="ChallengeBubble" parent="." instance=ExtResource("bubble")]
+visible = false
+script = ExtResource("bubble_script")
+
+[node name="Menu" type="Control" parent="."]
+offset_right = 490.0
+offset_bottom = 334.0
+mouse_filter = 2
+
+[node name="Key" parent="Menu" instance=ExtResource("hint")]
+layout_mode = 0
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
+offset_left = 205.0
+offset_top = 127.0
+offset_right = 285.0
+offset_bottom = 207.0
+pivot_offset = Vector2(40, 40)
+ActionName = "companion_command"
+KeyOnly = true
+KeySize = 56.0
+
+[node name="Notice" type="Label" parent="."]
+layout_mode = 0
+offset_left = 169.0
+offset_top = 15.0
+offset_right = 321.0
+offset_bottom = 73.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.09, 0.08, 0.13, 1)
+theme_override_fonts/font = ExtResource("font")
+theme_override_font_sizes/font_size = 23
+theme_override_styles/normal = SubResource("pill")
+horizontal_alignment = 1
+vertical_alignment = 1
+visible = false
+text_overrun_behavior = 3
+
+[node name="Move" type="Label" parent="Menu"]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 138.0
+offset_right = 162.0
+offset_bottom = 196.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.09, 0.08, 0.13, 1)
+theme_override_fonts/font = ExtResource("font")
+theme_override_font_sizes/font_size = 23
+theme_override_styles/normal = SubResource("pill")
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "前往"
+text_overrun_behavior = 3
+
+[node name="Recall" type="Label" parent="Menu"]
+layout_mode = 0
+offset_left = 169.0
+offset_top = 261.0
+offset_right = 321.0
+offset_bottom = 319.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.09, 0.08, 0.13, 1)
+theme_override_fonts/font = ExtResource("font")
+theme_override_font_sizes/font_size = 23
+theme_override_styles/normal = SubResource("pill")
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "召回"
+text_overrun_behavior = 3
+
+[node name="Skill" type="Label" parent="Menu"]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 248.0
+offset_right = 162.0
+offset_bottom = 306.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.09, 0.08, 0.13, 1)
+theme_override_fonts/font = ExtResource("font")
+theme_override_font_sizes/font_size = 23
+theme_override_styles/normal = SubResource("pill")
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "支援技能"
+text_overrun_behavior = 3

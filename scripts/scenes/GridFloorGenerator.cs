@@ -28,6 +28,9 @@ internal sealed partial class GridFloorGenerator
     private readonly Dictionary<(Vector2I Cell, Vector2I Side), Vector2> _interiorWallArtRanges = new();
     private readonly List<(Vector2 Start, Vector2 End, Vector2I FirstRoom, Vector2I SecondRoom)> _mapWalls = new();
     private readonly Dictionary<Vector2I, GridRoomContent> _contents = new();
+    internal IEnumerable<(Node Root, RoomType Type)> MountedContents =>
+        _contents.Where(pair => _plannedContents[pair.Key].Definition != null)
+            .Select(pair => ((Node)pair.Value, _plannedContents[pair.Key].Definition!.RoomType));
     private readonly Dictionary<Vector2I, IReadOnlyList<CameraZoneArea>> _roomCameraAreas = new();
     private readonly HashSet<(Vector2I Cell, Vector2I Direction)> _fixedWallFaces = new();
     private readonly HashSet<(Vector2I Cell, Vector2I Direction)> _drawnExteriorSideWalls = new();
@@ -343,9 +346,9 @@ internal sealed partial class GridFloorGenerator
         Node2D? beginRoom = null;
         Node2D? endRoom = null;
         if (_beginRoom is { } start && _beginRoomGeometry is { } beginGeometry)
-            beginRoom = MountFixedRoom(start.Scene, begin, beginGeometry, "CBegin", eastDoor: true);
+            beginRoom = MountFixedRoom(start.Scene, begin, beginGeometry, FixedRoomNodeName(start, "CBegin", "Begin"), eastDoor: true);
         if (_endRoom is { } finish && _endRoomGeometry is { } endGeometry)
-            endRoom = MountFixedRoom(finish.Scene, end, endGeometry, "CEnd", eastDoor: false);
+            endRoom = MountFixedRoom(finish.Scene, end, endGeometry, FixedRoomNodeName(finish, "CEnd", "End"), eastDoor: false);
         ConfigureFixedWalls(roomInstances, beginRoom, endRoom);
         BuildWalls(roomInstances, random);
         BuildWallCornerAnchors(roomInstances);
@@ -368,7 +371,10 @@ internal sealed partial class GridFloorGenerator
         }
         _player.ForceUpdateTransform();
         _player.ResetPhysicsInterpolation();
-        _world.GetNodeOrNull<Kuros.Companions.P2CompanionController>("P2")?.SnapToPlayer();
+        foreach (var node in _world.GetTree().GetNodesInGroup("companions"))
+            if (node is Kuros.Companions.P2CompanionController companion &&
+                _world.IsAncestorOf(companion) && companion.Player == _player)
+                companion.SnapToPlayer();
         _minimap.Configure(new Vector2I(_config.Columns, _config.Rows), begin, end, _rooms, _mapWalls,
             GetMinimapRooms(), _passages.Concat(_hiddenDoors.Keys).ToArray(), _hiddenDoors.Keys.ToArray());
         if (_ownsMinimap)
@@ -621,10 +627,16 @@ internal sealed partial class GridFloorGenerator
         }
     }
 
+    private static string FixedRoomNodeName(RoomContentSelection? selection, string fallback, string suffix)
+    {
+        string theme = selection?.Definition?.FloorTheme ?? "";
+        return string.IsNullOrWhiteSpace(theme) ? fallback : theme + suffix;
+    }
+
     private Node2D MountFixedRoom(PackedScene scene, Vector2I cell, FixedRoomGeometry geometry, string name, bool eastDoor)
     {
         var room = scene.Instantiate<Node2D>();
-        // 过场资源从 CutsceneManager 定位 World/CBegin 与 World/CEnd。
+        // 过场资源从 CutsceneManager 定位 World/<主题>Begin 与 World/<主题>End（如 BBegin/CBegin、BEnd/CEnd）。
         ChallengeRoomSelection.ConfigureContext(room, _challengeSettings);
         room.Name = name;
         room.Position = CellCenter(cell) + Vector2.Right * (_cellSize.X * (eastDoor ? 0.5f : -0.5f)) - geometry.Anchor;
@@ -647,6 +659,8 @@ internal sealed partial class GridFloorGenerator
             areas[i].Monitoring = false;
         }
         AddRoot(_world, room);
+        RoomScope2D.Attach(room, new Rect2((Vector2)cell * _cellSize, _cellSize), extensions: areas,
+            footprint: room.GetNodeOrNull<CollisionShape2D>("AreaSize/CollisionShape2D"));
         RegisterRoomCameras(cell, areas);
         return room;
     }
@@ -704,6 +718,7 @@ internal sealed partial class GridFloorGenerator
             // 以跨格为切换时机，包含 AreaSize 和 CameraZone 之间的接缝。
             zone.Monitoring = false;
             _roomContainer.AddChild(room);
+            RoomScope2D.Attach(room, new Rect2((Vector2)cell * _cellSize, (Vector2)bounds.Size * _cellSize));
             RegisterRoomCamera(cell, zone);
             foreach (var occupied in CellsIn(bounds))
                 instances.Add(occupied, room);

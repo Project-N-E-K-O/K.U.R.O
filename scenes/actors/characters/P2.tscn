@@ -1,8 +1,7 @@
-[gd_scene load_steps=29 format=3 uid="uid://cgjrdwkemgrcy"]
+[gd_scene load_steps=39 format=3 uid="uid://cgjrdwkemgrcy"]
 
 [ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="2_87y7c"]
 [ext_resource type="Script" uid="uid://csll5ffp7awd5" path="res://scripts/companions/P2CompanionController.cs" id="2_p2follow"]
-[ext_resource type="PackedScene" uid="uid://femgcn3uq40c" path="res://resources/effects/ShieldRingEffect.tscn" id="2_q4mu1"]
 [ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="3_74bjo"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud/P2HintBubble.tscn" id="3_p2hint_scene"]
 [ext_resource type="SpineSkeletonDataResource" uid="uid://c5bqnijir2ye0" path="res://animations/spine/Enemy_A1_yui.tres" id="4_87y7c"]
@@ -15,6 +14,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/hud/P2LoadoutPanel.tscn" id="8_p2loadout_scene"]
 [ext_resource type="Script" uid="uid://cenpuhlcgesin" path="res://scripts/systems/fsm/StateMachine.cs" id="9_statemachine"]
 [ext_resource type="Script" uid="uid://da66d8df61qsn" path="res://scripts/companions/states/P2IdleState.cs" id="10_p2idle"]
+[ext_resource type="PackedScene" uid="uid://bl2nwvbijnwtd" path="res://scenes/actors/etc/LandingIndicatorA.tscn" id="11_lujsj"]
 [ext_resource type="Script" uid="uid://bd32tiimjco4m" path="res://scripts/companions/states/P2WalkState.cs" id="11_p2walk"]
 [ext_resource type="Script" uid="uid://cn4tupk0uaw24" path="res://scripts/companions/states/P2ActionState.cs" id="12_p2action"]
 [ext_resource type="Script" uid="uid://bmiei1iy5k083" path="res://scripts/companions/states/P2HitState.cs" id="13_p2hit"]
@@ -26,28 +26,44 @@
 [ext_resource type="Script" uid="uid://dv3qa4rhngv5v" path="res://scripts/systems/ai/AiDecisionBridge.cs" id="19_ai_decision_bridge"]
 [ext_resource type="Script" uid="uid://wi8yrx6su0t7" path="res://scripts/systems/ai/GameStateDebugPanel.cs" id="20_game_state_debug_panel"]
 [ext_resource type="Script" uid="uid://ihixldc0uwkm" path="res://scripts/systems/ai/AiOutputDebugPanel.cs" id="21_ai_output_debug_panel"]
+[ext_resource type="Script" uid="uid://85gkr1kn1dib" path="res://scripts/companions/P2CoinCollector.cs" id="coin_collector"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud/P2CommandMenu.tscn" id="commands"]
+[ext_resource type="Script" uid="uid://btvyn0ofux548" path="res://scripts/companions/states/P2FlightCarryState.cs" id="flight_carry"]
+[ext_resource type="Script" uid="uid://tspyg83p2w45" path="res://scripts/companions/P2CommandMarker.cs" id="marker"]
+[ext_resource type="Resource" uid="uid://bctqtotn0qco2" path="res://resources/companions/Progression.tres" id="progression"]
+[ext_resource type="Script" uid="uid://l73cfa0sxqwa" path="res://scripts/companions/P2SupportSkillDefinition.cs" id="skill_def"]
+[ext_resource type="Script" uid="uid://dpt2u0rfpvxqn" path="res://scripts/companions/P2TaskController.cs" id="tasks"]
+[ext_resource type="Script" uid="uid://bisk0pbhlq4ax" path="res://scripts/companions/states/P2CarryState.cs" id="task_carry"]
+[ext_resource type="Script" uid="uid://cw1mn55fi0yse" path="res://scripts/companions/states/P2HoldState.cs" id="task_hold"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_v2uuc"]
 shader = ExtResource("2_87y7c")
-shader_parameter/softness = 0.5
-shader_parameter/alpha = 0.4
+shader_parameter/softness = 0.35
+shader_parameter/alpha = 0.2
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
+
+[sub_resource type="CircleShape2D" id="CoinContact"]
+radius = 100.0
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_tiaay"]
 size = Vector2(300, 200)
 
-[node name="P2" type="CharacterBody2D"]
+[node name="P2" type="CharacterBody2D" node_paths=PackedStringArray("Tasks", "FlightVisuals", "FlightShadow", "FlightGripPivot", "SkillHitArea")]
 z_index = 2
 y_sort_enabled = true
 scale = Vector2(0.33, 0.33)
 collision_layer = 4
 script = ExtResource("2_p2follow")
+Tasks = NodePath("Tasks")
+FlightVisuals = [NodePath("SpineSprite"), NodePath("OutlineLayer")]
+FlightShadow = NodePath("Shadow")
+FlightGripPivot = NodePath("FlightGripPivot2D")
 FollowMaxDuration = 10.0
 FollowSpeed = 1500.0
 FloatFrequency = 0.9
 EnableDynamicLayering = false
 FreeRoamSpeed = 500.0
-ActionEffectScenes = Array[PackedScene]([ExtResource("2_q4mu1"), null, null])
-DebugHintKey = 4194328
+SkillHitArea = NodePath("HitArea")
 
 [node name="Anchor_Hint" type="Marker2D" parent="."]
 position = Vector2(300, -350)
@@ -117,7 +133,7 @@ script = ExtResource("5_74bjo")
 skeleton_data_res = ExtResource("4_87y7c")
 preview_skin = "Default"
 preview_animation = "-- Empty --"
-preview_frame = false
+preview_frame = true
 preview_time = 1.0
 script = ExtResource("5_74bjo")
 
@@ -128,15 +144,41 @@ rotation = 1.9540796
 scale = Vector2(0.9999999, 0.99999994)
 bone_name = "bone5"
 
+[node name="HeldVisualAnchor" type="Marker2D" parent="SpineSprite/SpineBoneNode"]
+position = Vector2(50, 0)
+rotation = -1.78
+
 [node name="HintBubble" parent="." instance=ExtResource("3_p2hint_scene")]
 z_index = 3
 z_as_relative = false
 y_sort_enabled = true
 
-[node name="AI_Brain" type="Node" parent="."]
+[node name="Tasks" type="Node" parent="." node_paths=PackedStringArray("Carrier", "Skills")]
+script = ExtResource("tasks")
+Carrier = NodePath("../AI_WeaponCarrier")
+Skills = NodePath("../AI_Executor")
+
+[node name="CommandMarker" type="Node2D" parent="."]
+visible = false
+top_level = true
+z_index = 12
+z_as_relative = false
+script = ExtResource("marker")
+IndicatorScene = ExtResource("11_lujsj")
+
+[node name="ChallengeSpeaker" type="Marker2D" parent="."]
+position = Vector2(260, -650)
+
+[node name="Commands" parent="." node_paths=PackedStringArray("ChallengeSpeaker", "Companion", "Skills", "Marker") instance=ExtResource("commands")]
+ChallengeSpeaker = NodePath("../ChallengeSpeaker")
+Companion = NodePath("..")
+Skills = NodePath("../AI_Executor")
+Marker = NodePath("../CommandMarker")
+
+[node name="AI_Brain" type="Node" parent="." node_paths=PackedStringArray("Companion")]
 script = ExtResource("4_p2brain")
-EnableAiDecisionBridge = true
-CarryRangeMax = 3000.0
+Companion = NodePath("..")
+AiDecisionHasPriority = false
 AiRequestIntervalSeconds = 10.0
 PersonalityChatterMinIntervalSeconds = 10.0
 PersonalityChatterChance = 1.0
@@ -144,22 +186,24 @@ PersonalityChatterChance = 1.0
 [node name="AI_Dialogue" type="Node" parent="."]
 script = ExtResource("16_dialogue")
 
-[node name="AI_WeaponCarrier" type="Node" parent="."]
+[node name="AI_WeaponCarrier" type="Node" parent="." node_paths=PackedStringArray("CarryAnchor", "HeldVisualAnchor")]
 script = ExtResource("15_weaponcarrier")
-ItemDropAnchorPath = NodePath("../Anchor_ItemDrop")
-DropOffset = Vector2(0, 0)
+CarryAnchor = NodePath("../Anchor_ItemDrop")
+HeldVisualAnchor = NodePath("../SpineSprite/SpineBoneNode/HeldVisualAnchor")
+IconOffset = Vector2(0, 45)
 CarrySpeed = 500.0
 
 [node name="AI_Executor" type="Node" parent="."]
 script = ExtResource("5_p2executor")
-SupportSkillCooldownSeconds = 20.0
+Progression = ExtResource("progression")
+EquippedSkills = Array[ExtResource("skill_def")]([null])
 
 [node name="AI_DecisionBridge" type="Node" parent="."]
 script = ExtResource("6_p2bridge")
 
-[node name="GameStateProvider" type="Node" parent="."]
+[node name="GameStateProvider" type="Node" parent="." node_paths=PackedStringArray("Companion")]
 script = ExtResource("17_game_state_provider")
-PlayerPath = NodePath("../MainCharacter")
+Companion = NodePath("..")
 
 [node name="OllamaClient" type="Node" parent="."]
 script = ExtResource("18_ollama_client")
@@ -168,6 +212,11 @@ DefaultStream = true
 
 [node name="AiDecisionBridge" type="Node" parent="."]
 script = ExtResource("19_ai_decision_bridge")
+PromptRoleLine = "You advise a non-combat support companion."
+PromptTaskLine = "Suggest one useful response to the current situation."
+PromptPolicy = "Choose hold by default. Suggest retreat if the player is in danger or pickup when safe and visible loot is present. Leave movement, combat, interactions and spending to the player."
+PromptOutputFormat = "Return one JSON object with intent (hold, suggest_retreat or suggest_pickup), target (player), urgency (low, medium or high), duration_seconds and reason."
+PromptExample = "{\"intent\":\"hold\",\"target\":\"player\",\"urgency\":\"low\",\"duration_seconds\":1,\"reason\":\"Waiting for an order.\"}"
 
 [node name="GameStateDebugPanel" type="CanvasLayer" parent="."]
 layer = 10
@@ -225,10 +274,25 @@ layout_mode = 2
 size_flags_vertical = 3
 scroll_following = true
 
+[node name="CoinCollector" type="Area2D" parent="." node_paths=PackedStringArray("Companion")]
+visible = false
+collision_layer = 2097152
+collision_mask = 0
+monitoring = false
+script = ExtResource("coin_collector")
+Companion = NodePath("..")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="CoinCollector"]
+shape = SubResource("CoinContact")
+
 [node name="HitArea" type="Area2D" parent="."]
+visible = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HitArea"]
 shape = SubResource("RectangleShape2D_tiaay")
+
+[node name="FlightGripPivot2D" type="Marker2D" parent="."]
+position = Vector2(0, -103)
 
 [node name="StateMachine" type="Node" parent="." node_paths=PackedStringArray("InitialState")]
 script = ExtResource("9_statemachine")
@@ -240,11 +304,21 @@ script = ExtResource("10_p2idle")
 [node name="Walk" type="Node" parent="StateMachine"]
 script = ExtResource("11_p2walk")
 
+[node name="Hold" type="Node" parent="StateMachine"]
+script = ExtResource("task_hold")
+
+[node name="Carry" type="Node" parent="StateMachine"]
+script = ExtResource("task_carry")
+
+[node name="FlightCarry" type="Node" parent="StateMachine"]
+script = ExtResource("flight_carry")
+
 [node name="Action" type="Node" parent="StateMachine"]
 script = ExtResource("12_p2action")
 
 [node name="Hit" type="Node" parent="StateMachine"]
 script = ExtResource("13_p2hit")
+FlightCarryHitAnimation = "flight_carry_hit"
 
 [node name="Stun" type="Node" parent="StateMachine"]
 script = ExtResource("14_p2stun")
@@ -254,5 +328,6 @@ layer = 0
 visible = false
 
 [node name="LoadoutPanel" parent="." instance=ExtResource("8_p2loadout_scene")]
+process_mode = 4
 layer = 10
 visible = false

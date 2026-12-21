@@ -266,7 +266,7 @@ namespace Kuros.Actors.Enemies.Attacks
 			if (Enemy.PlayerTarget != null)
 			{
 				// 快照玩家位置方向，冲刺期间不实时追踪。
-				direction = Enemy.PlayerTarget.GlobalPosition - dashStart;
+				direction = Enemy.AimPosition - dashStart;
 			}
 			else
 			{
@@ -283,7 +283,7 @@ namespace Kuros.Actors.Enemies.Attacks
             // 若启用导航避障，提前设置目标位置让 NavAgent 开始计算路径
             if (UseNavDuringDash && _navAgent != null && Enemy.PlayerTarget != null)
             {
-                _navAgent.TargetPosition = Enemy.PlayerTarget.GlobalPosition;
+                _navAgent.TargetPosition = Enemy.AimPosition;
                 if (!_navAgent.IsNavigationFinished())
                 {
                     Vector2 nextPoint = _navAgent.GetNextPathPosition();
@@ -479,7 +479,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
 				if (UseNavDuringDash && _navAgent != null)
 				{
-					_navAgent.TargetPosition = Enemy.PlayerTarget.GlobalPosition;
+					_navAgent.TargetPosition = Enemy.AimPosition;
 					if (!_navAgent.IsNavigationFinished())
 					{
 						Vector2 nextPoint = _navAgent.GetNextPathPosition();
@@ -487,13 +487,13 @@ namespace Kuros.Actors.Enemies.Attacks
 					}
 					else
 					{
-						newDir = (Enemy.PlayerTarget.GlobalPosition - Enemy.GlobalPosition).Normalized();
+						newDir = (Enemy.AimPosition - Enemy.GlobalPosition).Normalized();
 					}
 					if (newDir.IsZeroApprox()) newDir = _dashDirection;
 				}
 				else
 				{
-					Vector2 toPlayer = Enemy.PlayerTarget.GlobalPosition - Enemy.GlobalPosition;
+					Vector2 toPlayer = Enemy.AimPosition - Enemy.GlobalPosition;
 					newDir = toPlayer != Vector2.Zero ? toPlayer.Normalized() : _dashDirection;
 				}
 

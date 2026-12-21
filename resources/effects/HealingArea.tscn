@@ -1,0 +1,18 @@
+[gd_scene load_steps=2 format=3 uid="uid://dhlrurhxvn6na"]
+
+[ext_resource type="Script" uid="uid://cio7lf5ltgk72" path="res://scripts/fx/HealingParticles.cs" id="particles"]
+
+[node name="HealingArea" type="Node2D" node_paths=PackedStringArray("GroundRing")]
+z_index = 3
+z_as_relative = false
+script = ExtResource("particles")
+Loop = true
+ParticleColor = Color(0, 1, 0, 1)
+CrossCount = 16
+Radius = 220.0
+ShowRing = true
+GroundRing = NodePath("GroundRing")
+
+[node name="GroundRing" type="Node2D" parent="."]
+z_index = 1
+z_as_relative = false

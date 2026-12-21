@@ -2,6 +2,9 @@ using System;
 using Godot;
 using Kuros.Managers;
 using Kuros.Utils;
+using Kuros.Scenes;
+using Kuros.Systems;
+using Kuros.Systems.Cutscene;
 
 namespace Kuros.UI
 {
@@ -23,8 +26,11 @@ namespace Kuros.UI
         [Export] public Button ResumeButton { get; private set; } = null!;
         [Export] public Button SettingsButton { get; private set; } = null!;
         [Export] public Button CompendiumButton { get; private set; } = null!;
-        [Export] public Button QuitButton { get; private set; } = null!;
+        [Export] public Button ReturnButton { get; private set; } = null!;
         [Export] public Button ExitButton { get; private set; } = null!;
+        private ConfirmationDialog? _confirmAbandon;
+        private RunSession? _returningRun;
+        private bool _leavingRun;
 
         private bool _isOpen = false;
         private CompendiumWindow? _compendiumWindow;
@@ -73,14 +79,13 @@ namespace Kuros.UI
             ResumeButton ??= GetNodeOrNull<Button>("Window/WindowMargin/WindowVBox/ResumeButton");
             SettingsButton ??= GetNodeOrNull<Button>("Window/WindowMargin/WindowVBox/SettingsButton");
             CompendiumButton ??= GetNodeOrNull<Button>("Window/WindowMargin/WindowVBox/CompendiumButton");
-            QuitButton ??= GetNodeOrNull<Button>("Window/WindowMargin/WindowVBox/QuitButton");
             ExitButton ??= GetNodeOrNull<Button>("Window/WindowMargin/WindowVBox/ExitButton");
 
             // 使用 Godot 原生 Connect 方法连接信号，在导出版本中更可靠
             ConnectButtonSignal(ResumeButton, nameof(OnResumePressed));
             ConnectButtonSignal(SettingsButton, nameof(OnSettingsPressed));
             ConnectButtonSignal(CompendiumButton, nameof(OnCompendiumPressed));
-            ConnectButtonSignal(QuitButton, nameof(OnQuitPressed));
+            ConnectButtonSignal(ReturnButton, nameof(OnReturnPressed));
             ConnectButtonSignal(ExitButton, nameof(OnExitGamePressed));
 
             LoadCompendiumWindow();
@@ -94,6 +99,7 @@ namespace Kuros.UI
 
         public override void _Input(InputEvent @event)
         {
+            if (_confirmAbandon?.Visible == true || P2HomePanel.IsOpenFor(this)) return;
             // 如果对话正在进行，完全不处理任何输入，让对话窗口处理
             if (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueActive)
             {
@@ -350,6 +356,13 @@ namespace Kuros.UI
 
             Visible = true;
             _isOpen = true;
+            var saves = SaveManager.Instance;
+            // 已确认的出击可能正在等待重试，保留对应的提示。
+            if (_returningRun == null || saves?.OwnsRun(_returningRun) != true)
+            {
+                _returningRun = null;
+                ReturnButton.Text = saves?.HasActiveRun == true ? "放弃本局并回家" : "返回标题";
+            }
             
             // 请求暂停游戏
             if (PauseManager.Instance != null)
@@ -427,11 +440,79 @@ namespace Kuros.UI
             EmitSignal(SignalName.SettingsRequested);
         }
 
-        private void OnQuitPressed()
+        private void OnReturnPressed()
         {
-            // 先关闭菜单并取消暂停
-            CloseMenu();
-            EmitSignal(SignalName.QuitRequested);
+            if (!_isOpen || _leavingRun || _confirmAbandon?.Visible == true) return;
+            var saves = SaveManager.Instance;
+            if (_returningRun != null && saves != null && saves.OwnsRun(_returningRun))
+            {
+                ReturnHome(saves);
+                return;
+            }
+            if (saves?.ActiveRun is not { } run)
+            {
+                CloseMenu();
+                EmitSignal(SignalName.QuitRequested);
+                return;
+            }
+            _confirmAbandon?.QueueFree();
+            _confirmAbandon = new ConfirmationDialog {
+                Title = "结束出击", DialogText = "放弃本局并返回住宅？已击败的精英每只结算 1 颗星星。",
+                OkButtonText = "结算并回家", CancelButtonText = "继续本局",
+                ProcessMode = ProcessModeEnum.Always
+            };
+            AddChild(_confirmAbandon);
+            _confirmAbandon.Confirmed += () => {
+                if (!_isOpen || saves.ActiveRun != run) return;
+                _returningRun = run;
+                ReturnHome(saves);
+            };
+            _confirmAbandon.PopupCentered();
+        }
+
+        private async void ReturnHome(SaveManager saves)
+        {
+            if (_leavingRun || IsCutscenePlaying()) return;
+            var tree = GetTree();
+            var stage = tree.CurrentScene;
+            if (_cutsceneManager is not { } manager || stage == null || !stage.IsAncestorOf(manager))
+            {
+                // 独立测试场景可不挂过场管理器。
+                if (!saves.FinishRun(RunOutcome.NotCleared)) ReturnButton.Text = "结算失败，点击重试";
+                else if (StageHomeArrivalController.EnterFromDesktop(tree, page: HomeDesktopPage.RunHistory) == Error.Ok)
+                    RunStateReset.AfterSceneChange();
+                else ReturnButton.Text = "已结算，点击重试回家";
+                return;
+            }
+
+            _leavingRun = true;
+            Hide();
+            // 保持战斗暂停，只让过场管理器和跳过提示响应输入。
+            var previousMode = manager.ProcessMode;
+            manager.ProcessMode = ProcessModeEnum.Always;
+            try
+            {
+                await manager.PlayCutscene(new CutsceneSequence {
+                    SequenceId = "AbandonRun", HidePlayer = false,
+                    Steps = { new ChangeSceneStep {
+                        ScenePath = StageHomeArrivalController.HomeScenePath,
+                        UseCloudTransition = true, OpenHomeDesktop = HomeDesktopPage.RunHistory,
+                        FinishRunAs = RunOutcome.NotCleared
+                    } }
+                });
+            }
+            finally
+            {
+                if (IsInstanceValid(manager)) manager.ProcessMode = previousMode;
+                if (IsInstanceValid(this) && IsInsideTree() && tree.CurrentScene == stage)
+                {
+                    _leavingRun = false;
+                    Show();
+                    ReturnButton.Text = _returningRun?.FinalRecord is { } record &&
+                        saves.CurrentGameData?.HasRunRecord(record.Id) == true
+                        ? "已结算，点击重试回家" : "结算失败，点击重试";
+                }
+            }
         }
 
         private void OnExitGamePressed()

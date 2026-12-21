@@ -9,8 +9,42 @@ using Kuros.Systems.Rewards;
 namespace Kuros.Items.Pickups;
 
 /// <summary>固定一份奖励快照；一次领取/放弃后消失，不允许取消重抽。</summary>
-public partial class RewardPickup : WorldActionInteractable
+public partial class RewardPickup : WorldActionInteractable, ICompanionCarryable, ICommandHighlight
 {
+    [Export] public Sprite2D? Outline { get; set; }
+    private bool _commandHighlighted;
+    private bool _carried;
+    public bool IsBeingCarried
+    {
+        get => _carried;
+        set
+        {
+            _carried = value;
+            if (value) SetCommandHighlighted(false);
+        }
+    }
+
+    public void SetCommandHighlighted(bool highlighted)
+    {
+        _commandHighlighted = highlighted;
+        UpdateOutline();
+    }
+
+    private void UpdateOutline()
+    {
+        if (IsInstanceValid(Outline))
+            Outline!.Visible = (_commandHighlighted || HasInteractionFocus) && Available;
+    }
+
+    public override void _Process(double delta)
+    {
+        base._Process(delta);
+        UpdateOutline();
+    }
+    public Vector2 CarryPoint => GlobalPosition;
+    public bool CanCompanionCarry => IsInGroup(Kuros.Companions.CompanionInteractable2D.Group) && Available;
+    private bool Available => !IsBeingCarried && !IsClaimed && !IsClaiming
+        && !LootDropMotion.IsInFlight(this) && Reward?.IsValid == true;
     [Export] public RewardDefinition? Reward { get; set; }
     public bool IsClaimed { get; private set; }
     public bool IsClaiming { get; private set; }
@@ -31,13 +65,15 @@ public partial class RewardPickup : WorldActionInteractable
     {
         base._Ready();
         AddToGroup(WorldItemSpawner.StageWorldItemsGroup);
+        var sprite = GetNode<Sprite2D>("Visual/Icon");
         if (Reward?.GetIcon() is { } icon)
         {
-            var sprite = GetNode<Sprite2D>("Visual/Icon"); sprite.Texture = icon;
+            sprite.Texture = icon;
             sprite.Scale = Vector2.One * 120 / Mathf.Max(icon.GetWidth(), icon.GetHeight());
         }
+        if (IsInstanceValid(Outline)) Outline!.Texture = sprite.Texture;
     }
-    protected override bool CanActivate(GameActor actor) => !IsClaimed && !IsClaiming && !LootDropMotion.IsInFlight(this) && Reward?.IsValid == true;
+    protected override bool CanActivate(GameActor actor) => Available;
     protected override string GetPrompt(GameActor actor) => Reward == null ? "奖励配置无效"
         : $"{Reward.GetDisplayName()}\n{Reward.GetDescription()}\n{(IsClaiming ? "正在选择" : string.IsNullOrEmpty(_message) ? "[{KEY}] 领取" : _message)}";
     protected override void PerformAction(GameActor actor) => TryClaim(actor);

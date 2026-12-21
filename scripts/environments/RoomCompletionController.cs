@@ -18,6 +18,8 @@ public partial class RoomCompletionController : Node
     [Export] public NodePath WaveManagerPath { get; set; } = new("../WaveSpawnManager");
     [Export] public NodePath GoalAreaPath { get; set; } = new("../RewardChest/GoalArea");
     [Export] public NodePath ChestPath { get; set; } = new("../RewardChest");
+    /// <summary>可选的潜入路线。玩家触发第一波后本次遭遇只能亲自开箱。</summary>
+    [Export] public bool DisableCompanionOpenOnWaveStart { get; set; }
     [Export] public bool DropLootOnCompletion { get; set; }
     [Export] public bool GrantExperienceOnCompletion { get; set; }
     [Export] public bool ClearAttackEffectsOnCompletion { get; set; } = true;
@@ -42,6 +44,7 @@ public partial class RoomCompletionController : Node
             _chest = GetNodeOrNull<RewardChest>(ChestPath);
             if (_chest == null) { GD.PushWarning($"{GetPath()}: RewardChest is missing."); return; }
             _chest.OpeningStarted += OnChestOpening;
+            if (DisableCompanionOpenOnWaveStart) _waves.WaveStarted += OnWaveStarted;
         }
     }
 
@@ -65,6 +68,12 @@ public partial class RoomCompletionController : Node
 
     private void OnChestOpening(GameActor actor) => TryComplete(actor);
 
+    private void OnWaveStarted(int index)
+    {
+        if (IsEnabled && !IsCompleted && GodotObject.IsInstanceValid(_chest))
+            _chest!.AllowCompanionOpen = false;
+    }
+
     public bool TryComplete(GameActor actor)
     {
         if (!IsEnabled || IsCompleted || !IsInsideTree() || IsQueuedForDeletion() || GetTree().Paused
@@ -83,6 +92,7 @@ public partial class RoomCompletionController : Node
 
     public override void _ExitTree()
     {
+        if (GodotObject.IsInstanceValid(_waves)) _waves!.WaveStarted -= OnWaveStarted;
         if (GodotObject.IsInstanceValid(_goal)) _goal!.BodyEntered -= OnGoalEntered;
         if (GodotObject.IsInstanceValid(_chest)) _chest!.OpeningStarted -= OnChestOpening;
     }

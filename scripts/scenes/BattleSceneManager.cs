@@ -21,6 +21,7 @@ namespace Kuros.Scenes
 
 		[ExportCategory("UI Settings")]
 		[Export] public bool AutoLoadHUD = true;
+		[Export] public bool HideExperienceUntilCore { get; set; }
 		[Export] public bool AutoLoadMenu = true;
 		[Export] public bool AutoLoadSkillWindow = true;
 		[Export] public bool AutoShowLevelName = true;
@@ -230,6 +231,7 @@ namespace Kuros.Scenes
 			}
 
 			_battleHUD = UIManager.Instance.LoadBattleHUD();
+			_battleHUD?.SetCoreGate(HideExperienceUntilCore);
 			
 			if (_battleHUD != null)
 			{
@@ -419,14 +421,17 @@ namespace Kuros.Scenes
 
 		private void OnMenuQuit()
 		{
-			// 返回主菜单
-			GameLogger.Info(nameof(BattleSceneManager), "返回主菜单");
+			GameLogger.Info(nameof(BattleSceneManager), "返回标题页");
 			var tree = GetTree();
 			if (tree != null)
 			{
-				var error = tree.ChangeSceneToFile(DesktopMenu.ScenePath);
-				if (error == Error.Ok) RunStateReset.AfterSceneChange();
-				else GD.PushError($"[BattleSceneManager] 无法返回桌面：{error}");
+				var error = tree.ChangeSceneToFile(TitleScreen.ScenePath);
+				if (error == Error.Ok)
+				{
+					RunStateReset.AfterSceneChange();
+					SaveManager.Instance?.ClearCurrentGameData();
+				}
+				else GD.PushError($"[BattleSceneManager] 无法返回标题页：{error}");
 			}
 		}
 

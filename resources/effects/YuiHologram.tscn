@@ -1,0 +1,34 @@
+[gd_scene load_steps=7 format=3 uid="uid://dxxx13bcrqckh"]
+
+[ext_resource type="Shader" uid="uid://b6eg0r6y6jj16" path="res://shaders/materials/yui_hologram.gdshader" id="holo"]
+[ext_resource type="Shader" uid="uid://c8pk3bgx84cqs" path="res://shaders/materials/group_outline.gdshader" id="outline"]
+[ext_resource type="SpineSkeletonDataResource" uid="uid://bvd366fnel6yq" path="res://animations/spine/Enemy_A1_zhuA.tres" id="player"]
+[ext_resource type="Script" uid="uid://bbybuyitd10jr" path="res://scripts/controllers/SpineController.gd" id="spine_ctrl"]
+
+[sub_resource type="ShaderMaterial" id="outline_material"]
+resource_local_to_scene = true
+shader = ExtResource("outline")
+shader_parameter/outline_color = Color(0.015, 0.045, 0.105, 1)
+shader_parameter/outline_size = 4.0
+
+[sub_resource type="ShaderMaterial" id="projection"]
+shader = ExtResource("holo")
+shader_parameter/shadow_tint = Color(0.025, 0.17, 0.39, 1)
+shader_parameter/light_tint = Color(0.42, 0.96, 1, 1)
+shader_parameter/line_spacing = 4.0
+shader_parameter/sweep_speed = 0.32
+
+[node name="YuiHologram" type="CanvasGroup"]
+self_modulate = Color(1, 1, 1, 0.47058824)
+material = SubResource("outline_material")
+fit_margin = 12.0
+clear_margin = 16.0
+
+[node name="Projection" type="SpineSprite" parent="."]
+skeleton_data_res = ExtResource("player")
+normal_material = SubResource("projection")
+preview_skin = "Default"
+preview_animation = "idle"
+preview_frame = false
+preview_time = 0.0
+script = ExtResource("spine_ctrl")

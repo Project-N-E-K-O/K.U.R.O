@@ -57,9 +57,12 @@ namespace Kuros.Builds.Normal
             int bonus = UsePercent
                 ? Mathf.RoundToInt(_originalMaxHealth * CurrentValue / 100f)
                 : Mathf.RoundToInt(CurrentValue);
+            int before = Actor.CurrentHealth;
             Actor.MaxHealth = _originalMaxHealth + bonus;
             // 同步恢复等量当前血量，保持血量占比不变
             Actor.RestoreHealth(Actor.CurrentHealth + bonus);
+            if (Actor.CurrentHealth > before)
+                Kuros.Fx.HealingBurstFx.Spawn(Actor);
             _applied = true;
         }
     }

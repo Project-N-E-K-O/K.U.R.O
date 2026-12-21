@@ -1,17 +1,24 @@
-[gd_scene load_steps=6 format=3 uid="uid://8pun08r2dvfd"]
+[gd_scene load_steps=8 format=3 uid="uid://8pun08r2dvfd"]
 
 [ext_resource type="FontFile" uid="uid://cum5d5o2xdkut" path="res://assets/fonts/NotoSansSC-VF.ttf" id="font"]
 [ext_resource type="Texture2D" uid="uid://dabxdflvss2xs" path="res://assets/art/godot_icon.png" id="icon"]
 [ext_resource type="PackedScene" uid="uid://c827qhlnkfo6p" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="key_hint_display"]
 [ext_resource type="Script" uid="uid://d0xphr2g4al1x" path="res://scripts/items/pickups/RewardPickup.cs" id="script"]
 
+[ext_resource type="Shader" uid="uid://cgt8onjsoqr12" path="res://shaders/materials/sprite_outline.gdshader" id="outline"]
+
+[sub_resource type="ShaderMaterial" id="RewardOutline"]
+shader = ExtResource("outline")
+shader_parameter/outline_color = Color(1, 1, 1, 1)
+
 [sub_resource type="CircleShape2D" id="InteractShape"]
 radius = 200.0
 
-[node name="RewardPickup" type="Node2D"]
+[node name="RewardPickup" type="Node2D" node_paths=PackedStringArray("Outline")]
 z_index = 2
 z_as_relative = false
 script = ExtResource("script")
+Outline = NodePath("Visual/Icon/Outline")
 
 [node name="Visual" type="Node2D" parent="."]
 
@@ -19,6 +26,11 @@ script = ExtResource("script")
 position = Vector2(0, -70)
 scale = Vector2(0.33, 0.33)
 texture = ExtResource("icon")
+
+[node name="Outline" type="Sprite2D" parent="Visual/Icon"]
+visible = false
+show_behind_parent = true
+material = SubResource("RewardOutline")
 
 [node name="Shadow" type="Polygon2D" parent="."]
 color = Color(0.05, 0.07, 0.1, 0.25)

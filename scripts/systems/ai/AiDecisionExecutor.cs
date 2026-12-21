@@ -324,10 +324,10 @@ namespace Kuros.Systems.AI
 
             if (!TryParseQuickBarIndex(decision.Target, out int slotIndex))
             {
-                return BuildRejectResult(decision, "target must be quickbar_1..quickbar_5 or slot_1..slot_5");
+                return BuildRejectResult(decision, "target must be an available quickbar_N or slot_N");
             }
 
-            _player.InventoryComponent.SelectedQuickBarSlot = slotIndex;
+            if (!_player.TrySwitchQuickBarSlot(slotIndex)) return BuildRejectResult(decision, "slot unavailable");
             GameLogger.Info(nameof(AiDecisionExecutor), $"AI decision executed: switch_weapon -> slot {slotIndex + 1}");
             return BuildAppliedResult(decision, "quickbar.select", (slotIndex + 1).ToString());
         }
@@ -621,7 +621,7 @@ namespace Kuros.Systems.AI
                 return false;
             }
 
-            if (parsedHumanIndex < 1 || parsedHumanIndex > 5)
+            if (parsedHumanIndex < 1 || parsedHumanIndex > Kuros.Actors.Heroes.PlayerInventoryComponent.QuickBarCapacity)
             {
                 return false;
             }

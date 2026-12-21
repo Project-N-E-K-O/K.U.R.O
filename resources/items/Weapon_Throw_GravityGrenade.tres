@@ -23,6 +23,7 @@ DisplayName = "引力手雷"
 Description = "稀有类投掷武器：引力手雷。投掷后生成一个持续吸引范围内敌人并造成伤害的引力网"
 Icon = ExtResource("3_ecuim")
 HoldScenePath = "uid://cygdm8ytn5cv5"
+CompanionHoldOffset = Vector2(0, 250)
 Category = "Weapon"
 Tags = Array[String](["tag_weapon", "tag_throw"])
 MaxStackSize = 1

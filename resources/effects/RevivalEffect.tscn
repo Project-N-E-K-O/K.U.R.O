@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/effects/RevivalEffect.cs" id="effect"]
+[ext_resource type="PackedScene" path="res://resources/effects/HealingBurst.tscn" id="burst"]
+
+[node name="RevivalEffect" type="Node"]
+script = ExtResource("effect")
+EffectId = "db8f6d72-a20b-407b-824d-34a9e6ce6f31"
+Duration = 0.0
+HealthRatio = 0.5
+HealEffect = ExtResource("burst")

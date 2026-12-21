@@ -1,0 +1,155 @@
+[gd_scene load_steps=23 format=3 uid="uid://b2qglqqxo0c4b"]
+
+[ext_resource type="Script" uid="uid://r0v00f187o4h" path="res://scripts/systems/loot/LootSpawnEffect.cs" id="4_7bkim"]
+[ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="6_k80o0"]
+[ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="6_maltl"]
+[ext_resource type="Script" uid="uid://dq0vqwi52hgyp" path="res://scripts/utils/ProximityOutlineHighlight.cs" id="6_pe2ba"]
+[ext_resource type="Texture2D" uid="uid://1d53c7naw8mt" path="res://assets/builds/parcel/box_open_000.png" id="7_maltl"]
+[ext_resource type="Texture2D" uid="uid://cpeh2ch7rueju" path="res://assets/builds/parcel/box_open_001.png" id="8_pe2ba"]
+[ext_resource type="Texture2D" uid="uid://dorxtlterrufh" path="res://assets/builds/parcel/box_open_002.png" id="9_ouafi"]
+[ext_resource type="Texture2D" uid="uid://b8dcm4i2dcmkr" path="res://assets/builds/parcel/box_open_003.png" id="10_puab7"]
+[ext_resource type="Texture2D" uid="uid://d3m6g2hm4mnm4" path="res://assets/builds/parcel/box_open_004.png" id="11_8yigq"]
+[ext_resource type="Script" uid="uid://k5k7tnggcng7" path="res://scripts/systems/loot/LootDropPresentation.cs" id="flight"]
+[ext_resource type="PackedScene" uid="uid://c827qhlnkfo6p" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="key"]
+[ext_resource type="Texture2D" uid="uid://c1q7t4iagfa2c" path="res://assets/builds/parcel/Neutral.png" id="neutral"]
+[ext_resource type="Shader" uid="uid://cgt8onjsoqr12" path="res://shaders/materials/sprite_outline.gdshader" id="outline_shader"]
+[ext_resource type="PackedScene" uid="uid://h0minx77t4il" path="res://scenes/builds/CorePickup.tscn" id="pickup"]
+[ext_resource type="Script" uid="uid://c4li08j8jqkr6" path="res://scripts/builds/buildcore/CoreParcel.cs" id="script"]
+
+[sub_resource type="Resource" id="flight"]
+script = ExtResource("flight")
+HeightRange = Vector2(240, 280)
+DurationRange = Vector2(0.54, 0.62)
+StartDelayRange = Vector2(0, 0)
+LandingXRange = Vector2(-25, 25)
+LandingYRange = Vector2(-60, 60)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_pe2ba"]
+shader = ExtResource("6_maltl")
+shader_parameter/softness = 0.55
+shader_parameter/alpha = 0.6
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_outline"]
+shader = ExtResource("outline_shader")
+shader_parameter/outline_color = Color(0.02, 0.02, 0.02, 0)
+shader_parameter/outline_size = 32.0
+shader_parameter/alpha_threshold = 0.5
+shader_parameter/edge_softness = 0.12
+shader_parameter/preserve_fill = true
+
+[sub_resource type="SpriteFrames" id="opening"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("7_maltl")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_pe2ba")
+}, {
+"duration": 1.0,
+"texture": ExtResource("9_ouafi")
+}, {
+"duration": 1.0,
+"texture": ExtResource("10_puab7")
+}, {
+"duration": 1.0,
+"texture": ExtResource("11_8yigq")
+}],
+"loop": false,
+"name": &"open",
+"speed": 20.0
+}]
+
+[sub_resource type="RectangleShape2D" id="land"]
+resource_local_to_scene = true
+size = Vector2(570, 160)
+
+[sub_resource type="CircleShape2D" id="near"]
+radius = 255.0
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_maltl"]
+size = Vector2(350, 250)
+
+[node name="CoreParcel" type="Node2D" node_paths=PackedStringArray("Box", "Outline", "OutlineEffect", "Origin", "LandingRegion")]
+z_index = 2
+y_sort_enabled = true
+script = ExtResource("script")
+Box = NodePath("Box")
+Outline = NodePath("Outline")
+OutlineEffect = NodePath("OutlineEffect")
+Origin = NodePath("Mouth")
+LandingRegion = NodePath("Layout/LandingRegion")
+PickupScene = ExtResource("pickup")
+FallbackIcon = ExtResource("neutral")
+Flight = SubResource("flight")
+
+[node name="OutlineEffect" type="Node" parent="."]
+script = ExtResource("6_pe2ba")
+OutlineSpritePath = NodePath("../Outline")
+
+[node name="Shadow" type="Sprite2D" parent="."]
+z_index = -1
+material = SubResource("ShaderMaterial_pe2ba")
+position = Vector2(0, 40)
+scale = Vector2(7, 5)
+texture = ExtResource("6_k80o0")
+
+[node name="Outline" type="AnimatedSprite2D" parent="."]
+material = SubResource("ShaderMaterial_outline")
+scale = Vector2(0.33, 0.33)
+sprite_frames = SubResource("opening")
+animation = &"open"
+offset = Vector2(0, -146)
+
+[node name="Box" type="AnimatedSprite2D" parent="."]
+scale = Vector2(0.33, 0.33)
+sprite_frames = SubResource("opening")
+animation = &"open"
+offset = Vector2(0, -146)
+
+[node name="Mouth" type="Marker2D" parent="."]
+position = Vector2(0, -163)
+
+[node name="Layout" type="Area2D" parent="."]
+visible = false
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+
+[node name="LandingRegion" type="CollisionShape2D" parent="Layout"]
+position = Vector2(-450, 185)
+shape = SubResource("land")
+
+[node name="InteractArea" type="Area2D" parent="."]
+visible = false
+collision_layer = 0
+collision_mask = 4
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="InteractArea"]
+position = Vector2(0, 50)
+shape = SubResource("near")
+
+[node name="StaticBody2D" type="StaticBody2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+visible = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D"]
+position = Vector2(0, 20)
+shape = SubResource("RectangleShape2D_maltl")
+
+[node name="HintLabel" type="Label" parent="."]
+visible = false
+z_index = 10
+offset_left = -260.0
+offset_top = -360.0
+offset_right = 260.0
+offset_bottom = -262.0
+theme_override_font_sizes/font_size = 42
+horizontal_alignment = 1
+
+[node name="KeyHintDisplay" parent="HintLabel" instance=ExtResource("key")]
+texture_filter = 2
+layout_mode = 1
+pivot_offset = Vector2(260, 49)
+ActionName = "interact"

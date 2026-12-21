@@ -36,10 +36,10 @@ offset_left = 1.0000038
 offset_top = -0.016685486
 offset_right = 1.2000122
 offset_bottom = -0.05001831
-grow_horizontal = 2
+grow_horizontal = 1
 grow_vertical = 2
 theme_override_constants/separation = 0
-alignment = 1
+alignment = 0
 metadata/_edit_use_anchors_ = true
 
 [node name="QuickSlot1" type="Panel" parent="QuickBarContainer"]
@@ -249,6 +249,129 @@ theme_override_font_sizes/font_size = 10
 horizontal_alignment = 1
 vertical_alignment = 2
 
+[node name="QuickSlot6" type="Panel" parent="QuickBarContainer"]
+custom_minimum_size = Vector2(120, 60)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_transparent")
+
+[node name="SlotFrame" type="TextureRect" parent="QuickBarContainer/QuickSlot6"]
+modulate = Color(1, 1, 1, 0.9019608)
+self_modulate = Color(1, 1, 1, 0.9019608)
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+stretch_mode = 5
+
+[node name="QuickSlotIcon6" type="TextureRect" parent="QuickBarContainer/QuickSlot6"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="QuickSlotLabel6" type="Label" parent="QuickBarContainer/QuickSlot6"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_font_sizes/font_size = 10
+horizontal_alignment = 1
+vertical_alignment = 2
+
+[node name="QuickSlot7" type="Panel" parent="QuickBarContainer"]
+custom_minimum_size = Vector2(120, 60)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_transparent")
+
+[node name="SlotFrame" type="TextureRect" parent="QuickBarContainer/QuickSlot7"]
+modulate = Color(1, 1, 1, 0.9019608)
+self_modulate = Color(1, 1, 1, 0.9019608)
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+stretch_mode = 5
+
+[node name="QuickSlotIcon7" type="TextureRect" parent="QuickBarContainer/QuickSlot7"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="QuickSlotLabel7" type="Label" parent="QuickBarContainer/QuickSlot7"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_font_sizes/font_size = 10
+horizontal_alignment = 1
+vertical_alignment = 2
+
+[node name="QuickSlot8" type="Panel" parent="QuickBarContainer"]
+custom_minimum_size = Vector2(120, 60)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_transparent")
+
+[node name="SlotFrame" type="TextureRect" parent="QuickBarContainer/QuickSlot8"]
+modulate = Color(1, 1, 1, 0.9019608)
+self_modulate = Color(1, 1, 1, 0.9019608)
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+stretch_mode = 5
+
+[node name="QuickSlotIcon8" type="TextureRect" parent="QuickBarContainer/QuickSlot8"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="QuickSlotLabel8" type="Label" parent="QuickBarContainer/QuickSlot8"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_font_sizes/font_size = 10
+horizontal_alignment = 1
+vertical_alignment = 2
+
 [node name="GoldSection" type="HBoxContainer" parent="."]
 layout_mode = 1
 anchors_preset = -1
@@ -288,9 +411,9 @@ visible = false
 custom_minimum_size = Vector2(56, 56)
 layout_mode = 1
 anchors_preset = -1
-anchor_left = 0.325
+anchor_left = 0.55
 anchor_top = 0.88
-anchor_right = 0.375
+anchor_right = 0.60
 anchor_bottom = 0.95
 grow_horizontal = 0
 grow_vertical = 0

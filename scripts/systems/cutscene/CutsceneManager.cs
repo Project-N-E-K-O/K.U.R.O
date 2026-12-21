@@ -88,7 +88,11 @@ namespace Kuros.Systems.Cutscene
 
         private bool _cameraOverrideActive;
         private bool _interactive;
-        internal bool CanSkip => IsPlaying && !_interactive;
+        private Kuros.UI.CloudSceneTransition.Arrival? _arrival;
+        private sealed record SkipContinuation(CutsceneTrigger Target, ulong LastFrame, bool Skipped, float Hold);
+        private SkipContinuation? _continuation;
+        internal bool CanSkip => !_interactive && !IsSkipRequested &&
+            (IsPlaying || _arrival is { Revealed: false, Skipped: false });
         private (bool HorizontalDrag, bool VerticalDrag, bool Smoothing)? _cameraTrackingSettings;
         private CameraZoneArea? _returnCameraZone;
         private Vector2 _normalCameraZoom;
@@ -121,6 +125,8 @@ namespace Kuros.Systems.Cutscene
         public override void _Ready()
         {
             AddToGroup("cutscene_manager");
+            _arrival = Kuros.UI.CloudSceneTransition.Find(GetTree())?.ClaimArrival(this);
+            if (_arrival != null) _skipHold = _arrival.HoldProgress * SkipHoldSeconds;
 
             SetupSkipHud();
 
@@ -178,6 +184,7 @@ namespace Kuros.Systems.Cutscene
 
         public override void _ExitTree()
         {
+            _continuation = null;
             if (_cameraOverrideActive) EndCameraOverride();
         }
 
@@ -239,10 +246,14 @@ namespace Kuros.Systems.Cutscene
         /// <summary>播放一段过场动画序列。已在播放中则忽略。</summary>
         public Task PlayCutscene(CutsceneSequence sequence) => PlaySequence(sequence, null);
 
+        internal Task PlayTriggeredCutscene(CutsceneSequence sequence, CutsceneTrigger trigger, ulong requestedFrame)
+            => PlaySequence(sequence, null, trigger, requestedFrame);
+
         internal Task PlayInteractiveCutscene(CutsceneSequence sequence, System.Func<CutsceneContext, Task> play)
             => PlaySequence(sequence, play);
 
-        private async Task PlaySequence(CutsceneSequence sequence, System.Func<CutsceneContext, Task>? play)
+        private async Task PlaySequence(CutsceneSequence sequence, System.Func<CutsceneContext, Task>? play,
+            CutsceneTrigger? trigger = null, ulong requestedFrame = 0)
         {
             if (IsPlaying) return;
 
@@ -256,7 +267,22 @@ namespace Kuros.Systems.Cutscene
             IsPlaying       = true;
             _interactive = play != null;
             IsSkipRequested = false;
-            _skipHold       = 0f;   // 每段过场从零开始的长按进度
+            var pending = _continuation;
+            _continuation = null;
+            if (pending != null && trigger != null && trigger == pending.Target && requestedFrame <= pending.LastFrame)
+            {
+                _skipHold = pending.Hold;
+                if (pending.Skipped) RequestSkip();
+            }
+            else if (play == null && sequence.ContinueCloudSkip && _arrival != null)
+            {
+                if (_arrival.Skipped) RequestSkip();
+            }
+            else
+            {
+                _arrival = null;
+                _skipHold = 0f;
+            }
 
             EmitSignal(SignalName.CutsceneStarted, sequence.SequenceId);
 
@@ -393,7 +419,15 @@ namespace Kuros.Systems.Cutscene
             // 恢复 BattleSceneManager 管理的 UI
             _battleSceneManager?.ShowAllUI();
 
+            // 用收到触发请求的物理帧判定，排队和延迟执行不消耗接续窗口。
+            // 在 Finished 之前登记，兼容 Arm 时已在范围内、正在等待本段结束的触发器。
+            if (!_interactive && (IsSkipRequested || _skipHold > 0f) && !sequence.SkipContinuationTrigger.IsEmpty
+                && GetNodeOrNull<CutsceneTrigger>(sequence.SkipContinuationTrigger) is { } target
+                && target.ExecutionMode == CutsceneTrigger.ExecutionModeEnum.ExclusiveCutscene)
+                _continuation = new(target, Engine.GetPhysicsFrames() + (ulong)Mathf.Max(0, sequence.SkipContinuationFrames),
+                    IsSkipRequested, _skipHold);
             _interactive = false;
+            _arrival = null;
             IsPlaying = false;
             GD.Print($"[Cutscene] === PlayCutscene 结束: {sequence.SequenceId} ===");
             EmitSignal(SignalName.CutsceneFinished, sequence.SequenceId);
@@ -428,6 +462,7 @@ namespace Kuros.Systems.Cutscene
         public void RequestSkip()
         {
             if (IsSkipRequested || _interactive) return;
+            if (_arrival != null) _arrival.Skipped = true;
             IsSkipRequested = true;
             if (IsPlaying) SkipRevision++;
         }

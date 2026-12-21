@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using Kuros.Companions;
+using Kuros.Scenes;
 using Kuros.Core;
 using Kuros.Actors.Heroes;
 using Kuros.Items;
@@ -17,6 +19,7 @@ namespace Kuros.Systems.AI
     public partial class GameStateProvider : Node
     {
         [Export] public NodePath PlayerPath { get; set; } = new();
+        [Export] public P2CompanionController? Companion { get; set; }
         [Export] public Godot.Collections.Array<NodePath> CompanionPaths { get; set; } = new();
         [Export] public string EnemyGroupName { get; set; } = "enemies";
 
@@ -104,6 +107,9 @@ namespace Kuros.Systems.AI
             return GetAiInputDictionary();
         }
 
+        public bool DeclineHomeReminder(string reminderId) => IsInstanceValid(Companion) &&
+            Companion!.Home?.TryDeclineReminder(reminderId) == true;
+
         public string GetAiInputJson(bool pretty = true)
         {
             return CaptureGameState().ToAiInputJson(pretty);
@@ -116,6 +122,7 @@ namespace Kuros.Systems.AI
 
         private SamplePlayer? ResolvePlayer()
         {
+            if (IsInstanceValid(Companion)) return Companion!.Player;
             if (_cachedPlayer != null && IsInstanceValid(_cachedPlayer) && _cachedPlayer.IsInsideTree())
             {
                 return _cachedPlayer;
@@ -143,49 +150,35 @@ namespace Kuros.Systems.AI
         private List<CompanionState> ResolveCompanions(SamplePlayer player)
         {
             var result = new List<CompanionState>();
-
+            var seen = new HashSet<ulong>();
+            void Add(Node? node)
+            {
+                if (!IsInstanceValid(node) || node == player || !node!.IsInsideTree() ||
+                    node.IsQueuedForDeletion() || !seen.Add(node.GetInstanceId())) return;
+                if (node is Node2D body && body.GetWorld2D() != player.GetWorld2D()) return;
+                if (node is ICompanionStateSource source)
+                    result.Add(new CompanionState {
+                        Name = source.CompanionName, Role = source.CompanionRole,
+                        Available = source.IsCompanionAvailable, Stunned = source.IsStunned, Task = source.CurrentTask,
+                        HomeReminder = (node as P2CompanionController)?.Home?.ReminderSnapshot()
+                    });
+                else if (node is GameActor actor && !actor.IsDeadOrDying)
+                    result.Add(new CompanionState {
+                        Name = actor.Name, CurrentHp = actor.CurrentHealth, MaxHp = actor.MaxHealth
+                    });
+            }
             if (CompanionPaths.Count > 0)
             {
                 foreach (var path in CompanionPaths)
-                {
-                    if (path == null || path.IsEmpty) continue;
-                    var node = GetNodeOrNull<Node>(path) ?? GetNodeOrNull<Node>($"../{path}");
-                    if (node is GameActor actor && actor != player && !actor.IsDead && !actor.IsDeathSequenceActive)
-                    {
-                        result.Add(new CompanionState
-                        {
-                            Name = actor.Name,
-                            CurrentHp = actor.CurrentHealth,
-                            MaxHp = actor.MaxHealth
-                        });
-                    }
-                }
-
-                return result;
+                    if (path != null && !path.IsEmpty)
+                        Add(GetNodeOrNull<Node>(path) ?? GetNodeOrNull<Node>($"../{path}"));
             }
-
-            var fallbackGroups = new[] { "companions", "allies", "ally", "companion" };
-            foreach (string group in fallbackGroups)
+            else
             {
-                foreach (Node node in GetTree().GetNodesInGroup(group))
-                {
-                    if (node is not GameActor actor || actor == player) continue;
-                    if (actor.IsDead || actor.IsDeathSequenceActive) continue;
-
-                    result.Add(new CompanionState
-                    {
-                        Name = actor.Name,
-                        CurrentHp = actor.CurrentHealth,
-                        MaxHp = actor.MaxHealth
-                    });
-                }
-
-                if (result.Count > 0)
-                {
-                    break;
-                }
+                if (Companion != null) Add(Companion);
+                foreach (string group in new[] { "companions", "allies", "ally", "companion" })
+                    foreach (Node node in GetTree().GetNodesInGroup(group)) Add(node);
             }
-
             return result;
         }
 
@@ -202,10 +195,12 @@ namespace Kuros.Systems.AI
             float nearest = float.MaxValue;
             GameActor? nearestEnemy = null;
 
+            if (!RoomScope2D.TryResolve(player, out var room)) return (0, -1f, -1f, null, enemies);
             foreach (Node node in GetTree().GetNodesInGroup(EnemyGroupName))
             {
                 if (node is not GameActor actor) continue;
-                if (actor.IsDead || actor.IsDeathSequenceActive) continue;
+                if (actor.IsDeadOrDying || actor.GetWorld2D() != player.GetWorld2D()
+                    || room != null && !room.Contains(actor.GlobalPosition)) continue;
 
                 count++;
                 float distance = player.GlobalPosition.DistanceTo(actor.GlobalPosition);

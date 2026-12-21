@@ -75,6 +75,26 @@ public partial class ChallengeRoomController : Node2D
         if (selected == null) { ConfigurationError = error; return; }
         Run = new ChallengeRun(selected, Settings.RequiredCompletedObjectives);
     }
+    internal ChallengeRun? PrepareRefresh(ChallengeRun expected)
+    {
+        if (Run != expected || !CanStart || expected.IsExternal || !Settings.IsValid) return null;
+        var candidates = Definitions.Where(d => d?.IsValid == true).Select(Settings.Scale)
+            .Where(d => d.Objective != ChallengeObjectiveKind.External && Eligible(d)).ToList();
+        using var rng = new RandomNumberGenerator();
+        if (RandomSeed == 0) rng.Randomize(); else rng.Seed = (ulong)RandomSeed;
+        var selected = ChallengeObjectiveSelector.Select(candidates, Settings, BaseWaves.Count, rng, out _,
+            ExtraWaveTemplates.TakeWhile(IsUsableWave).Count(), expected.Definitions);
+        return selected == null ? null : new ChallengeRun(selected, Settings.RequiredCompletedObjectives);
+    }
+
+    internal bool CommitRefresh(ChallengeRun expected)
+    {
+        if (PrepareRefresh(expected) is not { } replacement) return false;
+        Run = replacement;
+        ConfigurationError = "";
+        return true;
+    }
+
     private bool Eligible(ChallengeDefinition definition)
     {
         if (definition.Objective == ChallengeObjectiveKind.External) return true;
@@ -105,7 +125,8 @@ public partial class ChallengeRoomController : Node2D
         }
         return true;
     }
-    public bool ContainsWorldPoint(Vector2 point) => _arena != null && new Rect2(-_arena.ArenaSize * .5f, _arena.ArenaSize).HasPoint(_arena.ToLocal(point));
+    public bool ContainsWorldPoint(Vector2 point) => GodotObject.IsInstanceValid(_arena) && _arena!.IsInsideTree()
+        && !_arena.IsQueuedForDeletion() && new Rect2(-_arena.ArenaSize * .5f, _arena.ArenaSize).HasPoint(_arena.ToLocal(point));
     public int CountFurniture()
     {
         if (_arena == null) return 0;

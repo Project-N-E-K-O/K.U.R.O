@@ -1,4 +1,4 @@
-[gd_scene load_steps=48 format=3 uid="uid://28osq0gr0m6n"]
+[gd_scene load_steps=49 format=3 uid="uid://28osq0gr0m6n"]
 
 [ext_resource type="Script" uid="uid://cxy1oom885ypx" path="res://scripts/actors/enemies/EnemyE1GeishaB.cs" id="1_lawve"]
 [ext_resource type="Resource" uid="uid://biq1vqy017vmi" path="res://resources/loot/Enemy_NormalDrops.tres" id="2_dg2nw"]
@@ -32,6 +32,7 @@
 [ext_resource type="Script" uid="uid://64qbv7hmtxhq" path="res://scripts/actors/enemies/attacks/EnemyE1GeishaFlashStrikeAttack.cs" id="32_flash"]
 [ext_resource type="PackedScene" uid="uid://bl2nwvbijnwtd" path="res://scenes/actors/etc/LandingIndicatorA.tscn" id="33_warning"]
 [ext_resource type="PackedScene" uid="uid://cphslrrtuko1d" path="res://resources/effects/SlowOnHitEffect.tscn" id="34_slowonhit"]
+[ext_resource type="Script" uid="uid://gf6brq2akpmn" path="res://scripts/core/SpineVisualGroup.cs" id="visual_group"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_b5vhy"]
 shader = ExtResource("3_btgbs")
@@ -113,7 +114,7 @@ PropertyOverrides = Dictionary[String, Variant]({
 })
 metadata/_custom_type_script = "uid://fd5076f50ca0"
 
-[node name="Enemy_E1_geishaB" type="CharacterBody2D" node_paths=PackedStringArray("DetectionArea", "AttackArea", "StateMachine", "EffectController")]
+[node name="Enemy_E1_geishaB" type="CharacterBody2D" node_paths=PackedStringArray("DetectionArea", "AttackArea", "StateMachine", "EffectController", "VisualGroup")]
 z_index = 2
 y_sort_enabled = true
 scale = Vector2(0.33, 0.33)
@@ -134,6 +135,7 @@ MaxHealth = 200
 AiDescription = "艺妓仿生人，普通敌人，处理酒店的杂物，接收了错误的指令，使用拳套攻击客户，会使用蓄力拳击飞客户"
 StateMachine = NodePath("StateMachine")
 EffectController = NodePath("EffectController")
+VisualGroup = NodePath("VisualGroup")
 LootTable = ExtResource("2_dg2nw")
 DamageFlashColor = Color(18.892157, 18.892157, 18.892157, 1)
 
@@ -143,54 +145,11 @@ material = SubResource("ShaderMaterial_b5vhy")
 scale = Vector2(15, 5)
 texture = ExtResource("4_0tvox")
 
-[node name="OutlineLayer" type="Node2D" parent="."]
-show_behind_parent = true
+[node name="VisualGroup" type="CanvasGroup" parent="." node_paths=PackedStringArray("SpineSprite")]
+script = ExtResource("visual_group")
+SpineSprite = NodePath("SpineSprite")
 
-[node name="OutlineSpineSprite_Left" type="SpineSprite" parent="OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(-20, 0)
-skeleton_data_res = ExtResource("6_lawve")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 1.9667
-script = ExtResource("7_t3evm")
-
-[node name="OutlineSpineSprite_Right" type="SpineSprite" parent="OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(20, 0)
-skeleton_data_res = ExtResource("6_lawve")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 1.9667
-script = ExtResource("7_t3evm")
-
-[node name="OutlineSpineSprite_Up" type="SpineSprite" parent="OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(0, -20)
-skeleton_data_res = ExtResource("6_lawve")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 1.9667
-script = ExtResource("7_t3evm")
-
-[node name="OutlineSpineSprite_Down" type="SpineSprite" parent="OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(0, 20)
-skeleton_data_res = ExtResource("6_lawve")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 1.9667
-script = ExtResource("7_t3evm")
-
-[node name="SpineSprite" type="SpineSprite" parent="."]
+[node name="SpineSprite" type="SpineSprite" parent="VisualGroup"]
 skeleton_data_res = ExtResource("6_lawve")
 preview_skin = "Default"
 preview_animation = "-- Empty --"
@@ -198,7 +157,7 @@ preview_frame = false
 preview_time = 1.4666667
 script = ExtResource("7_t3evm")
 
-[node name="SpineBoneNode" type="SpineBoneNode" parent="SpineSprite"]
+[node name="SpineBoneNode" type="SpineBoneNode" parent="VisualGroup/SpineSprite"]
 show_behind_parent = true
 position = Vector2(-1111.0292, -931.2391)
 rotation = -0.012819491
@@ -206,10 +165,10 @@ scale = Vector2(0.9999999, 0.9999999)
 bone_name = "bone4"
 thickness = 30.0
 
-[node name="Marker2D" type="Marker2D" parent="SpineSprite/SpineBoneNode"]
+[node name="Marker2D" type="Marker2D" parent="VisualGroup/SpineSprite/SpineBoneNode"]
 position = Vector2(80, 660)
 
-[node name="Marker2D2" type="Marker2D" parent="SpineSprite/SpineBoneNode"]
+[node name="Marker2D2" type="Marker2D" parent="VisualGroup/SpineSprite/SpineBoneNode"]
 position = Vector2(40, 75)
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
@@ -419,6 +378,7 @@ script = ExtResource("23_e37m1")
 
 [node name="AfterimageController" type="Node" parent="."]
 script = ExtResource("25_afterimage")
+sprite_path = NodePath("../VisualGroup/SpineSprite")
 
 [node name="FallController" type="Node" parent="."]
 script = ExtResource("24_eyiri")

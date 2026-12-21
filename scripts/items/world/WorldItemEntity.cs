@@ -4,6 +4,7 @@ using System.IO;
 using Godot;
 using Kuros.Actors.Heroes;
 using Kuros.Core;
+using Kuros.Core.Interactions;
 using Kuros.Items.Effects;
 using Kuros.Items;
 using Kuros.Managers;
@@ -17,16 +18,45 @@ namespace Kuros.Items.World
 	/// 地图场景中的物品实体，与具体 <see cref="ItemDefinition"/> 一一对应，
 	/// 负责识别物品、暴露属性并在拾取/丢弃时与背包系统交互。
 	/// </summary>
-	public partial class WorldItemEntity : CharacterBody2D, IWorldItemEntity, Kuros.Environments.IPlatformPassenger, Kuros.Environments.IGroundFallReceiver
+	public partial class WorldItemEntity : CharacterBody2D, IWorldItemEntity, ICompanionCarryable, ICommandHighlight, Kuros.Environments.IPlatformPassenger, Kuros.Environments.IGroundFallReceiver
 	{
 		[Signal] public delegate void ItemTransferredEventHandler(WorldItemEntity entity, GameActor actor, ItemDefinition item, int amount);
 		[Signal] public delegate void ItemTransferFailedEventHandler(WorldItemEntity entity, GameActor actor);
+
+		private bool _allowFlyOver = true;
+		/// <summary>允许飞行中的玩家穿过本体。不会改变攻击区域或地面碰撞层。</summary>
+		[Export] public bool AllowFlyOver
+		{
+			get => _allowFlyOver;
+			set
+			{
+				_allowFlyOver = value;
+				FlightPassage.SetAllowed(this, value);
+			}
+		}
 
 		[ExportGroup("Item")]
 		[Export] public ItemDefinition? ItemDefinition { get; set; }
 		[Export(PropertyHint.File, "*.tres,*.res")] public string ItemDefinitionResourcePath { get; set; } = string.Empty;
 		[Export] public string ItemIdOverride { get; set; } = string.Empty;
 		[Export(PropertyHint.Range, "1,9999,1")] public int Quantity { get; set; } = 1;
+		[Export] public CompanionCarryPolicy CompanionCarry { get; set; } = CompanionCarryPolicy.WeaponsOnly;
+		private bool _isBeingCarried;
+		public bool IsBeingCarried
+		{
+			get => _isBeingCarried;
+			set
+			{
+				_isBeingCarried = value;
+				// 搬运会暂停本节点的 Process，需在暂停前立即收起描边。
+				if (value) SetCommandHighlighted(false);
+			}
+		}
+		public Vector2 CarryPoint => PlatformGroundPosition;
+		Area2D? ICompanionCarryable.CommandArea => TriggerArea;
+		public bool CanCompanionCarry => !IsBeingCarried && Quantity > 0 && IsSettledForExpiry
+			&& !Kuros.Systems.Loot.LootDropMotion.IsInFlight(this)
+			&& CompanionCarryRules.Allows(CompanionCarry, ItemDefinition);
 
 		[ExportGroup("Pickup")]
 		[Export] public Area2D TriggerArea { get; private set; } = null!;
@@ -107,7 +137,7 @@ namespace Kuros.Items.World
 		/// 判断此实例是否有资格参与高亮候选（供 PlayerItemInteractionComponent 调用）
 		/// </summary>
 		internal bool IsHighlightCandidate =>
-            EnableGrabAreaOutlineHighlight && !_isPicked && !Kuros.Systems.Loot.LootDropMotion.IsInFlight(this)
+            EnableGrabAreaOutlineHighlight && !IsBeingCarried && !_isPicked && !Kuros.Systems.Loot.LootDropMotion.IsInFlight(this)
 			&& TriggerArea != null && GodotObject.IsInstanceValid(TriggerArea);
 
 		/// <summary>未拾取存活时长（秒，0=禁用）：静止后开始计时，到期前闪烁预警并消失（方案 B）。</summary>
@@ -124,6 +154,7 @@ namespace Kuros.Items.World
 		public override void _Ready()
 		{
 			base._Ready();
+		FlightPassage.SetAllowed(this, AllowFlyOver);
 			AddToGroup("world_items");  // 将物品添加到 "world_items" 组，用于场景中的物品管理
 			AddToGroup("pickables");    // 统一使用 "pickables" 组来标识可拾取对象，方便 PlayerItemInteractionComponent 处理
 			InitializeStack();
@@ -324,6 +355,13 @@ namespace Kuros.Items.World
 			return _cachedPlayerGrabArea;
 		}
 
+		private bool _commandHighlighted;
+		public void SetCommandHighlighted(bool highlighted)
+		{
+			_commandHighlighted = highlighted;
+			if (IsInsideTree() && !IsQueuedForDeletion()) UpdateOutlineHighlight();
+		}
+
 		private void UpdateOutlineHighlight(bool force = false)
 		{
 			ResolveOutlineHighlight();
@@ -332,9 +370,9 @@ namespace Kuros.Items.World
 				return;
 			}
 
-			// 由 PlayerItemInteractionComponent 每帧设置 CurrentHighlightedEntity，
-			// 此处只需 O(1) 检查自身是否为当前高亮目标
-			bool shouldHighlight = ReferenceEquals(this, CurrentHighlightedEntity);
+			// 鼠标只影响表现，不改变玩家拾取焦点。
+			bool shouldHighlight = (_commandHighlighted || ReferenceEquals(this, CurrentHighlightedEntity))
+				&& IsHighlightCandidate;
 
 			if (!force && _isOutlineHighlighted == shouldHighlight)
 			{
@@ -365,7 +403,7 @@ namespace Kuros.Items.World
 		public bool TryPickupByActor(GameActor actor)
 		{
             if (Kuros.Systems.Loot.LootDropMotion.IsInFlight(this)) return false;
-			if (_isPicked)
+			if (IsBeingCarried || _isPicked)
 			{
 				return false;
 			}
@@ -424,10 +462,10 @@ namespace Kuros.Items.World
 				if (battleHUD != null)
 				{
 					battleHUD.CallDeferred("UpdateQuickBarDisplay");
-					int leftHandSlot = player.LeftHandSlotIndex >= 0 && player.LeftHandSlotIndex < 5
+					int leftHandSlot = player.IsQuickSlotAvailable(player.LeftHandSlotIndex)
 						? player.LeftHandSlotIndex
 						: (player.InventoryComponent?.SelectedQuickBarSlot ?? -1);
-					if (leftHandSlot < 0 || leftHandSlot >= 5)
+					if (!player.IsQuickSlotAvailable(leftHandSlot))
 					{
 						leftHandSlot = -1;
 					}

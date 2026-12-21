@@ -10,6 +10,7 @@ public readonly record struct LootSpawnContext(
 {
     internal LootDropPresentation? Presentation { get; init; }
     internal LootDropMotionPlan? MotionPlan { get; init; }
+    internal System.Action<Node2D>? Spawned { get; init; }
 
     /// <summary>可供世界物品工厂在入树前调用，确保出生时已经禁止飞行中拾取。</summary>
     public void PrepareInstance(Node2D node)
@@ -27,5 +28,6 @@ public readonly record struct LootSpawnContext(
         node.AddToGroup(WorldItemSpawner.StageWorldItemsGroup);
         PrepareInstance(node);
         Parent.AddChild(node);
+        Spawned?.Invoke(node);
     }
 }

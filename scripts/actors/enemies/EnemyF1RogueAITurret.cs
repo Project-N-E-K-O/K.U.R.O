@@ -29,6 +29,9 @@ namespace Kuros.Actors.Enemies
 	[GlobalClass]
 	public partial class EnemyF1RogueAITurret : SampleEnemy
 	{
+#if DEBUG
+		internal override bool AllowsDebugSweep => false;
+#endif
 		[ExportCategory("Turret 炮位")]
 		/// <summary>前向锚点：这些节点的 local X 符号会随朝向镜像（开火判定形状、非骨骼挂载的出膛 Marker）。
 		/// 转身组件 / 沿轨保持距离组件 / 滑槽追击都按**类型**在子节点里找（改名、挪层级都不用同步路径）；

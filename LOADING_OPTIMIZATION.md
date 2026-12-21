@@ -52,7 +52,11 @@ Stage_hotel.tscn（壳常驻：玩家/相机/管理器不重建）
 - 开关：`WarmOnReady`（默认 true）
 - 注意：`GetViewport().GetCamera2D()` / `GetFirstNodeInGroup("player")` 在 Autoload（root）上下文不可靠——预热不依赖相机（无 Camera2D 时 CanvasItem 照常渲染，Shader 编译照常触发）
 
-### 2.2 关卡切换异步预加载（已有——仅适用于旧 Stage_1~4 ChangeScene 链）
+### 2.2 出租车进入酒店
+
+呼叫时加载目标壳，壳就绪即由 StageSession 后台预热网格首层的规划输入。网格规划需要从候选实例读取门位和占格，此时尚未产生选定的 RoomPaths。跳过演出仍等待资源就绪，等待期间云层保持覆盖。规划与装配仍由酒店在主线程完成，具体职责见 [酒店楼层规范](HOTEL_FLOOR_SYSTEM.md) 第 5 节。
+
+### 2.3 旧 Stage_1~4 ChangeScene 链
 
 - `ElevatorController` / `TaxiController` / `ChangeSceneStep`：切换前 `LoadThreadedRequest` 整关场景（后台线程）→ 等待 → `ChangeSceneToPacked`
 - **缺口**：只预加载整关场景本身——房间池是**惰性解析**，房间资源树在运行时 Instantiate 才首次加载——卡顿大头未被覆盖（新链路下等同问题见 §5 Step 3）

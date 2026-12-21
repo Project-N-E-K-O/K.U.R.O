@@ -1,4 +1,5 @@
 using Godot;
+using System.Linq;
 using System.Collections.Generic;
 
 namespace Kuros.Companions
@@ -27,6 +28,7 @@ namespace Kuros.Companions
         private Button? _toggleButton;
         private Control? _content;
         private OptionButton? _skillOption;
+        private OptionButton? _slotPicker;
         private OptionButton? _equipmentOption;
         private Label? _summaryLabel;
         private bool _panelVisible;
@@ -57,6 +59,10 @@ namespace Kuros.Companions
             if (_skillOption != null)
             {
                 _skillOption.FocusMode = Control.FocusModeEnum.None;
+                _slotPicker = new OptionButton { FocusMode = Control.FocusModeEnum.None };
+                _skillOption.AddSibling(_slotPicker);
+                _skillOption.GetParent().MoveChild(_slotPicker, _skillOption.GetIndex());
+                _slotPicker.ItemSelected += OnSlotSelected;
             }
 
             if (_equipmentOption != null)
@@ -128,6 +134,7 @@ namespace Kuros.Companions
             if (_skillOption != null)
             {
                 _skillOption.ItemSelected -= OnSkillSelected;
+                if (_slotPicker != null) _slotPicker.ItemSelected -= OnSlotSelected;
             }
 
             if (_equipmentOption != null)
@@ -166,6 +173,15 @@ namespace Kuros.Companions
             {
                 _skillOption.Clear();
                 _skillIds.Clear();
+                _skillOption.Disabled = !_executor.AllowLoadoutChanges;
+                if (_slotPicker != null && _slotPicker.ItemCount != _executor.AvailableSlots)
+                {
+                    _slotPicker.Clear();
+                    for (int i = 0; i < _executor.AvailableSlots; i++) _slotPicker.AddItem($"技能槽 {i+1}");
+                    _slotPicker.Select(0);
+                }
+                _skillIds.Add("");
+                _skillOption.AddItem("空槽");
 
                 var skills = _executor.GetSupportSkills();
                 for (int i = 0; i < skills.Count; i++)
@@ -205,6 +221,8 @@ namespace Kuros.Companions
             }
         }
 
+        private void OnSlotSelected(long index) => SelectCurrentSkillInOption();
+
         private void SelectCurrentSkillInOption()
         {
             if (_skillOption == null || _executor == null)
@@ -212,7 +230,7 @@ namespace Kuros.Companions
                 return;
             }
 
-            string current = _executor.GetEquippedSupportSkillId();
+            string current = _executor.GetSlot(_slotPicker?.Selected ?? 0)?.SkillId ?? "";
             int index = _skillIds.IndexOf(current);
             if (index >= 0)
             {
@@ -248,7 +266,7 @@ namespace Kuros.Companions
                 return;
             }
 
-            _executor.EquipSupportSkill(_skillIds[i]);
+            if (!_executor.EquipSlot(_slotPicker?.Selected ?? 0, _skillIds[i])) SelectCurrentSkillInOption();
             ClearInteractiveFocus();
             RefreshSummary();
         }
@@ -286,7 +304,8 @@ namespace Kuros.Companions
 
             string keyName = OS.GetKeycodeString(TogglePanelKey);
             string toggleHint = !string.IsNullOrWhiteSpace(TogglePanelAction) ? $"{TogglePanelAction} ({keyName})" : keyName;
-            _summaryLabel.Text = $"当前技能: {_executor.GetEquippedSupportSkillId()}\\n当前装备: {_executor.GetEquippedEquipmentId()}\\n治疗倍率: x{_executor.GetCurrentHealPowerMultiplier():0.00}\\n面板开关: {toggleHint}";
+            var names = Enumerable.Range(0, _executor.AvailableSlots).Select(i => _executor.GetSlot(i)?.DisplayName ?? "空");
+            _summaryLabel.Text = $"当前技能: {string.Join(" / ", names)}\\n当前装备: {_executor.GetEquippedEquipmentId()}\\n治疗倍率: x{_executor.GetCurrentHealPowerMultiplier():0.00}\\n面板开关: {toggleHint}";
         }
 
         private void OnTogglePressed()

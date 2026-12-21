@@ -1,0 +1,96 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/newlevels/C_challenge_04.tscn" id="1_room"]
+[ext_resource type="PackedScene" path="res://scenes/actors/characters/main_character.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://scenes/actors/characters/P2.tscn" id="3_partner"]
+[ext_resource type="PackedScene" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="4_hint"]
+[ext_resource type="FontFile" path="res://assets/fonts/TsangerYuMoW04.ttf" id="5_font"]
+
+[sub_resource type="StyleBoxFlat" id="HelpPanel"]
+bg_color = Color(0.12, 0.1, 0.15, 0.9)
+corner_radius_top_left = 22
+corner_radius_top_right = 22
+corner_radius_bottom_right = 22
+corner_radius_bottom_left = 22
+
+[node name="LeverRoomPreview" type="Node2D"]
+
+[node name="World" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="Room" parent="World" instance=ExtResource("1_room")]
+
+[node name="MainCharacter" parent="World" instance=ExtResource("2_player")]
+position = Vector2(-1860, -358)
+
+[node name="P2" parent="World" instance=ExtResource("3_partner")]
+position = Vector2(-2110, -225)
+
+[node name="Camera2D" type="Camera2D" parent="World"]
+position = Vector2(-810, -105)
+zoom = Vector2(0.47, 0.47)
+
+[node name="Help" type="CanvasLayer" parent="."]
+
+[node name="Panel" type="Panel" parent="Help"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -520.0
+offset_top = -120.0
+offset_right = 520.0
+offset_bottom = -36.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("HelpPanel")
+
+[node name="Interact" parent="Help/Panel" instance=ExtResource("4_hint")]
+layout_mode = 0
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
+offset_left = 18.0
+offset_top = 6.0
+offset_right = 90.0
+offset_bottom = 78.0
+pivot_offset = Vector2(36, 36)
+ActionName = "interact"
+KeyOnly = true
+KeySize = 50.0
+GlyphFillAlpha = 220
+
+[node name="PlayerHint" type="Label" parent="Help/Panel"]
+offset_left = 98.0
+offset_right = 425.0
+offset_bottom = 84.0
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 23
+text = "拉下或持续压杆  /  箱边开箱"
+vertical_alignment = 1
+
+[node name="Command" parent="Help/Panel" instance=ExtResource("4_hint")]
+layout_mode = 0
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
+offset_left = 425.0
+offset_top = 6.0
+offset_right = 497.0
+offset_bottom = 78.0
+pivot_offset = Vector2(36, 36)
+ActionName = "companion_command"
+KeyOnly = true
+KeySize = 50.0
+GlyphFillAlpha = 220
+
+[node name="CompanionHint" type="Label" parent="Help/Panel"]
+offset_left = 505.0
+offset_right = 1020.0
+offset_bottom = 84.0
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 23
+text = "短按压杆或代开（需破解）  /  长按选指令"
+vertical_alignment = 1

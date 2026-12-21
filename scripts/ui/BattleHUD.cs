@@ -29,6 +29,40 @@ namespace Kuros.UI
 	[Export] public Label ScoreLabel { get; private set; } = null!;
 	// 经验条：按 Build 阈值曲线显示当前等级区间内的进度（0-100），升级时自动归零
 	[Export] public TextureProgressBar? ExpFillBar { get; private set; } = null!;
+		[Export] public Control? ExperienceStrip { get; set; }
+		[Export] public CoreHUD? CoreDisplay { get; set; }
+		[Export(PropertyHint.Range,"0.1,2,0.05")] public float ExperienceSlideSeconds { get; set; } = 0.5f;
+		private bool _waitForCore;
+		private Tween? _slide;
+		private BuildSelectionManager? _builds;
+
+		internal void SetCoreGate(bool wait)
+		{
+			_waitForCore = wait;
+			if (ExperienceStrip != null) ExperienceStrip.Visible = !wait || _builds?.SelectedCore != null;
+		}
+
+		private void OnCoreChanged(Kuros.Systems.BuildCoreDefinition? core, Kuros.Core.Effects.ActorEffect? effect)
+		{
+			CoreDisplay?.ShowFor(core?.BuildClass ?? "");
+			if (effect is Kuros.Builds.BuildCore.MachineCoreEffect machine) CoreDisplay?.BindMachineCore(machine);
+			if (effect is Kuros.Builds.BuildCore.ThrowCoreEffect throwing) CoreDisplay?.BindThrowCore(throwing);
+			if (!_waitForCore || ExperienceStrip is not { } strip) return;
+			if (core == null) { strip.Hide(); return; }
+			if (strip.Visible) return;
+			strip.Show();
+			_slide?.Kill();
+			float rest = strip.Position.X;
+			strip.Position = new Vector2(-strip.Size.X, strip.Position.Y);
+			_slide = CreateTween().SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+			_slide.TweenProperty(strip,"position:x",rest,ExperienceSlideSeconds);
+		}
+
+		public override void _ExitTree()
+		{
+			if (_builds != null) _builds.CoreChanged -= OnCoreChanged;
+			_slide?.Kill();
+		}
 	[Export] public Label? ExpValueLabel { get; private set; } = null!;
 	[Export] public Button PauseButton { get; private set; } = null!;
 
@@ -77,6 +111,8 @@ namespace Kuros.UI
 		{
 			// 添加到 "ui" 组，方便其他脚本查找
 			AddToGroup("ui");
+			_builds = BuildSelectionManager.Instance;
+			if (_builds != null) _builds.CoreChanged += OnCoreChanged;
 			// 如果没有在编辑器中分配，尝试自动查找
 			if (PlayerStatsLabel == null)
 			{
@@ -188,7 +224,7 @@ namespace Kuros.UI
 			_quickBarContainer = new InventoryContainer
 			{
 				Name = "QuickBar",
-				SlotCount = 5
+				SlotCount = PlayerInventoryComponent.QuickBarCapacity
 			};
 			AddChild(_quickBarContainer);
 
@@ -263,7 +299,7 @@ namespace Kuros.UI
 			if (_quickBarContainer != null)
 			{
 				int startIndex = SpawnDefaultSwordInQuickBar ? 1 : 0;
-				for (int i = startIndex; i < 5; i++)
+				for (int i = startIndex; i < _quickBarContainer.SlotCount; i++)
 				{
 					var stack = _quickBarContainer.GetStack(i);
 					if (stack == null || stack.IsEmpty)
@@ -292,7 +328,7 @@ namespace Kuros.UI
 				player.CallDeferred(SamplePlayer.MethodName.InitializeLeftHandSelection);
 				
 				// 延迟更新高亮，保留未选择状态（-1），避免把第一格误高亮。
-				int highlightIndex = (player.LeftHandSlotIndex >= 0 && player.LeftHandSlotIndex < 5)
+				int highlightIndex = (player.IsQuickSlotAvailable(player.LeftHandSlotIndex))
 					? player.LeftHandSlotIndex
 					: -1;
 				CallDeferred(MethodName.UpdateHandSlotHighlight, highlightIndex, -1);

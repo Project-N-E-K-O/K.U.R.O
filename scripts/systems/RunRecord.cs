@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using Godot;
 using Kuros.Items;
 using Kuros.Managers;
+using Kuros.Companions;
+using Kuros.Systems.Stage;
 using Dictionary = Godot.Collections.Dictionary;
 
 namespace Kuros.Systems;
@@ -18,7 +20,7 @@ internal sealed record RunCard(string Id, string Name, string Description, strin
 internal sealed record RunItem(string Id, string Name, string DefinitionPath, string IconPath, int Quantity);
 
 internal sealed record RunRecord(string Id, long FinishedAt, int Seconds, RunOutcome Outcome, int Gold,
-    IReadOnlyList<RunCard> Cards, IReadOnlyList<RunItem> Items)
+    IReadOnlyList<RunCard> Cards, IReadOnlyList<RunItem> Items, int EffectiveFloor = 0, int Growth = 0, bool? Died = null)
 {
     internal Dictionary Encode()
     {
@@ -33,6 +35,7 @@ internal sealed record RunRecord(string Id, long FinishedAt, int Seconds, RunOut
                 ["icon"] = item.IconPath, ["quantity"] = item.Quantity });
 
         return new Dictionary { ["id"] = Id, ["time"] = FinishedAt, ["seconds"] = Seconds,
+            ["floor"] = EffectiveFloor, ["growth"] = Growth, ["died"] = Died ?? false,
             ["outcome"] = (int)Outcome, ["gold"] = Gold, ["cards"] = cards, ["items"] = items };
     }
 
@@ -58,7 +61,9 @@ internal sealed record RunRecord(string Id, long FinishedAt, int Seconds, RunOut
                 entry.GetValueOrDefault("quantity", 0).AsInt32()));
 
         return new RunRecord(id, finishedAt, Math.Max(0, data.GetValueOrDefault("seconds", 0).AsInt32()),
-            outcome, data.GetValueOrDefault("gold", 0).AsInt32(), cards, items);
+            outcome, data.GetValueOrDefault("gold", 0).AsInt32(), cards, items,
+            data.GetValueOrDefault("floor", 0).AsInt32(), data.GetValueOrDefault("growth", 0).AsInt32(),
+            data.TryGetValue("died", out var died) ? died.AsBool() : null);
     }
 
     private static IEnumerable<Dictionary> ReadEntries(Dictionary data, string key)
@@ -69,8 +74,29 @@ internal sealed record RunRecord(string Id, long FinishedAt, int Seconds, RunOut
     }
 }
 
-internal sealed class RunSession(double startedAt)
+internal sealed class RunSession(double startedAt, P2ProgressionRules? rules = null)
 {
+    internal HashSet<string> UsedRevivals { get; } = new(StringComparer.Ordinal);
+    private int _highestFloor;
+    private int _stars;
+    internal void RecordEliteDefeat()
+    {
+        if (!_debug && rules != null && FinalRecord == null && _stars < int.MaxValue) _stars++;
+    }
+    private bool _debug;
+    internal void DisableProgress() => _debug = true;
+
+    internal bool EnterFloor(StageConfig config)
+    {
+        if (_debug || FinalRecord != null || config.IsHiddenFloor || !config.CountsForProgress) return false;
+        if (config.Floor >= 2) _highestFloor = Math.Max(_highestFloor, config.Floor);
+        return config.Floor == 1 && _highestFloor == 0;
+    }
+
+    internal void CompleteFirstRoom()
+    {
+        if (!_debug && FinalRecord == null && _highestFloor == 0) _highestFloor = 1;
+    }
     private readonly string _id = Guid.NewGuid().ToString("N");
     private readonly Dictionary<string, RunItem> _items = new(StringComparer.Ordinal);
     private int _gold;
@@ -108,6 +134,7 @@ internal sealed class RunSession(double startedAt)
 
         CountDeath = died;
         return FinalRecord = new RunRecord(_id, DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-            (int)Math.Max(0, endTime - startedAt), outcome, _gold, cards, new List<RunItem>(_items.Values));
+            (int)Math.Max(0, endTime - startedAt), outcome, _gold, cards, new List<RunItem>(_items.Values),
+            _highestFloor, _debug ? 0 : _stars, died);
     }
 }

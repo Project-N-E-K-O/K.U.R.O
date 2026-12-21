@@ -1,7 +1,5 @@
 [gd_scene load_steps=35 format=3 uid="uid://cu4cgr722li0e"]
 
-[ext_resource type="Script" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual_script"]
-[ext_resource type="Texture2D" path="res://assets/environments/scene_3_hotel/地面B_反射.png" id="floor_reflection_texture"]
 [ext_resource type="Texture2D" uid="uid://brjaqxel52a2o" path="res://assets/BuildIcon/icon.svg" id="1_81kym"]
 [ext_resource type="Script" uid="uid://cra7y7mt0x1j8" path="res://scripts/managers/CameraZoneArea.cs" id="1_ax8fg"]
 [ext_resource type="Script" uid="uid://cbui22isww64v" path="res://scripts/systems/cutscene/CutsceneTrigger.cs" id="2_eyw60"]
@@ -21,7 +19,9 @@
 [ext_resource type="PackedScene" uid="uid://dsfadn8x6iwkh" path="res://scenes/items/Furniture_B_plantA.tscn" id="16_6y7jp"]
 [ext_resource type="PackedScene" uid="uid://dqrmlh3reek3f" path="res://scenes/items/Furniture_B_garbageCanA.tscn" id="17_jprda"]
 [ext_resource type="Script" uid="uid://6vucclod55q6" path="res://scripts/scenes/GridFixedWall.cs" id="fixed_wall"]
-[ext_resource type="Script" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry_config"]
+[ext_resource type="Texture2D" uid="uid://rdkxsi015v7m" path="res://assets/environments/scene_3_hotel/地面B_反射.png" id="floor_reflection_texture"]
+[ext_resource type="Script" uid="uid://d1rj05i2ikhu2" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual_script"]
+[ext_resource type="Script" uid="uid://d4besm4khxgx2" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry_config"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1mlw7"]
 size = Vector2(5750, 3250)
@@ -34,6 +34,11 @@ size = Vector2(400, 2500)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_mxkb7"]
 size = Vector2(5300, 3000)
+
+[sub_resource type="Resource" id="WaveSpawnEntry_migrated_01"]
+script = ExtResource("wave_entry_config")
+WaveName = "Wave 1"
+SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawneManager")])
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_7mqiy"]
 size = Vector2(400, 2500)
@@ -59,11 +64,6 @@ polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Arr
 outlines = Array[PackedVector2Array]([PackedVector2Array(-2769, -1183, 2486, -1224, 2485, 1762, -2791, 1767)])
 source_geometry_mode = 2
 agent_radius = 80.0
-
-[sub_resource type="Resource" id="WaveSpawnEntry_migrated_01"]
-script = ExtResource("wave_entry_config")
-WaveName = "Wave 1"
-SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawneManager")])
 
 [node name="C_end_01" type="Node2D"]
 y_sort_enabled = true
@@ -103,11 +103,10 @@ shape = SubResource("RectangleShape2D_1mlw7")
 debug_color = Color(0.6431373, 0.52156866, 0.06666667, 0.19607843)
 
 [node name="CameraZone" type="Area2D" parent="."]
-visible = false
 collision_layer = 0
 collision_mask = 4
 script = ExtResource("1_ax8fg")
-ZoneName = "Room_Zone_C_End_1"
+ZoneName = "Room_Zone_C_End_01"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="CameraZone"]
 z_index = 10
@@ -116,7 +115,6 @@ shape = SubResource("RectangleShape2D_y44ha")
 debug_color = Color(0, 1, 0, 0.19607843)
 
 [node name="CutsceneTrigger" type="Area2D" parent="."]
-visible = false
 z_index = 10
 collision_layer = 0
 collision_mask = 4
@@ -129,7 +127,6 @@ shape = SubResource("RectangleShape2D_omx51")
 debug_color = Color(1, 0, 1, 0.41960785)
 
 [node name="BattleArena" type="Area2D" parent="." node_paths=PackedStringArray("TriggerArea")]
-visible = false
 z_index = 10
 position = Vector2(190, 0)
 script = ExtResource("4_xk6uh")
@@ -138,7 +135,6 @@ BoundaryCollisionLayer = 6
 BoundaryCollisionMask = 6
 EnemyDetectionMask = 2
 TriggerArea = NodePath("../WaveSpawnManager/TriggerArea")
-ShowDebugOverlayInGame = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="BattleArena"]
 shape = SubResource("RectangleShape2D_mxkb7")
@@ -147,7 +143,6 @@ shape = SubResource("RectangleShape2D_mxkb7")
 visible = false
 script = ExtResource("5_t6eni")
 WavePaths = Array[ExtResource("wave_entry_config")]([SubResource("WaveSpawnEntry_migrated_01")])
-
 WaveClearDelay = 0.0
 PollInterval = 0.30000000000000004
 TriggerArea = NodePath("TriggerArea")
@@ -176,9 +171,7 @@ EnableTrigger = false
 SpawnAreaExtents = Vector2(100, 100)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
-EnemyAppearDelay = 1.0
 AutoLowerFrontEffectAfterEnemySpawn = true
-ShowDebugOverlayInGame = false
 DebugLineWidth = 8.0
 
 [node name="LoadingElevator" parent="." instance=ExtResource("8_eyw60")]

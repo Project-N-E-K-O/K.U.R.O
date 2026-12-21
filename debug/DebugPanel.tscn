@@ -1,0 +1,27 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://debug/DebugPanel.cs" id="1"]
+[ext_resource type="Resource" path="res://resources/companions/Progression.tres" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/ui/P2HomePanel.tscn" id="3"]
+
+[node name="DebugPanel" type="CanvasLayer"]
+layer = 145
+process_mode = 3
+script = ExtResource("1")
+DefaultRules = ExtResource("2")
+Management = ExtResource("3")
+QuickHealth = 9999
+QuickDamage = 100.0
+QuickZoom = 0.25
+QuickStars = 100
+Bindings = Dictionary[String, String]({
+"panel": "F10",
+"clear": "F6",
+"quarter": "K",
+"build": "B",
+"stage": "F1",
+"cycle": "F2",
+"hidden": "F3",
+"hint": "4194328",
+"drops": "F9"
+})

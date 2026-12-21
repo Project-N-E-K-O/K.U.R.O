@@ -27,6 +27,7 @@ metadata/_custom_type_script = "uid://1551srxqrxye"
 [resource]
 script = ExtResource("1_sequence")
 SequenceId = "F_boss_core_2_intro"
+SkipContinuationTrigger = NodePath("../World/FEnd/CutsceneTrigger")
 Steps = Array[ExtResource("1_7jsum")]([SubResource("Resource_close_platform"), SubResource("Resource_raise_platform"), SubResource("Resource_move_to_end")])
 DisablePlayerInput = false
 HidePlayer = false

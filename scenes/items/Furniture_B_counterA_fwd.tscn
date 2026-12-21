@@ -31,7 +31,7 @@ size = Vector2(300, 600)
 size = Vector2(150, 500)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_jyvv2"]
-size = Vector2(450, 750)
+size = Vector2(500, 750)
 
 [node name="FurnitureCounterA_fwd" type="Node2D"]
 z_index = 2
@@ -74,17 +74,20 @@ texture = ExtResource("6_1w766")
 texture = ExtResource("6_1w766")
 
 [node name="CollisionArea" type="Area2D" parent="RigidBody2D"]
+position = Vector2(0, 340)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="RigidBody2D/CollisionArea"]
 position = Vector2(0, -100)
 shape = SubResource("RectangleShape2D_gy46y")
 
 [node name="AttackArea" type="Area2D" parent="RigidBody2D"]
+position = Vector2(0, 340)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="RigidBody2D/AttackArea"]
 shape = SubResource("RectangleShape2D_1w766")
 
 [node name="StaticBody2D" type="StaticBody2D" parent="RigidBody2D" groups=["navigation_polygon_source_geometry_group"]]
+position = Vector2(0, 340)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="RigidBody2D/StaticBody2D"]
 position = Vector2(0, -100)

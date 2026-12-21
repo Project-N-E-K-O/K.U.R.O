@@ -15,6 +15,8 @@ public partial class RewardChest : WorldActionInteractable
     [Signal] public delegate void OpeningStartedEventHandler(GameActor actor);
     /// <summary>初始化时是否锁定。普通直接交互箱设false；运行时使用Unlock/TryUnlockAndOpen解锁，修改此初始值不切换当前状态。</summary>
     [Export] public bool StartsLocked { get; set; } = true;
+    /// <summary>允许玩家委托同伴开箱。锁定时仍须访问策略明确授权，关闭后玩家仍可正常交互。</summary>
+    [Export] public bool AllowCompanionOpen { get; set; } = true;
     [Export] public LootDropTable? LootTable { get; set; }
     [Export] public ChestRewardProfile? RewardProfile { get; set; }
     /// <summary>可选访问策略；没有策略的普通箱子只处理锁定、开箱与掉落。</summary>
@@ -29,6 +31,9 @@ public partial class RewardChest : WorldActionInteractable
     [Export] public long RandomSeed { get; set; }
     public bool IsUnlocked { get; private set; }
     public bool IsOpened { get; private set; }
+    public bool IsOpening => _opening || _pendingOpenActor != null;
+    internal ChestAccessPolicy? AccessPolicy => _accessPolicy;
+    public event System.Action<Node2D>? DropSpawned;
     private bool _opening;
     private readonly RandomNumberGenerator _random = new();
     private string _message = "";
@@ -166,7 +171,7 @@ public partial class RewardChest : WorldActionInteractable
                 table = RewardProfile.CreateDropTable(SelectedReward!);
                 state = _random.State; // 失败只重试同一份内容与运动，不重新抽奖励。
             }
-            int count = LootDropSystem.SpawnLootAt(actor, GetParent(), marker.GlobalPosition, table, _random);
+            int count = LootDropSystem.SpawnLootAt(actor, GetParent(), marker.GlobalPosition, table, _random, DropSpawned);
             if (count == 0)
             { _random.State = state; _message = "奖励暂时无法生成，请稍后重试"; return false; }
             IsOpened = true;

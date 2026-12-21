@@ -16,6 +16,7 @@
 shader = ExtResource("3_u3qi6")
 shader_parameter/softness = 0.5
 shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_5sin4"]
 shader = ExtResource("5_h03tv")
@@ -35,7 +36,7 @@ size = Vector2(230, 230)
 size = Vector2(660, 220)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_u3qi6"]
-size = Vector2(600, 4000)
+size = Vector2(1200, 4000)
 
 [node name="FurniturePrinterMachineA" type="Node2D"]
 z_index = 2

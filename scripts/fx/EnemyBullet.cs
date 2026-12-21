@@ -294,6 +294,7 @@ namespace Kuros.Fx
         {
             float baseAngle = FacingRight ? 0f : Mathf.Pi;
 
+            if (Attacker is SampleEnemy { Distracted: true } enemy) player = enemy.CombatTarget;
             if (player == null) return baseAngle;
 
             Vector2 toTarget = GetPlayerAimCenter(player) - GlobalPosition;

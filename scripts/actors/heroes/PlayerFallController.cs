@@ -42,7 +42,7 @@ public partial class PlayerFallController : FallController
         _player = GetParent<MainCharacter>();
         InitializeDetection(_player);
     }
-    protected override bool CanCheckFall() => base.CanCheckFall() && !_player.IsDead
+    protected override bool CanCheckFall() => base.CanCheckFall() && !_player.IsDead && !_player.IsDowned
         && (!_player.IsDeathSequenceActive || CanCarryCorpse && _player.Visible);
     protected override void OnActivationChanged(bool active)
     { if (!active) { _tracking = null; _sampleTimer = 0; } }
@@ -81,7 +81,7 @@ public partial class PlayerFallController : FallController
     protected override bool IsFallImmune()
     {
         if (_player.IsDeathSequenceActive) return false;
-        if (_player.ActiveImmunities.HasFlag(ImmunityFlags.Fall)) return true;
+        if (_player.InCompanionFlight || _player.ActiveImmunities.HasFlag(ImmunityFlags.Fall)) return true;
         string state = _player.StateMachine.CurrentState?.Name.ToString() ?? "";
         foreach (string immune in ImmuneStates) if (state == immune) return true;
         return _player.StateMachine.CurrentState is PlayerAttackState attack && attack.ProvidesFallImmunity;
@@ -149,6 +149,7 @@ public partial class PlayerFallController : FallController
             }
             return; // 不扣血、不回岸、不打断 Dying / Dead。
         }
+        if (_player.RequestFlightRescue?.Invoke() == true) return;
         _entryPoint = _player.GlobalPosition;
         if (!ResolveReturn(region, out _returnPoint))
         {
@@ -244,7 +245,7 @@ public partial class PlayerFallController : FallController
     public void EndFall()
     {
         if (!IsFalling) return;
-        bool lethalFall = _settlingFallDamage
+        bool lethalFall = _settlingFallDamage && !_player.IsDowned
             && (_player.CurrentHealth <= 0 || _player.IsDead || _player.IsDeathSequenceActive);
         if (lethalFall)
         {

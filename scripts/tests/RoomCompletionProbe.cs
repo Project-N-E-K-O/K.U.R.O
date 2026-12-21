@@ -214,6 +214,7 @@ public partial class ChallengeRoomProbe
             camera.QueueFree(); await Frames(2);
         }
         Check(!completion.IsCompleted && waves.IsRunning, "the entry trigger cannot prematurely complete the destination goal");
+        Check(!chest.AllowCompanionOpen && chest.IsUnlocked, "entering combat ends delegation while keeping player access");
         var enemies = waves.SpawnedEnemies.ToArray();
         var outsider = GD.Load<PackedScene>("res://scenes/tests/RoomCompletionEnemy.tscn").Instantiate<SampleEnemy>();
         outsider.Position = chest.GlobalPosition + new Vector2(1000, 0); _world.AddChild(outsider);

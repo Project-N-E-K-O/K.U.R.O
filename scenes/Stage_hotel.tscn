@@ -7,9 +7,9 @@
 [ext_resource type="Script" uid="uid://b6qifqg0v8c6o" path="res://scripts/managers/CameraZoneManager.cs" id="4_camera"]
 [ext_resource type="PackedScene" uid="uid://cgjrdwkemgrcy" path="res://scenes/actors/characters/P2.tscn" id="5_p2"]
 [ext_resource type="Script" uid="uid://l1558pct4220" path="res://scripts/managers/StageGeneratorManager.cs" id="6_gen"]
-[ext_resource type="Script" uid="uid://b7afb3wjghskq" path="res://scripts/items/world/DropItemDebugger.cs" id="7_drop"]
 [ext_resource type="Resource" uid="uid://bqf7cvpc2hsyb" path="res://resources/stages/stage_2a.tres" id="8_83iw7"]
 [ext_resource type="Resource" uid="uid://cy64kb7txy4no" path="res://resources/stages/stage_2b.tres" id="9_5g8wj"]
+[ext_resource type="Resource" uid="uid://dt7o58j7kualn" path="res://resources/stages/stage_1a.tres" id="9_bldtf"]
 [ext_resource type="Resource" uid="uid://ums8c0rjdgqb" path="res://resources/stages/stage_2c.tres" id="10_axi2i"]
 [ext_resource type="Resource" uid="uid://qahny8a0xlvn" path="res://resources/stages/stage_3a.tres" id="11_i2bjf"]
 [ext_resource type="Resource" uid="uid://wc3mrmbaq4g6" path="res://resources/stages/stage_3b.tres" id="12_axi2i"]
@@ -19,11 +19,11 @@
 [ext_resource type="PackedScene" uid="uid://bjwnor5ufbb8r" path="res://scenes/managers/BuildSelectionManager.tscn" id="14_pvxkr"]
 [ext_resource type="Script" uid="uid://ghxude6q2vj8" path="res://scripts/systems/stage/StageSession.cs" id="16_sess"]
 [ext_resource type="Script" uid="uid://dim2ctx63qcxt" path="res://scripts/systems/stage/StageConfig.cs" id="17_scfg"]
-[ext_resource type="Resource" uid="uid://dt7o58j7kualn" path="res://resources/stages/stage_1a.tres" id="18_bldtf"]
 [ext_resource type="Resource" uid="uid://bj4jgj656v1r0" path="res://resources/stages/stage_difficulty.tres" id="18_diff"]
 [ext_resource type="Resource" uid="uid://bmhnobwnd0s4a" path="res://resources/stages/stage_exitA.tres" id="hotel_exit"]
 [ext_resource type="Resource" uid="uid://ck0oryxrkbkq5" path="res://resources/stages/stage_1.tres" id="hotel_lobby"]
 [ext_resource type="Resource" uid="uid://cfqfibxgsuw2y" path="res://resources/stages/hotel_room_catalog.tres" id="hotel_rooms"]
+[ext_resource type="Resource" uid="uid://bctqtotn0qco2" path="res://resources/companions/Progression.tres" id="progression"]
 
 [node name="BattleScene" type="Node2D" node_paths=PackedStringArray("Player")]
 y_sort_enabled = true
@@ -46,11 +46,14 @@ BattleSceneManagerPath = NodePath("..")
 script = ExtResource("6_gen")
 Catalog = ExtResource("hotel_rooms")
 
-[node name="StageSession" type="Node" parent="."]
+[node name="StageSession" type="Node" parent="." node_paths=PackedStringArray("CompanionSkills", "ProgressPlayer")]
 script = ExtResource("16_sess")
-AllConfigs = Array[ExtResource("17_scfg")]([ExtResource("hotel_lobby"), ExtResource("8_83iw7"), ExtResource("9_5g8wj"), ExtResource("10_axi2i"), ExtResource("11_i2bjf"), ExtResource("12_axi2i"), ExtResource("13_i2bjf"), ExtResource("13_ohqcc"), ExtResource("14_i2bjf"), ExtResource("hotel_exit")])
-StartStage = ExtResource("18_bldtf")
+AllConfigs = Array[ExtResource("17_scfg")]([ExtResource("hotel_lobby"), ExtResource("9_bldtf"), ExtResource("8_83iw7"), ExtResource("9_5g8wj"), ExtResource("10_axi2i"), ExtResource("11_i2bjf"), ExtResource("12_axi2i"), ExtResource("13_i2bjf"), ExtResource("13_ohqcc"), ExtResource("14_i2bjf"), ExtResource("hotel_exit")])
+StartStage = ExtResource("9_bldtf")
 Difficulty = ExtResource("18_diff")
+Progression = ExtResource("progression")
+CompanionSkills = NodePath("../World/P2/AI_Executor")
+ProgressPlayer = NodePath("../World/MainCharacter")
 
 [node name="BuildSelectionManager" parent="." instance=ExtResource("14_pvxkr")]
 
@@ -58,12 +61,10 @@ Difficulty = ExtResource("18_diff")
 y_sort_enabled = true
 
 [node name="MainCharacter" parent="World" instance=ExtResource("2_s0pgc")]
-AttackDamage = 100.0
-MaxHealth = 1200
 
 [node name="Camera2D" type="Camera2D" parent="World" node_paths=PackedStringArray("Target")]
 ignore_rotation = false
-zoom = Vector2(0.03, 0.03)
+zoom = Vector2(0.035, 0.035)
 position_smoothing_enabled = true
 rotation_smoothing_enabled = true
 drag_horizontal_enabled = true
@@ -82,9 +83,6 @@ HitStopDelay = 0.1
 
 [node name="P2" parent="World" instance=ExtResource("5_p2")]
 position = Vector2(300, 0)
-
-[node name="DropDebug" type="Node2D" parent="."]
-script = ExtResource("7_drop")
 
 [node name="CanvasLayer" type="CanvasLayer" parent="."]
 layer = 128

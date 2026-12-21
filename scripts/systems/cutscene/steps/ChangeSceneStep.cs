@@ -13,7 +13,7 @@ namespace Kuros.Systems.Cutscene
     /// 可选：在切换前等待指定延迟（例如配合 FadeStep 等待淡出完成后再切换）。
     ///
     /// 使用方式：
-    ///   优先消费 TaxiController.ConsumePreloadedScene()（预加载缓存，几乎瞬间切换）；
+    ///   优先消费与目标路径一致的出租车预加载请求；
     ///   无缓存时按 ScenePath 切换（ChangeSceneToFile 语义）。
     ///   DelayBeforeChange → 切换前等待的秒数（默认 0，立即切换）
     /// </summary>
@@ -35,7 +35,7 @@ namespace Kuros.Systems.Cutscene
         /// 与 ElevatorController 行为一致，跨关卡切换时建议开启。
         /// </summary>
         [Export] public bool ClearWorldItemCache { get; set; } = true;
-        /// <summary>酒店入场：换场前云层盖满，由 StageSession 首层就绪后退场。</summary>
+        /// <summary>换场前云层盖满，目标楼层或住宅桌面就绪后揭开。</summary>
         [Export] public bool UseCloudTransition { get; set; }
         /// <summary>由目标 Stage_home 消费的一次性返程请求。</summary>
         [Export] public bool ReturnHomeByTaxi { get; set; }
@@ -66,17 +66,15 @@ namespace Kuros.Systems.Cutscene
             var tree = ctx.Manager.GetTree();
 
             // 优先使用 TaxiController 预加载的场景（已在内存中，切换几乎瞬间）
-            var preloaded = TaxiController.ConsumePreloadedScene();
             string configuredPath = ScenePath.StartsWith("uid://")
                 ? ResourceUid.GetIdPath(ResourceUid.TextToId(ScenePath))
                 : ScenePath;
+            var preloaded = TaxiController.ConsumePreloadedScene(configuredPath, out var warmup);
             if (enterHomeDesktop && configuredPath != StageHomeArrivalController.HomeScenePath)
             {
                 GD.PushError("[Cutscene] OpenHomeDesktop 需要将 ScenePath 指向 Stage_home");
                 return;
             }
-            if ((ReturnHomeByTaxi || enterHomeDesktop) && preloaded?.ResourcePath != configuredPath)
-                preloaded = null;
             if (endsRun && SaveManager.Instance is { HasRunToFinish: true } saves
                 && !saves.FinishRun(FinishRunAs))
             {
@@ -85,15 +83,17 @@ namespace Kuros.Systems.Cutscene
             }
             string destination = preloaded?.ResourcePath ?? configuredPath;
             Kuros.UI.CloudSceneTransition? cloud = null;
-            if (!enterHomeDesktop && UseCloudTransition && (preloaded != null || !string.IsNullOrEmpty(ScenePath)))
+            if (UseCloudTransition && (preloaded != null || !string.IsNullOrEmpty(ScenePath)))
+                cloud = await Kuros.UI.CloudSceneTransition.CoverAsync(tree, destination, ctx);
+
+            // 快速上车并跳过时，让尚未完成的资源请求在云层下继续轮询，避免主线程同步抢读。
+            if (warmup != null && !ctx.IsCancelled) await warmup;
+            if (ctx.IsCancelled || cloud != null && (!GodotObject.IsInstanceValid(cloud) || !cloud.IsInsideTree() || cloud.IsQueuedForDeletion()))
             {
-                cloud = await Kuros.UI.CloudSceneTransition.CoverAsync(tree, destination);
-                if (!GodotObject.IsInstanceValid(ctx.Manager) || !ctx.Manager.IsInsideTree())
-                {
-                    if (GodotObject.IsInstanceValid(cloud)) cloud.QueueFree();
-                    return;
-                }
+                if (GodotObject.IsInstanceValid(cloud)) cloud!.QueueFree();
+                return;
             }
+            cloud?.CaptureArrival(ctx);
 
             if (ClearWorldItemCache)
             {
@@ -105,8 +105,12 @@ namespace Kuros.Systems.Cutscene
 
             if (enterHomeDesktop)
             {
-                var desktopError = StageHomeArrivalController.EnterFromDesktop(tree, preloaded, OpenHomeDesktop);
-                if (desktopError != Error.Ok) GD.PushError($"[Cutscene] 无法打开返家桌面：{desktopError}");
+                var desktopError = StageHomeArrivalController.EnterFromDesktop(tree, preloaded, OpenHomeDesktop, cloud);
+                if (desktopError != Error.Ok)
+                {
+                    cloud?.QueueFree();
+                    GD.PushError($"[Cutscene] 无法打开返家桌面：{desktopError}");
+                }
                 else if (endsRun) RunStateReset.AfterSceneChange();
                 return;
             }
@@ -134,6 +138,12 @@ namespace Kuros.Systems.Cutscene
             if (error == Error.Ok)
             {
                 if (endsRun) RunStateReset.AfterSceneChange();
+                if (warmup != null)
+                {
+                    // 直到新场景 _Ready 完成首层规划，才释放预热资源引用。
+                    await tree.ToSignal(tree, SceneTree.SignalName.SceneChanged);
+                    System.GC.KeepAlive(warmup);
+                }
                 return;
             }
             if (ReturnHomeByTaxi) tree.Root.RemoveMeta(HomeTaxiReturnMeta);

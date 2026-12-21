@@ -48,7 +48,10 @@ namespace Kuros.Effects
             // 按最大血量百分比计算实际治疗量（至少 1 点）
             int heal = Mathf.Max(1, Mathf.RoundToInt(actor.MaxHealth * HealAmount / 100f));
 
+            int before = actor.CurrentHealth;
             actor.RestoreHealth(actor.CurrentHealth + heal);
+            if (actor.CurrentHealth > before)
+                Kuros.Fx.HealingBurstFx.Spawn(actor);
             FloatingDamageTextManager.Instance.ShowFloatingHealing(heal, _owner?.GlobalPosition ?? actor.GlobalPosition);
             _owner?.QueueFree();
         }

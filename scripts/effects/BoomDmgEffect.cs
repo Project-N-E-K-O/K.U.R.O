@@ -38,6 +38,8 @@ namespace Kuros.Fx
         [Export(PropertyHint.Flags, "Player,Enemy,WorldItem")]
         public TargetableFactions TargetableFactions = TargetableFactions.Player | TargetableFactions.WorldItem;
         [Export] public bool AllowSelfDamage { get; set; } = false;
+        /// <summary>仅命中与 Attacker 同一房间的目标；未配置房间范围的场景不受影响。</summary>
+        [Export] public bool SameRoomOnly { get; set; } = false;
 
         public override void _Ready()
         {
@@ -75,6 +77,7 @@ namespace Kuros.Fx
             if (TargetableFactions.HasFlag(TargetableFactions.Player))
             {
                 if (GetTree().GetFirstNodeInGroup("player") is GameActor playerActor
+                    && SameRoomWithAttacker(playerActor)
                     && IsWithinRadius(playerActor.GlobalPosition, origin)
                     && damaged.Add(playerActor.GetInstanceId()))
                 {
@@ -86,7 +89,8 @@ namespace Kuros.Fx
             {
                 foreach (var node in GetTree().GetNodesInGroup("enemies"))
                 {
-                    if (node is GameActor enemyActor && IsWithinRadius(enemyActor.GlobalPosition, origin)
+                    if (node is GameActor enemyActor && SameRoomWithAttacker(enemyActor)
+                        && IsWithinRadius(enemyActor.GlobalPosition, origin)
                         && damaged.Add(enemyActor.GetInstanceId()))
                         ApplyDamageAndKnockback(enemyActor, origin);
                 }
@@ -138,6 +142,14 @@ namespace Kuros.Fx
                 DamageDispatcher.DealDamage(receiver, Damage, origin, Attacker, DamageSource.AreaEffect,
                     TargetableFactions.WorldItem, AllowSelfDamage, null, null, bypassDirectionCheck: true);
             }
+        }
+
+        private bool SameRoomWithAttacker(Node2D target)
+        {
+            if (!SameRoomOnly) return true;
+            if (Attacker is not Node2D reference || !GodotObject.IsInstanceValid(reference)) return false;
+            return Kuros.Scenes.RoomScope2D.TryResolve(reference, out var here)
+                && Kuros.Scenes.RoomScope2D.TryResolve(target, out var there) && here == there;
         }
 
         /// <summary>椭圆范围判定：X 半轴 = <see cref="Radius"/>、Y 半轴 = Radius × <see cref="VerticalSquash"/>。

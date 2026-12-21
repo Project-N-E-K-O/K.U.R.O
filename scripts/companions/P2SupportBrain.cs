@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using Kuros.Items;
-using Kuros.Items.Tags;
+using Kuros.Items.Pickups;
+using Kuros.Scenes;
 using Kuros.Systems.AI;
 
 namespace Kuros.Companions
@@ -17,16 +17,14 @@ namespace Kuros.Companions
         [Export] public NodePath SupportExecutorPath { get; set; } = new("../AI_Executor");
         [Export] public NodePath SupportDecisionBridgePath { get; set; } = new("../AI_DecisionBridge");
         [Export] public NodePath AiDecisionBridgePath { get; set; } = new("../AiDecisionBridge");
-        [Export] public NodePath WeaponCarrierPath { get; set; } = new("../AI_WeaponCarrier");
+        [Export] public P2CompanionController? Companion { get; set; }
         [Export] public NodePath DialogueControllerPath { get; set; } = new("../AI_Dialogue");
 
         [ExportCategory("AI Bridge")]
         [Export] public bool EnableAiDecisionBridge { get; set; } = false;
         [Export] public bool AiDecisionHasPriority { get; set; } = true;
-        /// <summary>武器拾取检测范围（px）：范围内存在可拾取武器时自动前往拾取。</summary>
-        [Export(PropertyHint.Range, "100,3000,50")] public float CarryRangeMax { get; set; } = 2000f;
-        /// <summary>武器忽略范围（px）：距玩家小于此值的武器不拾取（玩家自己会捡，防止反复拾取/放置循环）。</summary>
-        [Export(PropertyHint.Range, "100,1000,50")] public float CarryRangeMin { get; set; } = 400f;
+        /// <summary>仅空闲时收集同房间内的金币，设为零关闭。</summary>
+        [Export(PropertyHint.Range, "0,3000,10,or_greater")] public float CoinSearchRadius { get; set; } = 600f;
         [Export] public bool UseLiveAiDecisionSource { get; set; } = true;
         [Export] public bool RequestAiDecisionFromBridge { get; set; } = true;
         /// <summary>预取缓存：空闲时提前生成陪伴台词（零延迟弹出），瞬时信息不走此通道。</summary>
@@ -48,16 +46,7 @@ namespace Kuros.Companions
         [Export(PropertyHint.Range, "0.1,20,0.1")] public float GlobalHintCooldownSeconds { get; set; } = 2.2f;
 
         [ExportCategory("Rules")]
-        /// <summary>自动治疗阈值：玩家血量比例 ≤ 此值时 P2 主动释放治疗技能（不依赖攻击状态/J 面板切换）。</summary>
-        [Export(PropertyHint.Range, "0.05,1,0.01")] public float HealThresholdRatio { get; set; } = 0.5f;
-        [Export(PropertyHint.Range, "10,2000,1")] public float EnemyDangerDistance { get; set; } = 320f;
         [Export(PropertyHint.Range, "1,30,0.5")] public float QuietSceneReminderSeconds { get; set; } = 9f;
-        /// <summary>治疗规则冷却（秒）：低血被攻击 → 用食物。</summary>
-        [Export(PropertyHint.Range, "0.5,30,0.5")] public float HealRuleCooldownSeconds { get; set; } = 5.5f;
-        /// <summary>护盾规则冷却（秒）：敌人近身 → 放技能。</summary>
-        [Export(PropertyHint.Range, "0.5,30,0.5")] public float ShieldRuleCooldownSeconds { get; set; } = 4.0f;
-        /// <summary>武器拾取规则冷却（秒）：范围内有武器 → 前往拾取。</summary>
-        [Export(PropertyHint.Range, "0.5,30,0.5")] public float WeaponFetchCooldownSeconds { get; set; } = 6f;
         /// <summary>AI 决策消费冷却（秒）：同一条 AI 决策映射执行的间隔。</summary>
         [Export(PropertyHint.Range, "0.2,10,0.1")] public float AiDecisionConsumeCooldownSeconds { get; set; } = 1.5f;
 
@@ -65,7 +54,6 @@ namespace Kuros.Companions
         private P2SupportExecutor? _supportExecutor;
         private P2SupportDecisionBridge? _decisionBridge;
         private AiDecisionBridge? _aiDecisionBridge;
-        private P2WeaponCarrier? _weaponCarrier;
         private P2DialogueController? _dialogue;
         private float _tickAccum;
         private ulong _globalNextHintAtMs;
@@ -146,6 +134,8 @@ namespace Kuros.Companions
             }
 
             _tickAccum = 0f;
+            if (Companion is { IsCompanionAvailable: false } || Companion?.Tasks is { BlocksSupport: true }
+                || Kuros.Core.Interactions.WorldInteractionFocus.Suspended(this)) return;
             Evaluate(_gameStateProvider.CaptureGameState());
         }
 
@@ -181,53 +171,7 @@ namespace Kuros.Companions
                 return;
             }
 
-            float hpRatio = state.PlayerHp / (float)Mathf.Max(1, state.PlayerMaxHp);
-
-            // 低血自动治疗（技能路径）：血量 ≤ HealThresholdRatio 即触发治疗技能，
-            // 独立于攻击状态/J 面板切换——Executor 按 target "heal" 解析出治疗技能执行 ApplyHeal。
-            // 不 return：技能治疗失败（冷却中/满血）时，后续极低血+被攻击仍可落食物路径兜底
-            // （全局冷却会阻止同帧重复决策）。
-            // 方案 A：武器搬运进行中（WeaponCarrier.IsBusy）时让位，避免移动权冲突。
-            if (hpRatio <= HealThresholdRatio && !IsWeaponCarrierBusy())
-            {
-                TryEmitDecision(
-                    ruleKey: "heal_low_hp",
-                    decision: SupportDecision.TriggerSupportSkill(
-                        sourceRule: "heal_low_hp",
-                        reason: "player hp below heal threshold",
-                        target: "heal",
-                        urgency: "high"),
-                    perRuleCooldownSeconds: HealRuleCooldownSeconds);
-            }
-
-            // 方案 A：武器搬运进行中（WeaponCarrier.IsBusy）时护盾让位，避免移动权冲突
-            if (state.AliveEnemyCount > 0 && state.NearestEnemyDistance > 0f
-                && state.NearestEnemyDistance <= EnemyDangerDistance
-                && !IsWeaponCarrierBusy())
-            {
-                TryEmitDecision(
-                    ruleKey: "enemy_too_close",
-                    decision: SupportDecision.TriggerSupportSkill(
-                        sourceRule: "enemy_too_close",
-                        reason: "nearest enemy is within danger distance",
-                        target: "player",
-                        urgency: "medium"),
-                    perRuleCooldownSeconds: ShieldRuleCooldownSeconds);
-                return;
-            }
-
-            // 范围内存在可拾取武器（玩家近似距离）→ 自动前往拾取并拖回玩家旁
-            if (WeaponNearby())
-            {
-                TryEmitDecision(
-                    ruleKey: "weapon_nearby",
-                    decision: SupportDecision.FetchWeapon(
-                        sourceRule: "weapon_nearby",
-                        reason: "weapon found in carry range",
-                        urgency: "medium"),
-                    perRuleCooldownSeconds: WeaponFetchCooldownSeconds);
-                return;
-            }
+            if (TryFetchNearbyCoin()) return;
 
             if (state.AliveEnemyCount == 0)
             {
@@ -244,61 +188,23 @@ namespace Kuros.Companions
             }
         }
 
-        /// <summary>到达目标武器回调：AI 判断该武器是否为玩家需要——
-        /// 需要 → 拾取并挂载（随后触发 WeaponPickedUp 再决策）；不需要 → 放弃并前往下一把。</summary>
-        private void OnWeaponTargetReached(ItemDefinition item)
+        private bool TryFetchNearbyCoin()
         {
-            if (_weaponCarrier == null) return;
-            if (_weaponCarrier.IsWeaponDesired(item))
-                _weaponCarrier.PickupAndHold();
-            else
-                _weaponCarrier.AbortAndFindNext();
-        }
-
-        /// <summary>拾取后回调：AI 判断——玩家需要 → 继续拖回玩家旁；不需要 → 立刻原地放置并交由后续规则换目标。</summary>
-        private void OnWeaponPickedUp(ItemDefinition item)
-        {
-            if (_weaponCarrier == null) return;
-            if (_weaponCarrier.IsWeaponDesired(item))
-                _weaponCarrier.ReturnToPlayer();
-            else
-                _weaponCarrier.PlaceAtCurrent(); // 原地放置（随后触发 WeaponPlaced → 规则可再选下一把）
-        }
-
-        /// <summary>武器放置完成回调：从此刻开始拾取 CD（决策发出时设置的 CD 会被此处覆盖，
-        /// 实际语义 = 放置完成 + WeaponFetchCooldownSeconds 后才能再次拾取）。</summary>
-        private void OnWeaponPlaced(ItemDefinition item)
-        {
-            _ruleCooldownUntilMs["weapon_nearby"] = Time.GetTicksMsec() + SecondsToMs(WeaponFetchCooldownSeconds);
-            LastTriggeredRuleKey = "weapon_nearby_placed";
-        }
-
-        /// <summary>CarryRangeMax 内（且距玩家 ≥ CarryRangeMin）是否存在可拾取的武器世界实体
-        /// （world_items 组 + Weapon 类过滤，以玩家位置为基准近似）。</summary>
-        private bool WeaponNearby()
-        {
-            var player = GetTree().GetFirstNodeInGroup("player") as Kuros.Core.GameActor;
-            if (player == null) return false;
-
-            foreach (Node node in GetTree().GetNodesInGroup("world_items"))
+            if (CoinSearchRadius <= 0 || Companion?.Tasks is not { Active: false } tasks
+                || Companion.Player is not { } player || !tasks.CanCommand
+                || !RoomScope2D.TryResolve(player, out var room)) return false;
+            float best = CoinSearchRadius * CoinSearchRadius;
+            Coin? nearest = null;
+            foreach (var node in GetTree().GetNodesInGroup(Coin.CompanionPickupGroup))
             {
-                // 两类实体都支持：非投掷 WorldItemEntity 与投掷 RigidBodyWorldItemEntity（无继承，需分别读取）
-                ItemDefinition? def = null;
-                if (node is Kuros.Items.World.WorldItemEntity world)
-                    def = world.ItemDefinition;
-                else if (node is Kuros.Items.World.RigidBodyWorldItemEntity rigid)
-                    def = rigid.ItemDefinition;
-                if (def == null) continue;
-
-                bool isWeapon = def.IsThrowWeapon
-                    || string.Equals(def.Category, "Weapon", StringComparison.OrdinalIgnoreCase);
-                if (!isWeapon) continue;
-
-                float d = player.GlobalPosition.DistanceTo(((Node2D)node).GlobalPosition);
-                if (d <= CarryRangeMax && d >= CarryRangeMin)
-                    return true;
+                if (node is not Coin coin || !tasks.CanTarget(coin, room)) continue;
+                float distance = Companion.GlobalPosition.DistanceSquaredTo(coin.GlobalPosition);
+                if (distance > best || player.GlobalPosition.DistanceSquaredTo(coin.GlobalPosition) >
+                    CoinSearchRadius * CoinSearchRadius) continue;
+                nearest = coin;
+                best = distance;
             }
-            return false;
+            return nearest != null && tasks.TryFetchCoin(nearest, room);
         }
 
         private bool TryEmitAiDecision(GameState state)
@@ -593,12 +499,6 @@ namespace Kuros.Companions
             return "fallback_generic";
         }
 
-        /// <summary>武器搬运进行中（GoingToWeapon/PickedUp/Returning）——治疗/护盾决策让位，避免移动权冲突。</summary>
-        private bool IsWeaponCarrierBusy()
-        {
-            return _weaponCarrier != null && _weaponCarrier.IsBusy;
-        }
-
         private void ResolveDependencies()
         {
             if (_gameStateProvider == null || !IsInstanceValid(_gameStateProvider) || !_gameStateProvider.IsInsideTree())
@@ -606,27 +506,6 @@ namespace Kuros.Companions
                 _gameStateProvider = GetNodeOrNull<GameStateProvider>(GameStateProviderPath)
                     ?? GetNodeOrNull<GameStateProvider>(NormalizeRelativePath(GameStateProviderPath))
                     ?? GetTree().GetFirstNodeInGroup("player")?.GetNodeOrNull<GameStateProvider>("GameStateProvider");
-            }
-
-            var nextCarrier = _weaponCarrier
-                ?? GetNodeOrNull<P2WeaponCarrier>(WeaponCarrierPath)
-                ?? GetNodeOrNull<P2WeaponCarrier>(NormalizeRelativePath(WeaponCarrierPath));
-            if (!ReferenceEquals(nextCarrier, _weaponCarrier))
-            {
-                if (_weaponCarrier != null)
-                {
-                    _weaponCarrier.WeaponTargetReached -= OnWeaponTargetReached;
-                    _weaponCarrier.WeaponPickedUp -= OnWeaponPickedUp;
-                    _weaponCarrier.WeaponPlaced -= OnWeaponPlaced;
-                }
-                _weaponCarrier = nextCarrier;
-                if (_weaponCarrier != null)
-                {
-                    // 决策点事件：到达武器 / 拾取后 → AI 判断武器是否玩家需要（改向或中途放置）
-                    _weaponCarrier.WeaponTargetReached += OnWeaponTargetReached;
-                    _weaponCarrier.WeaponPickedUp += OnWeaponPickedUp;
-                    _weaponCarrier.WeaponPlaced += OnWeaponPlaced; // 放置完成 → 开始拾取 CD
-                }
             }
 
             if (_supportExecutor == null || !IsInstanceValid(_supportExecutor) || !_supportExecutor.IsInsideTree())

@@ -125,7 +125,8 @@ public partial class RunHistoryApp : Control
         }
     }
 
-    private static string Status(RunRecord record) => record.Outcome == RunOutcome.Cleared ? "通关" : "未通关";
+    internal static string Status(RunRecord record) => record.Outcome == RunOutcome.Cleared ? "通关"
+        : record.Died switch { true => "阵亡", false => "放弃", null => "未通关" };
 
     private static string FormatDuration(int? seconds) => seconds is { } value ? $"{value / 60:00}:{value % 60:00}" : "—";
 }

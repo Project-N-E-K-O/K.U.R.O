@@ -1,5 +1,11 @@
 # 挑战房与通用宝箱规范
 
+### 可选的同伴入侵
+
+在宝箱的 `ChallengeChestAccess.IntrusionOptions` 中按需添加 `ChallengeAdjustment` 资源。留空关闭。C_challenge_01 和 C_challenge_02 配置了开战前的减压、加压样例。可按房间切换到战斗初期窗口或两者均允许，窗口按本次挑战已用时间判定。每个挑战实例限调整一次。
+
+玩家与同伴都要在本房竞技区。预览按本次选中目标计算限时、容许受伤、反制、家具或额外波次变化，并显示基础稀有率变化。没有实际目标变化、不可用波次或无效配置不提供选项。确认时复核原场景、挑战、阶段和数值。战斗中不改波次，保留计时、已记录次数和开战时的家具数。只改当前实例的目标和奖励配置副本，基础稀有率之后仍按原规则叠加奖励。入侵不启动挑战、不解锁宝箱、不发奖。
+
 更新：2026-12-10。楼层来源与装配服从 [HOTEL_FLOOR_SYSTEM.md](HOTEL_FLOOR_SYSTEM.md)；购买与构筑状态服从 [SHOP_SYSTEM.md](SHOP_SYSTEM.md)；统一奖励与 CSV 维护见 [REWARD_SYSTEM.md](REWARD_SYSTEM.md)。
 
 **当前状态：12月5日已实施1～3词条、只记录事实并在清场后结算、宝箱分档概率、共享奖励与挑战子类型规划。钥匙及具体谜题仍未接入。第8节保留历史验证并记录新结果，第9节的钥匙内容仍是讨论建议。**
@@ -670,3 +676,41 @@ UIManager/HUDLayer
 此表是直接源文件，不加入九张从资源生成的参数CSV，也不会被`RunCsv.ps1`覆盖。当前导出预设通过`include_filter="data/challenge_texts.csv"`包含原始CSV，`FileAccess`在编辑运行与PCK虚拟文件系统中使用同一读取方式。`export_presets.cfg`是Git忽略的本机配置；换机器或新建预设时，应在导出的Resources → Filters to export non-resource files/folders中加入`data/challenge_texts.csv`。气泡、HUD和挑战业务仍按既有职责分开，文案目录不创建节点、不处理交互、不结算奖励。
 
 验证：`RunChallengeChecks.ps1 -ChallengeTextsOnly`通过41项，覆盖六类资源、数值占位符、中文/引号/换行、无效表拒绝、失败重载保留有效缓存、临时改表后真实宝箱气泡/HUD/F6预览联动，以及PCK虚拟路径读取。原挑战规则`-ObjectivesOnly`通过307项，宝箱与气泡`-ChestVisualsOnly`通过94项，最终HUD回归`-ChallengeHUDOnly`通过25项，全部进程退出码0；日志保存于`.godot/challenge-check/texts-*.log`。没有执行整套Windows成品导出，PCK检查仅验证源CSV打包后的读取。
+
+## 24. 回弹拉杆房（2026-12-13）
+
+[C_challenge_04](scenes/newlevels/C_challenge_04.tscn) 是竖向双格机关房，使用 Puzzle 抽取分类。保留原宝箱、地板和导航。房内可自由通行，无战斗波次、门禁、空气墙或随机战斗词条。通关条件为宝箱发出一次 `Opened`。在编辑器运行 [LeverRoomPreview](scenes/tests/LeverRoomPreview.tscn) 可直接试玩。
+
+| 节点 | 可调项及作用 |
+|---|---|
+| ReboundLever | `ReturnSeconds` 默认 5 秒。短按拉下，按住且在范围内则暂停回弹。松手后再次压下可补满。完全回弹才结束本轮，允许重试 |
+| ReboundLever / WarningSound | `WarnAtSeconds` 在拉杆根节点设置，默认最后 1 秒变红并播放一次提示。子节点可换音频或调音量 |
+| LeverLink | 引用拉杆与箱子，随摆放计算路径。可调 `GaugeOffset` 和 `ArrowSpacing`。锁、持续按压、倒计时均读同一拉杆状态 |
+| RewardChest / AccessPolicy | 宝箱保持 `StartsLocked = true`，策略的 `Lever` 引用本房拉杆。玩家在范围内交互，或受命的同伴到位时复查许可。只靠近不会打开 |
+| RewardChest / CompanionTarget | 从通用宝箱场景继承。关闭宝箱根节点的 `AllowCompanionOpen` 即可禁用代开，玩家开箱与 Yui 压杆仍然可用 |
+
+`OpeningStarted` 表示本次许可已受理。开箱动画可以跨过原截止时间，`Opened` 才表示掉落已生成。生成失败沿用宝箱的已解锁状态和已选奖励，可再次交互。掉落使用原宝箱奖励表。操作和取消规则见 [P2 架构](P2_ARCHITECTURE.md)。
+
+## 25. 通用宝箱代开（2026-12-14）
+
+所有 [RewardChest](scenes/environments/reward_chest.tscn) 实例继承一个同伴目标。实例根节点的 `AllowCompanionOpen` 默认开启。该选项仅允许委托，仍遵守锁定条件。未提供 `CompanionWindow` 的锁定箱不能提前代开。委托开箱需要装备破解。战斗挑战成功后原流程自动开箱，奖励可单独指定搬运。
+
+### Yui 预览与刷新
+
+Yui 单独靠近时显示只读说明，玩家自己的交互优先。装备刷新分支后，短按同伴键指定高亮箱体，Yui 到位后使用 Dialogic 气泡显示原挑战和确认键。取消不消耗次数。确认时重新校验原实例和挑战状态，从本房可用组合中排除当前组合后重新抽取。每箱开战前限一次，不更换奖励池。没有其他组合、使用外部机关或关闭 ChallengeChestAccess.AllowRefresh 时不提供刷新。
+
+刷新后 Yui 留在箱边显示新内容，松开再按交互键才会尝试开战。远程开始仍要求玩家位于本房战斗范围。取消、新任务、目标失效或离房会关闭确认。
+
+穿越房 03 的 `RoomCompletion.DisableCompanionOpenOnWaveStart` 已开启。Yui 先受命代开时，复用原开箱事件结束遭遇。玩家抢先触发第一波时，本房撤销尚未受理的代开，玩家仍可亲自开箱。该选项默认关闭，其他房间可独立决定是否限制。
+
+## 26. 空气墙接触特效（2026-12-14）
+
+`BattleArena.BlockedWarningScene` 接收根节点为 Node2D 的场景，留空时关闭提示。`BattleArenaBoundary` 处理接触点、法线内缩、贴墙保持、离墙淡出与回收。同一角色换墙时复用原特效，首次接触和换面时向特效内实现 `IWallContactEffect` 的节点发送 `SetWallSide(Side)`。墙角同时接触两面时优先保留上一面。
+
+在 [WarmingC](scenes/actors/etc/WarmingC.tscn) 的 `WallContactVisual` 节点编辑四个材质槽。`Target` 指向实际绘制节点。上、下、左、右依次对应 `TopMaterial`、`BottomMaterial`、`LeftMaterial`、`RightMaterial`。展开对应材质的 Shader Parameters 调整透视。空槽恢复目标原始材质。各槽可使用不同 Shader，需要逐实例修改的材质勾选 Local To Scene。独立使用 WarmingC 或在 HologramExitGate 中使用时，未收到墙面通知，保留原有材质。
+
+在同一节点的 `Wall Offsets` 分组中，`TopOffset`、`BottomOffset`、`LeftOffset`、`RightOffset` 分别调整北、南、西、东墙的图像位置，默认均为 `(0, 0)`。每次换墙都以 Target 的原始局部位置为基准。WarmingC 的原始位置为 `(0, -30)`，若设 `LeftOffset = (20, -5)`，则贴左墙时图像位于 `(20, -35)`。清空方向材质仍可使用偏移。局部偏移跟随父级的缩放、镜像和旋转。
+
+`BattleArena.BlockedWarningOffset` 统一平移接触特效根节点，采用世界坐标。`BlockedWarningInset` 沿碰撞法线内缩。四向偏移只移动绘制节点，不影响接触判定。自定义场景应将 Target 指向特效根节点下面的 Node2D 或 Control，让根节点保留给空气墙定位。
+
+使用新特效时可按需挂载 [WallContactVisual](scripts/fx/WallContactVisual.cs) 并指定 Target，或直接使用自带动画的普通场景。动画由特效自己启动，持续型提示交由边界回收。不同房间可通过继承特效场景调整材质，再分别指定 BlockedWarningScene。回归入口为 `scripts/tests/RunChallengeChecks.ps1 -CombatTriggersOnly`。

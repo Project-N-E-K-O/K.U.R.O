@@ -48,6 +48,8 @@ namespace Kuros.Managers
         private Vector2? _landingPosition;
         private readonly List<Node> _spawnedRooms = new();
         private GridFloorGenerator? _activeGrid;
+        internal IEnumerable<(Node Root, RoomType Type)> MountedRooms(StagePlan plan) =>
+            _activeGrid?.MountedContents ?? _spawnedRooms.Zip(plan.RoomTypes, (root, type) => (root, type));
 
         public override void _Ready()
         {
@@ -107,7 +109,7 @@ namespace Kuros.Managers
                 if (_spawnedRooms.Contains(child)) continue;
                 if (child is Kuros.Actors.Heroes.MainCharacter) continue;
                 if (child is Camera2D) continue;
-                if (child.Name == "P2") continue; // 第二角色(持久场景实例)
+                if (child is Kuros.Companions.P2CompanionController) continue;
                 child.QueueFree();
             }
         }
@@ -185,6 +187,8 @@ namespace Kuros.Managers
 
                 float worldLeft  = offsetX + localLeft;
                 float worldRight = offsetX + localRight;
+                RoomScope2D.Attach(room, new Rect2(worldLeft, CameraLimitTop,
+                    worldRight - worldLeft, CameraLimitBottom - CameraLimitTop), horizontalOnly: true);
                 stageLeft  = Mathf.Min(stageLeft,  worldLeft);
                 stageRight = Mathf.Max(stageRight, worldRight);
                 currentRightEdge = worldRight;
@@ -353,6 +357,11 @@ namespace Kuros.Managers
             GetRoomsForStage(config).Any(room => room.RoomType == type && MatchesMiddleRoom(config, room)
                 && (room.RoomType != RoomType.Challenge || ChallengeRoomSelection.IsEnabled(room,config)));
 
+        internal static GridFloorGenerator.RoomSources GridSources(RoomCatalog? catalog, StageConfig config)
+            => GridFloorGenerator.RoomSources.FromDefinitions(
+                catalog?.Rooms.AsEnumerable() ?? Enumerable.Empty<RoomDefinition>(),
+                config.FloorTheme, config.MiddleRoomRouteTag);
+
         private StagePlan? CreateGridPlan(StageConfig config, long seed)
         {
             if (config.GridFloor is not { } gridConfig ||
@@ -363,8 +372,7 @@ namespace Kuros.Managers
                 return null;
             }
 
-            var sources = GridFloorGenerator.RoomSources.FromDefinitions(GetRoomsForStage(config),
-                config.FloorTheme, config.MiddleRoomRouteTag);
+            var sources = GridSources(Catalog, config);
             var grid = new GridFloorGenerator(gridConfig, seed, sources);
             if (!grid.TryPlan(player, out string error, config))
             {

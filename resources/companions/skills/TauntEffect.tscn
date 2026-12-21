@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[node name="TauntEffect" type="Node2D"]
+z_index = 2
+position = Vector2(0, -385)
+
+[node name="Attention" type="Line2D" parent="."]
+points = PackedVector2Array(-78, 13, -118, -29, -78, 13, -13, 0, -6, -80, -13, 0, 56, 15, 108, -25)
+width = 18.0
+default_color = Color(1, 0.7, 0.15, 1)
+begin_cap_mode = 2
+end_cap_mode = 2
+antialiased = true

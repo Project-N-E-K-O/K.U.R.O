@@ -20,6 +20,10 @@ namespace Kuros.Actors.Enemies
 	[GlobalClass]
 	public partial class EnemyF1RogueAI : SampleEnemy
 	{
+#if DEBUG
+		internal override bool AllowsDebugSweep => false;
+		internal override bool AllowsDebugQuarter => true;
+#endif
 		[ExportCategory("Progress Finish")]
 		/// <summary>进度满（<see cref="KillProgressAscendController.Progress"/> = 1）后收工：回滑槽原点 + 不再追踪玩家。
 		/// 场景里没有进度源（组 kill_progress）时恒不触发——单独测试本体、或换到别的关卡都可原样使用。</summary>

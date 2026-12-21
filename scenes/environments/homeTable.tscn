@@ -7,7 +7,7 @@
 [ext_resource type="Texture2D" uid="uid://cco66slr1m60m" path="res://assets/furnitures/home_scene1/ComputerA.png" id="5_qimqx"]
 [ext_resource type="Texture2D" uid="uid://gd2g77t46552" path="res://assets/furnitures/home_scene1/TableOfficeA.png" id="6_ljalp"]
 [ext_resource type="Script" uid="uid://b2h6whsir8l0p" path="res://scripts/environments/HomeComputerController.cs" id="7_computer"]
-[ext_resource type="PackedScene" uid="uid://uqfwdhx2t7y8" path="res://scenes/ui/menus/InGameDesktopMenu.tscn" id="8_desktop"]
+[ext_resource type="PackedScene" uid="uid://8rs7e4hggg8u" path="res://scenes/ui/menus/DesktopMenu.tscn" id="8_desktop"]
 [ext_resource type="Shader" uid="uid://ds5ffqroypp1x" path="res://shaders/materials/computer_screen_shutdown.gdshader" id="9_shutdown"]
 [ext_resource type="PackedScene" uid="uid://c827qhlnkfo6p" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="key_hint_display"]
 

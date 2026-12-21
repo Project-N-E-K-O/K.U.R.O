@@ -108,17 +108,28 @@ namespace Kuros.Systems.AI
     public sealed class CompanionState
     {
         public string Name { get; init; } = string.Empty;
+        public bool Available { get; init; } = true;
+        public bool Stunned { get; init; }
+        public string Task { get; init; } = string.Empty;
+        public string Role { get; init; } = string.Empty;
+        public Godot.Collections.Dictionary? HomeReminder { get; init; }
         public int CurrentHp { get; init; }
         public int MaxHp { get; init; }
 
         public Godot.Collections.Dictionary<string, Variant> ToDictionary()
         {
-            return new Godot.Collections.Dictionary<string, Variant>
+            var state = new Godot.Collections.Dictionary<string, Variant>
             {
-                ["name"] = Name,
-                ["current_hp"] = CurrentHp,
-                ["max_hp"] = MaxHp
+                ["name"] = Name, ["available"] = Available, ["stunned"] = Stunned,
+                ["task"] = Task, ["role"] = Role
             };
+            if (HomeReminder != null) state["home_reminder"] = HomeReminder;
+            if (MaxHp > 0)
+            {
+                state["current_hp"] = CurrentHp;
+                state["max_hp"] = MaxHp;
+            }
+            return state;
         }
     }
 
@@ -272,6 +283,8 @@ namespace Kuros.Systems.AI
                 $"player.under_attack={PlayerUnderAttack}",
                 $"player.state={PlayerStateName}",
                 $"companions.count={CompanionCount}",
+                string.Join("\n", Companions.Where(c => c.HomeReminder != null)
+                    .Select(c => $"companion.home_reminder={Json.Stringify(c.HomeReminder!)}")),
                 $"level.name={LevelName}",
                 $"level.description={LevelDescription}",
                 $"enemies.alive_count={AliveEnemyCount}",

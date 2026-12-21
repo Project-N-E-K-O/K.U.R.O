@@ -1,4 +1,4 @@
-[gd_scene load_steps=31 format=3 uid="uid://dljq0wjncyrhy"]
+[gd_scene load_steps=32 format=3 uid="uid://dljq0wjncyrhy"]
 
 [ext_resource type="Script" uid="uid://dq0vqwi52hgyp" path="res://scripts/utils/ProximityOutlineHighlight.cs" id="4_7nfyu"]
 [ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="4_8l6c3"]
@@ -8,6 +8,7 @@
 [ext_resource type="Texture2D" uid="uid://cobnafelpi6xd" path="res://assets/objects/reward_chest/unlock_0011.png" id="17_mx3gx"]
 [ext_resource type="Texture2D" uid="uid://irf1u2gfkrdu" path="res://assets/objects/reward_chest/unlock_0013.png" id="18_mx3gx"]
 [ext_resource type="Texture2D" uid="uid://b0dsa3p2pvi31" path="res://assets/objects/reward_chest/unlock_0014.png" id="20_8udo2"]
+[ext_resource type="Script" uid="uid://bhoggtsimow4d" path="res://scripts/companions/CompanionChestTarget.cs" id="fetch"]
 [ext_resource type="FontFile" uid="uid://cum5d5o2xdkut" path="res://assets/fonts/NotoSansSC-VF.ttf" id="font"]
 [ext_resource type="Texture2D" uid="uid://c30uw24ajkyyj" path="res://assets/objects/reward_chest/unlock_0000.png" id="frame00"]
 [ext_resource type="Texture2D" uid="uid://bvt7bt58npmba" path="res://assets/objects/reward_chest/unlock_0001.png" id="frame01"]
@@ -378,9 +379,8 @@ animations = [{
 [sub_resource type="CircleShape2D" id="InteractShape"]
 radius = 300.0
 
-[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_pkecw"]
-radius = 75.0
-height = 250.0
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_lcm2t"]
+size = Vector2(250, 140)
 
 [node name="RewardChest" type="Node2D"]
 z_index = 2
@@ -388,6 +388,15 @@ y_sort_enabled = true
 script = ExtResource("script")
 LootTable = ExtResource("loot")
 RewardProfile = ExtResource("profile")
+
+[node name="CompanionTarget" type="Node2D" parent="." node_paths=PackedStringArray("HighlightReceiver")]
+position = Vector2(0, -75)
+script = ExtResource("fetch")
+AfterOpenOffset = Vector2(0, 270)
+AfterOpenWaitSeconds = 1.15
+HighlightReceiver = NodePath("../OutlineEffect")
+AimRadius = 155.0
+Reach = 105.0
 
 [node name="OutlineEffect" type="Node" parent="."]
 script = ExtResource("4_7nfyu")
@@ -406,15 +415,17 @@ material = SubResource("ShaderMaterial_lcm2t")
 scale = Vector2(0.33, 0.33)
 sprite_frames = SubResource("ChestOutlineFrames")
 animation = &"unlock"
-offset = Vector2(-33, 0)
+offset = Vector2(0, -450)
+flip_h = true
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="Visual"]
 scale = Vector2(0.33, 0.33)
 sprite_frames = SubResource("ChestFrames")
 animation = &"unlock"
-offset = Vector2(-33, 0)
+offset = Vector2(0, -450)
 
 [node name="RewardSpawn" type="Marker2D" parent="."]
+position = Vector2(0, 12)
 
 [node name="BubbleAnchor" type="Marker2D" parent="."]
 position = Vector2(0, -100)
@@ -449,9 +460,8 @@ ActionName = "interact"
 KeySize = 120.0
 GlyphFillAlpha = 50
 
-[node name="StaticBody2D" type="StaticBody2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+[node name="StaticBody2D" type="StaticBody2D" parent="." groups=["flight_passable", "navigation_polygon_source_geometry_group"]]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D"]
-position = Vector2(0, -80)
-rotation = 1.5707964
-shape = SubResource("CapsuleShape2D_pkecw")
+position = Vector2(0, -70)
+shape = SubResource("RectangleShape2D_lcm2t")

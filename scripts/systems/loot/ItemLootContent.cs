@@ -33,6 +33,8 @@ public partial class ItemLootContent : LootDropContent
             int quantity = MinQuantity == MaxQuantity ? MinQuantity : context.Random.RandiRange(MinQuantity, MaxQuantity);
             var entity = WorldItemSpawner.SpawnFromStack(context.Source, new InventoryItemStack(item, quantity), context.Position, context.PrepareInstance);
             if (entity == null) return false;
+            // 物品工厂自行入树，不经过 LootSpawnContext.AddToWorld。
+            if (entity is Node2D instance) context.Spawned?.Invoke(instance);
             return true;
         }
         return false;

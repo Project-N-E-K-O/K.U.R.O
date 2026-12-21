@@ -85,6 +85,7 @@ namespace Kuros.Builds.Normal
                 _healAccumulator = 0f;
                 _repairTimer = 0f;
                 _repairing = true;
+                Kuros.Fx.HealingBurstFx.Spawn(Actor);
             }
         }
     }

@@ -37,7 +37,7 @@ namespace Kuros.Actors.Enemies.States
 			if (config != null && config.Positioning != EnemyBehaviorConfig.PositioningStrategy.CloseIn
 				&& playerDetected)
 			{
-				float dist = Enemy.GlobalPosition.DistanceTo(Enemy.PlayerTarget!.GlobalPosition);
+				float dist = Enemy.GlobalPosition.DistanceTo(Enemy.AimPosition);
 
 				if (dist <= config.MinComfortDistance && playerInAttackRange
 					&& Enemy.StateMachine.HasState("KeepDistance")
@@ -58,7 +58,7 @@ namespace Kuros.Actors.Enemies.States
 			if (config != null && config.Positioning != EnemyBehaviorConfig.PositioningStrategy.CloseIn
 				&& playerDetected && !playerInAttackRange)
 			{
-				float dist = Enemy.GlobalPosition.DistanceTo(Enemy.PlayerTarget!.GlobalPosition);
+				float dist = Enemy.GlobalPosition.DistanceTo(Enemy.AimPosition);
 
 				if (dist >= config.MinComfortDistance)
 					return;

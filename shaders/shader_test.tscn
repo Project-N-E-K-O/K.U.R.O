@@ -1,38 +1,23 @@
-[gd_scene load_steps=4 format=3 uid="uid://13dlp2v8e313"]
+[gd_scene load_steps=5 format=3 uid="uid://13dlp2v8e313"]
 
-[ext_resource type="Texture2D" uid="uid://dv1tuj0vbdqvx" path="res://assets/art/BG.png" id="1_6c22e"]
-[ext_resource type="Shader" uid="uid://dkf4fyge2lbpy" path="res://shaders/materials/steamA.gdshader" id="1_xm5k1"]
+[ext_resource type="Shader" uid="uid://8j5jyu7f76pe" path="res://shaders/materials/paper_cut_outline.gdshader" id="1_v1u3e"]
+[ext_resource type="Texture2D" uid="uid://dpaedwsaacise" path="res://assets/effect/noise/noise_combined.png" id="2_s0l26"]
+[ext_resource type="Texture2D" uid="uid://gd2g77t46552" path="res://assets/furnitures/home_scene1/TableOfficeA.png" id="3_v1u3e"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_s0l26"]
-shader = ExtResource("1_xm5k1")
-shader_parameter/steam_color = Color(0.96, 0.95, 0.93, 1)
-shader_parameter/glow_color = Color(1, 0.62, 0.35, 0.35)
-shader_parameter/shadow_color = Color(0.66, 0.63, 0.57, 1)
-shader_parameter/density = 0.6
-shader_parameter/fill_opacity = 0.34
-shader_parameter/softness = 0.3
-shader_parameter/outline_color = Color(0.09, 0.07, 0.055, 0.72)
-shader_parameter/outline_width = 12.0
-shader_parameter/outline_breakup = 0.0
-shader_parameter/line_roughness = 0.0
-shader_parameter/edge_jitter = 0.02999999932945
-shader_parameter/rise_speed = 0.55
-shader_parameter/turbulence = 0.85
-shader_parameter/sway = 0.08
-shader_parameter/wind = 0.0
-shader_parameter/puff_rate = 0.25
-shader_parameter/boil_fps = 10.0
-shader_parameter/source_position = Vector2(0.5, 0.88)
-shader_parameter/source_width = 0.16
-shader_parameter/spread = 0.4
-shader_parameter/plume_height = 0.85
-shader_parameter/dissipation = 0.6
-shader_parameter/noise_scale = 3.2
-shader_parameter/aspect_ratio = 0.0
-shader_parameter/seed = 0.0
+shader = ExtResource("1_v1u3e")
+shader_parameter/outline_width = 0.010000000475
+shader_parameter/outline_tint = Color(1, 1, 1, 1)
+shader_parameter/atlas_region_pos = Vector2(0, 0)
+shader_parameter/atlas_region_size = Vector2(1, 1)
+shader_parameter/draw_size = Vector2(1, 1)
+shader_parameter/scale = Vector2(3, 3)
+shader_parameter/strength = 0.5
+shader_parameter/fps = 6.0
+shader_parameter/noise = ExtResource("2_s0l26")
 
 [node name="Node2D" type="Node2D"]
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 material = SubResource("ShaderMaterial_s0l26")
-texture = ExtResource("1_6c22e")
+texture = ExtResource("3_v1u3e")

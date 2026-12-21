@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ChallengeAdjustment" format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/challenges/ChallengeAdjustment.cs" id="option"]
+
+[resource]
+script = ExtResource("option")
+Title = "入侵·加压"
+TimeScale = 0.8
+DamageLimitDelta = -1
+CounterDelta = 1
+FurnitureRatioDelta = 0.1
+ExtraWaveDelta = 1
+BaseRareChanceDelta = 0.1

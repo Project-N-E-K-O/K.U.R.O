@@ -1,0 +1,56 @@
+[gd_scene load_steps=8 format=3 uid="uid://ctcbgs563eq8a"]
+
+[ext_resource type="PackedScene" path="res://addons/dialogic/Modules/DefaultLayoutParts/Layer_Textbubble/text_bubble.tscn" id="bubble"]
+[ext_resource type="Script" path="res://scripts/ui/p2_home_bubble.gd" id="dots"]
+
+[ext_resource type="Script" uid="uid://oxkeg4qr0wob" path="res://scripts/companions/P2HomeInteraction.cs" id="action"]
+[ext_resource type="PackedScene" uid="uid://c827qhlnkfo6p" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="key"]
+[ext_resource type="PackedScene" path="res://scenes/ui/P2HomePanel.tscn" id="panel"]
+[ext_resource type="Resource" uid="uid://bctqtotn0qco2" path="res://resources/companions/Progression.tres" id="rules"]
+
+[sub_resource type="CircleShape2D" id="area"]
+radius = 650.0
+
+[node name="CompanionManagement" type="Node2D" node_paths=PackedStringArray("Panel", "Speaker", "Reminder")]
+script = ExtResource("action")
+Rules = ExtResource("rules")
+Panel = NodePath("ManagementPanel")
+Speaker = NodePath("Speaker")
+Reminder = NodePath("ReminderLayer/Reminder")
+
+[node name="Speaker" type="Marker2D" parent="."]
+position = Vector2(180, -350)
+
+[node name="ReminderLayer" type="CanvasLayer" parent="."]
+layer = 2
+
+[node name="Reminder" parent="ReminderLayer" instance=ExtResource("bubble")]
+visible = false
+script = ExtResource("dots")
+
+[node name="InteractArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 4
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="InteractArea"]
+shape = SubResource("area")
+
+[node name="HintLabel" type="Label" parent="."]
+z_index = 10
+z_as_relative = false
+offset_left = -480.0
+offset_top = -1010.0
+offset_right = 480.0
+offset_bottom = -770.0
+theme_override_font_sizes/font_size = 42
+horizontal_alignment = 1
+
+[node name="KeyHintDisplay" parent="HintLabel" instance=ExtResource("key")]
+texture_filter = 2
+layout_mode = 1
+pivot_offset = Vector2(480, 120)
+ActionName = "interact"
+KeySize = 200.0
+GlyphFillAlpha = 255
+
+[node name="ManagementPanel" parent="." instance=ExtResource("panel")]

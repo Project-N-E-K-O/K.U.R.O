@@ -206,5 +206,15 @@ namespace Kuros.Managers
         internal bool ContainsWorldPoint(Vector2 point)
             => GetNodeOrNull<CollisionShape2D>("CollisionShape2D") is { Disabled: false, Shape: RectangleShape2D rect } shape
                && rect.GetRect().HasPoint(shape.ToLocal(point));
+
+        /// <summary>仅在玩家处于区域间隙时比较到实际矩形边缘的世界距离，排除已停用的形状。</summary>
+        internal float DistanceSquaredToCoverage(Vector2 point)
+        {
+            if (GetNodeOrNull<CollisionShape2D>("CollisionShape2D") is not
+                { Disabled: false, Shape: RectangleShape2D rect } shape) return float.PositiveInfinity;
+            var bounds = rect.GetRect();
+            var nearest = shape.ToLocal(point).Clamp(bounds.Position, bounds.End);
+            return point.DistanceSquaredTo(shape.ToGlobal(nearest));
+        }
     }
 }

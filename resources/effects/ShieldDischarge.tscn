@@ -1,0 +1,30 @@
+[gd_scene load_steps=6 format=3 uid="uid://dlo1pe7wniv3k"]
+
+[ext_resource type="Script" uid="uid://b010b88tslsq8" path="res://scripts/fx/ShieldDischarge.cs" id="1_script"]
+[ext_resource type="Shader" uid="uid://b6xl0c7op3kjn" path="res://shaders/materials/lightning_beam.gdshader" id="2_shader"]
+[ext_resource type="Texture2D" uid="uid://b6qys2indga4q" path="res://assets/effect/LightEffect/开门光.png" id="4_dnggq"]
+[ext_resource type="Texture2D" uid="uid://dpaedwsaacise" path="res://assets/effect/noise/noise_combined.png" id="4_noise"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_5phwg"]
+shader = ExtResource("2_shader")
+shader_parameter/lightning_noise = ExtResource("4_noise")
+shader_parameter/background_noise = ExtResource("4_noise")
+shader_parameter/use_color_gradient = false
+shader_parameter/color_effect_mod = 0.32
+shader_parameter/bolt_tint = Color(0.22943693, 0.44393715, 0.9999954, 1)
+shader_parameter/intensive = 0.48
+shader_parameter/lightning_thin = 1.5
+shader_parameter/number_lightning = 2
+shader_parameter/speed = 1.0
+shader_parameter/seed = 0.0
+shader_parameter/position = 0.5
+shader_parameter/horizontal = true
+shader_parameter/pin_endpoints = true
+shader_parameter/edge_dispersion = 0.8
+
+[node name="ShieldDischarge" type="Node2D"]
+z_index = 1
+material = SubResource("ShaderMaterial_5phwg")
+script = ExtResource("1_script")
+Bolt = ExtResource("4_dnggq")
+Width = 600.0

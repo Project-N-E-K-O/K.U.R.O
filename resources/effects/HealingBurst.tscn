@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3 uid="uid://cdpm8l1fmue77"]
+
+[ext_resource type="Script" uid="uid://cio7lf5ltgk72" path="res://scripts/fx/HealingParticles.cs" id="particles"]
+
+[node name="HealingBurst" type="Node2D"]
+z_index = 3
+script = ExtResource("particles")
+ParticleColor = Color(0, 1, 0, 1)

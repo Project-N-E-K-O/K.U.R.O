@@ -608,7 +608,7 @@ namespace Kuros.UI
                     Text = "长按",
                     Visible = hasConflict,
                     ButtonPressed = GameSettingsManager.Instance?.IsActionLongPress(action) ?? action == "place",
-                    Disabled = action == "place", // place 语义固定长按，不可改
+                    Disabled = action == "place" || action == InputActions.CompanionCommand || action.StartsWith("quickbar_"),
                     // 固定紧凑宽度 + 不扩展：避免按文本展开挤占行内排布
                     CustomMinimumSize = new Vector2(72, 28),
                     SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
@@ -790,8 +790,15 @@ namespace Kuros.UI
             }
 
             var conflicts = new List<string>();
-            foreach (var list in keyToActions.Values)
+            foreach (var (key, list) in keyToActions)
             {
+                // 同伴指令与快捷栏按下时直接响应，不能与长按复用。
+                if (list.Count > 1 && (list.Contains(InputActions.CompanionCommand) ||
+                    list.Exists(action => action.StartsWith("quickbar_"))))
+                {
+                    conflicts.AddRange(list);
+                    continue;
+                }
                 var shorts = new List<string>();
                 var longs = new List<string>();
                 foreach (var action in list)
@@ -821,8 +828,10 @@ namespace Kuros.UI
             if (HintLabel != null)
             {
                 string typeText = GetLongPressCount(conflicts) == conflicts.Count ? "长按" : "短按";
-                HintLabel.Text = "⚠ 冲突：" + string.Join("、", names)
-                    + " 绑定了同一按键且同为" + typeText + "，请改用不同按键后再确认。";
+                HintLabel.Text = conflicts.Contains(InputActions.CompanionCommand)
+                    ? "同伴指令需要独立按键，请避开其他操作和快捷栏。"
+                    : "⚠ 冲突：" + string.Join("、", names)
+                        + " 绑定了同一按键且同为" + typeText + "，请改用不同按键后再确认。";
                 HintLabel.AddThemeColorOverride("font_color", new Color(1f, 0.4f, 0.4f, 1f));
             }
         }

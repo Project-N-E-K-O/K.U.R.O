@@ -225,7 +225,8 @@ public partial class WaveSpawnManager : Node2D
         if (!string.IsNullOrWhiteSpace(TriggerGroupName) && !body.IsInGroup(TriggerGroupName)) return;
         Callable.From(() =>
         {
-            if (GodotObject.IsInstanceValid(this) && IsInsideTree()) StartWaves();
+            if (GodotObject.IsInstanceValid(this) && IsInsideTree() && !IsQueuedForDeletion()
+                && Kuros.Scenes.RoomScope2D.AcceptsEntry(TriggerArea, body)) StartWaves();
         }).CallDeferred();
     }
 

@@ -5,6 +5,7 @@ using Godot;
 using Kuros.Actors.Heroes;
 using Kuros.Actors.Heroes.Attacks;
 using Kuros.Core;
+using Kuros.Core.Interactions;
 using Kuros.Effects;
 using Kuros.Items.Effects;
 using Kuros.Items;
@@ -19,7 +20,7 @@ namespace Kuros.Items.World
 	/// 适配 RigidBody2D 物品场景的包装类
 	/// 将 RigidBody2D 作为子节点，提供 WorldItemEntity 的功能
 	/// </summary>
-	public partial class RigidBodyWorldItemEntity : Node2D, IWorldItemEntity, IGravityPullable, Kuros.Environments.IPlatformPassenger, Kuros.Environments.IGroundFallReceiver
+	public partial class RigidBodyWorldItemEntity : Node2D, IWorldItemEntity, ICompanionCarryable, ICommandHighlight, IGravityPullable, Kuros.Environments.IPlatformPassenger, Kuros.Environments.IGroundFallReceiver
 	{
 		/// <summary>世界物走 Destroy 链销毁完成(被打碎/外部 RequestDestroy;OnThrowDestroy 特效已生成)。
 		/// 供 BuildThrow_A_004 等订阅并按来源组过滤;静态事件,订阅方 OnRemoved 需退订。</summary>
@@ -30,6 +31,7 @@ namespace Kuros.Items.World
 		/// <summary>件"身份"组(摧毁爆炸依据):直接生成/放置/投掷的件都入组,
 		/// 与脉冲组分离——投掷件不恢复脉冲,但销毁时仍算"件"触发 A_004。</summary>
 		public const string ThrowCorePieceIdentityTag = "throwcore_piece_identity";
+		public const string CoreSourceMeta = "core_piece_origin";
 
 		public static event Action<RigidBodyWorldItemEntity>? Destroyed;
 
@@ -37,10 +39,40 @@ namespace Kuros.Items.World
 		[Signal] public delegate void ItemTransferFailedEventHandler(RigidBodyWorldItemEntity entity, GameActor actor);
 
 		[ExportGroup("Item")]
+		private bool _allowFlyOver = true;
+		/// <summary>允许飞行中的玩家穿过本体。不会改变攻击区域或地面碰撞层。</summary>
+		[Export] public bool AllowFlyOver
+		{
+			get => _allowFlyOver;
+			set
+			{
+				_allowFlyOver = value;
+				FlightPassage.SetAllowed(this, value);
+			}
+		}
+
 		[Export] public ItemDefinition? ItemDefinition { get; set; }
 		[Export(PropertyHint.File, "*.tres,*.res")] public string ItemDefinitionResourcePath { get; set; } = string.Empty;
 		[Export] public string ItemIdOverride { get; set; } = string.Empty;
 		[Export(PropertyHint.Range, "1,9999,1")] public int Quantity { get; set; } = 1;
+		[Export] public CompanionCarryPolicy CompanionCarry { get; set; } = CompanionCarryPolicy.WeaponsOnly;
+		private bool _isBeingCarried;
+		public bool IsBeingCarried
+		{
+			get => _isBeingCarried;
+			set
+			{
+				_isBeingCarried = value;
+				// 搬运会暂停本节点的 Process，需在暂停前立即收起描边。
+				if (value) SetCommandHighlighted(false);
+			}
+		}
+		public Vector2 CarryPoint => PlatformGroundPosition;
+		Area2D? ICompanionCarryable.CommandArea => _grabArea;
+		public bool CanCompanionCarry => !IsBeingCarried && Quantity > 0 && IsPickupAvailable && !_isDropping && !_refreezePending
+			&& !IsDisposableCopy && !_isInCooldown && _rigidBody is { Freeze: true }
+			&& !Kuros.Systems.Loot.LootDropMotion.IsInFlight(this)
+			&& CompanionCarryRules.Allows(CompanionCarry, ItemDefinition);
 
 		/// <summary>构筑修饰(投掷者/放置者在生成后设置;_Ready 之后设置会按修饰档重解析血量——满血)。</summary>
 		public ThrowableModifiers Modifiers
@@ -248,6 +280,22 @@ namespace Kuros.Items.World
 		/// <summary>
 		/// 投掷武器预留的快捷栏槽位索引（-1 = 未预留）
 		/// </summary>
+		private PlayerInventoryComponent? _reservationOwner;
+		private void ShiftReservation(int start, int delta)
+		{
+			_reservedQuickBarSlotIndex = PlayerInventoryComponent.ShiftSlot(_reservedQuickBarSlotIndex, start, delta);
+			if (_reservedQuickBarSlotIndex < 0) ReleaseReservation();
+		}
+
+		private void ReleaseReservation()
+		{
+			if (_reservationOwner == null) return;
+			_reservationOwner.SlotsShifted -= ShiftReservation;
+			_reservationOwner.ReservedQuickBarSlots.Remove(_reservedQuickBarSlotIndex);
+			_reservationOwner = null;
+			_reservedQuickBarSlotIndex = -1;
+		}
+
 		public int ReservedQuickBarSlotIndex => _reservedQuickBarSlotIndex;
 
 		/// <summary>
@@ -362,6 +410,7 @@ namespace Kuros.Items.World
 
 			CurrentHP = ResolveMaxHP();
 			_readyDone = true;
+		FlightPassage.SetAllowed(this, AllowFlyOver);
 			SetupHitFlash();
 
 			SetProcess(true);
@@ -380,6 +429,7 @@ namespace Kuros.Items.World
 
 		public override void _ExitTree()
 		{
+			ReleaseReservation();
 			base._ExitTree();
 
 			// 如果该物品有子节点属于导航源几何组，移除后触发延迟重新烘焙导航网格
@@ -625,7 +675,7 @@ namespace Kuros.Items.World
 		/// 飞行/落点停留中的道具会抢占"最近可拾取"位置，TryPickupByActor 再拒绝 → 拾取静默失败（按了没反应）。
 		/// 与 TryPickupByActor 的门控同源：候选筛选用这个，真正拾取仍由 TryPickupByActor 兜底。
 		/// </summary>
-		internal bool IsPickupAvailable => !_isPicked && !_isDestroying && !IsInThrowLifecycle;
+		internal bool IsPickupAvailable => !IsBeingCarried && !_isPicked && !_isDestroying && !IsInThrowLifecycle;
 
 		[ExportGroup("Gravity Pull")]
 		/// <summary>静置家具默认允许引力牵引；不改变拾取、投掷和伤害规则。</summary>
@@ -649,7 +699,7 @@ namespace Kuros.Items.World
 		[Export] public bool PlatformCarryEnabled { get; set; } = true;
 		/// <summary>可选脚底节点，相对于物品根节点；空时优先使用实际身体形状原点，无身体形状时使用内部刚体位置。</summary>
 		[Export] public NodePath PlatformGroundProbePath { get; set; } = new();
-		private PhysicsBody2D? PlatformCollisionBody
+		internal PhysicsBody2D? PlatformCollisionBody
 		{
 			get
 			{
@@ -734,13 +784,20 @@ namespace Kuros.Items.World
 		/// 判断此实例是否有资格参与高亮候选（供 PlayerItemInteractionComponent 调用）
 		/// </summary>
 		internal bool IsHighlightCandidate =>
-            EnableGrabAreaOutlineHighlight && !_isPicked && !IsInThrowLifecycle && !Kuros.Systems.Loot.LootDropMotion.IsInFlight(this)
+            EnableGrabAreaOutlineHighlight && !IsBeingCarried && !_isPicked && !IsInThrowLifecycle && !Kuros.Systems.Loot.LootDropMotion.IsInFlight(this)
 			&& _grabArea != null && GodotObject.IsInstanceValid(_grabArea);
 
 		/// <summary>
 		/// 获取此实例的 GrabArea（供 PlayerItemInteractionComponent 进行距离判断）
 		/// </summary>
 		internal Area2D? GrabArea => _grabArea;
+
+		private bool _commandHighlighted;
+		public void SetCommandHighlighted(bool highlighted)
+		{
+			_commandHighlighted = highlighted;
+			if (IsInsideTree() && !IsQueuedForDeletion()) UpdateOutlineHighlight();
+		}
 
 		private void UpdateOutlineHighlight(bool force = false)
 		{
@@ -750,9 +807,9 @@ namespace Kuros.Items.World
 				return;
 			}
 
-			// 由 PlayerItemInteractionComponent 每帧设置 CurrentHighlightedEntity，
-			// 此处只需检查自己是否为当前高亮实体（O(1)）
-			bool shouldHighlight = ReferenceEquals(this, CurrentHighlightedEntity);
+			// 鼠标只影响表现，不改变玩家拾取焦点。
+			bool shouldHighlight = (_commandHighlighted || ReferenceEquals(this, CurrentHighlightedEntity))
+				&& IsHighlightCandidate;
 
 			if (!force && _isOutlineHighlighted == shouldHighlight)
 			{
@@ -872,7 +929,9 @@ namespace Kuros.Items.World
 							_reservedQuickBarSlotIndex = throwPlayer.InventoryComponent.SelectedQuickBarSlot;
 							if (_reservedQuickBarSlotIndex >= 0)
 							{
-								throwPlayer.InventoryComponent.ReservedQuickBarSlots.Add(_reservedQuickBarSlotIndex);
+								_reservationOwner = throwPlayer.InventoryComponent;
+								_reservationOwner.SlotsShifted += ShiftReservation;
+								_reservationOwner.ReservedQuickBarSlots.Add(_reservedQuickBarSlotIndex);
 								var emptyItem = GD.Load<ItemDefinition>("res://data/EmptyItem.tres");
 								if (emptyItem != null)
 								{
@@ -1209,7 +1268,7 @@ namespace Kuros.Items.World
 		public bool TryPickupByActor(GameActor actor)
 		{
             if (Kuros.Systems.Loot.LootDropMotion.IsInFlight(this)) return false;
-			if (_isPicked)
+			if (IsBeingCarried || _isPicked)
 			{
 				return false;
 			}
@@ -1240,6 +1299,7 @@ namespace Kuros.Items.World
 				if (IsInGroup(ThrowCorePieceTag) || IsInGroup(ThrowCorePieceIdentityTag))
 				{
 					pieceInv.FurnitureSlotStack.RuntimeSourceTag = ThrowCorePieceTag;
+					pieceInv.FurnitureSlotStack.CoreSource = HasMeta(CoreSourceMeta) ? GetMeta(CoreSourceMeta).AsString() : null;
 					pieceInv.FurnitureSlotStack.RuntimeIsThrowCoreCopy = IsInGroup(ThrowCoreCopyTag);
 				}
 			}
@@ -1286,10 +1346,10 @@ namespace Kuros.Items.World
 				if (battleHUD != null)
 				{
 					battleHUD.CallDeferred("UpdateQuickBarDisplay");
-					int leftHandSlot = player.LeftHandSlotIndex >= 0 && player.LeftHandSlotIndex < 5
+					int leftHandSlot = player.IsQuickSlotAvailable(player.LeftHandSlotIndex)
 						? player.LeftHandSlotIndex
 						: (player.InventoryComponent?.SelectedQuickBarSlot ?? -1);
-					if (leftHandSlot < 0 || leftHandSlot >= 5)
+					if (!player.IsQuickSlotAvailable(leftHandSlot))
 					{
 						leftHandSlot = -1;
 					}
@@ -2244,8 +2304,7 @@ namespace Kuros.Items.World
 			// 释放预占
 			if (_reservedQuickBarSlotIndex >= 0)
 			{
-				player.InventoryComponent.ReservedQuickBarSlots.Remove(_reservedQuickBarSlotIndex);
-				_reservedQuickBarSlotIndex = -1;
+				ReleaseReservation();
 			}
 
 			SyncPlayerHandAndQuickBar(player);
@@ -2281,8 +2340,7 @@ namespace Kuros.Items.World
 			{
 				if (_reservedQuickBarSlotIndex >= 0 && impactSPlayer.InventoryComponent != null)
 				{
-					impactSPlayer.InventoryComponent.ReservedQuickBarSlots.Remove(_reservedQuickBarSlotIndex);
-					_reservedQuickBarSlotIndex = -1;
+					ReleaseReservation();
 				}
 			}
 

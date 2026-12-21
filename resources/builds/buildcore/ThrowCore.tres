@@ -1,7 +1,9 @@
-[gd_resource type="Resource" script_class="BuildCoreDefinition" load_steps=3 format=3 uid="uid://duea1v557tmn0"]
+[gd_resource type="Resource" script_class="BuildCoreDefinition" load_steps=5 format=3 uid="uid://duea1v557tmn0"]
 
 [ext_resource type="Script" uid="uid://d15dq05a2mlxn" path="res://scripts/systems/BuildCoreDefinition.cs" id="1"]
 [ext_resource type="PackedScene" uid="uid://u5y51338u6l5" path="res://scenes/builds/ThrowCore.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://bflrwndwrtpab" path="res://assets/builds/parcel/Throw.png" id="icon"]
+[ext_resource type="PackedScene" path="res://scenes/builds/orbs/ThrowOrb.tscn" id="orb"]
 
 [resource]
 script = ExtResource("1")
@@ -11,3 +13,5 @@ Description = "投掷：投掷状态拥有投掷指示器，按下核心技能�
 BuildClass = "Throw"
 AllowedEffectClasses = Array[String](["Throw", "Normal"])
 CoreEffectScene = ExtResource("2")
+Icon = ExtResource("icon")
+OrbScene = ExtResource("orb")

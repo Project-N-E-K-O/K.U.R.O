@@ -108,6 +108,7 @@ namespace Kuros.Systems.Cutscene
 
             _triggered = true;
             _running = true;
+            var requestedFrame = Engine.GetPhysicsFrames();
             var mode = ExecutionMode;
             // 避开物理 Area 信号回调中的建树/碰撞修改。
             var completion = new TaskCompletionSource<bool>();
@@ -119,12 +120,13 @@ namespace Kuros.Systems.Cutscene
 
             async Task CompleteRequestAsync()
             {
-                try { await ExecuteRequest(manager, sequence, mode); }
+                try { await ExecuteRequest(manager, sequence, mode, requestedFrame); }
                 finally { completion.TrySetResult(true); }
             }
         }
 
-        private async Task ExecuteRequest(CutsceneManager manager, CutsceneSequence sequence, ExecutionModeEnum mode)
+        private async Task ExecuteRequest(CutsceneManager manager, CutsceneSequence sequence, ExecutionModeEnum mode,
+            ulong requestedFrame)
         {
             try
             {
@@ -147,7 +149,7 @@ namespace Kuros.Systems.Cutscene
                         if (!await WaitForManager(manager)) return;
                     if (_lifetime.IsCancellationRequested || IsQueuedForDeletion() || !IsInsideTree()
                         || !GodotObject.IsInstanceValid(manager) || !manager.IsInsideTree()) return;
-                    await manager.PlayCutscene(sequence);
+                    await manager.PlayTriggeredCutscene(sequence, this, requestedFrame);
                 }
             }
             catch (Exception ex) { GD.PushError($"[Cutscene] {sequence.SequenceId} 执行失败: {ex.Message}"); }

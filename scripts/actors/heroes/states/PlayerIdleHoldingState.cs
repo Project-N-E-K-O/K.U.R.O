@@ -108,7 +108,7 @@ CaptureThrowFrame();
 			}
 			
 			// 应用摩擦力
-			Actor.Velocity = Actor.Velocity.MoveToward(Vector2.Zero, Actor.Speed * 2 * (float)delta);
+			Actor.Velocity = Actor.Velocity.MoveToward(Vector2.Zero, Actor.MovementBaseSpeed * 2 * (float)delta);
 			Actor.MoveAndSlide();
 			Actor.ClampPositionToScreen();
 		}

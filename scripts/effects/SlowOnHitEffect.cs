@@ -80,7 +80,7 @@ namespace Kuros.Effects
         /// 减速 Debuff：在 OnApply 时降低目标 Speed，在 OnRemoved 时恢复。
         /// 同一目标重复命中时会刷新持续时间（依赖 ActorEffect 的 MaxStacks=1 叠加逻辑）。
         /// </summary>
-        private sealed partial class SpeedSlowDebuff : ActorEffect
+        internal sealed partial class SpeedSlowDebuff : ActorEffect
         {
             public float SlowPercent { get; set; }
 

@@ -70,7 +70,36 @@ namespace Kuros.Environments
 		/// <summary>所有分段都已走完（最后一段的到站过场结束后为 true）。</summary>
 		public bool AllPhasesDone => _allPhasesDone;
 		/// <summary>当前段配置；未配置分段时为 null。</summary>
-		public KillProgressPhase? CurrentPhase => ProgressEnabled ? Phases[Mathf.Clamp(_phaseIndex, 0, Phases.Count - 1)] : null;
+		public KillProgressPhase? CurrentPhase
+		{
+			get
+			{
+#if DEBUG
+				if (_debugPhase != null) return _debugPhase;
+#endif
+				return ProgressEnabled ? Phases[Mathf.Clamp(_phaseIndex, 0, Phases.Count - 1)] : null;
+			}
+		}
+
+#if DEBUG
+		// 供进度、投放配额和机械臂共同读取。只复制本实例的当前段，不改共享资源。
+		private KillProgressPhase? _debugPhase;
+		internal bool CanDebugProgress => IsInsideTree() && !IsQueuedForDeletion()
+			&& CurrentPhase != null && !HasArrived && !_allPhasesDone;
+
+		internal bool DebugSetKillGoal(int? goal)
+		{
+			if (!CanDebugProgress || goal is < 0 or > 500) return false;
+			_debugPhase = null;
+			if (goal is int value && value != PhaseTotalKillsForFull)
+			{
+				_debugPhase = (KillProgressPhase)CurrentPhase!.Duplicate();
+				_debugPhase.TotalKillsForFull = value;
+			}
+			RefreshKillProgress();
+			return true;
+		}
+#endif
 
 		/// <summary>(killCount, progress)</summary>
 		public event Action<int, float>? KillCountChanged;
@@ -218,6 +247,9 @@ namespace Kuros.Environments
 		/// 到站判定**不在这里同步补查**（首个物理帧的 _arrivalChecked 通道负责），避免在 _Ready / 过场信号里当场开过场。</summary>
 		public void BeginPhase(int index)
 		{
+#if DEBUG
+			_debugPhase = null;
+#endif
 			_phaseIndex = ProgressEnabled ? Mathf.Clamp(index, 0, Phases.Count - 1) : 0;
 			_allPhasesDone = false;
 			KillCount = 0;
@@ -278,6 +310,13 @@ namespace Kuros.Environments
 			if (amount <= 0) return;
 
 			KillCount += amount;
+			RefreshKillProgress();
+			if (EnableDebugLogs)
+				GD.Print($"{Name}: kill={KillCount} progress={Progress:F3}");
+		}
+
+		private void RefreshKillProgress()
+		{
 			float prev = Progress;
 			Progress = ComputeProgress();
 
@@ -286,9 +325,6 @@ namespace Kuros.Environments
 				ProgressChanged?.Invoke(Progress);
 
 			CheckArrival();
-
-			if (EnableDebugLogs)
-				GD.Print($"{Name}: kill={KillCount} progress={Progress:F3}");
 		}
 
 		/// <summary>进度 = 击杀数 / 本段需求数（钳 0..1）；本段需求数为 0 时视为**一直满进度**。

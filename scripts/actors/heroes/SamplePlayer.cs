@@ -96,7 +96,7 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 	public ItemDefinition? LeftHandItem { get; private set; }
 	
 	/// <summary>
-	/// 当前左手物品对应的快捷栏槽位索引（0-4，对应数字键1-5）
+	/// 当前左手物品对应的快捷栏槽位索引（从 0 开始）
 	/// -1 表示未装备任何物品
 	/// </summary>
 	public int LeftHandSlotIndex { get; private set; } = -1;
@@ -245,6 +245,7 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 			}
 		}
 
+		if (InventoryComponent != null) InventoryComponent.SlotsShifted -= ShiftHandSlots;
 		base._ExitTree();
 	}
 
@@ -519,67 +520,19 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 
 	public override void _UnhandledInput(InputEvent @event)
 	{
-		if (IsFalling) return; // 不吞掉暂停菜单等全局输入。
-		// 处理数字键 1-5 切换快捷栏物品（对应快捷栏槽位 0-4）
-		if (@event is InputEventKey keyEvent && keyEvent.Pressed)
+		if (IsDowned || IsFalling || InCompanionFlight) return; // 不吞掉暂停菜单等全局输入。
+		if (AiInputOverrideEnabled && @event is InputEventKey { Pressed: true })
 		{
-			// if (keyEvent.Keycode == AiAutopilotToggleKey)
-			// {
-			// 	_aiDecisionExecutor ??= GetNodeOrNull<AiDecisionExecutor>("AiDecisionExecutor");
-			// 	if (_aiDecisionExecutor != null)
-			// 	{
-			// 		_aiDecisionExecutor.SetAutopilotEnabled(!_aiDecisionExecutor.AutoPilotEnabled);
-			// 		GameLogger.Info(nameof(SamplePlayer), $"AI autopilot toggled: {(_aiDecisionExecutor.AutoPilotEnabled ? "ON" : "OFF")}");
-			// 	}
-
-			// 	GetViewport().SetInputAsHandled();
-			// 	return;
-			// }
-
-			// bool isPipeHotkey = keyEvent.Keycode == Key.Backslash || keyEvent.Unicode == '|';
-			// if (isPipeHotkey)
-			if (AiInputOverrideEnabled)
+			GetViewport().SetInputAsHandled();
+			return;
+		}
+		if (!AiInputOverrideEnabled)
+		{
+			for (int i = 0; i < PlayerInventoryComponent.QuickBarCapacity; ++i)
 			{
-				// _ = RequestAiDecisionTestAsync();
-				GetViewport().SetInputAsHandled();
+				if (!@event.IsActionPressed(Kuros.Core.InputActions.QuickSlot(i))) continue;
+				if (TrySwitchQuickBarSlot(i)) GetViewport().SetInputAsHandled();
 				return;
-			}
-
-			// if (_aiDecisionExecutor?.AutoPilotEnabled == true)
-			// {
-			// 	GetViewport().SetInputAsHandled();
-			// 	return;
-			// }
-
-			int? slotIndex = null;
-			
-			// 数字键 1-5 对应快捷栏槽位 0-4
-			if (keyEvent.Keycode == Key.Key1)
-			{
-				slotIndex = 0; // 快捷栏槽位1
-			}
-			else if (keyEvent.Keycode == Key.Key2)
-			{
-				slotIndex = 1; // 快捷栏槽位2
-			}
-			else if (keyEvent.Keycode == Key.Key3)
-			{
-				slotIndex = 2; // 快捷栏槽位3
-			}
-			else if (keyEvent.Keycode == Key.Key4)
-			{
-				slotIndex = 3; // 快捷栏槽位4
-			}
-			else if (keyEvent.Keycode == Key.Key5)
-			{
-				slotIndex = 4; // 快捷栏槽位5
-			}
-			
-			if (slotIndex.HasValue)
-			{
-				// 攻击/投掷中的切换由预输入处理（视觉立即跟随，实际武器状态结束后应用）
-				SwitchToQuickBarSlot(slotIndex.Value);
-				GetViewport().SetInputAsHandled();
 			}
 		}
 
@@ -647,11 +600,110 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 	/// 置位期间这两处对 "attack" 一律返回 false;瞄准控制器自己用 Input 直读检测确认。</summary>
 	public bool SuppressAttackInput { get; set; }
 	public bool IsFalling => StateMachine?.CurrentState is PlayerFallState;
+	[Export] public Godot.Collections.Array<Node2D> FlightVisuals { get; set; } = new();
+	[Export] public Marker2D? FlightPivot { get; set; }
+	[Export] public Node2D? FlightShadow { get; set; }
+	internal bool InCompanionFlight { get; private set; }
+	internal event System.Action? FlightMotionApplied;
+	internal event System.Action? FlightHit;
+	internal bool DroppingFromFlight { get; private set; }
+	protected override void OnDamageAccepted()
+	{
+		if (!InCompanionFlight || DroppingFromFlight) return;
+		DroppingFromFlight = true;
+		FlightHit?.Invoke();
+	}
+	internal void NotifyFlightMotionApplied() => FlightMotionApplied?.Invoke();
+	internal bool BeginCompanionFlight()
+	{
+		if (IsDeadOrDying || IsDowned || IsFalling || InCompanionFlight || StateMachine == null) return false;
+		InCompanionFlight = true;
+		if (!StateMachine.ChangeState("Flight"))
+		{
+			InCompanionFlight = false;
+			return false;
+		}
+		ClearActionBuffers();
+		return true;
+	}
+
+	internal void EndCompanionFlight()
+	{
+		DroppingFromFlight = false;
+		InCompanionFlight = false;
+		if (!IsInsideTree() || IsDeadOrDying) return;
+		ClearActionBuffers();
+		if (StateMachine?.CurrentState is PlayerFlightState) StateMachine.ChangeState("Idle");
+	}
+	internal System.Func<int>? RequestRevival { get; set; }
+	private int _reservedHealth;
+	private PackedScene? _reservedHealing;
+	internal PlayerDownedState? BeginRevival(int health, PackedScene? visual)
+	{
+		if (StateMachine == null || !StateMachine.HasState("Downed")) return null;
+		IsDowned = true;
+		_reservedHealth = health;
+		_reservedHealing = visual;
+		if (StateMachine.ChangeState("Downed") && StateMachine.CurrentState is PlayerDownedState state)
+			return state;
+		IsDowned = false;
+		_reservedHealth = 0;
+		_reservedHealing = null;
+		return null;
+	}
+
+	internal int FinishRevival(PlayerDownedState state)
+	{
+		if (!IsDowned || IsDeadOrDying || StateMachine.CurrentState != state || !IsInsideTree() || IsQueuedForDeletion()) return 0;
+		int amount = Mathf.Clamp(_reservedHealth, 1, MaxHealth);
+		var visual = _reservedHealing;
+		_reservedHealing = null;
+		_reservedHealth = 0;
+		CurrentHealth = amount;
+		IsDowned = false;
+		ClearFallInputBuffers();
+		if (this is MainCharacter hero && state.RecoveryProtection > 0)
+			hero.StartHitInvincibility(state.RecoveryProtection);
+		StateMachine.ChangeState("Idle");
+		NotifyHealthChanged();
+		ShowHealingFeedback(amount, visual);
+		return amount;
+	}
+	internal HashSet<string> StandaloneRevivals { get; } = new(StringComparer.Ordinal);
+	protected override int ResolveLethalDamage()
+	{
+		// 已装配的自身效果优先。只有全部不可用时才请求同伴救援。
+		int amount = 0;
+		PackedScene? visual = null;
+		EffectController?.ForEachEffect<Kuros.Core.Effects.RevivalEffect>(effect =>
+		{
+			if (amount > 0) return;
+			amount = effect.TryRevive(this);
+			if (amount > 0) visual = effect.HealEffect;
+		});
+		if (amount == 0) return RequestRevival?.Invoke() ?? 0;
+		ShowHealingFeedback(amount, visual);
+		return amount;
+	}
+
+	internal void ShowHealingFeedback(int amount, PackedScene? scene)
+	{
+		FloatingDamageTextManager.Instance?.ShowFloatingHealing(amount, GlobalPosition, 0f);
+		if (scene?.CanInstantiate() != true) return;
+		Kuros.Fx.HealingBurstFx.Spawn(this, scene);
+	}
+
+	internal System.Func<bool>? RequestFlightRescue { get; set; }
 	public void ClearFallInputBuffers()
+	{
+		ClearActionBuffers();
+		ClearAiControlCommands();
+	}
+
+	private void ClearActionBuffers()
 	{
 		_holdTracker.ResetTransientState();
 		_pendingQuickBarSlot = -1;
-		ClearAiControlCommands();
 		if (StateMachine != null)
 			foreach (Node state in StateMachine.GetChildren())
 				if (state is PlayerState playerState) playerState.ClearBufferedInputs();
@@ -664,7 +716,7 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 
 	public Vector2 GetControlledMovementInput()
 	{
-		if (IsFalling) return Vector2.Zero;
+		if (IsDowned || IsFalling) return Vector2.Zero;
 		return AiInputOverrideEnabled
 			? _aiMovementInput
 			: Input.GetVector("move_left", "move_right", "move_forward", "move_back");
@@ -672,7 +724,7 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 
 	public bool IsControlledActionPressed(string actionName)
 	{
-		if (IsFalling) return false;
+		if (IsDowned || IsFalling || InCompanionFlight) return false;
 		if (!AiInputOverrideEnabled)
 		{
 			if (actionName == "attack" && SuppressAttackInput)
@@ -692,7 +744,7 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 
 	public bool ConsumeControlledActionJustPressed(string actionName)
 	{
-		if (IsFalling) return false;
+		if (IsDowned || IsFalling || InCompanionFlight) return false;
 		if (!AiInputOverrideEnabled)
 		{
 			if (actionName == "attack" && SuppressAttackInput)
@@ -742,7 +794,7 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 	/// <summary>非消耗的仲裁即时按下查询（攻击模板等每帧多调场景用；同键长按激活时短按动作返回 false）。</summary>
 	public bool IsActionJustPressedArbitrated(string actionName)
 	{
-		if (IsFalling) return false;
+		if (IsDowned || IsFalling || InCompanionFlight) return false;
 		if (actionName == "attack" && UIManager.IsMouseOverUI && Input.IsMouseButtonPressed(MouseButton.Left))
 			return false;
 		return _holdTracker.WasActionJustPressed(actionName);
@@ -751,7 +803,7 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 	/// <summary>仲裁按住查询（长按激活时短按动作的 hold 被屏蔽，避免同键长按连击）。</summary>
 	public bool IsActionHeldArbitrated(string actionName)
 	{
-		if (IsFalling) return false;
+		if (IsDowned || IsFalling || InCompanionFlight) return false;
 		return _holdTracker.IsActionHeld(actionName);
 	}
 
@@ -765,20 +817,20 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 		flag = false;
 		return true;
 	}
-	public bool IsActionLongPressHeld(string actionName) => !IsFalling && _holdTracker.IsLongPressHeld(actionName);
+	public bool IsActionLongPressHeld(string actionName) => !IsDowned && !IsFalling && !InCompanionFlight && _holdTracker.IsLongPressHeld(actionName);
 	public bool WasActionLongPressTriggered(string actionName)
 	{
-		if (IsFalling) return false;
+		if (IsDowned || IsFalling || InCompanionFlight) return false;
 		if (SuppressInteractInput && (actionName == "take_up" || actionName == "place")) return false;
 		return _holdTracker.WasLongPressTriggered(actionName);
 	}
 	public bool WasActionShortPressed(string actionName)
 	{
-		if (IsFalling) return false;
+		if (IsDowned || IsFalling || InCompanionFlight) return false;
 		if (SuppressInteractInput && (actionName == "take_up" || actionName == "place")) return false;
 		return _holdTracker.WasShortPressed(actionName);
 	}
-	public bool WasActionJustPressed(string actionName) => !IsFalling && _holdTracker.WasActionJustPressed(actionName);
+	public bool WasActionJustPressed(string actionName) => !IsDowned && !IsFalling && !InCompanionFlight && _holdTracker.WasActionJustPressed(actionName);
 	public float GetActionHoldDuration(string actionName) => _holdTracker.GetHoldDuration(actionName);
 
 	// private async System.Threading.Tasks.Task RequestAiDecisionTestAsync()
@@ -819,10 +871,10 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 	/// 攻击/投掷状态中只记录预输入，实际武器（LeftHandItem/判定）待状态结束后应用。
 	/// 严格绑定：LeftHandSlotIndex 和 LeftHandItem 必须严格对应。
 	/// </summary>
-	/// <param name="slotIndex">快捷栏槽位索引（0-4，对应数字键1-5）</param>
+	/// <param name="slotIndex">快捷栏槽位索引（从 0 开始）</param>
 	private bool IsWeaponSwitchLocked()
 	{
-		if (IsFalling) return true;
+		if (IsDowned || IsFalling) return true;
 		var currentState = StateMachine?.CurrentState;
 		string name = currentState?.Name ?? string.Empty;
 		if (name == "Throw") return true; // 投掷是单次动作，全程锁定
@@ -840,16 +892,16 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 	/// </summary>
 	public bool TrySwitchQuickBarSlot(int slotIndex)
 	{
-		if (IsFalling) return false;
-		if (slotIndex < 0 || slotIndex > 4) return false;
+		if (IsDowned || IsFalling || InCompanionFlight || InventoryComponent?.HasFurnitureItem == true) return false;
+		if (!IsQuickSlotAvailable(slotIndex)) return false;
 		SwitchToQuickBarSlot(slotIndex);
 		return true;
 	}
 
 	private void SwitchToQuickBarSlot(int slotIndex)
 	{
-		// 验证槽位索引范围（0-4）
-		if (slotIndex < 0 || slotIndex > 4)
+		// 验证槽位索引范围
+		if (!IsQuickSlotAvailable(slotIndex))
 		{
 			return;
 		}
@@ -917,7 +969,7 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 			return;
 		}
 
-		if (LeftHandSlotIndex < 0 || LeftHandSlotIndex > 4)
+		if (!IsQuickSlotAvailable(LeftHandSlotIndex))
 		{
 			// 如果槽位索引无效，清除左手物品
 			LeftHandItem = null;
@@ -964,7 +1016,7 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 	private void OnQuickBarInventoryChanged()
 	{
 		// 如果当前有选中的槽位，同步更新左手物品
-		if (LeftHandSlotIndex >= 0 && LeftHandSlotIndex <= 4)
+		if (IsQuickSlotAvailable(LeftHandSlotIndex))
 		{
 			SyncLeftHandItemFromSlot();
 			UpdateHandItemVisual();
@@ -982,7 +1034,7 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 		// SelectedQuickBarSlot 三者重新严格对应，避免空手攻击视觉异常。
 		if (InventoryComponent?.HasFurnitureItem == false)
 		{
-			int targetSlot = (LeftHandSlotIndex >= 0 && LeftHandSlotIndex <= 4)
+			int targetSlot = (IsQuickSlotAvailable(LeftHandSlotIndex))
 				? LeftHandSlotIndex
 				: (InventoryComponent?.SelectedQuickBarSlot ?? 0);
 			// SwitchToQuickBarSlot 内部会调用 SyncLeftHandItemFromSlot + UpdateHandItemVisual
@@ -1116,7 +1168,7 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 	/// </summary>
 	public void InitializeLeftHandSelection()
 	{
-		if (LeftHandSlotIndex >= 0 && LeftHandSlotIndex <= 4)
+		if (IsQuickSlotAvailable(LeftHandSlotIndex))
 		{
 			// 即使已经选中，也要确保同步
 			if (InventoryComponent != null)
@@ -1138,11 +1190,23 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 	/// 连接快捷栏变化信号，确保左手物品与选中槽位严格对应
 	/// 可以在快捷栏被设置后调用此方法来确保信号连接
 	/// </summary>
+	public bool IsQuickSlotAvailable(int index) =>
+		index >= 0 && index < (InventoryComponent?.GetUnlockedWeaponSlots() ?? 0);
+
+	private void ShiftHandSlots(int start, int delta)
+	{
+		LeftHandSlotIndex = PlayerInventoryComponent.ShiftSlot(LeftHandSlotIndex, start, delta);
+		_pendingQuickBarSlot = PlayerInventoryComponent.ShiftSlot(_pendingQuickBarSlot, start, delta);
+		if (LeftHandSlotIndex < 0 && InventoryComponent?.HasFurnitureItem != true)
+			LeftHandItem = null;
+	}
+
 	public void ConnectQuickBarSignals()
 	{
 		if (InventoryComponent?.QuickBar != null)
 		{
-			// 断开之前的连接（如果存在），避免重复连接
+			InventoryComponent.SlotsShifted -= ShiftHandSlots;
+			InventoryComponent.SlotsShifted += ShiftHandSlots;
 			InventoryComponent.QuickBar.SlotChanged -= OnQuickBarSlotChanged;
 			InventoryComponent.QuickBar.InventoryChanged -= OnQuickBarInventoryChanged;
 			
@@ -1155,7 +1219,7 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 			itemAttachment?.SubscribeToQuickBar();
 			
 			// 如果当前有选中的槽位，同步一次左手物品（可能是在 QuickBar 可用之前设置的）
-			if (LeftHandSlotIndex >= 0 && LeftHandSlotIndex <= 4)
+			if (IsQuickSlotAvailable(LeftHandSlotIndex))
 			{
 				// 同步 SelectedQuickBarSlot
 				InventoryComponent.SelectedQuickBarSlot = LeftHandSlotIndex;
@@ -1837,6 +1901,9 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 	{
 		_pendingAttackSourceState = string.Empty;
 		bool dealt = base.TakeDamage(damage, attackOrigin, attacker, damageSource, bypassMergeWindow);
+		// 合并或小伤害可能跳过常规 Hit，已进入 Hit 时不重播。
+		if (dealt && DroppingFromFlight && StateMachine?.CurrentState is PlayerFlightState && !IsDeadOrDying)
+			StateMachine.ChangeState("Hit");
 		UpdateStatsUI();
 		return dealt;
 	}

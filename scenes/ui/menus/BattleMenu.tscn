@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://cmrjwunvir0ik" path="res://scripts/ui/BattleMenu.cs" id="1_battle_menu"]
 
-[node name="BattleMenu" type="Control"]
+[node name="BattleMenu" type="Control" node_paths=PackedStringArray("ReturnButton")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -11,6 +11,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("1_battle_menu")
+ReturnButton = NodePath("Window/WindowMargin/WindowVBox/ReturnButton")
 
 [node name="Overlay" type="ColorRect" parent="."]
 layout_mode = 1
@@ -79,10 +80,10 @@ text = "图鉴系统"
 [node name="MenuSeparator" type="HSeparator" parent="Window/WindowMargin/WindowVBox"]
 layout_mode = 2
 
-[node name="QuitButton" type="Button" parent="Window/WindowMargin/WindowVBox"]
+[node name="ReturnButton" type="Button" parent="Window/WindowMargin/WindowVBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 22
-text = "返回主菜单"
+text = "返回标题"
 
 [node name="ExitButton" type="Button" parent="Window/WindowMargin/WindowVBox"]
 layout_mode = 2

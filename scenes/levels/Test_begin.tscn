@@ -1,4 +1,4 @@
-[gd_scene load_steps=62 format=3 uid="uid://dstgcw0tto5oa"]
+[gd_scene load_steps=61 format=3 uid="uid://dstgcw0tto5oa"]
 
 [ext_resource type="Script" uid="uid://cra7y7mt0x1j8" path="res://scripts/managers/CameraZoneArea.cs" id="1_7ummj"]
 [ext_resource type="Script" uid="uid://cbui22isww64v" path="res://scripts/systems/cutscene/CutsceneTrigger.cs" id="2_o3k7i"]
@@ -14,7 +14,7 @@
 [ext_resource type="Texture2D" uid="uid://7bbxtr7o4uuf" path="res://assets/environments/scene_1_home/房间1 隔断墙1.png" id="11_wichh"]
 [ext_resource type="Texture2D" uid="uid://dme4jeu32g0kg" path="res://assets/environments/scene_1_home/房间2洞洞板.png" id="12_0qijd"]
 [ext_resource type="PackedScene" uid="uid://mwpdlx1yup0k" path="res://scenes/actors/etc/EnemySpawnConsole.tscn" id="13_2vmef"]
-[ext_resource type="Script" uid="uid://5obw65hewcve" path="res://scripts/builds/buildcore/CorePickupZone.cs" id="14_o3k7i"]
+[ext_resource type="PackedScene" uid="uid://b2qglqqxo0c4b" path="res://scenes/builds/CoreParcel.tscn" id="14_o3k7i"]
 [ext_resource type="PackedScene" uid="uid://dmqi6co8gtn0l" path="res://scenes/weapons/Weapon_Brawl_discoBall.tscn" id="17_oobfl"]
 [ext_resource type="PackedScene" uid="uid://ctpw5uqly3yu5" path="res://scenes/weapons/Weapon_Brawl_mechGlove.tscn" id="18_4812a"]
 [ext_resource type="PackedScene" uid="uid://bhjc0grsl76ep" path="res://scenes/weapons/Weapon_Brawl_riotBracer.tscn" id="19_lu3nq"]
@@ -41,8 +41,8 @@
 [ext_resource type="PackedScene" uid="uid://daox4k6bu5oqt" path="res://scenes/items/Furniture_A_sofaB.tscn" id="40_7gqg0"]
 [ext_resource type="Texture2D" uid="uid://brjaqxel52a2o" path="res://assets/BuildIcon/icon.svg" id="40_21m0k"]
 [ext_resource type="PackedScene" uid="uid://dugfq8qy1okf1" path="res://scenes/items/Furniture_A_chairOfficeB.tscn" id="41_y44s2"]
-[ext_resource type="PackedScene" uid="uid://dnd4yojmot241" path="res://scenes/environments/HorIntWall_C_Destroyable.tscn" id="42_hxrfn"]
-[ext_resource type="PackedScene" uid="uid://dd1hyy3hp10h6" path="res://scenes/environments/VerIntWall_C_Destroyable.tscn" id="43_mfk2f"]
+[ext_resource type="PackedScene" uid="uid://dnd4yojmot241" path="res://scenes/environments/HorIntWalll_Normal_Destroyable.tscn" id="42_hxrfn"]
+[ext_resource type="PackedScene" uid="uid://dd1hyy3hp10h6" path="res://scenes/environments/VerIntWall_Normal_Destroyable.tscn" id="43_mfk2f"]
 [ext_resource type="PackedScene" uid="uid://d7oxw7fsq2i3" path="res://scenes/environments/jar_mozhua.tscn" id="45_4812a"]
 [ext_resource type="PackedScene" uid="uid://dljq0wjncyrhy" path="res://scenes/environments/reward_chest.tscn" id="46_4812a"]
 [ext_resource type="PackedScene" uid="uid://cb18akw16kvqe" path="res://resources/effects/Coin.tscn" id="47_lu3nq"]
@@ -93,12 +93,8 @@ outlines = Array[PackedVector2Array]([PackedVector2Array(-2769, -1183, 2486, -12
 source_geometry_mode = 2
 agent_radius = 80.0
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_1gwf8"]
-size = Vector2(200, 800)
-
 [node name="Test_begin" type="Node2D"]
 y_sort_enabled = true
-position = Vector2(1, 0)
 
 [node name="PlayerSpawnPoint" type="Node2D" parent="."]
 position = Vector2(-2246, 858)
@@ -207,7 +203,6 @@ EnableTrigger = false
 SpawnAreaExtents = Vector2(2400, 1000)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
-EnemyAppearDelay = 1.0
 AutoLowerFrontEffectAfterEnemySpawn = true
 ShowDebugOverlay = false
 DebugLineWidth = 8.0
@@ -225,7 +220,6 @@ EnableTrigger = false
 SpawnAreaExtents = Vector2(2400, 1000)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
-EnemyAppearDelay = 1.0
 AutoLowerFrontEffectAfterEnemySpawn = true
 ShowDebugOverlay = false
 SpawnDebugColor = Color(1, 0.8509804, 0.2509804, 0)
@@ -317,14 +311,8 @@ SpawnParentPath = NodePath("..")
 PlayerRespawnPointPath = NodePath("../PlayerSpawnPoint")
 SpawnedEnemiesDropLoot = true
 
-[node name="CorePickupZone" type="Area2D" parent="."]
-position = Vector2(0, 344)
-collision_mask = 4
-script = ExtResource("14_o3k7i")
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="CorePickupZone"]
-position = Vector2(-2600, 230)
-shape = SubResource("RectangleShape2D_1gwf8")
+[node name="CoreParcel" parent="." instance=ExtResource("14_o3k7i")]
+position = Vector2(-1690, 574)
 
 [node name="center" type="Sprite2D" parent="."]
 z_index = 10

@@ -37,6 +37,8 @@ namespace Kuros.Systems.Stage
         [Export] public StageDifficultyConfig? DifficultyOverride { get; set; }
 
         [Export] public bool IsHiddenFloor { get; set; }
+        /// <summary>出口和过渡楼层关闭此项，隐藏层自动排除。</summary>
+        [Export] public bool CountsForProgress { get; set; } = true;
         [Export] public string RequiredStoryFlag { get; set; } = "";
         [Export] public string RequiredRoomKeyItemId { get; set; } = "";
 
