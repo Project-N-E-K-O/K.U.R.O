@@ -1,4 +1,5 @@
 using Godot;
+using Kuros.Audio;
 using Kuros.Core;
 using Kuros.Core.Interactions;
 using Kuros.Systems.Loot;
@@ -35,6 +36,7 @@ public partial class RewardChest : WorldActionInteractable
     internal ChestAccessPolicy? AccessPolicy => _accessPolicy;
     public event System.Action<Node2D>? DropSpawned;
     private bool _opening;
+    private bool _lidSoundTriggered;
     private readonly RandomNumberGenerator _random = new();
     private string _message = "";
     private AnimatedSprite2D? _visual;
@@ -46,18 +48,25 @@ public partial class RewardChest : WorldActionInteractable
     private ChestAccessPolicy? _accessPolicy;
     private bool CanPreview => !IsUnlocked && !IsOpened && _accessPolicy?.HasPreview == true;
     public override bool AutoOpenBubble => CanPreview && _accessPolicy!.AutoOpenPreview;
-    public override bool HasInteractionBubble(GameActor actor) => CanPreview;
+    public override bool HasInteractionBubble(GameActor actor) => CanPreview && _accessPolicy!.CanPreviewFor(actor);
     public override InteractionBubbleData DescribeBubble(GameActor actor) => _accessPolicy?.DescribePreview(actor) ?? base.DescribeBubble(actor);
     public override bool ConfirmBubble(GameActor actor, InteractionBubbleData expected)
         => IsInteractionAvailable(actor) && HasInteractionBubble(actor) && _accessPolicy!.ConfirmPreview(actor, expected);
 
+    // 同一房间离树后再次挂载时，_Ready 不会重跑。每次入树都恢复与退树配对的监听。
+    public override void _EnterTree()
+    {
+        base._EnterTree();
+        _visual = GetNode<AnimatedSprite2D>("Visual/AnimatedSprite2D");
+        _visual.AnimationFinished += OnVisualAnimationFinished;
+    }
+
     public override void _Ready()
     {
         base._Ready();
-        _visual = GetNode<AnimatedSprite2D>("Visual/AnimatedSprite2D");
         _outline = OutlineAnimatedPath.IsEmpty ? null : GetNodeOrNull<AnimatedSprite2D>(OutlineAnimatedPath);
         _accessPolicy = AccessPolicyPath.IsEmpty ? null : GetNodeOrNull<ChestAccessPolicy>(AccessPolicyPath);
-        _visual.AnimationFinished += OnVisualAnimationFinished;
+        if (_accessPolicy?.PreviewScene is { } preview) BubbleScene = preview;
         if (RandomSeed == 0) _random.Randomize(); else _random.Seed = (ulong)RandomSeed;
         bool wasUnlocked = IsUnlocked;
         IsUnlocked |= !StartsLocked; // 保留入树前已经通过Unlock()设置的解锁状态。
@@ -81,12 +90,23 @@ public partial class RewardChest : WorldActionInteractable
             || (!IsUnlocked && _accessPolicy?.CanUnlock(actor) == false)) return false;
         _pendingOpenActor = actor;
         EmitSignal(SignalName.OpeningStarted, actor);
+        PlayLidOnce();
         if (IsUnlocked && !_unlockAnimationPlaying && !_unlockAnimationCompleted) _unlockAnimationPending = true;
         Unlock();
         if (IsNodeReady()) RefreshVisual();
         if (!_unlockAnimationPlaying && !_unlockAnimationPending) CompletePendingOpen();
         return IsOpened || _pendingOpenActor != null;
     }
+
+    private void PlayLidOnce()
+    {
+        // 开盖和出货是两次独立反馈。掉落失败后重试时，已经打开的箱盖不再重播。
+        if (_lidSoundTriggered) return;
+        _lidSoundTriggered = true;
+        if (AudioManager.Instance is { } audio && audio.Cooperation?.ChestOpen is { } cue)
+            audio.PlayAt(cue, this);
+    }
+
     public override void _Process(double delta)
     {
         base._Process(delta);
@@ -178,6 +198,9 @@ public partial class RewardChest : WorldActionInteractable
             IsEnabled = false; // 已开宝箱不再抢占附近奖励拾取物的交互焦点。
             if (!_unlockAnimationPlaying && !_unlockAnimationCompleted) _unlockAnimationPending = true;
             RefreshVisual();
+            PlayLidOnce(); // 兼容已解锁箱直接 TryOpen，跳过 OpeningStarted 的路径。
+            if (AudioManager.Instance is { } audio && audio.Cooperation?.ChestDispense is { } cue)
+                audio.PlayAt(cue, this);
             EmitSignal(SignalName.Opened);
             return true;
         }

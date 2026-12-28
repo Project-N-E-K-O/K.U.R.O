@@ -8,10 +8,10 @@ namespace Kuros.Fx
 	/// <summary>
 	/// 激光束（敌人通用）：视觉/计时继承 <see cref="LaserBeamVisualBase"/>（光束 Grow→Beam→Fade、
 	/// 光点独立生命周期），本类负责：朝向初始化 + 自动瞄准（AutoAimAtPlayer）、
-	/// 伤害/击退（TargetableFactions 阵营过滤）、**首个目标截断（不可穿透）**——
-	/// 光束长度 = 命中带内最近可命中目标沿光束轴的近边距离（玩家躲家具后：只打到家具，不穿透到玩家）。
+	/// 伤害/击退（TargetableFactions 阵营过滤）、首个遮挡目标截断。
+	/// 投影只接收反馈，家具等实体仍可截断光束并挡住后方的目标。
 	/// </summary>
-	public partial class LaserBeamA : LaserBeamVisualBase, IFacingDirectional, IAttackerProvider
+	public partial class LaserBeamA : LaserBeamVisualBase, IFacingDirectional, IAttackContextReceiver
 	{
 		[ExportCategory("Damage")]
 		[Export(PropertyHint.Flags, "Player,Enemy,WorldItem")]
@@ -31,28 +31,37 @@ namespace Kuros.Fx
 		/// <summary>水平基础朝向：true = 向右（0°），false = 向左（180°）。由生成方（EnemyAttackTemplate）按敌人朝向设置。</summary>
 		[Export] public bool FacingRight { get; set; } = true;
 
-		private GameActor? _attacker;
+		/// <summary>由生成方传入实际发射者，用于阵营和自伤判定。</summary>
+		public GameActor? Attacker { get; set; }
+		public AttackContext? AttackContext { get; set; }
+
+		public override void _Ready()
+		{
+			base._Ready();
+			if (AttackContext == null && Attacker is SampleEnemy enemy)
+				AttackContext = AttackContext.Capture(enemy);
+			if (AttackContext is not { IsRestricted: true } context)
+			{
+				if (Attacker is SampleEnemy { CombatProfile: not null }) QueueFree();
+				return;
+			}
+			Attacker = context.Attacker;
+			bool self = AllowSelfDamage;
+			context.ApplyPermissions(ref TargetableFactions, ref self, directed: true);
+			AllowSelfDamage = self;
+			if (_hitArea is { CollisionMask: not 0 } && context.ResolveTarget() is GameActor target)
+				_hitArea.CollisionMask |= target.CollisionLayer | (target.CombatHitArea?.CollisionLayer ?? 0u);
+		}
 
 		/// <summary>已伤害目标（跨帧去重）：光束持续阶段每帧检测，每目标每光束最多一次伤害。</summary>
 		private readonly HashSet<ulong> _damaged = new();
 
 		/// <summary>单帧候选目标（阵营过滤后的真实接收者 + 沿光束轴的近边距离）。</summary>
 		private readonly List<(Node Collider, Node Receiver, float NearEdge)> _targets = new();
-		private readonly PhysicsShapeQueryParameters2D _targetQuery = new()
-		{
-			CollideWithAreas = true,
-			CollideWithBodies = true
-		};
-		/// <summary>单帧截断距离 = 首个可命中目标的近边；无目标 = 不截断。视觉与伤害共用同一判据。</summary>
+		/// <summary>单帧截断距离 = 首个遮挡目标的近边；无遮挡 = 不截断。视觉与伤害共用同一判据。</summary>
 		private float _stopDistance = float.MaxValue;
 		/// <summary>接触线容差（像素）：近边差在此范围内的目标视为"同一排"，一并命中。</summary>
 		private const float StopEdgeTolerance = 2f;
-
-		public override void _Ready()
-		{
-			base._Ready();
-			ResolveAttacker();
-		}
 
 		/// <summary>
 		/// 首帧方向初始化：按 FacingRight 设基础朝向；启用自动瞄准时对目标微倾斜。
@@ -67,6 +76,13 @@ namespace Kuros.Fx
 
 			if (AutoAimAtPlayer && FindAimTarget() is Vector2 aimTarget)
 				AimHorizontalWithVerticalTilt(aimTarget);
+			// 友军使用世界空间目标，转过角度的父节点不能再次旋转判定带。
+			if (AttackContext is { IsRestricted: true } && _hitArea != null)
+			{
+				float worldAngle = _hitArea.Rotation;
+				_hitArea.GlobalRotation = worldAngle;
+				if (_visual != null) _visual.GlobalRotation = worldAngle;
+			}
 		}
 
 		public void AimHorizontalWithVerticalTilt(Vector2 globalTarget)
@@ -114,29 +130,23 @@ namespace Kuros.Fx
 			Vector2 beamDir = ResolveBeamDir();
 			Vector2 origin = _hitArea.GlobalPosition;
 
-			_targetQuery.Shape = _hitShape.Shape;
-			_targetQuery.Transform = _hitShape.GlobalTransform;
-			_targetQuery.CollisionMask = _hitArea.CollisionMask;
-			foreach (var result in GetWorld2D().DirectSpaceState.IntersectShape(_targetQuery, 256))
-				if (result["collider"].As<Node>() is Node collider)
-					AddTarget(collider, origin, beamDir);
+			foreach (var collider in CurrentBandColliders(TargetableFactions))
+				AddTarget(collider, origin, beamDir);
 		}
 
 		private void AddTarget(Node collider, Vector2 origin, Vector2 beamDir)
 		{
 			if (!GodotObject.IsInstanceValid(collider) || collider.IsQueuedForDeletion()) return;
-			// 只接受受击区，忽略攻击、拾取等交互区。
-			if (collider is Area2D && collider.Name != "HitArea" && collider.Name != "TriggerArea") return;
 			// 自伤保护也必须作用于遮挡；否则包含 Enemy 阵营的光束会被发射者自己截断。
-			if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(collider, _attacker)) return;
+			if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(collider, Attacker)) return;
 			if (DamageDispatcher.ResolveDamageReceiver(collider, TargetableFactions) is not Node receiver) return;
-			if (receiver.IsQueuedForDeletion()) return;
-			if (receiver is GameActor actor && !actor.CanBeAffected(null)) return;
+			if (!BeamContact.CanHit(AttackContext, Attacker, collider, receiver)) return;
 			// 方向性目标（FireWallA 等屏障）拒收本方向时视为未命中 → 穿透：不伤害、也不构成遮挡
 			// （与 DealDamage 同判据；投掷物侧同语义——放行方向继续飞）
 			if (!DamageDispatcher.AcceptsAttackDirection(collider, beamDir, TargetableFactions, origin)) return;
 			float nearEdge = Mathf.Max(0f, DistanceAlongAxisToNearEdge(collider, origin, beamDir));
-			if (nearEdge < _stopDistance) _stopDistance = nearEdge;
+			// 穿透类接收者可在遮挡物前收到反馈，自身不截断光束。
+			if (receiver is not IPassThroughHitReceiver && nearEdge < _stopDistance) _stopDistance = nearEdge;
 			_targets.Add((collider, receiver, nearEdge));
 		}
 
@@ -150,6 +160,7 @@ namespace Kuros.Fx
 			Vector2 beamDir = ResolveBeamDir();
 			foreach (var (collider, receiver, nearEdge) in _targets)
 			{
+				if (IsQueuedForDeletion() || EnemyAttackLifetime.IsCancelled(this)) break;
 				if (nearEdge > stop + StopEdgeTolerance) continue;
 				TryDamageReceiver(collider, receiver, beamDir);
 			}
@@ -178,6 +189,12 @@ namespace Kuros.Fx
 
 		public override void _Process(double delta)
 		{
+			if (IsQueuedForDeletion() || EnemyAttackLifetime.IsCancelled(this)
+				|| AttackContext is { IsRestricted: true } context && (context.IsCancelled || !context.Contains(this)))
+			{
+				QueueFree();
+				return;
+			}
 			// 先推进时钟并同步本帧的视觉/遮挡，再按本帧阶段结算，避免跨阶段晚一帧。
 			base._Process(delta);
 
@@ -199,18 +216,25 @@ namespace Kuros.Fx
 
 		private void TryDamageReceiver(Node collider, Node receiver, Vector2 beamDir)
 		{
-			if (!GodotObject.IsInstanceValid(collider) || !GodotObject.IsInstanceValid(receiver)
-				|| collider.IsQueuedForDeletion() || receiver.IsQueuedForDeletion()) return;
+			if (!BeamContact.CanHit(AttackContext, Attacker, collider, receiver)) return;
 			// 跨帧去重：每目标每光束最多一次伤害
-			if (_damaged.Contains(receiver.GetInstanceId())) return;
+			ulong id = receiver.GetInstanceId();
+			if (_damaged.Contains(id)) return;
 
-			bool dealt = DamageDispatcher.DealDamage(collider, Damage, _hitArea?.GlobalPosition ?? GlobalPosition, _attacker,
-				DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, null, beamDir);
+			var origin = _hitArea?.GlobalPosition ?? GlobalPosition;
+			ulong before = (receiver as IAttackBlockReporter)?.BlockSequence ?? 0;
+			bool dealt = AttackContext is { IsRestricted: true } context
+				? receiver is GameActor enemy && context.TryDamage(enemy, Damage, origin)
+				: DamageDispatcher.DealDamage(collider, Damage, origin, Attacker,
+					DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, null, beamDir,
+					impact: new(beamDir, KnockbackDistance, KnockbackDuration), requireAcceptedDamage: true);
+			if (receiver is IPassThroughHitReceiver || BeamContact.Consumed(AttackContext, receiver, before, dealt))
+				_damaged.Add(id);
 			if (!dealt) return;
-			_damaged.Add(receiver.GetInstanceId());
 
 			// 击退只对 GameActor（WorldItem 无速度概念）
-			if (receiver is GameActor actor)
+			if (receiver is GameActor actor && BeamContact.InRoom(AttackContext, Attacker, actor)
+				&& AttackContext?.Allows(actor) != false)
 			{
 				if (KnockbackDistance > 0f)
 					actor.ApplyKnockbackDisplacement(beamDir, KnockbackDistance, KnockbackDuration);
@@ -218,42 +242,14 @@ namespace Kuros.Fx
 		}
 
 		/// <summary>
-		/// 瞄准目标：玩家组查找（同 DamageDispatcher.DealDamageFromArea 玩家发现先例）。
-		/// 物理查询受带高/距离/方向限制，大部分时候检测不到玩家——瞄准必须全局可靠。
+		/// 只瞄准本次攻击在发射房间内的目标。目标缺失时保持水平。
 		/// 目标在光束背后（FacingRight 反侧）时由 AimHorizontalWithVerticalTilt 的 front 检查保持水平。
 		/// </summary>
 		private Vector2? FindAimTarget()
 		{
-			var player = GetTree().GetFirstNodeInGroup("player");
-			return player is GameActor ga ? GetAimCenter(ga) : null;
-		}
-
-		/// <summary>取目标 HitArea CollisionShape2D 的世界坐标作为瞄准中心。</summary>
-		private static Vector2 GetAimCenter(GameActor actor)
-		{
-			var hitArea = actor.GetNodeOrNull<Area2D>("HitArea")
-				?? actor.FindChild("HitArea", recursive: true, owned: false) as Area2D;
-			var hitShape = hitArea?.GetNodeOrNull<CollisionShape2D>("CollisionShape2D");
-			return hitShape?.GlobalPosition ?? hitArea?.GlobalPosition ?? actor.GlobalPosition;
-		}
-
-		/// <summary>
-		/// 显式攻击来源（由生成方传入，如 EnemyAttackTemplate 生成时设置）。
-		/// 优先于父节点解析：父节点下第一个敌人不一定是发射者，解析错误会导致 AllowSelfDamage 保护失效（打自己）。
-		/// </summary>
-		public GameActor? Attacker
-		{
-			get => _attacker;
-			set => _attacker = value;
-		}
-
-		private void ResolveAttacker()
-		{
-			if (_attacker != null) return;
-			var parent = GetParent();
-			if (parent == null) return;
-			foreach (var child in parent.GetChildren())
-			{ if (child.IsInGroup("enemies") && child is GameActor ga) { _attacker = ga; break; } }
+			var target = AttackContext?.ResolveTarget();
+			return target != null && BeamContact.InRoom(AttackContext, Attacker, target)
+				? AttackContext.AimCenter(target) : null;
 		}
 	}
 }

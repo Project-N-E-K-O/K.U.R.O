@@ -19,6 +19,7 @@ public partial class P2IntrusionSkillHandler : P2SupportSkillHandler
 {
     [Export(PropertyHint.Range, "0,5000,10,or_greater")] public float TerminalRange { get; set; } = 700;
     [Export] public bool AllowChallengeRefresh { get; set; }
+    [Export] public bool AllowMapReveal { get; set; }
     public override string GetHandlerTypeNormalized() => "intrusion";
     internal override void ScalePower(float scale) => TerminalRange *= scale;
     internal override bool ManualOnly => true;
@@ -43,11 +44,14 @@ public partial class P2IntrusionSkillHandler : P2SupportSkillHandler
         var player = executor.Player;
         foreach (var option in chosen.Offers(player, executor.Actor))
         {
-            yield return new(skill, option.Name, aim, option.Preview, () =>
-                WorldInteractionFocus.Valid(chosen as Node) && chosen.Anchor == target && executor.Player == player
-                && Accessible(executor, target) && option.Confirm());
+            bool CanConfirm() => WorldInteractionFocus.Valid(chosen as Node) && chosen.Anchor == target
+                && executor.Player == player && Accessible(executor, target);
+            yield return new(skill, option.Name, aim, option.Preview, () => CanConfirm() && option.Confirm(), CanConfirm);
         }
     }
+
+    internal override bool CanQueueManual(P2SupportExecutor executor, P2SkillChoice choice) =>
+        choice.Confirm != null && choice.CanConfirm?.Invoke() == true;
 
     internal override bool Apply(P2SupportExecutor executor, P2SkillChoice choice, out string detail)
     {

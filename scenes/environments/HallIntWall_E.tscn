@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3 uid="uid://brea7xmi21kb6"]
+
+[ext_resource type="PackedScene" uid="uid://b4hlxl4q085vk" path="res://scenes/environments/HorIntWall_E.tscn" id="wall"]
+[ext_resource type="PackedScene" path="res://scenes/environments/Footlight_E.tscn" id="lamp"]
+
+[node name="HallIntWall_E" instance=ExtResource("wall")]
+
+[node name="LampLeft" parent="Wall" index="5" instance=ExtResource("lamp")]
+position = Vector2(-757, 319)
+scale = Vector2(1, 0.71)
+
+[node name="LampRight" parent="Wall" index="6" instance=ExtResource("lamp")]
+position = Vector2(660, 319)
+scale = Vector2(1, 0.71)

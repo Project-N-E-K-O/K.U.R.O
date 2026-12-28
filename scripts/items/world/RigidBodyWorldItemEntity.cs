@@ -4,12 +4,15 @@ using System.Linq;
 using Godot;
 using Kuros.Actors.Heroes;
 using Kuros.Actors.Heroes.Attacks;
+using Kuros.Audio;
 using Kuros.Core;
 using Kuros.Core.Interactions;
 using Kuros.Effects;
+using Kuros.Fx;
 using Kuros.Items.Effects;
 using Kuros.Items;
 using Kuros.Managers;
+using Kuros.Scenes;
 using Kuros.Systems.Inventory;
 using Kuros.UI;
 using Kuros.Utils;
@@ -20,7 +23,7 @@ namespace Kuros.Items.World
 	/// 适配 RigidBody2D 物品场景的包装类
 	/// 将 RigidBody2D 作为子节点，提供 WorldItemEntity 的功能
 	/// </summary>
-	public partial class RigidBodyWorldItemEntity : Node2D, IWorldItemEntity, ICompanionCarryable, ICommandHighlight, IGravityPullable, Kuros.Environments.IPlatformPassenger, Kuros.Environments.IGroundFallReceiver
+	public partial class RigidBodyWorldItemEntity : Node2D, IWorldItemEntity, IPlayerPickup, ICompanionCarryable, ICommandHighlight, IGravityPullable, Kuros.Environments.IPlatformPassenger, Kuros.Environments.IGroundFallReceiver
 	{
 		/// <summary>世界物走 Destroy 链销毁完成(被打碎/外部 RequestDestroy;OnThrowDestroy 特效已生成)。
 		/// 供 BuildThrow_A_004 等订阅并按来源组过滤;静态事件,订阅方 OnRemoved 需退订。</summary>
@@ -91,6 +94,8 @@ namespace Kuros.Items.World
 
 		[ExportGroup("Pickup")]
 		[Export] public NodePath GrabAreaPath { get; set; } = new NodePath("GrabArea");
+		/// <summary>关闭时拒绝普通和远程拾取，仍可随带移动、进出机器。</summary>
+		[Export] public bool AllowPlayerPickup { get; set; } = true;
 		[Export] public bool AutoDisableTriggerOnPickup { get; set; } = true;
 		[Export] public uint GrabAreaCollisionLayer { get; set; } = 1u << 1;  // collision_layer = 2
 		[Export] public uint GrabAreaCollisionMask { get; set; } = 1u;        // collision_mask = 1
@@ -109,6 +114,18 @@ namespace Kuros.Items.World
 		/// <summary>击退位移时长（秒）：0=未配置 → 家具档位值；攻击方控制，与受击方 HitImpactDuration 解耦。</summary>
 		[Export(PropertyHint.Range, "0,1,0.01")] public float KnockbackDuration { get; set; } = 0f;
 		[Export] public bool StopOnHit { get; set; } = true; // 命中敌人后是否停止（false = 穿过敌人）
+
+		[ExportGroup("Throw Feedback")]
+		[Export] public bool ThrowFeedbackEnabled { get; set; } = true;
+		/// <summary>留空沿用项目的家具投掷预设。可替换为独立的 FurnitureThrowFx 场景。</summary>
+		[Export] public PackedScene? ThrowFeedbackOverride { get; set; }
+		/// <summary>取主体精灵的世界范围或标记点。留空使用受击或描边精灵。</summary>
+		[Export] public Node2D? ThrowVisualAnchor { get; set; }
+		private FurnitureThrowFx? _throwFx;
+		internal bool InThrowFlight => _inFlight;
+		internal bool InThrowBounce => _bouncing;
+		internal bool IsHitDrop { get; private set; }
+		private (RoomScope2D? Room, float Facing)? _hitDropSource;
 
 		[ExportGroup("Physics Mode")]
 		/// <summary>停止后是否回弹（与 StopOnHit 解耦：false = 停止后直接走 LandingHideDelay 销毁流程）。</summary>
@@ -166,6 +183,8 @@ namespace Kuros.Items.World
 		public float CurrentHP { get; private set; }
 
 		[ExportCategory("Hit Flash")]
+		/// <summary>不可破坏物落稳后也可播放受击闪白、抖动和材质撞击音，不扣耐久。</summary>
+		[Export] public bool HitFeedbackWhenIndestructible { get; set; }
 		[Export] public NodePath HitFlashSpritePath { get; set; } = new();
 		[Export(PropertyHint.Range, "0.01,2,0.01")] public float HitFlashDuration = 0.15f;
 		[Export(PropertyHint.Range, "1,120,1")] public float HitFlashSpeed = 30f;
@@ -212,6 +231,7 @@ namespace Kuros.Items.World
 		private float _throwJudgmentY = 0f; // 判定层的Y坐标（投掷者地面层——玩家/敌人站立的世界Y，非场景原点 0）
 		private float _bounceGroundY = 0f;  // 回弹模拟的地面行 = 本件自己的落点行（_throwJudgmentY + LandingOffsetYDelta，A_008 分裂件各行不同）
 		private float _throwHorizontalVelocity = 0f; // 投掷的水平速度
+		private Vector2? _throwOriginOverride; // 代投时独立于伤害归属，使用同伴出手瞬间的地面坐标
 		private bool _bouncing = false; // 停止后脚本回弹中（重力积分 + 判定层反弹）
 		private float _bounceVelX = 0f; // 回弹水平速度（指数衰减）
 		private float _bounceVelY = 0f; // 回弹垂直速度（重力积分）
@@ -420,15 +440,12 @@ namespace Kuros.Items.World
 			{
 				NavigationRebakeCoordinator.RequestRebake(this);
 			}
-
-			// 预热 OnThrowDestroy 效果场景的 Shader：
-			// Godot 4 首次实例化含 ParticleProcessMaterial 的场景时会同步编译 Shader（卡帧）。
-			// 在 _Ready 阶段提前实例化一次（invisible，立刻销毁），使 Shader 在此时完成编译。
-			WarmUpThrowDestroyEffectShaders();
 		}
 
 		public override void _ExitTree()
 		{
+			StopTravelSound();
+			FinishBoundThrow(landed: false, exiting: true);
 			ReleaseReservation();
 			base._ExitTree();
 
@@ -518,7 +535,8 @@ namespace Kuros.Items.World
 
 			ItemDefinition = stack.Item;
 			Quantity = stack.Quantity;
-			CurrentStack = new InventoryItemStack(stack.Item, stack.Quantity);
+			CurrentStack = stack.Item.IsFurniture ? new InventoryItemStack(stack) : new InventoryItemStack(stack.Item, stack.Quantity);
+			CurrentStack.Issue?.Deploy(this);
 			UpdateSprite();
 		}
 
@@ -573,16 +591,19 @@ namespace Kuros.Items.World
 				_shadowNode.Visible = visible;
 		}
 
-		/// <summary>飞行中影子:地面投影(与判定盒同一手法——X 随视觉、Y 取投掷地面行),
-		/// 并按"视觉离地高度"等比缩放:越高越小、落地还原场景原尺寸(伪 3D)。</summary>
-		private void UpdateFlightShadow(float visualX, float groundY)
+		/// <summary>飞行、脱手下落及回弹共用地面投影。判定盒和影子只跟随本体的 X，离地高度只影响影子大小。</summary>
+		private void UpdateFlightProjection(float groundY)
 		{
+			if (_rigidBody == null) return;
+			var visual = _rigidBody.GlobalPosition;
+			var ground = new Vector2(visual.X, groundY);
+			_flightProjectionActive = true;
+			if (GodotObject.IsInstanceValid(_hitboxArea)) _hitboxArea!.GlobalPosition = ground;
 			if (_shadowNode == null || !GodotObject.IsInstanceValid(_shadowNode)) return;
-
-			_shadowNode.GlobalPosition = new Vector2(visualX, groundY);
+			_shadowNode.GlobalPosition = ground;
 
 			// 高度归一:参考 = 起步瞬间离地高度;落地 dist→0 → 1(原尺寸),起步/峰值 → 最小缩放
-			float dist = Mathf.Abs(_rigidBody.GlobalPosition.Y - groundY);
+			float dist = Mathf.Abs(visual.Y - groundY);
 			float t = Mathf.Clamp(dist / Mathf.Max(_shadowHeightRef, 1f), 0f, 1f);
 			_shadowNode.Scale = _shadowBaseScale * Mathf.Lerp(ShadowMinScaleFactor, 1f, 1f - t);
 		}
@@ -591,6 +612,8 @@ namespace Kuros.Items.World
 		/// 由 _PhysicsProcess 的"投影中且不在飞行"检查触发一次):影子与判定盒从地面投影还原为实体本地变换。</summary>
 		private void RestoreFlightProjection()
 		{
+			// 脱手件触地后还可能回弹或等待破碎。只有撤回留场时才清除 IsHitDrop 并还原场景偏移。
+			if (IsHitDrop) return;
 			_flightProjectionActive = false;
 
 			if (_shadowNode != null && GodotObject.IsInstanceValid(_shadowNode))
@@ -675,7 +698,21 @@ namespace Kuros.Items.World
 		/// 飞行/落点停留中的道具会抢占"最近可拾取"位置，TryPickupByActor 再拒绝 → 拾取静默失败（按了没反应）。
 		/// 与 TryPickupByActor 的门控同源：候选筛选用这个，真正拾取仍由 TryPickupByActor 兜底。
 		/// </summary>
-		internal bool IsPickupAvailable => !IsBeingCarried && !_isPicked && !_isDestroying && !IsInThrowLifecycle;
+		internal bool IsPickupAvailable => _throwFinished == null && !IsBeingCarried && !_isPicked && !_isDestroying
+			&& !IsInThrowLifecycle && CurrentStack?.TransformState != FurnitureTransformState.Transforming;
+
+		// 飞行期间根节点仍在出手点。只有实际留场的家具才允许消耗首次靠近判定。
+		private ulong _landingOverlapsReadyFrame;
+		internal bool CanCheckTransformation => CurrentStack is { TransformState: FurnitureTransformState.Unchecked }
+			&& IsPickupAvailable && !IsHitDrop && !_isDropping && !IsQueuedForDeletion()
+			&& Engine.GetPhysicsFrames() >= _landingOverlapsReadyFrame
+			&& !Kuros.Systems.Loot.LootDropMotion.IsInFlight(this);
+
+		internal void RecordTransformation(bool transform)
+		{
+			if (CurrentStack is { TransformState: FurnitureTransformState.Unchecked } stack)
+				stack.TransformState = transform ? FurnitureTransformState.Transforming : FurnitureTransformState.StayFurniture;
+		}
 
 		[ExportGroup("Gravity Pull")]
 		/// <summary>静置家具默认允许引力牵引；不改变拾取、投掷和伤害规则。</summary>
@@ -715,6 +752,66 @@ namespace Kuros.Items.World
 
 		public Vector2 PlatformGroundPosition => Kuros.Environments.PlatformCarryPhysics.GroundPosition(
 			this, PlatformGroundProbePath, PlatformCollisionBody, _rigidBody);
+
+		// 入口预判和实际吞入使用同一套资格，预判不会占用或移动家具。
+		internal bool CanIntake => ItemDefinition is { IsFurniture: true } && IsPickupAvailable && _readyDone
+			&& !_isDropping && !_refreezePending && _rigidBody is { Freeze: true }
+			&& IsVisibleInTree() && CanProcess() && !IsQueuedForDeletion()
+			&& !Kuros.Systems.Loot.LootDropMotion.IsInFlight(this)
+			&& Kuros.Environments.GroundContactSensor.For(this)?.GetParent() is
+				Kuros.Environments.GroundObjectController { Grounded: true, IsFalling: false };
+
+		/// <summary>仅接收落稳的家具。由物品取得独占权并完成淡出，机器停机或卸载都不会留下半件家具。</summary>
+		internal bool TryIntake(Vector2 destination, double seconds)
+		{
+			if (!CanIntake) return false;
+
+			// 沿用坠落时的静默退场，屏蔽拾取、搬运、受击和打碎掉落。
+			PrepareForFall();
+			Destructible = false;
+			SetCommandHighlighted(false);
+			SetShadowVisible(false);
+			Kuros.Environments.FallPhysics.DisableCollisions(this, stopProcessing: true);
+			Modulate = Colors.Black;
+			var tween = CreateTween().SetPauseMode(Tween.TweenPauseMode.Stop)
+				.SetProcessMode(Tween.TweenProcessMode.Physics).SetParallel();
+			double duration = Math.Max(0.05, seconds);
+			tween.TweenProperty(this, "global_position", destination, duration);
+			tween.TweenProperty(this, "scale", Scale * 0.04f, duration);
+			tween.TweenProperty(this, "modulate:a", 0f, duration).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+			tween.Chain().TweenCallback(Callable.From(QueueFree));
+			return true;
+		}
+
+		// 物理碰撞可能先于回弹结束恢复。整次投掷沿用出手时的档位，与投掷特效一致。
+		private ThrowableTier? _throwAudioTier;
+		private AudioPlayback? _travelSound;
+
+		private void StopTravelSound()
+		{
+			_travelSound?.Stop();
+			_travelSound = null;
+		}
+
+		// 飞行中根节点仍在出手处，视觉子节点悬空。按投掷实际地面行判断房间和声像。
+		private void PlayFurnitureSound(FurnitureSound sound)
+		{
+			if (ItemDefinition is not { IsFurniture: true, FurnitureAudio: { } profile } item
+				|| _throwFinished != null || !IsInsideTree() || IsQueuedForDeletion()) return;
+
+			Vector2 point;
+			if (_throwAudioTier.HasValue && _rigidBody != null)
+			{
+				float row = _inFlight && _flightProjectionActive && _hitboxArea != null
+					? _hitboxArea.GlobalPosition.Y : _throwJudgmentY + LandingOffsetYDelta;
+				point = new Vector2(_rigidBody.GlobalPosition.X, row);
+			}
+			else point = PlatformGroundPosition;
+			profile.Play(sound, _throwAudioTier ?? item.EffectiveTier(Modifiers, 0), GetWorld2D(), point);
+		}
+
+		internal void PlayPlacementSound() => PlayFurnitureSound(FurnitureSound.Land);
+
 		private bool _throwLanded;
 		private bool _fallWaitingForReturn;
 		/// <summary>排除飞行、回弹及空中散落；落地等待隐藏期间仍可坠落，不要求静止或开启平台承载。</summary>
@@ -740,6 +837,7 @@ namespace Kuros.Items.World
 		}
 		public bool CompleteFall()
 		{
+			if (FinishBoundThrow(landed: false)) return true;
 			if (!_fallWaitingForReturn) return false;
 			Visible = false;
 			foreach (Node child in GetChildren()) Kuros.Environments.FallPhysics.DisableCollisions(child, stopProcessing: true);
@@ -748,14 +846,61 @@ namespace Kuros.Items.World
 			return true;
 		}
 
-		private bool TryHandleLandingFall()
+		private Action<Vector2, bool>? _throwFinished;
+
+		/// <summary>
+		/// 生成后、出手前登记本件家具的终点接管。只回调一次，返回世界地面坐标和是否正常落地。
+		/// 落坑、提前销毁、清场均报告中断。接管的实例不会进入家具撤回或打碎掉落流程。
+		/// </summary>
+		public bool TryBindThrowLanding(Action<Vector2, bool> onFinished)
 		{
+			if (onFinished == null || !IsInsideTree() || IsQueuedForDeletion() || !IsPickupAvailable
+				|| ItemDefinition is not { IsFurniture: true, SpawnEffectOnThrow: false }
+				|| !IsInstanceValid(_rigidBody) || !_rigidBody!.IsInsideTree()) return false;
+			_throwFinished = onFinished;
+			return true;
+		}
+
+		private bool FinishBoundThrow(bool landed, bool exiting = false)
+		{
+			if (_throwFinished is not { } finish) return false;
+			StopTravelSound();
+			_throwFinished = null; // 回调内可能同步切场或释放，先封闭本次投掷。
+			Vector2 point = IsInstanceValid(_rigidBody) ? PlatformGroundPosition : GlobalPosition;
+			if (_inFlight || _bouncing) point.Y = _throwJudgmentY + LandingOffsetYDelta;
+			landed &= !IsQueuedForDeletion();
+			Destructible = false; // QueueFree 前的同帧伤害不能再触发家具销毁链。
+			_isDestroying = _isPicked = true;
+			_impactArmed = _isThrown = _inFlight = _bouncing = false;
+			if (!exiting)
+			{
+				Visible = false;
+				QueueFree();
+			}
+			finish(point, landed);
+			return true;
+		}
+
+		private bool TryResolveThrowLanding(bool scanLanding = false)
+		{
+			StopTravelSound();
+			bool firstLanding = !_throwLanded;
 			_throwLanded = true;
 			if (_flightProjectionActive) RestoreFlightProjection();
 			if (!IsDisposableCopy && IsThrowWeapon) _inventoryReturnTimer = ThrowWeaponCooldown;
 			foreach (Node child in GetChildren())
-				if (child is Kuros.Environments.GroundObjectController controller) return controller.TryFallNow();
-			return false;
+			{
+				if (child is not Kuros.Environments.GroundObjectController controller) continue;
+				if (controller.TryFallNow()) return true;
+				break;
+			}
+			// 先排除坑洞。飞尽未中和受击脱手只在首次触地时扫描，回弹不再命中新进范围的目标。
+			if (firstLanding)
+			{
+				PlayPlacementSound();
+				if ((scanLanding || IsHitDrop) && !IsThrowWeapon) DealDamageOnLanding();
+			}
+			return FinishBoundThrow(landed: true);
 		}
 
 		public void ApplyPlatformDisplacement(Vector2 displacement, uint obstacleMask)
@@ -791,6 +936,7 @@ namespace Kuros.Items.World
 		/// 获取此实例的 GrabArea（供 PlayerItemInteractionComponent 进行距离判断）
 		/// </summary>
 		internal Area2D? GrabArea => _grabArea;
+		Area2D? IPlayerPickup.PickupArea => _grabArea;
 
 		private bool _commandHighlighted;
 		public void SetCommandHighlighted(bool highlighted)
@@ -836,8 +982,60 @@ namespace Kuros.Items.World
 			_refreezeTimer = 0.0;
 		}
 
+		/// <summary>从指定地面行发射副本。即时效果负责自身航程，抛物线按目标横坐标落地。</summary>
+		internal bool TryThrowFrom(Vector2 origin, float travelX, InventoryItemStack source)
+		{
+			if (_isDestroying || !IsInsideTree() || IsQueuedForDeletion() || ItemDefinition == null)
+				return false;
+			if (ItemDefinition.SpawnEffectOnThrow)
+			{
+				// 即时效果的判定在地面行，视觉高度由效果自身提供。
+				_throwHorizontalVelocity = Mathf.Sign(travelX);
+				return ImmediateEffectThrow(source);
+			}
+
+			if (_rigidBody == null) return false;
+			_throwOriginOverride = origin;
+			float distanceX = travelX - GetEffectiveThrowStartOffset().X;
+			OverrideThrowDistance = Mathf.Abs(distanceX);
+			float duration = (float)GetEffectiveThrowParabolicDuration();
+			if (duration <= 0f || Mathf.IsZeroApprox(distanceX)) return false;
+			ApplyThrowImpulse(new Vector2(distanceX / duration, 0f));
+			return _inFlight && _impactArmed;
+		}
+
+		// 受击脱手只启动竖直下落。落点和中心击退朝向不随玩家后续移动或转身变化。
+		internal void DropOnHit(Vector2 origin, float? heldY)
+		{
+			if (_rigidBody == null || ItemDefinition is not { IsFurniture: true })
+			{
+				QueueFree();
+				return;
+			}
+
+			IsHitDrop = true;
+			if (LastDroppedBy is { } owner && RoomScope2D.TryResolveMember(owner, out var room))
+				_hitDropSource = (room, owner.FacingRight ? 1f : -1f);
+			_throwLanded = false;
+			_isThrown = true;
+			_throwJudgmentY = origin.Y;
+			_throwAudioTier = ItemDefinition.EffectiveTier(Modifiers, 0);
+			_rigidBody.Freeze = true;
+			_rigidBody.LinearVelocity = Vector2.Zero;
+			ApplyThrowCollisionSettings();
+			SetFurnitureStaticBodyCollision(false);
+
+			float startY = heldY is float y && y < origin.Y ? y : origin.Y + GetEffectiveThrowStartOffset().Y;
+			_rigidBody.GlobalPosition = new Vector2(origin.X, startY);
+			_shadowHeightRef = Mathf.Max(origin.Y - startY, 1f);
+			_bounceGroundY = origin.Y;
+			_bouncing = true;
+			UpdateFlightProjection(_bounceGroundY);
+		}
+
 		public virtual void ApplyThrowImpulse(Vector2 velocity)
 		{
+			StopTravelSound();
 			_throwLanded = false;
 			// 投掷即效果：不进入飞行，投掷瞬间销毁武器本体并生成 OnThrowDestroy 效果（回旋镖等）
 			if (ItemDefinition?.SpawnEffectOnThrow == true)
@@ -874,7 +1072,7 @@ namespace Kuros.Items.World
 				}
 				// Ensure the physics body position lines up with the Node2D root
 				// 投掷起点归到玩家原点（根节点可能带 ThrowOffset 偏移），视觉从玩家原点+视觉偏移抛出
-				Vector2 origin = LastDroppedBy?.GlobalPosition ?? GlobalPosition;
+				Vector2 origin = _throwOriginOverride ?? LastDroppedBy?.GlobalPosition ?? GlobalPosition;
 				_rigidBody.GlobalPosition = origin + GetEffectiveThrowStartOffset();
 				// Set linear velocity and apply impulse to simulate a throw
 				_rigidBody.LinearVelocity = velocity;
@@ -908,10 +1106,18 @@ namespace Kuros.Items.World
 					_hasDealtDamage = false;
 					_hitActors.Clear();
 					_isThrown = true;
+					_throwAudioTier = ItemDefinition?.FurnitureAudio != null ? ItemDefinition.EffectiveTier(Modifiers, 0) : null;
+					// 只在真正发射时确认一次。出手位置取投掷者地面行，避免散射落点改变声源归属。
+					if (_inFlight && _throwAudioTier is { } tier && ItemDefinition is { IsFurniture: true, FurnitureAudio: { } profile }
+						&& IsInsideTree() && !IsQueuedForDeletion())
+						profile.Play(FurnitureSound.Throw, tier, GetWorld2D(), origin);
+					if (IsInstanceValid(_throwFx)) _throwFx!.QueueFree();
+					_throwFx = ThrowFeedbackEnabled && ItemDefinition is { IsFurniture: true } && _throwFinished == null
+						? FurnitureThrowFx.Attach(this, _rigidBody, ThrowVisualAnchor ?? _hitFlashSprite ?? _highlightSprite, ThrowFeedbackOverride)
+						: null;
 					
 						// 家具投掷时关闭 StaticBody2D 碰撞体，避免大碰撞体推开敌人导致 AttackArea 无法命中
 						SetFurnitureStaticBodyCollision(false);
-						// (影子不再于飞行期间隐藏:改为地面投影,见 UpdateFlightShadow)
 				
 
 					// 构筑效果已在 PlayerItemInteractionComponent.TryHandleDrop 中预注册，此处无需重复注册
@@ -1054,6 +1260,7 @@ namespace Kuros.Items.World
 			// 抛物线飞行逻辑：平顺的参数化抛物线轨迹
 			if (_inFlight)
 			{
+				bool firstStep = _flightTimer == 0 && delta > 0;
 				_flightTimer += delta;
 			double phase = _flightTimer / GetEffectiveThrowParabolicDuration();
 			
@@ -1089,36 +1296,38 @@ namespace Kuros.Items.World
 			
 			// 应用到实际位置
 			float newY = heightAtPhase;
-			float newX = _rigidBody.GlobalPosition.X + (float)(_throwHorizontalVelocity * delta);
+			// 定点投掷按出手快照插值，避免刚体积分与逐帧位移叠加、越过目标。
+			float newX = _throwOriginOverride is Vector2 origin
+				? origin.X + GetEffectiveThrowStartOffset().X + Mathf.Sign(_throwHorizontalVelocity) * OverrideThrowDistance * (float)phase
+				: _rigidBody.GlobalPosition.X + (float)(_throwHorizontalVelocity * delta);
 
 			// 撞墙检测：手动物理射线（freeze 刚体子节点的 Area2D 信号不可靠），
 			// 沿原有水平射线检测永久空气墙；StopOnHit 只控制伤害目标，不允许穿墙。
-			if (_impactArmed && CheckWallHit(_rigidBody.GlobalPosition, _throwHorizontalVelocity))
+			if (_impactArmed && CheckWallHit(_rigidBody.GlobalPosition, _throwHorizontalVelocity, out var point, out var normal))
 			{
+				_throwFx?.WallContact(point, normal);
+				PlayFurnitureSound(FurnitureSound.Impact);
 				_inFlight = false;
 				_flightTimer = 0.0;
 				_impactArmed = false;
 				_rigidBody.LinearVelocity = Vector2.Zero;
 				try { _rigidBody.Set("freeze", true); } catch { }
-				RestoreRigidBodyCollision();
 				HandleStopAfterFlight(); // 回弹或直接销毁（由 BounceAfterStop 决定）
 				return;
 			}
 
 			_rigidBody.GlobalPosition = new Vector2(newX, newY);
+			_throwFx?.Sample(delta);
 
-			// 视觉/判定分离：判定 Hitbox 投影在投掷者地面层（_throwJudgmentY），X 每帧跟随视觉——
-			// 判定与视觉抛物线水平完全同步（同起点、同速度、同距离），垂直分离到敌人 HitArea 所在层。
 			// A_008 散射:判定行从玩家行(0)随 phase 渐变到该枚终点行(LandingOffsetYDelta),与视觉落点同进
-			float groundRowY = _throwJudgmentY + LandingOffsetYDelta * (float)phase;
-			_flightProjectionActive = true; // 标记投影中(含判定盒归位),飞行结束帧统一还原
-			if (_hitboxArea != null)
+			UpdateFlightProjection(_throwJudgmentY + LandingOffsetYDelta * (float)phase);
+			// 首次投影后再绑定循环，避免跟随空中刚体误入邻房。瞬间碰壁、已落地、限流拒播均不补播。
+			if (firstStep && phase < 1 && _impactArmed && _throwAudioTier is { } tier
+				&& ItemDefinition is { IsFurniture: true, FurnitureAudio: { } profile })
 			{
-				_hitboxArea.GlobalPosition = new Vector2(_rigidBody.GlobalPosition.X, groundRowY);
+				Node2D? projection = IsInstanceValid(_hitboxArea) ? _hitboxArea : _shadowNode;
+				if (IsInstanceValid(projection)) _travelSound = profile.StartTravel(tier, projection!);
 			}
-
-			// 影子地面投影(与判定盒同一手法):X 随视觉、Y 在投掷地面行;按离地高度等比缩放(伪 3D)
-			UpdateFlightShadow(_rigidBody.GlobalPosition.X, groundRowY);
 
 			// 计算虚拟速度用于碰撞检测（在飞行时维持水平速度）
 			Vector2 simulatedVelocity = new Vector2(
@@ -1140,18 +1349,13 @@ namespace Kuros.Items.World
 					// [临时诊断] A_008 分裂落点对质:实体实际落地 Y 与判定行关系
 					if (LandingOffsetYDelta != 0f)
 						GD.Print($"[A_008实体] {Name}: 落地Y={landingY:F0}, 判定行={_throwJudgmentY:F0}, delta={LandingOffsetYDelta}");
-					if (TryHandleLandingFall()) return;
-
-					// 落点砸地 AoE（仅一次性投掷物）：飞尽未中敌时按碰撞体积结算一次范围伤害，
-					// 必须在关闭判定臂之前执行（命中过的敌人已在 _hitActors,不会重复结算）
-					if (!IsThrowWeapon)
-						DealDamageOnLanding();
+					if (TryResolveThrowLanding(scanLanding: true)) return;
 
 					// 停止伤害检测并恢复原始碰撞设置
 					_impactArmed = false;
 					_rigidBody.LinearVelocity = Vector2.Zero;
 					try { _rigidBody.Set("freeze", true); } catch { }
-					RestoreRigidBodyCollision();
+					RestoreCollisionAfterFlight();
 					
 					// 落地时恢复阴影显示
 					SetShadowVisible(true);
@@ -1196,8 +1400,12 @@ namespace Kuros.Items.World
 				_bounceVelX *= Mathf.Exp(-PhysicsModeLinearDamp * dt);
 
 				// 撞 AirWall：水平弹回（复用飞行阶段射线检测）
-				if (_bounceVelX != 0f && CheckWallHit(_rigidBody.GlobalPosition, _bounceVelX))
+				if (_bounceVelX != 0f && CheckWallHit(_rigidBody.GlobalPosition, _bounceVelX, out var bouncePoint, out var bounceNormal))
+				{
+					_throwFx?.WallContact(bouncePoint, bounceNormal);
+					PlayFurnitureSound(FurnitureSound.Impact);
 					_bounceVelX *= -0.5f;
+				}
 
 				Vector2 pos = _rigidBody.GlobalPosition + new Vector2(_bounceVelX, _bounceVelY) * dt;
 				bool grounded = false;
@@ -1207,15 +1415,22 @@ namespace Kuros.Items.World
 					grounded = true;
 					if (_bounceVelY > 0f)
 					{
-						float bounce = -_bounceVelY * BounceElasticity;
+						float bounce = IsHitDrop && !BounceAfterStop ? 0f : -_bounceVelY * BounceElasticity;
 						_bounceVelY = Mathf.Abs(bounce) < 60f ? 0f : bounce;
 					}
 				}
 				_rigidBody.GlobalPosition = pos;
 
-				// 影子同投影(StopOnHit 后的回弹段;地面 = 判定层,与反弹地面一致):
-				// X 随视觉、Y 在地面行;越接近地面越大,静止归位由顶部统一检查触发
-				UpdateFlightShadow(_rigidBody.GlobalPosition.X, _bounceGroundY);
+				UpdateFlightProjection(_bounceGroundY);
+
+				// 先结算首次触地再启动回弹。关闭回弹时由下方静止分支结算。
+				if (grounded && IsHitDrop && !_throwLanded && BounceAfterStop)
+				{
+					_bouncing = false;
+					if (TryResolveThrowLanding()) return;
+					StartBounce();
+					return;
+				}
 
 				// 静止：已接触判定层、反弹已完全吸收（无上升速度）、水平速度衰减到位
 				if (grounded && _bounceVelY >= 0f && Mathf.Abs(_bounceVelX) < 40f)
@@ -1224,7 +1439,7 @@ namespace Kuros.Items.World
 					_bounceVelX = 0f;
 					_bounceVelY = 0f;
 					_rigidBody.LinearVelocity = Vector2.Zero;
-					if (TryHandleLandingFall()) return;
+					if (TryResolveThrowLanding()) return;
 					if (ShouldKeepAfterLanding)
 					{
 						FinalizeKeptAfterLanding();
@@ -1265,44 +1480,17 @@ namespace Kuros.Items.World
 			}
 		}
 
+		public bool CanPickupByActor(GameActor actor) =>
+			AllowPlayerPickup && IsPickupAvailable && !IsQueuedForDeletion() && !Kuros.Systems.Loot.LootDropMotion.IsInFlight(this)
+			&& CurrentStack is { IsEmpty: false } stack && ResolveInventoryComponent(actor)?.GetSmartAddCapacity(stack.Item) > 0;
+
 		public bool TryPickupByActor(GameActor actor)
 		{
-            if (Kuros.Systems.Loot.LootDropMotion.IsInFlight(this)) return false;
-			if (IsBeingCarried || _isPicked)
+			if (!CanPickupByActor(actor) || !TryTransferToActor(actor))
 			{
 				return false;
 			}
-
-			// 禁止在投掷到归还/销毁的全程拾取（飞行中、回弹、落地隐藏期间、冷却归还期间均不可拾取）
-			if (_isThrown || _inFlight || _bouncing || _landingHideTimer > 0.0 || _inventoryReturnTimer > 0.0)
-			{
-				return false;
-			}
-
-			if (!TryTransferToActor(actor))
-			{
-				return false;
-			}
-
-			// 跨拾取携带(实体即将销毁,状态写到家具槽栈实例上,下次放置/投掷由出口消费):
-			// · "件"身份 → 恢复为在场脉冲件。组判据含"件身份"组:投掷中的件只有身份组(脉冲组仅放置时入),
-			//   对象撤回(B_006)保留的件从此处恢复,否则捡回后再放置会丢掉件身份。
-			// · 投掷耐久已用次数(B_006) → 条件与件身份无关:任何被投出的家具都计数(天然家具扔出后也算)。
-			//   注意目的地是**家具槽**而不是快捷栏/背包——AddItemSmart 对 IsFurniture 一律走 AddFurnitureItem,
-			//   拾取到的家具只可能落在 FurnitureSlotStack 这个新栈上(见 AddFurnitureItem)。
-			if (ResolveInventoryComponent(actor) is PlayerInventoryComponent pieceInv
-				&& pieceInv.FurnitureSlotStack != null
-				&& pieceInv.FurnitureSlotStack.Item == ItemDefinition)
-			{
-				pieceInv.FurnitureSlotStack.RuntimeThrowCountUsed = ThrowCountUsed;
-
-				if (IsInGroup(ThrowCorePieceTag) || IsInGroup(ThrowCorePieceIdentityTag))
-				{
-					pieceInv.FurnitureSlotStack.RuntimeSourceTag = ThrowCorePieceTag;
-					pieceInv.FurnitureSlotStack.CoreSource = HasMeta(CoreSourceMeta) ? GetMeta(CoreSourceMeta).AsString() : null;
-					pieceInv.FurnitureSlotStack.RuntimeIsThrowCoreCopy = IsInGroup(ThrowCoreCopyTag);
-				}
-			}
+			PlayFurnitureSound(FurnitureSound.Pickup);
 
 			if (ThrowCooldownRemaining > 0f && _lastTransferredItem != null)
 				TryApplyCooldownToPickedStack(actor);
@@ -1581,7 +1769,7 @@ namespace Kuros.Items.World
 		}
 
 		/// <summary>投掷攻击方向（水平飞行方向，供方向性屏障 FireWallA 的拦截/放行判定）。</summary>
-		private Vector2 ResolveThrowDirection()
+		public Vector2 ThrowDirection
 			=> _throwHorizontalVelocity >= 0f ? Vector2.Right : Vector2.Left;
 
 		/// <summary>
@@ -1644,13 +1832,15 @@ namespace Kuros.Items.World
 
 			bool dealt = DamageDispatcher.DealDamage(receiver, damage, GlobalPosition, LastDroppedBy,
 				Kuros.Core.Events.DamageSource.ThrowImpact, TargetableFactions.All, false, null,
-				ResolveThrowDirection());
+				ThrowDirection);
 			if (!dealt) return false;
 
 			_hitActors.Add(receiver);
 
 			if (_inFlight)
 			{
+				_throwFx?.TargetContact();
+				PlayFurnitureSound(FurnitureSound.Impact);
 				if (StopOnHit)
 				{
 					// 与 GameActor 命中相同的停止流程（落地隐藏/归还由 _PhysicsProcess 处理）
@@ -1662,7 +1852,6 @@ namespace Kuros.Items.World
 						_rigidBody.LinearVelocity = Vector2.Zero;
 						try { _rigidBody.Set("freeze", true); } catch { }
 					}
-					RestoreRigidBodyCollision();
 					HandleStopAfterFlight();
 				}
 				return true;
@@ -1780,11 +1969,16 @@ namespace Kuros.Items.World
 				return false;
 			}
 
-			DealImpactToActor(target, damage, impactVelocity);
+			bool accepted = DealImpactToActor(target, damage, impactVelocity);
 
 			// 飞行中命中敌人（必须在 StopItemMovement 之前判断，否则 _inFlight 会被提前清除）
 			if (_inFlight)
 			{
+				if (accepted)
+				{
+					_throwFx?.TargetContact();
+					PlayFurnitureSound(FurnitureSound.Impact);
+				}
 				// B_008 延迟销毁:一次性道具携带穿透修饰时不停留,穿透敌人继续飞向落点(武器不受该卡影响)
 				if (StopOnHit && !(Modifiers.PassThroughEnemies && !IsThrowWeapon))
 				{
@@ -1797,9 +1991,9 @@ namespace Kuros.Items.World
 					if (_rigidBody != null)
 					{
 						_rigidBody.LinearVelocity = Vector2.Zero;
-						try { _rigidBody.Set("freeze", true); } catch { }
+						// AreaEntered 仍在派发物理查询，延后更改刚体模式。
+						_rigidBody.SetDeferred(RigidBody2D.PropertyName.Freeze, true);
 					}
-					RestoreRigidBodyCollision();
 					HandleStopAfterFlight(); // 回弹或直接销毁（由 BounceAfterStop 决定）
 				}
 				// StopOnHit=false：穿透敌人，飞行轨迹不受影响，继续按抛物线运动
@@ -1865,6 +2059,8 @@ namespace Kuros.Items.World
 				if (!string.Equals(area.Name, "HitArea", StringComparison.OrdinalIgnoreCase)) continue;
 				var actor = ResolveActorFromArea(area);
 				if (actor == null || actor == LastDroppedBy) continue;
+				if (IsHitDrop && (!actor.AcceptsAttackContact || DamageDispatcher.GetFaction(actor) != TargetableFactions.Enemy ||
+					!RoomScope2D.TryResolveMember(actor, out var room) || room != _hitDropSource?.Room)) continue;
 				if (_hitActors.Contains(actor)) continue;
 				if (actor.IsDeadOrDying) continue;
 
@@ -1873,22 +2069,28 @@ namespace Kuros.Items.World
 		}
 
 		/// <summary>共用目标结算：伤害分发 + 记录 + 击退。离心中心只用于落地范围伤害。</summary>
-		private void DealImpactToActor(GameActor actor, int damage, Vector2 impactVelocity, Vector2? knockbackOrigin = null)
+		private bool DealImpactToActor(GameActor actor, int damage, Vector2 impactVelocity, Vector2? knockbackOrigin = null)
 		{
-			DamageDispatcher.DealDamage(actor, damage, GlobalPosition, LastDroppedBy, Kuros.Core.Events.DamageSource.ThrowImpact);
+			bool accepted = DamageDispatcher.DealDamage(actor, damage, GlobalPosition, LastDroppedBy, Kuros.Core.Events.DamageSource.ThrowImpact);
 			_hitActors.Add(actor);
 			ApplyKnockback(actor, impactVelocity, knockbackOrigin);
+			return accepted;
 		}
 
 		/// <summary>
-		/// 落点砸地 AoE（仅一次性投掷物,投掷武器走自身特效）：飞尽（未命中敌人走到最远落点）时
+		/// 落点砸地 AoE（仅一次性投掷物,投掷武器走自身特效）：飞尽未命中或受击脱手首次触地时
 		/// 按道具碰撞体积生成一次范围伤害——补"终点与敌人重叠却因判定臂已关而无伤"的判定洞,
 		/// 并把占地宽度纳入命中范围。范围 = CollisionArea 实际占地 × Hitbox 判定高,中心 = 落点;
 		/// 击退离心（自落点向外水平推）。
 		/// </summary>
 		private void DealDamageOnLanding()
 		{
-			if (_hitboxArea == null) return;
+			if (_hitboxArea == null || IsQueuedForDeletion()) return;
+			if (IsHitDrop)
+			{
+				if (_hitDropSource is not { } source || !WorldInteractionFocus.Valid(LastDroppedBy)) return;
+				if (source.Room is { } room && (!WorldInteractionFocus.Valid(room) || !room.Contains(_hitboxArea.GlobalPosition))) return;
+			}
 			float footprint = ResolveThrowPenetrationRange(); // CollisionArea 实际水平占地（矩形取宽/圆取直径）
 			if (footprint <= 0f) return;
 
@@ -1896,8 +2098,9 @@ namespace Kuros.Items.World
 			if (scanShape == null) return;
 
 			Vector2 landingOrigin = _hitboxArea.GlobalPosition;
-			DealDamageInScanShape(scanShape, landingOrigin,
-				new Vector2(_throwHorizontalVelocity, 0f), knockbackOrigin: landingOrigin);
+			// 原地脱手没有水平速度。仅在目标与中心 X 完全重合时用脱手朝向解开重叠。
+			float direction = _hitDropSource?.Facing ?? _throwHorizontalVelocity;
+			DealDamageInScanShape(scanShape, landingOrigin, new Vector2(direction, 0f), knockbackOrigin: landingOrigin);
 		}
 
 		/// <summary>临时调试绘制：砸中时在屏幕上显示贯穿扫描范围（ZIndex 10，TopLevel，自动消失）。</summary>
@@ -2038,23 +2241,24 @@ namespace Kuros.Items.World
 		/// 飞行中沿原有水平射线检测已标记的永久空气墙，兼容旧 AirWall。
 		/// 普通物理体交给既有伤害流程，不遮住射线后方的空气墙。
 		/// </summary>
-		private bool CheckWallHit(Vector2 from, float horizontalVelocity)
+		private bool CheckWallHit(Vector2 from, float horizontalVelocity, out Vector2 point, out Vector2 normal)
 		{
+			point = normal = Vector2.Zero;
 			if (_rigidBody == null || horizontalVelocity == 0f) return false;
 
 			float step = Mathf.Abs(horizontalVelocity) * 0.05f + 20f; // 覆盖本帧移动距离
 			var space = _rigidBody.GetWorld2D().DirectSpaceState;
-			return ThrowWallCollision.Intersects(space, from,
-				from + new Vector2(Mathf.Sign(horizontalVelocity) * step, 0f));
+			return ThrowWallCollision.TryHit(space, from,
+				from + new Vector2(Mathf.Sign(horizontalVelocity) * step, 0f), out point, out normal);
 		}
 
 		/// <summary>
 		/// 投掷即效果（SpawnEffectOnThrow）：投掷瞬间销毁武器本体并触发 OnThrowDestroy 效果。
 		/// 不进入飞行、不做槽位预占（投掷武器为背包副本，原 stack 保留带 CD），伤害由效果自带的判定负责。
 		/// </summary>
-		private void ImmediateEffectThrow()
+		private bool ImmediateEffectThrow(InventoryItemStack? source = null)
 		{
-			if (_isDestroying) return;
+			if (_isDestroying) return false;
 			_isDestroying = true;
 			Visible = false; // 不闪一帧
 
@@ -2068,15 +2272,23 @@ namespace Kuros.Items.World
 			}
 
 			// 生成 OnThrowDestroy 效果（BoomerangAttackEffect，Attacker 由 SpawnThrowDestroyEffects 设置）
-			SpawnThrowDestroyEffects();
+			bool spawned = SpawnThrowDestroyEffects(source);
 			QueueFree();
+			return spawned;
 		}
 
-		/// <summary>
-		/// 飞行停止后的收尾：由 BounceAfterStop 决定进入脚本回弹模拟（静止后销毁）还是直接走 LandingHideDelay 销毁流程。
-		/// </summary>
+		private void RestoreCollisionAfterFlight()
+		{
+			// 机台借出的家具要等回弹停稳，才由 FinalizeKeptAfterLanding 恢复地面阻挡。
+			if (BounceAfterStop && CurrentStack?.Issue != null) return;
+			RestoreRigidBodyCollision();
+		}
+
+		/// <summary>撞击停止后按配置回弹，或直接结算落地。</summary>
 		private void HandleStopAfterFlight()
 		{
+			RestoreCollisionAfterFlight();
+			StopTravelSound();
 			if (BounceAfterStop)
 			{
 				StartBounce();
@@ -2086,7 +2298,10 @@ namespace Kuros.Items.World
 			// 直接销毁：走 LandingHideDelay 计时（隐藏/归还由 _PhysicsProcess 处理）
 			if (!_isDestroying)
 			{
-				if (TryHandleLandingFall()) return;
+				// 无回弹时视觉仍在空中，接管前先放到实际判定行，以便地面检查取得正确落点。
+				if ((_throwFinished != null || ShouldKeepAfterLanding) && _rigidBody != null)
+					_rigidBody.GlobalPosition = new(_rigidBody.GlobalPosition.X, _throwJudgmentY + LandingOffsetYDelta);
+				if (TryResolveThrowLanding()) return;
 				if (ShouldKeepAfterLanding)
 				{
 					FinalizeKeptAfterLanding();
@@ -2117,6 +2332,7 @@ namespace Kuros.Items.World
 			// 回弹地面 = 本件自己的落点行（A_008 分裂件的落点行是偏移过的）；
 			// 写死 _throwJudgmentY(基准行) 会把偏移件在回弹时拽回基准行
 			_bounceGroundY = _throwJudgmentY + LandingOffsetYDelta;
+			UpdateFlightProjection(_bounceGroundY);
 
 			// 回弹阶段视觉在地面附近，恢复阴影
 			SetShadowVisible(true);
@@ -2132,6 +2348,7 @@ namespace Kuros.Items.World
 		private void StopItemMovement()
 		{
 			if (_rigidBody == null) return;
+			StopTravelSound();
 
 			try
 			{
@@ -2252,6 +2469,12 @@ namespace Kuros.Items.World
 			{
 				return;
 			}
+			// 临时实体在回弹期间也不应恢复成能阻挡角色的地面家具。
+			if (_throwFinished != null)
+			{
+				_isThrown = false;
+				return;
+			}
 
 			try
 			{
@@ -2272,8 +2495,10 @@ namespace Kuros.Items.World
 			var staticBody = _rigidBody.GetNodeOrNull<StaticBody2D>("StaticBody2D");
 			if (staticBody == null) return;
 			var shape = staticBody.GetNodeOrNull<CollisionShape2D>("CollisionShape2D");
-			if (shape != null)
-				shape.Disabled = !enabled;
+			if (shape == null) return;
+			// 命中时仍在 AreaEntered 物理查询中。离手立即撤掉阻挡，恢复和刚体冻结一起延后。
+			if (enabled) shape.SetDeferred(CollisionShape2D.PropertyName.Disabled, false);
+			else shape.Disabled = true;
 		}
 		/// 将此物品归还背包（投掷武器落地后归还，仍有剩余使用次数时调用）
 		/// </summary>
@@ -2316,6 +2541,7 @@ namespace Kuros.Items.World
 		public void TriggerDestruction()
 		{
 			if (_isDestroying || !_impactArmed) return;
+			if (FinishBoundThrow(landed: false)) return;
 			_impactArmed = false;
 			if (_hitboxArea != null) _hitboxArea.Monitoring = false;
 			if (_inFlight)
@@ -2601,6 +2827,23 @@ namespace Kuros.Items.World
 			CurrentStack = new InventoryItemStack(definition, Quantity);
 		}
 
+		private InventoryItemStack CreateFurniturePickup(InventoryItemStack source)
+		{
+			var held = new InventoryItemStack(source.Item, 1)
+			{
+				TransformState = source.TransformState,
+				Issue = source.Issue,
+				RuntimeThrowCountUsed = ThrowCountUsed
+			};
+			if (IsInGroup(ThrowCorePieceTag) || IsInGroup(ThrowCorePieceIdentityTag))
+			{
+				held.RuntimeSourceTag = ThrowCorePieceTag;
+				held.CoreSource = HasMeta(CoreSourceMeta) ? GetMeta(CoreSourceMeta).AsString() : null;
+				held.RuntimeIsThrowCoreCopy = IsInGroup(ThrowCoreCopyTag);
+			}
+			return held;
+		}
+
 		private bool TryTransferToActor(GameActor actor)
 		{
 			var stack = CurrentStack;
@@ -2613,7 +2856,9 @@ namespace Kuros.Items.World
 				return false;
 			}
 
-			int accepted = inventory.AddItemSmart(stack.Item, stack.Quantity, actor, showPopupIfFirstTime: true);
+			int accepted = stack.Item.IsFurniture
+				? inventory.AddFurnitureItem(CreateFurniturePickup(stack), actor)
+				: inventory.AddItemSmart(stack.Item, stack.Quantity, actor, showPopupIfFirstTime: true);
 			if (accepted <= 0)
 			{
 				return false;
@@ -2687,43 +2932,6 @@ namespace Kuros.Items.World
 
 		/// <summary>
 		/// <summary>
-		/// 预热 OnThrowDestroy 效果场景的 Shader。
-		/// 将每个 Node2D 效果场景实例化一次并立刻销毁，触发 Godot 在 _Ready 阶段编译所有相关 Shader，
-		/// 避免投掷落地时因首次 Shader 编译导致的主线程卡顿。
-		/// ActorEffect 类型不含渲染资源，跳过处理。
-		/// </summary>
-		private void WarmUpThrowDestroyEffectShaders()
-		{
-			if (ItemDefinition == null) return;
-
-			foreach (var entry in ItemDefinition.GetEffectEntries(ItemEffectTrigger.OnThrowDestroy))
-			{
-				if (entry?.EffectScene == null) continue;
-
-				try
-				{
-					var node = entry.EffectScene.Instantiate();
-					if (node is Node2D node2D)
-					{
-						// 隐藏后加入场景树，触发 Shader 编译，然后立刻销毁
-						node2D.Visible = false;
-						node2D.ProcessMode = ProcessModeEnum.Disabled;
-						AddChild(node2D);
-						node2D.QueueFree();
-					}
-					else
-					{
-						node?.QueueFree();
-					}
-				}
-				catch
-				{
-					// 预热失败不影响正常流程，静默忽略
-				}
-			}
-		}
-
-		/// <summary>
 		/// 筛选本次销毁要生成的 OnThrowDestroy 条目：
 		/// - 帧已知（Idle/Run 持物投掷）：按 RequiredFrameMin/Max 过滤；
 		/// - 帧未知（冲刺攻击投掷、连锁响应等未捕获帧的路径）：无帧门槛的条目照常生成，
@@ -2761,14 +2969,16 @@ namespace Kuros.Items.World
 
 		/// <summary>
 		/// 在落点/命中点处理 OnThrowDestroy 效果：
+		/// 烟雾由 ParticleEffectWarmer 预热。物品入场时实例化整套效果会触发炸弹和公文包的退树补生成。
 		/// - Node2D 类型场景：在世界坐标实例化（烟雾、爆炸等视觉效果）
 		/// - ActorEffect 类型：应用到投掷者身上
 		/// </summary>
-		private void SpawnThrowDestroyEffects()
+		private bool SpawnThrowDestroyEffects(InventoryItemStack? source = null)
 		{
-			if (ItemDefinition == null) return;
+			if (ItemDefinition == null) return false;
 
 			Vector2 spawnPos = _rigidBody?.GlobalPosition ?? GlobalPosition;
+			bool spawned = false;
 
 			foreach (var entry in SelectThrowDestroyEntries())
 			{
@@ -2785,7 +2995,10 @@ namespace Kuros.Items.World
 							worldSpawnable.WorldSpawnPosition = spawnPos;
 
 						if (LastDroppedBy?.EffectController != null)
+						{
 							LastDroppedBy.ApplyEffect(actorEffect);
+							spawned = true;
+						}
 						else
 							actorEffect.QueueFree();
 					}
@@ -2800,6 +3013,10 @@ namespace Kuros.Items.World
 						// 如 BriefcaseOpenEffect 延迟生成 FireWall 的翻转）
 						if (node2D is Kuros.Fx.IFacingDirectional facing)
 							facing.FacingRight = _throwHorizontalVelocity >= 0f;
+						if (source != null && node2D is Kuros.Fx.IThrowSourceStack recipient)
+							recipient.SetThrowSourceStack(source);
+						if (node2D is Kuros.Items.IThrowWeaponSoundReceiver receiver)
+							receiver.SetWeaponSound(ItemDefinition?.WeaponAudio);
 						// 投掷即效果(回旋镖等):注入本次投掷飞行距离——与 ThrowTrajectoryPreview 同一解析真源
 						// (ItemDefinition.GetEffectiveThrowDistance + 出手快照 Modifiers/单次 Override);
 						// 仅在定义提供了显式距离来源时注入,否则特效使用自有参数
@@ -2812,6 +3029,7 @@ namespace Kuros.Items.World
 							HitFlashSpritePath.IsEmpty ? null : GetNodeOrNull<Node2D>(HitFlashSpritePath),
 							ItemDefinition is { IsFurniture: true } ? ItemDefinition.Tier : ThrowableTier.None);
 						Kuros.Fx.DestructionVisuals.PlaceAndAdd(node2D, parent, spawnPos);
+						spawned = true;
 						node2D.SetMeta("source_weapon_item_id", ItemDefinition?.ItemId ?? "");
 					}
 					else
@@ -2824,6 +3042,7 @@ namespace Kuros.Items.World
 					GD.PushWarning($"[{Name}] 无法生成 OnThrowDestroy 效果: {ex.Message}");
 				}
 			}
+			return spawned;
 		}
 
 		private static T? FindChildComponent<T>(Node root) where T : Node
@@ -2843,16 +3062,19 @@ namespace Kuros.Items.World
 		}
 		public void TakeDamage(float damage)
 		{
-			if (!Destructible) return;
-			if (CurrentHP <= 0f) return;
-			if (_damageCooldownRemaining > 0f) return;
+			if (IsHitDrop || CurrentHP <= 0f || _damageCooldownRemaining > 0f) return;
+			if (!Destructible && (!HitFeedbackWhenIndestructible || damage <= 0f ||
+				!IsPickupAvailable || IsQueuedForDeletion())) return;
 
-			CurrentHP = Mathf.Max(0f, CurrentHP - damage);
+			if (Destructible)
+				CurrentHP = Mathf.Max(0f, CurrentHP - damage);
 			_damageCooldownRemaining = DamageCooldown;
 			TriggerHitFlash();
 
 			if (CurrentHP <= 0f)
 				Destroy();
+			else if (damage > 0f)
+				PlayFurnitureSound(FurnitureSound.Impact);
 		}
 
 		/// <summary>
@@ -2878,10 +3100,15 @@ namespace Kuros.Items.World
 		/// 碰撞还原幂等（RestoreRigidBodyCollision 以投掷中为门控,已还原则空转）。</summary>
 		private void FinalizeKeptAfterLanding()
 		{
+			IsHitDrop = false;
+			_hitDropSource = null;
+			_throwAudioTier = null;
 			if (_flightProjectionActive) RestoreFlightProjection();
 			RestoreRigidBodyCollision();
 			SetShadowVisible(true);
 			SyncRootToBody();
+			// 本帧 GetOverlappingAreas 仍是出手点的数据，下一物理帧才会反映落点。
+			_landingOverlapsReadyFrame = Engine.GetPhysicsFrames() + 1;
 			// 还原场景图层：投掷期 ZIndex 被覆写为 ThrowZIndex(3),不还原会永远盖住所有家具(场景值 2)
 			ZIndex = _initialZIndex;
 
@@ -2917,11 +3144,14 @@ namespace Kuros.Items.World
 		{
 			if (_destroyedBroadcast) return;
 			_destroyedBroadcast = true;
+			StopTravelSound();
+			PlayFurnitureSound(FurnitureSound.Break);
 			Destroyed?.Invoke(this);
 		}
 
 		private void Destroy()
 		{
+			if (FinishBoundThrow(landed: false)) return;
 			var rigidBody = _rigidBody;
 			Vector2 spawnPos = (rigidBody?.GlobalPosition ?? GlobalPosition);
 
@@ -2940,6 +3170,8 @@ namespace Kuros.Items.World
 								// Attacker 在 AddChild（触发 _Ready）之前注入
 								if (node2D is Kuros.Fx.IAttackerProvider attackerProvider)
 									attackerProvider.Attacker = LastDroppedBy;
+								if (node2D is Kuros.Items.IThrowWeaponSoundReceiver receiver)
+									receiver.SetWeaponSound(ItemDefinition?.WeaponAudio);
 								var worldNode = GetTree().CurrentScene?.GetNodeOrNull<Node>("World")
 								?? GetTree().CurrentScene;
 								if (worldNode == null) { node2D.Free(); continue; }

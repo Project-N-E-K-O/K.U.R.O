@@ -45,6 +45,7 @@ namespace Kuros.Actors.Heroes.States
 		public override void PhysicsUpdate(double delta)
 		{
 			if (HandleDialogueGating(delta)) return;
+			if (TryEnterHoldingFromMovement()) return;
 			
 			if (IsAttackTriggered() && Actor.AttackTimer <= 0)
 			{
@@ -90,7 +91,7 @@ namespace Kuros.Actors.Heroes.States
 				Actor.FlipFacing(input.X > 0);
 			}
 			
-			Actor.MoveAndSlide();
+			Player.MoveFromInput();
 			Actor.ClampPositionToScreen();
 		}
 	}

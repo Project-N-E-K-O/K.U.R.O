@@ -13,10 +13,21 @@ namespace Kuros.Core
         All = Player | Enemy | WorldItem
     }
 
+    /// <summary>一次接触携带的位移及减速。距离使用世界像素，接收者自行应用倍率。</summary>
+    public readonly record struct PassThroughImpact(Vector2 Direction, float Distance, float Duration,
+        float SlowFraction = 0f, float SlowSeconds = 0f);
+
     /// <summary>只响应掠过的攻击，不吸收攻击或广播伤害。</summary>
     public interface IPassThroughHitReceiver
     {
-        void OnAttackPassed(int damage, GameActor? attacker, TargetableFactions targets);
+        // project.godot 层 23，只用于无实体目标的命中表现。
+        const uint FeedbackLayer = 1u << 22;
+        Area2D? FeedbackArea { get; }
+        // 仅用于复核原攻击掩码。独立反馈区可声明它响应的身体层，无需加入这些实体物理层。
+        uint FeedbackBodyLayers => this is CollisionObject2D body ? body.CollisionLayer : 0u;
+        void OnAttackPassed(int damage, GameActor? attacker, TargetableFactions targets, float stunSeconds = 0f,
+            PassThroughImpact impact = default);
+        void ApplySlow(float fraction, float seconds, GameActor? attacker);
     }
 
     /// <summary>临时拦截面只消费接受的来袭，拒绝时攻击穿过。</summary>
@@ -27,6 +38,52 @@ namespace Kuros.Core
 
     public static class DamageDispatcher
     {
+        // 穿透目标不广播实际伤害。直接命中仍沿用攻击者当前的命中减速配置。
+        private static PassThroughImpact WithAttackEffects(GameActor? attacker, DamageSource source, PassThroughImpact impact)
+        {
+            if (source is not (DamageSource.DirectAttack or DamageSource.MeleeContact) ||
+                !GodotObject.IsInstanceValid(attacker) || !GodotObject.IsInstanceValid(attacker!.EffectController) ||
+                attacker.EffectController!.GetEffect<Kuros.Effects.SlowOnHitEffect>() is not { } slow) return impact;
+            return impact with { SlowFraction = slow.SlowPercent / 100f, SlowSeconds = slow.SlowDuration };
+        }
+
+        // 已声明受击区的穿透目标只认该实例，其他目标沿用既有的区域筛选。
+        internal static bool IsHitCollider(Node collider, Node receiver, bool allowTriggerArea = true)
+        {
+            if (collider is not Area2D area) return true;
+            if (receiver is IPassThroughHitReceiver { FeedbackArea: { } hit }) return area == hit;
+            return area.Name == "HitArea" || (allowTriggerArea && area.Name == "TriggerArea");
+        }
+
+        // 物理查询只追加穿透受击区，不改变原有实体层和伤害权限。
+        internal static uint IncludeFeedback(uint mask, TargetableFactions targets) =>
+            mask != 0 && targets.HasFlag(TargetableFactions.Player) ? mask | IPassThroughHitReceiver.FeedbackLayer : mask;
+
+        // 只按位置结算的技能（爆炸、突进）先做局部物理查询，再沿用技能自身的精确判定。
+        internal static void NotifyPassThroughHits(GameActor? attacker, float damage, TargetableFactions targets,
+            Shape2D shape, Transform2D transform, System.Func<Area2D, bool> overlaps,
+            System.Func<Area2D, PassThroughImpact>? impactFor = null, float stunSeconds = 0f,
+            DamageSource source = DamageSource.MeleeContact)
+        {
+            int amount = Mathf.RoundToInt(damage);
+            if (amount <= 0 || !targets.HasFlag(TargetableFactions.Player)
+                || !GodotObject.IsInstanceValid(attacker) || !attacker!.IsInsideTree()) return;
+            using var query = new PhysicsShapeQueryParameters2D
+            {
+                Shape = shape, Transform = transform, CollisionMask = IPassThroughHitReceiver.FeedbackLayer,
+                CollideWithAreas = true, CollideWithBodies = false
+            };
+            var notified = new System.Collections.Generic.HashSet<ulong>();
+            foreach (var result in attacker.GetWorld2D().DirectSpaceState.IntersectShape(query))
+            {
+                if (result["collider"].As<Node>() is not Area2D area
+                    || ResolveDamageReceiver(area, targets) is not IPassThroughHitReceiver receiver
+                    || receiver.FeedbackArea != area || !notified.Add(area.GetInstanceId()) || !overlaps(area)) continue;
+                receiver.OnAttackPassed(amount, attacker, targets, stunSeconds,
+                    WithAttackEffects(attacker, source, impactFor?.Invoke(area) ?? default));
+            }
+        }
+
         public static bool DealDamage(Node target, float damage,
             Vector2? origin = null, GameActor? attacker = null,
             DamageSource source = DamageSource.DirectAttack,
@@ -34,11 +91,13 @@ namespace Kuros.Core
             bool allowSelfDamage = false,
             Area2D? attackerArea = null,
             Vector2? attackDirection = null,
-            bool bypassDirectionCheck = false)
+            bool bypassDirectionCheck = false,
+            float passThroughStunSeconds = 0f, PassThroughImpact impact = default, bool requireAcceptedDamage = false)
         {
             Node? current = target;
             while (current != null)
             {
+                if (current is GameActor { AcceptsAttackContact: false }) return false;
                 var faction = GetFaction(current);
                 if (faction != TargetableFactions.None && !allowedFactions.HasFlag(faction) && !AcceptsAnyAttack(current))
                 {
@@ -59,7 +118,9 @@ namespace Kuros.Core
 
                 if (current is IPassThroughHitReceiver receiver)
                 {
-                    receiver.OnAttackPassed(Mathf.RoundToInt(damage), attacker, allowedFactions);
+                    if (receiver.FeedbackArea == null || IsHitCollider(target, current))
+                        receiver.OnAttackPassed(Mathf.RoundToInt(damage), attacker, allowedFactions, passThroughStunSeconds,
+                            WithAttackEffects(attacker, source, impact));
                     return false;
                 }
 
@@ -68,8 +129,8 @@ namespace Kuros.Core
                     if (attacker == null) { current = current.GetParentOrNull<Node>(); continue; }
                     if (!allowSelfDamage && BelongsToActor(current, attacker)) { current = current.GetParentOrNull<Node>(); continue; }
                     if (attackerArea != null && !actor.IsHitByArea(attackerArea)) return false;
-                    DealToGameActor(actor, damage, origin, attacker, source);
-                    return true;
+                    bool accepted = DealToGameActor(actor, damage, origin, attacker, source);
+                    return !requireAcceptedDamage || accepted;
                 }
 
                 if (current.HasMethod("TakeDamage"))
@@ -106,6 +167,7 @@ namespace Kuros.Core
             Node? current = target;
             while (current != null)
             {
+                if (current is GameActor { AcceptsAttackContact: false }) return false;
                 var faction = GetFaction(current);
                 if (faction != TargetableFactions.None && !allowedFactions.HasFlag(faction) && !AcceptsAnyAttack(current))
                 {
@@ -116,6 +178,7 @@ namespace Kuros.Core
                 if (RejectsDirection(current, attackDirection, origin)) return false;
 
                 // 已到结算点（该节点接管伤害）：其后不再有方向过滤（与 DealDamage 同序）
+                if (current is IPassThroughHitReceiver) return IsHitCollider(target, current);
                 if (current is GameActor || current.HasMethod("TakeDamage")) return true;
 
                 current = current.GetParentOrNull<Node>();
@@ -123,12 +186,11 @@ namespace Kuros.Core
             return true;
         }
 
-        private static void DealToGameActor(GameActor actor, float damage,
+        private static bool DealToGameActor(GameActor actor, float damage,
             Vector2? origin, GameActor? attacker, DamageSource source)
         {
             int intDamage = Mathf.RoundToInt(damage);
-            if (intDamage <= 0) return;
-            actor.TakeDamage(intDamage, origin, attacker, source);
+            return intDamage > 0 && actor.TakeDamage(intDamage, origin, attacker, source);
         }
 
         private static void DealViaCall(Node target, float damage, GameActor? attacker)
@@ -141,7 +203,8 @@ namespace Kuros.Core
 
         public static void DealDamageFromArea(Area2D area, float damage, GameActor? attacker,
             TargetableFactions allowedFactions = TargetableFactions.All,
-            bool allowSelfDamage = false)
+            bool allowSelfDamage = false, float passThroughStunSeconds = 0f,
+            System.Func<Area2D, PassThroughImpact?>? passThroughImpact = null)
         {
             var damaged = new System.Collections.Generic.HashSet<ulong>();
 
@@ -169,11 +232,12 @@ namespace Kuros.Core
             var spaceState = area.GetWorld2D()?.DirectSpaceState;
             if (spaceState == null) return;
 
-            var query = new PhysicsShapeQueryParameters2D
+            uint mask = area.CollisionMask == 0 ? uint.MaxValue : area.CollisionMask;
+            using var query = new PhysicsShapeQueryParameters2D
             {
                 Shape = shapeNode.Shape,
                 Transform = shapeNode.GlobalTransform,
-                CollisionMask = area.CollisionMask == 0 ? uint.MaxValue : area.CollisionMask,
+                CollisionMask = IncludeFeedback(mask, allowedFactions),
                 CollideWithAreas = true,
                 CollideWithBodies = true
             };
@@ -186,19 +250,28 @@ namespace Kuros.Core
 
                 if (!allowSelfDamage && BelongsToActor(collider, attacker)) continue;
 
-                var root = ResolveDamageReceiver(collider, allowedFactions);
+                var root = ResolveDamageReceiver(collider, allowedFactions, mask);
                 if (root == null || !damaged.Add(root.GetInstanceId())) continue;
 
+                PassThroughImpact impact = default;
+                if (root is IPassThroughHitReceiver && collider is Area2D contact && passThroughImpact != null)
+                {
+                    // 冲刺已在途中处理过同一目标时，落点不再重复结算。
+                    if (passThroughImpact(contact) is not { } accepted) continue;
+                    impact = accepted;
+                }
                 DealDamage(collider, damage, area.GlobalPosition, attacker,
-                    DamageSource.DirectAttack, allowedFactions, allowSelfDamage, area);
+                    DamageSource.DirectAttack, allowedFactions, allowSelfDamage, area,
+                    passThroughStunSeconds: passThroughStunSeconds, impact: impact);
             }
         }
 
-        public static Node? ResolveDamageReceiver(Node target, TargetableFactions allowedFactions)
+        public static Node? ResolveDamageReceiver(Node target, TargetableFactions allowedFactions, uint collisionMask = uint.MaxValue)
         {
             Node? current = target;
             while (current != null)
             {
+                if (current is GameActor { AcceptsAttackContact: false }) return null;
                 var faction = GetFaction(current);
                 if (faction != TargetableFactions.None && !allowedFactions.HasFlag(faction) && !AcceptsAnyAttack(current))
                 {
@@ -206,7 +279,13 @@ namespace Kuros.Core
                     continue;
                 }
 
-                if (current is IAttackInterceptor || current is GameActor) return current;
+                if (current is IPassThroughHitReceiver { FeedbackArea: { } hit } receiver && target is Area2D area)
+                {
+                    if (area != hit || !current.IsAncestorOf(hit) || hit.IsQueuedForDeletion()) return null;
+                    uint layers = hit.CollisionLayer | receiver.FeedbackBodyLayers;
+                    return (layers & collisionMask) != 0 ? current : null;
+                }
+                if (current is IAttackInterceptor or GameActor or IPassThroughHitReceiver) return current;
                 if (current.HasMethod("TakeDamage")) return current;
 
                 current = current.GetParentOrNull<Node>();
@@ -240,7 +319,7 @@ namespace Kuros.Core
             return null;
         }
 
-        private static TargetableFactions GetFaction(Node node)
+        internal static TargetableFactions GetFaction(Node node)
         {
             if (node.IsInGroup("player")) return TargetableFactions.Player;
             if (node.IsInGroup("enemies")) return TargetableFactions.Enemy;

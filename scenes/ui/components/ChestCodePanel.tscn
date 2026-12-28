@@ -1,0 +1,51 @@
+[gd_scene load_steps=8 format=3 uid="uid://drs2lll4itq4u"]
+
+[ext_resource type="Shader" uid="uid://byskpb7ypvuab" path="res://addons/dialogic/Modules/DefaultLayoutParts/Layer_Textbubble/text_bubble.gdshader" id="3_0tycn"]
+[ext_resource type="PackedScene" uid="uid://b4njg830p80ye" path="res://scenes/ui/components/InteractionBubble.tscn" id="bubble"]
+[ext_resource type="Script" uid="uid://biyhm2xncptu7" path="res://scripts/ui/ChestCodeDials.cs" id="dials"]
+[ext_resource type="Script" uid="uid://ut5ibaktg2c5" path="res://scripts/ui/ChestCodePanel.cs" id="panel"]
+
+[sub_resource type="FastNoiseLite" id="noise"]
+noise_type = 0
+
+[sub_resource type="NoiseTexture2D" id="texture"]
+noise = SubResource("noise")
+seamless = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_tgmsp"]
+resource_local_to_scene = true
+shader = ExtResource("3_0tycn")
+shader_parameter/deformation_sampler = SubResource("texture")
+shader_parameter/radius = 25.0
+shader_parameter/box_size = Vector2(100, 100)
+shader_parameter/box_padding = 15.0
+shader_parameter/wobble_amount = 0.2
+shader_parameter/wobble_speed = 1.0
+shader_parameter/wobble_detail = 0.5
+
+[node name="ChestCodePanel" node_paths=PackedStringArray("Dials") instance=ExtResource("bubble")]
+script = ExtResource("panel")
+Dials = NodePath("Body/Rows/Actions/Dials")
+
+[node name="Background" parent="Surface" index="1"]
+material = SubResource("ShaderMaterial_tgmsp")
+
+[node name="Title" parent="Body/Rows" index="0"]
+visible = false
+
+[node name="Description" parent="Body/Rows" index="1"]
+visible = false
+
+[node name="Reason" parent="Body/Rows" index="2"]
+visible = false
+
+[node name="Dials" type="HBoxContainer" parent="Body/Rows/Actions" index="0"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+script = ExtResource("dials")
+FrameIrregularity = 0.02
+
+[node name="Confirm" parent="Body/Rows/Actions" index="1"]
+size_flags_vertical = 4
+KeySize = 48.0

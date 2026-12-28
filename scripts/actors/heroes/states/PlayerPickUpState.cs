@@ -1,116 +1,92 @@
 using Godot;
+using Kuros.Core;
+using Kuros.Core.Interactions;
 
 namespace Kuros.Actors.Heroes.States
 {
-    /// <summary>
-    /// 播放拾取动画，动画结束后执行拾取逻辑。
-    /// 若无拾取动画（如 Spine 角色），则立即执行拾取，不打断当前动画。
-    /// </summary>
+    /// <summary>只有已确定目标的拾取请求才能入场。中断丢弃请求，正常结束时复核并提交一次。</summary>
     public partial class PlayerPickUpState : PlayerState
     {
-        public string PickAnimation = "animations/pickup";
-        public float PickUpAnimationSpeed = 1.0f;
-        public float PickUpAnimationTotalTime = 0.3f;
+        [Export] public string SpinePickAnimation = string.Empty;
+        [Export] public string PickAnimation = "animations/pickup";
+        [Export(PropertyHint.Range, "0.01,5,0.01")] public float PickUpAnimationSpeed = 1f;
+        [Export(PropertyHint.Range, "0.01,10,0.01")] public float PickUpAnimationTotalTime = 0.3f;
 
         private PlayerItemInteractionComponent? _interaction;
-        private float _animRemaining;
-        private bool _animationFinished;
-        private float _originalSpeedScale = 1.0f;
+        private PlayerItemInteractionComponent.PickupTarget? _target;
+        private float _remaining;
+        private float _originalSpeedScale;
 
-        protected override void _ReadyState()
+        internal bool TryBegin(PlayerItemInteractionComponent interaction, GameActor actor,
+            PlayerItemInteractionComponent.PickupTarget target)
         {
-            base._ReadyState();
-            _interaction = Player.GetNodeOrNull<PlayerItemInteractionComponent>("ItemInteraction");
+            if (actor != Actor || actor.StateMachine != Machine || Machine.CurrentState == this
+                || interaction.PickupState != this || !WorldInteractionFocus.Valid(target.Node)) return false;
+
+            _interaction = interaction;
+            _target = target;
+            target.Node.TreeExiting += ClearRequest;
+            if (Machine.ChangeState(Name) && Machine.CurrentState == this) return true;
+            ClearRequest();
+            return false;
         }
 
-        public override bool CanEnterFrom(string? currentStateName)
-        {
-            // 攻击、投掷等状态有自己的动画，进入 PickUp 会导致动画被打断。
-            // 这些状态中拾取动作直接执行，不走状态切换。
-            if (currentStateName is "Attack" or "Throw" or "Hit" or "Dying" or "Dead" or "Frozen")
-            {
-                return false;
-            }
-            return base.CanEnterFrom(currentStateName);
-        }
+        public override bool CanEnterFrom(string? currentStateName) =>
+            Machine.CurrentState != this && _target.HasValue && WorldInteractionFocus.Valid(_interaction);
 
         public override void Enter()
         {
-            _animationFinished = false;
-
-            if (Actor.AnimPlayer != null)
+            _remaining = 0f;
+            Actor.Velocity = Vector2.Zero;
+            float speed = Mathf.Max(PickUpAnimationSpeed, .01f);
+            if (Player is MainCharacter main)
             {
-                _originalSpeedScale = Actor.AnimPlayer.SpeedScale;
+                // 留空时仍经过 PickUp，在下一物理帧提交，保留未来的动作播放入口。
+                if (string.IsNullOrWhiteSpace(SpinePickAnimation)) return;
+                main.PlaySpineAnimation(SpinePickAnimation, loop: false, timeScale: speed);
+                _remaining = PickUpAnimationTotalTime / speed;
             }
-
-            if (!TryPlayPickupAnimation())
+            else if (Actor.AnimPlayer is { } animator)
             {
-                _animationFinished = true;
-            }
-            else
-            {
-                Player.Velocity = Vector2.Zero;
-            }
-        }
-
-        public override void Exit()
-        {
-            if (Actor.AnimPlayer != null)
-            {
-                Actor.AnimPlayer.SpeedScale = _originalSpeedScale;
+                _originalSpeedScale = animator.SpeedScale;
+                if (!animator.HasAnimation(PickAnimation)) return;
+                animator.SpeedScale = speed;
+                animator.Play(PickAnimation);
+                _remaining = (float)animator.CurrentAnimationLength / speed;
             }
         }
 
         public override void PhysicsUpdate(double delta)
         {
-            UpdateAnimationState(delta);
+            if (Machine.CurrentState != this) return;
+            _remaining -= (float)delta;
+            if (_remaining > 0 && (Player is MainCharacter || Actor.AnimPlayer?.IsPlaying() == true)) return;
 
-            if (_animationFinished)
+            if (_target is { } target && WorldInteractionFocus.Valid(_interaction))
             {
-                _interaction?.ExecutePickupAfterAnimation();
-                ChangeState("Idle");
+                var interaction = _interaction!;
+                ClearRequest();
+                interaction.CompletePickup(this, target);
             }
+            // 入槽通知可能同步切换状态。
+            if (Machine.CurrentState == this) ChangeState("Idle");
         }
 
-        private bool TryPlayPickupAnimation()
+        public override void Exit()
         {
-            if (Player is MainCharacter)
-            {
-                // MainCharacter 使用 Spine 动画，当前 spine 中没有拾取动画，
-                // 跳过以保留上一个状态的动画不被中断。
-                // 若将来添加了拾取动画，改为：
-                //   var mc = (MainCharacter)Player;
-                //   mc.PlaySpineAnimation(PickAnimation, false, PickUpAnimationSpeed);
-                //   _animRemaining = PickUpAnimationTotalTime / PickUpAnimationSpeed;
-                //   return true;
-                return false;
-            }
-
-            if (Actor.AnimPlayer != null && Actor.AnimPlayer.HasAnimation(PickAnimation))
-            {
-                Actor.AnimPlayer.Play(PickAnimation);
-                Actor.AnimPlayer.SpeedScale = PickUpAnimationSpeed;
-                var speed = Mathf.Max(PickUpAnimationSpeed, 0.0001f);
-                _animRemaining = (float)Actor.AnimPlayer.CurrentAnimationLength / speed;
-                return true;
-            }
-
-            return false;
+            if (Player is not MainCharacter && Actor.AnimPlayer != null)
+                Actor.AnimPlayer.SpeedScale = _originalSpeedScale;
+            ClearRequest();
         }
 
-        private void UpdateAnimationState(double delta)
-        {
-            if (_animationFinished || Actor.AnimPlayer == null)
-            {
-                return;
-            }
+        public override void _ExitTree() => ClearRequest();
 
-            _animRemaining -= (float)delta;
-            if (_animRemaining <= 0f || !Actor.AnimPlayer.IsPlaying())
-            {
-                _animationFinished = true;
-            }
+        private void ClearRequest()
+        {
+            if (_target is { } target && IsInstanceValid(target.Node))
+                target.Node.TreeExiting -= ClearRequest;
+            _target = null;
+            _interaction = null;
         }
     }
 }
-

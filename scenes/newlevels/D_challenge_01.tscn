@@ -1,4 +1,4 @@
-[gd_scene load_steps=40 format=3 uid="uid://cbp4sxc6a2gi7"]
+[gd_scene load_steps=34 format=3 uid="uid://cbp4sxc6a2gi7"]
 
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_content"]
 [ext_resource type="Texture2D" uid="uid://cgw7csa67dgn4" path="res://assets/environments/scene_4_hotel/floor2.png" id="2_floor"]
@@ -10,14 +10,7 @@
 [ext_resource type="PackedScene" uid="uid://c7cs5rykiiay0" path="res://scenes/actors/characters/Enemy_Normal_guard5.tscn" id="14_58dho"]
 [ext_resource type="PackedScene" uid="uid://eh14o5h1x2oo" path="res://scenes/actors/etc/WarmingC.tscn" id="16_4ghkt"]
 [ext_resource type="Script" uid="uid://6kgychoa52xv" path="res://scripts/scenes/HiddenPortalAnchor.cs" id="16_w3aqm"]
-[ext_resource type="PackedScene" uid="uid://o7ewxdu8bt76" path="res://scenes/items/Furniture_D_tableOfficeB_bwd.tscn" id="32_6xaa5"]
-[ext_resource type="PackedScene" uid="uid://ddi1sshkssyq" path="res://scenes/items/Furniture_B_cautionTape_side.tscn" id="36_n8o53"]
 [ext_resource type="Script" uid="uid://dmqu7phxi8gbi" path="res://scripts/managers/BattleArena.cs" id="arena"]
-[ext_resource type="PackedScene" uid="uid://de5p3deu3oubn" path="res://scenes/items/Furniture_D_waterMachineA.tscn" id="banquet_cart"]
-[ext_resource type="PackedScene" uid="uid://dugfq8qy1okf1" path="res://scenes/items/Furniture_A_chairOfficeB.tscn" id="banquet_chair"]
-[ext_resource type="PackedScene" uid="uid://diism2n4xtftt" path="res://scenes/items/Furniture_A_chairOfficeB_fwd.tscn" id="banquet_chair_fwd"]
-[ext_resource type="PackedScene" uid="uid://dsfadn8x6iwkh" path="res://scenes/items/Furniture_B_plantA.tscn" id="banquet_plant"]
-[ext_resource type="PackedScene" uid="uid://bah3sya2wxtwv" path="res://scenes/items/Furniture_D_tableOfficeB.tscn" id="banquet_table"]
 [ext_resource type="Script" uid="uid://bl05fuyg85qpw" path="res://scripts/systems/challenges/ChallengeRoomController.cs" id="challenge"]
 [ext_resource type="PackedScene" uid="uid://dljq0wjncyrhy" path="res://scenes/environments/reward_chest.tscn" id="chest"]
 [ext_resource type="Script" uid="uid://s1n2lr45llwd" path="res://scripts/environments/ChallengeChestAccess.cs" id="chest_access"]
@@ -27,6 +20,7 @@
 [ext_resource type="Resource" path="res://resources/companions/skills/Ease.tres" id="ease"]
 [ext_resource type="Resource" uid="uid://b8wy8lid87bdo" path="res://resources/challenges/ExtraWaves.tres" id="extra"]
 [ext_resource type="PackedScene" uid="uid://b588lubx5fo62" path="res://scenes/actors/characters/Enemy_D1_corpDoneB.tscn" id="extra_enemy_2"]
+[ext_resource type="Material" path="res://shaders/materials/floors/D_grid.tres" id="floor_material"]
 [ext_resource type="Script" uid="uid://dqbc8bklncm52" path="res://scripts/systems/challenges/ChallengeAdjustment.cs" id="intrusion"]
 [ext_resource type="Resource" uid="uid://dr7qtcu3dir8j" path="res://resources/challenges/ProtectFurniture.tres" id="protect"]
 [ext_resource type="Resource" path="res://resources/companions/skills/Risk.tres" id="risk"]
@@ -83,6 +77,7 @@ position = Vector2(0, 150)
 
 [node name="floor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 texture = ExtResource("2_floor")
 
 [node name="BattleArena" type="Area2D" parent="."]
@@ -162,6 +157,7 @@ MinEnemySpacing = 180.0
 DebugLineWidth = 8.0
 
 [node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+visible = false
 navigation_polygon = SubResource("Navigation")
 
 [node name="RewardChest" parent="." instance=ExtResource("chest")]
@@ -170,81 +166,3 @@ position = Vector2(0, 300)
 [node name="AccessPolicy" type="Node" parent="RewardChest"]
 script = ExtResource("chest_access")
 IntrusionOptions = Array[ExtResource("intrusion")]([ExtResource("ease"), ExtResource("risk")])
-
-[node name="Table" parent="." instance=ExtResource("banquet_table")]
-z_as_relative = false
-position = Vector2(-1700, -373)
-
-[node name="LeftChair" parent="." instance=ExtResource("banquet_chair_fwd")]
-z_as_relative = false
-position = Vector2(-2068, -499)
-
-[node name="RightChair" parent="." instance=ExtResource("banquet_chair")]
-z_as_relative = false
-position = Vector2(-1332, -540)
-
-[node name="Table2" parent="." instance=ExtResource("banquet_table")]
-z_as_relative = false
-position = Vector2(1700, -450)
-
-[node name="LeftChair2" parent="." instance=ExtResource("banquet_chair_fwd")]
-z_as_relative = false
-position = Vector2(1320, -500)
-
-[node name="RightChair2" parent="." instance=ExtResource("banquet_chair")]
-z_as_relative = false
-position = Vector2(2080, -500)
-
-[node name="Table3" parent="." instance=ExtResource("32_6xaa5")]
-position = Vector2(-1700, 1120)
-
-[node name="LeftChair3" parent="." instance=ExtResource("banquet_chair_fwd")]
-z_as_relative = false
-position = Vector2(-2080, 1070)
-
-[node name="RightChair3" parent="." instance=ExtResource("banquet_chair")]
-z_as_relative = false
-position = Vector2(-1320, 1070)
-
-[node name="Table4" parent="." instance=ExtResource("32_6xaa5")]
-position = Vector2(1700, 1120)
-
-[node name="LeftChair4" parent="." instance=ExtResource("banquet_chair_fwd")]
-z_as_relative = false
-position = Vector2(1320, 1070)
-
-[node name="RightChair4" parent="." instance=ExtResource("banquet_chair")]
-z_as_relative = false
-position = Vector2(2080, 1070)
-
-[node name="LeftCart" parent="." instance=ExtResource("banquet_cart")]
-z_as_relative = false
-position = Vector2(-1513, -111)
-
-[node name="WestPlantUpper" parent="." instance=ExtResource("banquet_plant")]
-z_as_relative = false
-position = Vector2(-2100, 150)
-
-[node name="WestPlantLower" parent="." instance=ExtResource("banquet_plant")]
-z_as_relative = false
-position = Vector2(-2100, 600)
-
-[node name="EastPlantUpper" parent="." instance=ExtResource("banquet_plant")]
-z_as_relative = false
-position = Vector2(2100, 150)
-
-[node name="EastPlantLower" parent="." instance=ExtResource("banquet_plant")]
-z_as_relative = false
-position = Vector2(2100, 600)
-
-[node name="FurnitureCautionTape_side" parent="." instance=ExtResource("36_n8o53")]
-position = Vector2(-528, 1088)
-
-[node name="FurnitureCautionTape_side2" parent="." instance=ExtResource("36_n8o53")]
-position = Vector2(537, 1092)
-
-[node name="FurnitureCautionTape_side3" parent="." instance=ExtResource("36_n8o53")]
-position = Vector2(-524, -479)
-
-[node name="FurnitureCautionTape_side4" parent="." instance=ExtResource("36_n8o53")]
-position = Vector2(558, -475)

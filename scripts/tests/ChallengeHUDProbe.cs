@@ -3,9 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Kuros.Controllers;
-using Kuros.Core;
 using Kuros.Items.World;
-using Kuros.Managers;
 using Kuros.Systems.Challenges;
 using Kuros.UI;
 

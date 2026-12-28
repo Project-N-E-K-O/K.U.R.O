@@ -25,7 +25,7 @@ shader_parameter/tile_width = 960.0
 shader_parameter/opacity = 0.0499999988824
 shader_parameter/pattern_offset = Vector2(0, 0.16666667)
 
-[node name="SettingsMenu" type="Control"]
+[node name="SettingsMenu" type="Control" node_paths=PackedStringArray("WindowModeOption", "ResolutionOption", "ResolutionLabel", "MasterVolumeSlider", "MusicVolumeSlider", "SFXVolumeSlider")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -34,6 +34,12 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_settings")
 KeyHintScene = ExtResource("key_hint_display")
+WindowModeOption = NodePath("MenuPanel/VBoxContainer/SettingsTabs/VideoTab/Margin/VBox/WindowModeOption")
+ResolutionOption = NodePath("MenuPanel/VBoxContainer/SettingsTabs/VideoTab/Margin/VBox/ResolutionOption")
+ResolutionLabel = NodePath("MenuPanel/VBoxContainer/SettingsTabs/VideoTab/Margin/VBox/ResolutionLabel")
+MasterVolumeSlider = NodePath("MenuPanel/VBoxContainer/SettingsTabs/AudioTab/Margin/VBox/MasterVolumeSlider")
+MusicVolumeSlider = NodePath("MenuPanel/VBoxContainer/SettingsTabs/AudioTab/Margin/VBox/MusicVolumeSlider")
+SFXVolumeSlider = NodePath("MenuPanel/VBoxContainer/SettingsTabs/AudioTab/Margin/VBox/SFXVolumeSlider")
 
 [node name="Background" type="ColorRect" parent="."]
 layout_mode = 1
@@ -137,22 +143,37 @@ theme_override_constants/separation = 10
 [node name="WindowModeLabel" type="Label" parent="MenuPanel/VBoxContainer/SettingsTabs/VideoTab/Margin/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "窗口模式:"
+text = "显示模式"
 
 [node name="WindowModeOption" type="OptionButton" parent="MenuPanel/VBoxContainer/SettingsTabs/VideoTab/Margin/VBox"]
+custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
+accessibility_name = "显示模式"
+
+[node name="ResolutionLabel" type="Label" parent="MenuPanel/VBoxContainer/SettingsTabs/VideoTab/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "分辨率"
+
+[node name="ResolutionOption" type="OptionButton" parent="MenuPanel/VBoxContainer/SettingsTabs/VideoTab/Margin/VBox"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+accessibility_name = "分辨率"
 
 [node name="CrtToggle" type="CheckButton" parent="MenuPanel/VBoxContainer/SettingsTabs/VideoTab/Margin/VBox"]
+custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
-text = "CRT滤镜:"
+text = "CRT 滤镜"
 
 [node name="LanguageLabel" type="Label" parent="MenuPanel/VBoxContainer/SettingsTabs/VideoTab/Margin/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "语言:"
+text = "语言"
 
 [node name="LanguageOption" type="OptionButton" parent="MenuPanel/VBoxContainer/SettingsTabs/VideoTab/Margin/VBox"]
+custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
+accessibility_name = "语言"
 
 [node name="AudioTab" type="Control" parent="MenuPanel/VBoxContainer/SettingsTabs"]
 visible = false

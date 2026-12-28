@@ -1,0 +1,204 @@
+[gd_scene load_steps=32 format=3 uid="uid://b1e6m8n68lyck"]
+
+[ext_resource type="Resource" uid="uid://dk0elp4npvlfe" path="res://resources/items/Furniture_B_CautionTape_side.tres" id="7_87b43"]
+[ext_resource type="Resource" uid="uid://cn21pfck4kphv" path="res://resources/items/Furniture_B_ChairA.tres" id="8_rybhi"]
+[ext_resource type="Resource" uid="uid://bfd5mxwktenr7" path="res://resources/items/Furniture_B_ChairA_fwd.tres" id="9_q7bbf"]
+[ext_resource type="Resource" uid="uid://c418pn4l18277" path="res://resources/items/Furniture_B_GarbageCanA.tres" id="10_0axc2"]
+[ext_resource type="Resource" uid="uid://da0dr55uniohf" path="res://resources/items/Furniture_B_PlantA.tres" id="11_kcgu7"]
+[ext_resource type="Resource" uid="uid://20fihucb0unh" path="res://resources/items/Furniture_C_ChairB.tres" id="12_wx68k"]
+[ext_resource type="Resource" uid="uid://ch74ri6rwmyfb" path="res://resources/items/Furniture_C_ChairB_fwd.tres" id="13_1xux2"]
+[ext_resource type="Resource" uid="uid://byor6k72b6wme" path="res://resources/items/Furniture_D_ChairOfficeC.tres" id="14_3pmx5"]
+[ext_resource type="Resource" uid="uid://cy8k63ivvjr1o" path="res://resources/items/Furniture_D_Drone.tres" id="15_aq0pm"]
+[ext_resource type="Resource" uid="uid://bi2hceu27x35e" path="res://resources/items/Furniture_D_WaterMachineA.tres" id="16_1jmo0"]
+[ext_resource type="Resource" uid="uid://csb5yy1f5vrux" path="res://resources/items/Furniture_B_CautionTape_fwd.tres" id="18_g5w8p"]
+[ext_resource type="Script" uid="uid://515ehjoh5roe" path="res://scripts/environments/PressurePlateChestAccess.cs" id="access"]
+[ext_resource type="PackedScene" uid="uid://ioxt8k1lnsxw" path="res://scenes/environments/trans_belt_fwd.tscn" id="belt"]
+[ext_resource type="PackedScene" uid="uid://0anrcfm2pnsd" path="res://scenes/items/Furniture_B_luggageCartA.tscn" id="cart"]
+[ext_resource type="PackedScene" uid="uid://dljq0wjncyrhy" path="res://scenes/environments/reward_chest.tscn" id="chest"]
+[ext_resource type="Script" uid="uid://dfgtff7mly02w" path="res://scripts/items/ItemDefinition.cs" id="definition"]
+[ext_resource type="PackedScene" uid="uid://bl4fmhr1nukci" path="res://scenes/environments/partitionA.tscn" id="divider"]
+[ext_resource type="Texture2D" uid="uid://bkmcmiqapkghv" path="res://assets/environments/scene_2_hotel/地板new.png" id="floor"]
+[ext_resource type="Resource" uid="uid://ckwy754f40835" path="res://resources/items/Furniture_B_SecurityLight.tres" id="lamp"]
+[ext_resource type="PackedScene" uid="uid://43h70wufo0rw" path="res://scenes/environments/trans_belt_machine_fwd.tscn" id="machine"]
+[ext_resource type="Material" uid="uid://ch3nw4x6yhov4" path="res://shaders/materials/floors/B_grid.tres" id="material"]
+[ext_resource type="PackedScene" uid="uid://scvt0dhq4i5c" path="res://scenes/environments/InkTrapdoor.tscn" id="pit"]
+[ext_resource type="PackedScene" uid="uid://dnsg1hdnt742s" path="res://scenes/environments/pressure_plate.tscn" id="plate"]
+[ext_resource type="Script" uid="uid://boqximi6nh0xk" path="res://scripts/environments/LuggageRoom.cs" id="room"]
+[ext_resource type="PackedScene" uid="uid://bv3mcr680483k" path="res://scenes/environments/partitionA_fwd.tscn" id="side"]
+
+[sub_resource type="RectangleShape2D" id="BeltBlock"]
+size = Vector2(2100, 260)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_mfmhu"]
+resource_local_to_scene = true
+size = Vector2(300, 240)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_g7e7r"]
+resource_local_to_scene = true
+size = Vector2(300, 240)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_mfvo6"]
+resource_local_to_scene = true
+size = Vector2(300, 240)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_td4jk"]
+resource_local_to_scene = true
+size = Vector2(300, 240)
+
+[sub_resource type="NavigationPolygon" id="Navigation"]
+resource_local_to_scene = true
+vertices = PackedVector2Array(2250, 105, 2250, -415, 2340, -640, 2340, 1390, -2340, -640, 790, -415, -1241, 1246.3984, -2340, 1390, -2340, 840, -1800, 840, -1241, 910, 790, -365, -790, -365, -790, -415, -2250, -415, -2340, 380, -2250, 105, -1800, 380, -1270, 105, -1270, 397.60156, -485.60156, 397.60156, -485.60156, 400.79688, 496, 400.79688, 496, 397.60156, 1115, 397.60156, 1115, 620, 1491.5, 620, 1491.5, 910, 1900, 1246.3984, 1900, 1228, 1948.5, 1228, 1948.5, 105)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Array(4, 2, 1, 5), PackedInt32Array(6, 7, 8, 9, 10), PackedInt32Array(5, 11, 12, 13), PackedInt32Array(4, 5, 13), PackedInt32Array(4, 13, 14), PackedInt32Array(15, 4, 14, 16), PackedInt32Array(17, 15, 16, 18), PackedInt32Array(17, 18, 19, 9), PackedInt32Array(19, 20, 21, 10, 9), PackedInt32Array(22, 23, 24, 25), PackedInt32Array(25, 26, 27, 10), PackedInt32Array(22, 25, 10, 21), PackedInt32Array(28, 29, 30, 3), PackedInt32Array(30, 31, 0, 3), PackedInt32Array(3, 7, 6, 28)])
+outlines = Array[PackedVector2Array]([PackedVector2Array(-2420, -720, 2420, -720, 2420, 1470, -2420, 1470)])
+source_geometry_mode = 2
+agent_radius = 80.0
+
+[node name="B_challenge_luggage" type="Node2D" node_paths=PackedStringArray("LeftPort", "RightPort", "Shield", "Passage", "Chest", "Plates")]
+y_sort_enabled = true
+script = ExtResource("room")
+LeftPort = NodePath("LeftMachine/RightPort")
+RightPort = NodePath("RightMachine/LeftPort")
+Shield = NodePath("Dividers/Shield/StaticBody2D/CollisionShape2D")
+Passage = NodePath("FallRegion")
+MaxLamps = 5
+UseOwningRoomScope = true
+Chest = NodePath("RewardChest")
+Plates = [NodePath("Plate")]
+
+[node name="Floor" type="Sprite2D" parent="."]
+z_index = -11
+material = ExtResource("material")
+texture = ExtResource("floor")
+
+[node name="BaggageBelt" type="StaticBody2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+position = Vector2(0, -155)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="BaggageBelt"]
+shape = SubResource("BeltBlock")
+
+[node name="Left" parent="BaggageBelt" node_paths=PackedStringArray("ControlSource") instance=ExtResource("belt")]
+position = Vector2(-470, 0)
+ControlSource = NodePath("../../Plate")
+ControlMode = 2
+Direction = Vector2(-1, 0)
+Speed = 360.0
+CarryPlayers = false
+CarryEnemies = false
+CarryWeapons = false
+CarryGroundEffects = false
+FurnitureObstacleMask = 0
+
+[node name="Right" parent="BaggageBelt" node_paths=PackedStringArray("ControlSource") instance=ExtResource("belt")]
+position = Vector2(470, 0)
+ControlSource = NodePath("../../Plate")
+ControlMode = 2
+Direction = Vector2(-1, 0)
+Speed = 360.0
+CarryPlayers = false
+CarryEnemies = false
+CarryWeapons = false
+CarryGroundEffects = false
+FurnitureObstacleMask = 0
+
+[node name="LeftMachine" parent="." node_paths=PackedStringArray("LeftSpawnPoint", "LeftIntakeShape", "RightControlSource", "RightSpawnPoint", "RightIntakeShape") instance=ExtResource("machine")]
+position = Vector2(-1520, -155)
+LeftMode = 2
+LeftEnabled = true
+LeftInactiveMode = 2
+LeftSpawnPoint = NodePath("LeftPort/SpawnPoint")
+LeftIntervalSeconds = 3.0
+LeftFurniturePool = Array[ExtResource("definition")]([ExtResource("7_87b43"), ExtResource("8_rybhi"), ExtResource("9_q7bbf"), ExtResource("10_0axc2"), ExtResource("11_kcgu7"), ExtResource("12_wx68k"), ExtResource("13_1xux2"), ExtResource("14_3pmx5"), ExtResource("15_aq0pm"), ExtResource("16_1jmo0")])
+LeftClearanceShape = SubResource("RectangleShape2D_mfmhu")
+LeftObstacleMask = 15
+LeftIntakeShape = NodePath("LeftPort/SpawnPoint/IntakeArea/CollisionShape2D")
+LeftIntakeSeconds = 0.35
+RightMode = 0
+RightEnabled = true
+RightControlSource = NodePath("../Plate")
+RightInactiveMode = 1
+RightSpawnPoint = NodePath("RightPort/SpawnPoint")
+RightIntervalSeconds = 1.5
+RightFurniturePool = Array[ExtResource("definition")]([ExtResource("lamp")])
+RightClearanceShape = SubResource("RectangleShape2D_g7e7r")
+RightObstacleMask = 8
+RightIntakeShape = NodePath("RightPort/SpawnPoint/IntakeArea/CollisionShape2D")
+RightIntakeSeconds = 0.35
+
+[node name="RightMachine" parent="." node_paths=PackedStringArray("LeftControlSource", "LeftSpawnPoint", "LeftIntakeShape", "RightSpawnPoint", "RightIntakeShape") instance=ExtResource("machine")]
+position = Vector2(1520, -155)
+LeftMode = 1
+LeftEnabled = true
+LeftControlSource = NodePath("../Plate")
+LeftInactiveMode = 0
+LeftSpawnPoint = NodePath("LeftPort/SpawnPoint")
+LeftIntervalSeconds = 1.5
+LeftFurniturePool = Array[ExtResource("definition")]([ExtResource("lamp")])
+LeftClearanceShape = SubResource("RectangleShape2D_mfvo6")
+LeftObstacleMask = 8
+LeftIntakeShape = NodePath("LeftPort/SpawnPoint/IntakeArea/CollisionShape2D")
+LeftIntakeSeconds = 0.35
+RightMode = 2
+RightEnabled = true
+RightInactiveMode = 2
+RightSpawnPoint = NodePath("RightPort/SpawnPoint")
+RightIntervalSeconds = 3.0
+RightFurniturePool = Array[ExtResource("definition")]([ExtResource("18_g5w8p"), ExtResource("7_87b43"), ExtResource("8_rybhi"), ExtResource("9_q7bbf"), ExtResource("10_0axc2"), ExtResource("11_kcgu7"), ExtResource("12_wx68k"), ExtResource("13_1xux2"), ExtResource("14_3pmx5"), ExtResource("15_aq0pm"), ExtResource("16_1jmo0")])
+RightClearanceShape = SubResource("RectangleShape2D_td4jk")
+RightObstacleMask = 15
+RightIntakeShape = NodePath("RightPort/SpawnPoint/IntakeArea/CollisionShape2D")
+RightIntakeSeconds = 0.35
+
+[node name="Dividers" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="NorthLeft" parent="Dividers" instance=ExtResource("divider")]
+position = Vector2(-800, 116)
+scale = Vector2(0.5, 0.48)
+
+[node name="Shield" parent="Dividers" instance=ExtResource("divider")]
+position = Vector2(0, 10)
+scale = Vector2(0.52, 0.74)
+
+[node name="NorthRight" parent="Dividers" instance=ExtResource("divider")]
+position = Vector2(1095, 116)
+scale = Vector2(0.9, 0.48)
+
+[node name="SouthLeft" parent="Dividers" instance=ExtResource("divider")]
+position = Vector2(-420, 990)
+scale = Vector2(0.95, 0.42)
+
+[node name="SouthRight" parent="Dividers" instance=ExtResource("divider")]
+position = Vector2(1060, 990)
+scale = Vector2(0.95, 0.42)
+
+[node name="East" parent="Dividers" instance=ExtResource("side")]
+position = Vector2(1720, 550)
+scale = Vector2(0.66, 0.92)
+
+[node name="LuggageCart" parent="." instance=ExtResource("cart")]
+position = Vector2(-2130, 550)
+
+[node name="Plate" parent="." instance=ExtResource("plate")]
+position = Vector2(-1680, 325)
+
+[node name="RewardChest" parent="." instance=ExtResource("chest")]
+position = Vector2(1320, 540)
+AllowCompanionOpen = false
+
+[node name="AccessPolicy" type="Node" parent="RewardChest" node_paths=PackedStringArray("Room")]
+script = ExtResource("access")
+Room = NodePath("../..")
+
+[node name="FallRegion" parent="." instance=ExtResource("pit")]
+position = Vector2(-40, 650)
+PitSize = Vector2(2220, 720)
+ActivationPadding = Vector4(1250, 1040, 1330, 440)
+ReturnOffset = Vector2(-590, 200)
+FallbackMarkerPaths = Array[NodePath]([NodePath("Return"), NodePath("Backup")])
+
+[node name="Backup" type="Marker2D" parent="FallRegion"]
+position = Vector2(-2170, 450)
+
+[node name="NavigationRegion2D" type="NavigationRegion2D" parent="."]
+visible = false
+navigation_polygon = SubResource("Navigation")

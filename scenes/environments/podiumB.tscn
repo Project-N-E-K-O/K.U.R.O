@@ -1,0 +1,76 @@
+[gd_scene load_steps=11 format=3 uid="uid://c5xt38o5uie7r"]
+
+[ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="1_jrj36"]
+[ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="2_dvmm4"]
+[ext_resource type="Texture2D" uid="uid://dk8o5oi15uv28" path="res://assets/furnitures/hotel_scene3/PodiumB.png" id="3_jrj36"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_42e7v"]
+shader = ExtResource("1_jrj36")
+shader_parameter/softness = 0.7
+shader_parameter/alpha = 0.5
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_adxda"]
+size = Vector2(1260, 110)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_igmpq"]
+size = Vector2(80, 913)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_pylio"]
+size = Vector2(80, 914)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_beaqa"]
+size = Vector2(100, 400)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_42ca4"]
+size = Vector2(100, 400)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_grb4t"]
+size = Vector2(1857, 55)
+
+[node name="PodiumB" type="Node2D"]
+
+[node name="shadow" type="Sprite2D" parent="."]
+z_index = -1
+material = SubResource("ShaderMaterial_42e7v")
+position = Vector2(0, 82)
+scale = Vector2(35, 25)
+texture = ExtResource("2_dvmm4")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("3_jrj36")
+
+[node name="PodiumCollision" type="StaticBody2D" parent="." groups=["flight_passable", "navigation_polygon_source_geometry_group"]]
+z_index = 10
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PodiumCollision"]
+position = Vector2(0, 664)
+shape = SubResource("RectangleShape2D_adxda")
+debug_color = Color(0, 0, 0, 0.21568628)
+
+[node name="CollisionShape2D2" type="CollisionShape2D" parent="PodiumCollision"]
+position = Vector2(-910, -7.5)
+shape = SubResource("RectangleShape2D_igmpq")
+debug_color = Color(0, 0, 0, 0.21568628)
+
+[node name="CollisionShape2D3" type="CollisionShape2D" parent="PodiumCollision"]
+position = Vector2(910, -8)
+shape = SubResource("RectangleShape2D_pylio")
+debug_color = Color(0, 0, 0, 0.21568628)
+
+[node name="CollisionShape2D4" type="CollisionShape2D" parent="PodiumCollision"]
+position = Vector2(-760, 549)
+rotation = -0.87266463
+shape = SubResource("RectangleShape2D_beaqa")
+debug_color = Color(0, 0, 0, 0.21568628)
+
+[node name="CollisionShape2D5" type="CollisionShape2D" parent="PodiumCollision"]
+position = Vector2(760, 549)
+rotation = 0.87266463
+shape = SubResource("RectangleShape2D_42ca4")
+debug_color = Color(0, 0, 0, 0.21568628)
+
+[node name="CollisionShape2D6" type="CollisionShape2D" parent="PodiumCollision"]
+position = Vector2(1.5, -723)
+shape = SubResource("RectangleShape2D_grb4t")
+debug_color = Color(0, 0, 0, 0.19607843)

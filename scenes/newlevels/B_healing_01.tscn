@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3 uid="uid://chfo3y8b307rn"]
+[gd_scene load_steps=16 format=3 uid="uid://chfo3y8b307rn"]
 
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_content"]
 [ext_resource type="Texture2D" uid="uid://bkmcmiqapkghv" path="res://assets/environments/scene_2_hotel/地板new.png" id="2_floor"]
@@ -9,10 +9,11 @@
 [ext_resource type="PackedScene" uid="uid://c5bi1g6rymvgo" path="res://scenes/items/Furniture_B_vendingMachineA.tscn" id="8_vending"]
 [ext_resource type="PackedScene" uid="uid://dqrmlh3reek3f" path="res://scenes/items/Furniture_B_garbageCanA.tscn" id="9_garbage"]
 [ext_resource type="PackedScene" uid="uid://0anrcfm2pnsd" path="res://scenes/items/Furniture_B_luggageCartA.tscn" id="10_luggage"]
-[ext_resource type="PackedScene" uid="uid://c777iljtwbejv" path="res://scenes/environments/fountainA.tscn" id="12_vbsbn"]
 [ext_resource type="PackedScene" uid="uid://3c5l27vhvwni" path="res://scenes/items/Furniture_B_sofaA.tscn" id="13_7exk7"]
 [ext_resource type="PackedScene" uid="uid://1mc4twnj45va" path="res://scenes/items/Furniture_B_tableRoundB.tscn" id="14_table_b"]
 [ext_resource type="PackedScene" uid="uid://bkswj210r68h2" path="res://scenes/items/Furniture_B_sofaA_bwd.tscn" id="15_sofa_bwd"]
+[ext_resource type="Material" uid="uid://ch3nw4x6yhov4" path="res://shaders/materials/floors/B_grid.tres" id="floor_material"]
+[ext_resource type="PackedScene" path="res://scenes/environments/FloorMapConsole.tscn" id="map_console"]
 
 [sub_resource type="NavigationPolygon" id="NavigationPolygon_room"]
 vertices = PackedVector2Array(-2300, -650, 2300, -650, 2300, 1250, -2300, 1250)
@@ -21,10 +22,14 @@ outlines = Array[PackedVector2Array]([PackedVector2Array(-2404, -707, 2404, -707
 source_geometry_mode = 2
 agent_radius = 80.0
 
-[node name="B_healing_01" type="Node2D"]
+[node name="B_healing_01" type="Node2D" node_paths=PackedStringArray("MapConsole")]
 y_sort_enabled = true
 script = ExtResource("1_content")
 HiddenPortalAnchors = [NodePath("HiddenEntrances/TeleportAnchor")]
+MapConsole = NodePath("FloorMapConsole")
+
+[node name="FloorMapConsole" parent="." instance=ExtResource("map_console")]
+position = Vector2(-1910, -60)
 
 [node name="HiddenEntrances" type="Node2D" parent="."]
 y_sort_enabled = true
@@ -41,6 +46,7 @@ position = Vector2(0, 150)
 
 [node name="Floor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 texture = ExtResource("2_floor")
 
 [node name="Carpet" type="Sprite2D" parent="Environments"]
@@ -92,9 +98,6 @@ position = Vector2(-590, -152)
 
 [node name="FurnitureGarbageCanA" parent="." instance=ExtResource("9_garbage")]
 position = Vector2(350, 1180)
-
-[node name="FountainA" parent="." instance=ExtResource("12_vbsbn")]
-position = Vector2(0, 350)
 
 [node name="FurnitureSofaA" parent="." instance=ExtResource("13_7exk7")]
 position = Vector2(-1144, -518)

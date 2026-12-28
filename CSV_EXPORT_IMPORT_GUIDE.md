@@ -103,7 +103,7 @@ for row in table.records:
 | `ScenePath` | 已登记路径更新原房间；未登记但有效的场景路径新增房间。接受 `res://` 或 `uid://`，导出显示 `res://` 路径 |
 | `FloorTheme` | 非空楼层主题，如 `C`、`F` 或 `HiddenA` |
 | `RoomType` | 区分大小写的枚举名，如 `Begin`、`Combat`、`Challenge`、`End` 或 `BossCore` |
-| `RouteTags` | 多个标签用竖线分隔，可留空清除标签 |
+| `RouteTags` | 多个标签用竖线分隔，可留空清除标签。网格的 MainAndBranch 模式对普通内容识别 Main（主干）和 Branch（分支），未填写这两个位置标签或同时填写时两个位置都能使用 |
 | `ElevatorPreviewName` | 电梯显示名，可留空清除自定义名称 |
 | `ElevatorPreviewIcon` | 贴图资源路径，可留空移除图标。`@embedded` 保留该房间已有的内嵌图标 |
 | `LayoutKind` | `Linear` 用于横向楼层，`Grid` 用于网格楼层。旧表缺列时已有房间保留布局，新房间默认 `Linear`，新增网格房必须填写 `Grid` |

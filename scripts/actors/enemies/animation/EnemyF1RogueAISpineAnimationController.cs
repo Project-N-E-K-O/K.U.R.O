@@ -220,6 +220,15 @@ namespace Kuros.Actors.Enemies.Animation
 		/// <summary>Attack 状态：大招按模板阶段播对应循环（蓄力 / 冲刺），其它攻击走 AttackAnimation 槽位。</summary>
 		private void PlayAttackPhaseAnimation()
 		{
+			if (ResolveRunningAttackTemplate() is RogueAIEvadeAttack evade)
+			{
+				if (evade.CurrentPhase == EnemyAttackTemplate.AttackPhase.Warmup)
+					PlayLoopIfNeeded("EvadeWarmup", DownProximityWarmupAnimation, WalkMixDuration);
+				else if (evade.CurrentPhase == EnemyAttackTemplate.AttackPhase.Active)
+					PlayLoopIfNeeded("EvadeDash", DownAttackAnimation, WalkMixDuration);
+				else PlayIdle();
+				return;
+			}
 			var ultimate = ResolveRunningUltimate();
 			if (ultimate != null)
 			{
@@ -251,13 +260,13 @@ namespace Kuros.Actors.Enemies.Animation
 				else if (proximity.StrikeLoopCount > 1)
 				{
 					if (proximity.IsActive)
-						PlayLoopIfNeeded("DownSlamStrikeLoop", ProximityStrikeAnimation, AttackMixDuration);
+						PlayLoopIfNeeded("DownSlamStrikeLoop", ProximityStrikeAnimation, AttackMixDuration, proximity.StrikePlaybackSpeed);
 					else
 						PlayIdle();   // Recovery：停循环，防止 N+1 圈 hit
 				}
 				else
 				{
-					PlayOnceIfNeeded("DownSlamStrike", ProximityStrikeAnimation, AttackMixDuration);
+					PlayOnceIfNeeded("DownSlamStrike", ProximityStrikeAnimation, AttackMixDuration, proximity.StrikePlaybackSpeed);
 				}
 				return;
 			}

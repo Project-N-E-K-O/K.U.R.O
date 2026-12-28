@@ -68,13 +68,14 @@ size = Vector2(10, 200)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_jyvv2"]
 size = Vector2(240, 120)
 
-[node name="FurnitureCubeA" type="Node2D"]
+[node name="FurnitureCubeA" type="Node2D" node_paths=PackedStringArray("ThrowVisualAnchor")]
 z_index = 2
 y_sort_enabled = true
 script = ExtResource("1_iegjm")
 ItemDefinition = ExtResource("2_iegjm")
 GrabAreaPath = NodePath("RigidBody2D/CollisionArea")
 HighlightSpritePath = NodePath("RigidBody2D/Outline")
+ThrowVisualAnchor = NodePath("RigidBody2D/Outline/Sprite2D")
 DefaultOutlineColor = Color(0, 0, 0, 0)
 MinDamageVelocity = 0.0
 DestructionAnimationDuration = 0.0

@@ -8,6 +8,6 @@ namespace Kuros.Actors.Enemies
 {
 	public partial class EnemyNormalGuard3 : SampleEnemy
 	{
-
+		public override bool SupportsCombatProfile => !IsBoss;
 	}
 }

@@ -32,6 +32,8 @@ resources/rewards/default_reward_catalog.tres        RewardCatalog，22份定义
 
 ## 2. 卡牌升级与来源策略
 
+构筑服务仅面向蓝、紫、金卡。黑卡使用 [独立领取与装配接口](BLACK_CARD_DESIGN.md#第二阶段接口)，不参与升级选牌、刷新、保底、预约、剔除、体验、升阶或替换。全替换按普通永久卡检查资格并执行，保留黑卡及其槽位。只有黑卡时，随机升阶和两种替换均不可用。黑卡领取和普通选牌共用选择占用状态，黑卡不会消耗普通升级的额外候选或刷新次数。无核心时经同一领取机会确认固定金币补偿。
+
 商店当前没有未满级卡不代表以后没有。商品生成时固定内容，不冻结未来购买资格；无目标时保留原商品并锁定购买，之后获得有效卡牌自动开放，不扣金币、不消费库存、不改发 Rare 保底。
 
 BuildServiceRewardDefinition 已取消自动替代行为。Fallback 仅作为 Legacy (Unused) 序列化兼容字段保留，不执行；显示与资格检查不消费随机数。`Build_UpgradeRandom_Chest.tres` 的引用已迁移到共享 `Build_UpgradeRandom.tres`，重复资源已移除。

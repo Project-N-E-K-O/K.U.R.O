@@ -1,4 +1,4 @@
-[gd_scene load_steps=24 format=3 uid="uid://7bcv073nw3wb"]
+[gd_scene load_steps=25 format=3 uid="uid://7bcv073nw3wb"]
 
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_gm77d"]
 [ext_resource type="PackedScene" uid="uid://eh14o5h1x2oo" path="res://scenes/actors/etc/WarmingC.tscn" id="2_2tbdh"]
@@ -19,6 +19,7 @@
 [ext_resource type="PackedScene" uid="uid://dixwca6u7ayek" path="res://scenes/items/Furniture_D_printerMachineA.tscn" id="19_33w43"]
 [ext_resource type="PackedScene" uid="uid://bfi78m3r4u4ay" path="res://scenes/items/Furniture_D_tableOfficeB_fwd.tscn" id="20_taqdc"]
 [ext_resource type="PackedScene" uid="uid://diism2n4xtftt" path="res://scenes/items/Furniture_A_chairOfficeB_fwd.tscn" id="21_u1nq5"]
+[ext_resource type="Material" path="res://shaders/materials/floors/D_grid.tres" id="floor_material"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_mxkb7"]
 size = Vector2(5000, 2200)
@@ -38,7 +39,7 @@ outlines = Array[PackedVector2Array]([PackedVector2Array(-2499, -800, 2502, -797
 source_geometry_mode = 2
 agent_radius = 80.0
 
-[node name="D1" type="Node2D"]
+[node name="D_combat_01" type="Node2D"]
 y_sort_enabled = true
 script = ExtResource("1_gm77d")
 
@@ -76,7 +77,6 @@ shape = SubResource("RectangleShape2D_7mqiy")
 debug_color = Color(1, 0, 0, 0.19607843)
 
 [node name="EnemySpawneManager" type="Node2D" parent="."]
-top_level = true
 z_index = 10
 position = Vector2(-1675, 300)
 script = ExtResource("5_lucm7")
@@ -94,7 +94,6 @@ AutoLowerFrontEffectAfterEnemySpawn = true
 DebugLineWidth = 8.0
 
 [node name="EnemySpawneManager2" type="Node2D" parent="."]
-top_level = true
 z_index = 10
 position = Vector2(1675, 300)
 script = ExtResource("5_lucm7")
@@ -115,6 +114,7 @@ DebugLineWidth = 8.0
 
 [node name="Floor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 texture = ExtResource("9_2tbdh")
 
 [node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]

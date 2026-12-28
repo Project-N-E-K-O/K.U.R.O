@@ -6,6 +6,9 @@ namespace Kuros.UI;
 
 public partial class BuildCardList : ScrollContainer
 {
+    /// <summary>浅色纸面样式。未指定时沿用技能详情的深色卡片。</summary>
+    [Export] public StyleBox? CardPanel { get; set; }
+
     internal void Display(IEnumerable<RunCard> cards, string emptyText)
     {
         var list = GetNode<VBoxContainer>("Cards");
@@ -21,10 +24,10 @@ public partial class BuildCardList : ScrollContainer
         ScrollVertical = 0;
     }
 
-    private static Control CreateCard(RunCard card)
+    private Control CreateCard(RunCard card)
     {
         var panel = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        var style = new StyleBoxFlat
+        var style = CardPanel ?? new StyleBoxFlat
         {
             BgColor = new Color(0.16f, 0.19f, 0.25f), ContentMarginLeft = 16, ContentMarginRight = 16,
             ContentMarginTop = 14, ContentMarginBottom = 14,
@@ -49,17 +52,24 @@ public partial class BuildCardList : ScrollContainer
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
         title.AddThemeFontSizeOverride("font_size", 23);
+        bool paper = CardPanel != null;
         title.AddThemeColorOverride("font_color", card.Rarity switch
         {
+            BuildRarity.Common when paper => new Color("245586"),
+            BuildRarity.Rare when paper => new Color("72418b"),
+            BuildRarity.Epic when paper => new Color("934311"),
+            _ when paper => new Color("202630"),
             BuildRarity.Common => new Color(0.51f, 0.76f, 1f),
             BuildRarity.Rare => new Color(0.79f, 0.63f, 1f),
             BuildRarity.Epic => new Color(1f, 0.85f, 0.3f),
             _ => Colors.White,
         });
         content.AddChild(title);
+        // 已存档的描述含深底用的金色高亮，只在浅色窗口渲染时调整对比度。
+        string description = paper ? card.Description.Replace("[color=#FFD700]", "[color=#9A4D09]") : card.Description;
         content.AddChild(new RichTextLabel
         {
-            Text = card.Description, BbcodeEnabled = true, FitContent = true, ScrollActive = false,
+            Text = description, BbcodeEnabled = true, FitContent = true, ScrollActive = false,
             MouseFilter = MouseFilterEnum.Ignore,
         });
         if (!card.Active) panel.Modulate = new Color(0.75f, 0.75f, 0.75f);

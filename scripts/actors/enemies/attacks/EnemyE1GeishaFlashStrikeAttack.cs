@@ -2,6 +2,8 @@ using Godot;
 using Kuros.Actors.Enemies;
 using Kuros.Actors.Heroes.States;
 using Kuros.Effects;
+using Kuros.Core;
+using Kuros.Scenes;
 
 namespace Kuros.Actors.Enemies.Attacks
 {
@@ -29,6 +31,7 @@ namespace Kuros.Actors.Enemies.Attacks
 		[Export(PropertyHint.Range, "0.1,10,0.05")] public float HoldSeconds { get; set; } = 2.0f;
 		/// <summary>命中后玩家眩晕时长（写入 PlayerFrozenState）。</summary>
 		[Export(PropertyHint.Range, "0.1,10,0.05")] public float StunSeconds { get; set; } = 2.0f;
+		protected override float OnHitStunSeconds => Mathf.Max(StunSeconds, 0.1f);
 		/// <summary>瞬移落点相对玩家背后方向的距离（世界像素）：方向取锁定快照时玩家的朝向。
 		/// 0 = 落在玩家脚下（旧行为）。距离超出 Skill2HitArea 的实际覆盖范围会打不到玩家。</summary>
 		[Export(PropertyHint.Range, "0,2000,1")] public float BehindOffsetDistance { get; set; } = 120f;
@@ -58,6 +61,7 @@ namespace Kuros.Actors.Enemies.Attacks
 		private uint _savedLayer;
 		private uint _savedMask;
 		private Tween? _fadeTween;
+		private Color _presenceColor = Colors.White;
 
 		private EnemyE1GeishaBase? Geisha => Enemy as EnemyE1GeishaBase;
 
@@ -66,7 +70,7 @@ namespace Kuros.Actors.Enemies.Attacks
 			base._PhysicsProcess(delta);
 			if (Enemy == null || CurrentPhase != EnemyAttackTemplate.AttackPhase.Warmup) return;
 
-			_warmupElapsed += (float)delta;
+			_warmupElapsed += (float)delta * ActionRate;
 
 			// 蓄力时长直接用模板 WarmupDuration：隐身在它走完时开始。
 			float charge = Mathf.Max(WarmupDuration, 0.01f);
@@ -95,6 +99,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
 		protected override void OnWarmupStarted()
 		{
+			_presenceColor = Enemy.Modulate;
 			// 先清空引用，再让基类按 OnWarmup 生成 Effects——新预警会在 OnAttackEffectSpawned 里被捕获。
 			_warmupElapsed = 0f;
 			_stealthStarted = false;
@@ -135,8 +140,8 @@ namespace Kuros.Actors.Enemies.Attacks
 				Enemy.GlobalPosition = _snapshot;
 				Enemy.Velocity = Vector2.Zero;
 				// 出现在玩家背后时转向面向玩家，避免背对出招
-				if (Player != null && IsInstanceValid(Player))
-					Enemy.FlipFacing(Player.GlobalPosition.X >= Enemy.GlobalPosition.X);
+				if (IsInstanceValid(Enemy.CombatTarget))
+					Enemy.FlipFacing(Enemy.AimPosition.X >= Enemy.GlobalPosition.X);
 				Enemy.ForceUpdateTransform();
 			}
 			RestorePresence(fadeIn: true);
@@ -145,7 +150,7 @@ namespace Kuros.Actors.Enemies.Attacks
 		protected override void OnAnimationHit()
 		{
 			base.OnAnimationHit();
-			TryStunPlayer();
+			if (Enemy.CombatProfile == null) TryStunPlayer();
 		}
 
 		protected override void OnAttackFinished()
@@ -190,10 +195,10 @@ namespace Kuros.Actors.Enemies.Attacks
 		private void StartWarning()
 		{
 			if (_warning == null || !IsInstanceValid(_warning)) return;
-			if (Player == null || !IsInstanceValid(Player)) return;
+			if (!IsInstanceValid(Enemy.CombatTarget)) return;
 
 			_warning.Visible = true;
-			_warning.GlobalPosition = Player.GlobalPosition;
+			_warning.GlobalPosition = Enemy.AimPosition;
 
 			if (_landing != null && IsInstanceValid(_landing))
 			{
@@ -205,23 +210,35 @@ namespace Kuros.Actors.Enemies.Attacks
 		private void FollowPlayerWithWarning()
 		{
 			if (!_warningFollows || _warning == null || !IsInstanceValid(_warning)) return;
-			if (Player == null || !IsInstanceValid(Player)) return;
-			_warning.GlobalPosition = Player.GlobalPosition;
+			if (!IsInstanceValid(Enemy.CombatTarget)) return;
+			_warning.GlobalPosition = Enemy.AimPosition;
 		}
 
 		private void LockSnapshot()
 		{
 			if (_snapshotLocked) return;
-			if (Player != null && IsInstanceValid(Player))
+			var target = Enemy.CombatTarget;
+			if (IsInstanceValid(target))
 			{
-				// 玩家背后 = 玩家朝向的反方向；距离用世界像素
-				Vector2 behind = Player.FacingRight ? Vector2.Left : Vector2.Right;
-				_snapshot = Player.GlobalPosition + behind * BehindOffsetDistance;
+				bool facingRight = target switch
+				{
+					Kuros.Fx.IFacingDirectional facing => facing.FacingRight,
+					GameActor actor => actor.FacingRight,
+					_ => Enemy.FacingRight
+				};
+				Vector2 behind = facingRight ? Vector2.Left : Vector2.Right;
+				_snapshot = target!.GlobalPosition + behind * BehindOffsetDistance;
+				if (Enemy.CombatProfile != null && (!RoomScope2D.TryResolveMember(Enemy, out var room)
+					|| room != null && !room.Contains(_snapshot)))
+					_snapshot = target.GlobalPosition;
 			}
 			else
 			{
 				_snapshot = Enemy?.GlobalPosition ?? Vector2.Zero;
 			}
+			if (Enemy != null)
+				_snapshot = GeishaReplicaLanding.Resolve(Enemy, _snapshot,
+					_collisionSaved ? _savedMask : Enemy.CollisionMask, alongPath: false);
 			_snapshotLocked = true;
 			_warningFollows = false;
 
@@ -237,7 +254,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
 			var frozen = Player.StateMachine?.GetNodeOrNull<PlayerFrozenState>("Frozen");
 			if (frozen == null) return;
-			frozen.FrozenDuration = Mathf.Max(StunSeconds, 0.1f);
+			frozen.FrozenDuration = OnHitStunSeconds;
 			Player.StateMachine?.ChangeState("Frozen");
 		}
 
@@ -260,8 +277,17 @@ namespace Kuros.Actors.Enemies.Attacks
 				}
 				if (_collisionSaved)
 				{
-					Enemy.SetDeferred(CollisionObject2D.PropertyName.CollisionLayer, _savedLayer);
-					Enemy.SetDeferred(CollisionObject2D.PropertyName.CollisionMask, _savedMask);
+					// 同一物理步内，后一具背刺必须查到已经落地的前一具。
+					if (fadeIn && Enemy.CombatProfile?.SolidReplica == true)
+					{
+						Enemy.CollisionLayer = _savedLayer;
+						Enemy.CollisionMask = _savedMask;
+					}
+					else
+					{
+						Enemy.SetDeferred(CollisionObject2D.PropertyName.CollisionLayer, _savedLayer);
+						Enemy.SetDeferred(CollisionObject2D.PropertyName.CollisionMask, _savedMask);
+					}
 					_collisionSaved = false;
 				}
 			}
@@ -276,27 +302,27 @@ namespace Kuros.Actors.Enemies.Attacks
 			if (Enemy == null || !IsInstanceValid(Enemy)) return;
 			KillFadeTween();
 			_fadingOut = true;
-			_fadeTween = Enemy.CreateTween();
+			_fadeTween = Enemy.CreateTween().SetSpeedScale(ActionRate);
 			_fadeTween.TweenProperty(Enemy, "modulate", new Color(0f, 0f, 0f, 0f), Mathf.Max(StealthFadeSeconds, 0.01f));
 		}
 
-		/// <summary>现身淡入：modulate 从透明黑 (0,0,0,0) 渐变到不透明白 (1,1,1,1)。只影响视觉。</summary>
+		/// <summary>现身淡入时恢复本次隐身前的颜色，保留友军标识。</summary>
 		private void StartRevealFade()
 		{
 			if (Enemy == null || !IsInstanceValid(Enemy)) return;
 			KillFadeTween();
 			_fadingOut = false;
 			Enemy.Modulate = new Color(0f, 0f, 0f, 0f);
-			_fadeTween = Enemy.CreateTween();
-			_fadeTween.TweenProperty(Enemy, "modulate", Colors.White, Mathf.Max(RevealFadeSeconds, 0.01f));
+			_fadeTween = Enemy.CreateTween().SetSpeedScale(ActionRate);
+			_fadeTween.TweenProperty(Enemy, "modulate", _presenceColor, Mathf.Max(RevealFadeSeconds, 0.01f));
 		}
 
-		/// <summary>非淡入收尾（被打断/退出）：停掉未完成的淡入淡出并恢复不透明白，避免停在半透明或隐形。</summary>
+		/// <summary>打断或退出时停止淡出并恢复原色，避免停在半透明或隐形。</summary>
 		private void SnapRevealPresence()
 		{
 			KillFadeTween();
 			_fadingOut = false;
-			if (Enemy != null && IsInstanceValid(Enemy)) Enemy.Modulate = Colors.White;
+			if (Enemy != null && IsInstanceValid(Enemy)) Enemy.Modulate = _presenceColor;
 		}
 
 		private void KillFadeTween()

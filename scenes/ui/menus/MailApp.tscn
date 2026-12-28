@@ -1,0 +1,249 @@
+[gd_scene load_steps=16 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/ui/components/DesktopAppFrame.tscn" id="1_frame"]
+[ext_resource type="Script" path="res://scripts/ui/MailApp.cs" id="2_mail"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/desktop_mail.png" id="3_icon"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/menu_controls.png" id="skin"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/window_button.png" id="5_button"]
+[ext_resource type="PackedScene" path="res://scenes/ui/components/MailRow.tscn" id="6_row"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/mail_read.svg" id="7_read"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/mail_unread.svg" id="8_unread"]
+
+[sub_resource type="StyleBoxTexture" id="Paper"]
+content_margin_left = 5.0
+content_margin_top = 5.0
+content_margin_right = 5.0
+content_margin_bottom = 5.0
+texture = ExtResource("skin")
+region_rect = Rect2(4, 64, 124, 36)
+texture_margin_left = 11.0
+texture_margin_top = 11.0
+texture_margin_right = 11.0
+texture_margin_bottom = 11.0
+modulate_color = Color(1.02, 1.035, 1.06, 1)
+
+[sub_resource type="StyleBoxTexture" id="Back"]
+texture = ExtResource("5_button")
+
+[sub_resource type="StyleBoxFlat" id="Avatar"]
+bg_color = Color(0.74, 0.91, 0.85, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.14, 0.15, 0.18, 1)
+corner_radius_top_left = 17
+corner_radius_top_right = 17
+corner_radius_bottom_left = 17
+corner_radius_bottom_right = 17
+
+[sub_resource type="StyleBoxTexture" id="Photo"]
+content_margin_left = 16.0
+content_margin_top = 16.0
+content_margin_right = 16.0
+content_margin_bottom = 31.0
+texture = ExtResource("skin")
+region_rect = Rect2(4, 64, 124, 36)
+texture_margin_left = 11.0
+texture_margin_top = 11.0
+texture_margin_right = 11.0
+texture_margin_bottom = 11.0
+modulate_color = Color(1.02, 1.05, 1.1, 1)
+
+[sub_resource type="StyleBoxFlat" id="Tape"]
+bg_color = Color(1, 0.88, 0.52, 0.88)
+
+[sub_resource type="StyleBoxFlat" id="Unread"]
+bg_color = Color(0.78, 0.89, 0.99, 1)
+border_width_bottom = 2
+border_color = Color(0.22, 0.21, 0.19, 1)
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+
+[sub_resource type="StyleBoxFlat" id="Read"]
+bg_color = Color(0.95, 0.90, 0.8, 1)
+border_width_top = 2
+border_width_bottom = 2
+border_color = Color(0.22, 0.21, 0.19, 1)
+
+[node name="MailApp" type="Control" node_paths=PackedStringArray("Frame")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("2_mail")
+Frame = NodePath("Frame")
+RowScene = ExtResource("6_row")
+UnreadIcon = ExtResource("8_unread")
+ReadIcon = ExtResource("7_read")
+UnreadStyle = SubResource("Unread")
+ReadStyle = SubResource("Read")
+
+[node name="Frame" parent="." instance=ExtResource("1_frame")]
+layout_mode = 1
+AppIcon = ExtResource("3_icon")
+AppTitle = "邮箱"
+
+[node name="Paper" type="PanelContainer" parent="Frame"]
+texture_filter = 2
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 27.0
+offset_top = 100.0
+offset_right = -27.0
+offset_bottom = -96.0
+theme_override_styles/panel = SubResource("Paper")
+
+[node name="List" type="ScrollContainer" parent="Frame/Paper"]
+unique_name_in_owner = true
+layout_mode = 2
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="Rows" type="VBoxContainer" parent="Frame/Paper/List"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="Empty" type="Label" parent="Frame/Paper"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 0.38, 0.33, 1)
+theme_override_font_sizes/font_size = 27
+text = "暂时没有来信"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Reader" type="ScrollContainer" parent="Frame/Paper"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="Margin" type="MarginContainer" parent="Frame/Paper/Reader"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 54
+theme_override_constants/margin_top = 30
+theme_override_constants/margin_right = 54
+theme_override_constants/margin_bottom = 46
+
+[node name="Letter" type="VBoxContainer" parent="Frame/Paper/Reader/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 30
+
+[node name="Heading" type="HBoxContainer" parent="Frame/Paper/Reader/Margin/Letter"]
+custom_minimum_size = Vector2(0, 94)
+layout_mode = 2
+theme_override_constants/separation = 28
+
+[node name="Avatar" type="PanelContainer" parent="Frame/Paper/Reader/Margin/Letter/Heading"]
+custom_minimum_size = Vector2(94, 94)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_styles/panel = SubResource("Avatar")
+
+[node name="Portrait" type="TextureRect" parent="Frame/Paper/Reader/Margin/Letter/Heading/Avatar"]
+unique_name_in_owner = true
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Header" type="VBoxContainer" parent="Frame/Paper/Reader/Margin/Letter/Heading"]
+layout_mode = 2
+size_flags_horizontal = 3
+alignment = 1
+
+[node name="Subject" type="Label" parent="Frame/Paper/Reader/Margin/Letter/Heading/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MenuHeading"
+theme_override_font_sizes/font_size = 37
+autowrap_mode = 3
+
+[node name="Byline" type="HBoxContainer" parent="Frame/Paper/Reader/Margin/Letter/Heading/Header"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Sender" type="Label" parent="Frame/Paper/Reader/Margin/Letter/Heading/Header/Byline"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"MenuHeading"
+theme_override_colors/font_color = Color(0.17, 0.35, 0.56, 1)
+theme_override_font_sizes/font_size = 25
+autowrap_mode = 3
+
+[node name="Time" type="Label" parent="Frame/Paper/Reader/Margin/Letter/Heading/Header/Byline"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.41, 0.39, 0.34, 1)
+theme_override_font_sizes/font_size = 23
+
+[node name="Rule" type="HSeparator" parent="Frame/Paper/Reader/Margin/Letter"]
+layout_mode = 2
+
+[node name="Content" type="HBoxContainer" parent="Frame/Paper/Reader/Margin/Letter"]
+layout_mode = 2
+theme_override_constants/separation = 38
+
+[node name="Body" type="Label" parent="Frame/Paper/Reader/Margin/Letter/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 0
+theme_override_font_sizes/font_size = 31
+theme_override_constants/line_spacing = 6
+autowrap_mode = 3
+
+[node name="Illustration" type="Control" parent="Frame/Paper/Reader/Margin/Letter/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(517, 421)
+layout_mode = 2
+
+[node name="Photo" type="PanelContainer" parent="Frame/Paper/Reader/Margin/Letter/Content/Illustration"]
+layout_mode = 0
+offset_left = 23.0
+offset_top = 59.0
+offset_right = 493.0
+offset_bottom = 388.0
+rotation = 0.05236
+pivot_offset = Vector2(235, 165)
+theme_override_styles/panel = SubResource("Photo")
+
+[node name="Image" type="TextureRect" parent="Frame/Paper/Reader/Margin/Letter/Content/Illustration/Photo"]
+unique_name_in_owner = true
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Tape" type="Panel" parent="Frame/Paper/Reader/Margin/Letter/Content/Illustration"]
+layout_mode = 0
+offset_left = 171.0
+offset_top = 39.0
+offset_right = 334.0
+offset_bottom = 87.0
+rotation = -0.087266
+theme_override_styles/panel = SubResource("Tape")
+
+[node name="Back" type="Button" parent="Frame"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 30.0
+offset_top = -78.0
+offset_right = 235.0
+offset_bottom = -20.0
+grow_vertical = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("Back")
+text = "← 返回列表"

@@ -59,12 +59,15 @@ public partial class P2FlightSkillHandler : P2SupportSkillHandler
     public override string GetHandlerTypeNormalized() => "flight";
     internal override bool ManualOnly => true;
 
+    internal override bool CanQueueManual(P2SupportExecutor executor, P2SkillChoice choice) =>
+        executor.Actor.Flight == null && !executor.Player.InCompanionFlight
+        && executor.Player.StateMachine?.HasState("Flight") == true
+        && Duration > 0 && ApproachSpeed > 0 && ApproachTimeout > 0 && Reach >= 0;
+
     internal override bool Apply(P2SupportExecutor executor, P2SkillChoice choice, out string detail)
     {
         detail = "无法起飞";
-        if (executor.Actor.Flight != null || executor.Player.InCompanionFlight
-            || executor.Player.StateMachine?.HasState("Flight") != true
-            || Duration <= 0 || ApproachSpeed <= 0 || ApproachTimeout <= 0 || Reach < 0) return false;
+        if (!CanQueueManual(executor, choice)) return false;
         if (!executor.BeginFlight(this,choice.Skill)) return false;
         detail = "飞行支援";
         return true;
@@ -90,7 +93,8 @@ public partial class P2SupportExecutor
 
     internal bool BeginFlight(P2FlightSkillHandler handler,P2SupportSkillDefinition skill)
     {
-        Actor.Tasks?.Cancel();
+        if (_rescue) Actor.Tasks?.BeginRescue();
+        else Actor.Tasks?.Cancel();
         var order = Actor.Tasks?.TaskId;
         // 飞行接管立绘前，先还原治疗悬浮的快照。
         ReleaseFieldPose();
@@ -111,6 +115,7 @@ public partial class P2SupportExecutor
             return flight.Animate((float)(_clock - takeoff.Value));
         }
         if (!Keep()) { flight.End(); return false; }
+        if (_rescue) Actor.CancelDecoy();
         // 接近、飞行和分离各自计时，脱手还要等待实际动画结束，不能按预估总时长截断。
         Track(skill, float.PositiveInfinity, Keep, flight.End);
         return true;

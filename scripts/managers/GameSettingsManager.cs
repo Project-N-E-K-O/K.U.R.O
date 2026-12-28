@@ -5,13 +5,14 @@ using System.Collections.Generic;
 namespace Kuros.Managers
 {
 	/// <summary>
-	/// 游戏设置管理器：负责加载/保存窗口模式配置并在启动时应用
+	/// 持久化游戏设置，在启动时应用窗口模式、音量和按键绑定。
 	/// </summary>
 	public partial class GameSettingsManager : Node
 	{
 		public static GameSettingsManager Instance { get; private set; } = null!;
 
 		[Signal] public delegate void CrtEnabledChangedEventHandler(bool enabled);
+		[Signal] public delegate void AudioSettingsChangedEventHandler();
 		/// <summary>AI 助手 API 配置变化时触发（OllamaClient 订阅以即时应用）。</summary>
 		[Signal] public delegate void AiSettingsChangedEventHandler();
 		/// <summary>按键绑定变化时触发（改键 UI 刷新显示）。</summary>
@@ -19,8 +20,11 @@ namespace Kuros.Managers
 
 		private const string ConfigPath = "user://config/window_settings.cfg";
 		private const string WindowSection = "Window";
-		private const string PresetKey = "Preset";
 		private const string CrtKey = "CrtEnabled";
+		private const string AudioSection = "Audio";
+		// 名称对应 default_bus_layout.tres 中可独立调节的总线，同名键存入用户配置。
+		public enum AudioChannel { Master, Music, SFX }
+		private readonly Dictionary<AudioChannel, float> _volumePercent = new();
 		private const string AiSection = "AI";
 		private const string AiProviderKey = "AiProvider";
 		private const string AiEndpointKey = "AiEndpoint";
@@ -37,15 +41,6 @@ namespace Kuros.Managers
 		public const string DefaultAiEndpoint = "";
 		public const string DefaultAiModel = "";
 
-		private readonly WindowPreset[] _presets =
-		{
-			// 三种预设：全屏 1920x1080、窗口 1920x1080、窗口 1280x720
-			new WindowPreset("fullscreen_1080p", "全屏 1920x1080", DisplayServer.WindowMode.ExclusiveFullscreen, new Vector2I(1920, 1080)),
-			new WindowPreset("window_1080p", "窗口 1920x1080", DisplayServer.WindowMode.Windowed, new Vector2I(1920, 1080)),
-			new WindowPreset("window_720p", "窗口 1280x720", DisplayServer.WindowMode.Windowed, new Vector2I(1280, 720)),
-		};
-
-		private string _currentPresetId = "window_1080p";
 		private bool _crtEnabled = false;
 		private string _aiProvider = DefaultAiProvider;
 		private string _aiEndpoint = DefaultAiEndpoint;
@@ -59,8 +54,6 @@ namespace Kuros.Managers
 		private readonly Dictionary<string, bool> _longPressActions = new();
 		private float _holdThresholdSeconds = 0.35f;
 
-		public WindowPreset CurrentPreset => GetPresetById(_currentPresetId);
-		public WindowPreset[] Presets => _presets;
 		public bool CrtEnabled => _crtEnabled;
 		public string AiProvider => _aiProvider;
 		public string AiEndpoint => _aiEndpoint;
@@ -97,7 +90,47 @@ namespace Kuros.Managers
 			Instance = this;
 			EnsureConfigDirectoryExists();
 			LoadSettings();
-			ApplyCurrentPreset();
+			ApplyAudioSettings();
+			AudioServer.BusLayoutChanged += ApplyAudioSettings;
+			ApplyDisplaySettings();
+			GetWindow().SizeChanged += UpdateFullscreenRenderSize;
+		}
+
+		public override void _ExitTree()
+		{
+			if (Instance != this) return;
+			GetWindow().SizeChanged -= UpdateFullscreenRenderSize;
+			AudioServer.BusLayoutChanged -= ApplyAudioSettings;
+			Instance = null!;
+		}
+
+		public float GetVolumePercent(AudioChannel channel) => _volumePercent.GetValueOrDefault(channel, 100f);
+
+		public void SetVolumePercent(AudioChannel channel, float percent)
+		{
+			if (!Enum.IsDefined(channel) || !float.IsFinite(percent)) return;
+			percent = Mathf.Clamp(percent, 0f, 100f);
+			if (percent == GetVolumePercent(channel)) return;
+			_volumePercent[channel] = percent;
+			ApplyVolume(channel);
+			SaveSettings();
+			EmitSignal(SignalName.AudioSettingsChanged);
+		}
+
+		private void ApplyAudioSettings()
+		{
+			foreach (var channel in Enum.GetValues<AudioChannel>())
+				ApplyVolume(channel);
+		}
+
+		private void ApplyVolume(AudioChannel channel)
+		{
+			int bus = AudioServer.GetBusIndex(channel.ToString());
+			// 暂时缺少某条总线时保留用户设置，不能把该通道的静音误施加到 Master。
+			if (bus < 0) return;
+			float percent = GetVolumePercent(channel);
+			if (percent > 0f) AudioServer.SetBusVolumeLinear(bus, percent / 100f);
+			AudioServer.SetBusMute(bus, percent == 0f);
 		}
 
 		/// <summary>
@@ -123,34 +156,6 @@ namespace Kuros.Managers
 				{
 					GD.Print("GameSettingsManager: 已创建 config 目录");
 				}
-			}
-		}
-
-		public void ApplyCurrentPreset()
-		{
-			var preset = CurrentPreset;
-			DisplayServer.WindowSetMode(preset.Mode);
-
-			if (preset.Mode == DisplayServer.WindowMode.Windowed)
-			{
-				DisplayServer.WindowSetSize(preset.Size);
-				CenterWindow();
-			}
-
-			ApplyProjectSettings(preset);
-		}
-
-		public void SetPreset(string presetId, bool applyImmediately)
-		{
-			if (string.IsNullOrEmpty(presetId))
-				return;
-
-			_currentPresetId = presetId;
-			SaveSettings();
-
-			if (applyImmediately)
-			{
-				ApplyCurrentPreset();
 			}
 		}
 
@@ -308,44 +313,6 @@ namespace Kuros.Managers
 			}
 		}
 
-		private WindowPreset GetDefaultPreset()
-		{
-			return _presets[0];
-		}
-
-		private int FindPresetIndex(string presetId)
-		{
-			for (int i = 0; i < _presets.Length; i++)
-			{
-				if (_presets[i].Id == presetId)
-				{
-					return i;
-				}
-			}
-			return -1;
-		}
-
-		public int GetPresetIndex(string presetId)
-		{
-			var index = FindPresetIndex(presetId);
-			return index >= 0 ? index : 0;
-		}
-
-		public WindowPreset GetPresetByIndex(int index)
-		{
-			if (index < 0 || index >= _presets.Length)
-			{
-				return GetDefaultPreset();
-			}
-			return _presets[index];
-		}
-
-		private WindowPreset GetPresetById(string presetId)
-		{
-			var index = FindPresetIndex(presetId);
-			return index >= 0 ? _presets[index] : GetDefaultPreset();
-		}
-
 		private void LoadSettings()
 		{
 			var config = new ConfigFile();
@@ -353,8 +320,14 @@ namespace Kuros.Managers
 
 			if (result == Error.Ok)
 			{
-				_currentPresetId = (string)config.GetValue(WindowSection, PresetKey, _currentPresetId);
+				LoadDisplaySettings(config);
 				_crtEnabled = (bool)config.GetValue(WindowSection, CrtKey, false);
+				foreach (var channel in Enum.GetValues<AudioChannel>())
+				{
+					var value = config.GetValue(AudioSection, channel.ToString(), 100f);
+					if (value.VariantType is Variant.Type.Float or Variant.Type.Int && float.IsFinite(value.AsSingle()))
+						_volumePercent[channel] = Mathf.Clamp(value.AsSingle(), 0f, 100f);
+				}
 				_aiProvider = (string)config.GetValue(AiSection, AiProviderKey, DefaultAiProvider);
 				_aiEndpoint = (string)config.GetValue(AiSection, AiEndpointKey, DefaultAiEndpoint);
 				_aiApiKey = (string)config.GetValue(AiSection, AiApiKeyKey, string.Empty);
@@ -395,8 +368,11 @@ namespace Kuros.Managers
 		private void SaveSettings()
 		{
 			var config = new ConfigFile();
-			config.SetValue(WindowSection, PresetKey, _currentPresetId);
+			config.SetValue(WindowSection, "Mode", CurrentDisplayMode.ToString());
+			config.SetValue(WindowSection, "ResolutionHeight", _preferredHeight);
 			config.SetValue(WindowSection, CrtKey, _crtEnabled);
+			foreach (var channel in Enum.GetValues<AudioChannel>())
+				config.SetValue(AudioSection, channel.ToString(), GetVolumePercent(channel));
 			config.SetValue(AiSection, AiProviderKey, _aiProvider);
 			config.SetValue(AiSection, AiEndpointKey, _aiEndpoint);
 			config.SetValue(AiSection, AiApiKeyKey, _aiApiKey);
@@ -419,26 +395,5 @@ namespace Kuros.Managers
 				GD.PushWarning($"GameSettingsManager: 保存配置失败 ({err})，路径: {ConfigPath}");
 			}
 		}
-
-		private void CenterWindow()
-		{
-			var screenSize = DisplayServer.ScreenGetSize();
-			var windowSize = DisplayServer.WindowGetSize();
-			DisplayServer.WindowSetPosition((screenSize - windowSize) / 2);
-		}
-
-		private void ApplyProjectSettings(WindowPreset preset)
-		{
-			ProjectSettings.SetSetting(
-				"display/window/size/mode",
-				(preset.Mode == DisplayServer.WindowMode.ExclusiveFullscreen || preset.Mode == DisplayServer.WindowMode.Fullscreen) ? 2 : 0
-			);
-			ProjectSettings.SetSetting("display/window/size/viewport_width", preset.Size.X);
-			ProjectSettings.SetSetting("display/window/size/viewport_height", preset.Size.Y);
-			ProjectSettings.SetSetting("display/window/size/initial_position_type", 2);
-			ProjectSettings.SetSetting("display/window/size/resizable", true);
-		}
-
-		public readonly record struct WindowPreset(string Id, string DisplayName, DisplayServer.WindowMode Mode, Vector2I Size);
 	}
 }

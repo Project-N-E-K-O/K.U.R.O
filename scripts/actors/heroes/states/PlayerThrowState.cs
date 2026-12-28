@@ -38,6 +38,7 @@ namespace Kuros.Actors.Heroes.States
         [Export(PropertyHint.Range, "0,300,0.01")] public float ThrowMomentumSpeedPercent = 100f;
 
         private PlayerItemInteractionComponent? _interaction;
+        private Kuros.Systems.Inventory.InventoryItemStack? _heldAtStart;
         private bool _hasRequestedThrow;
         private bool _animationFinished;
         private ThrowPhase _phase;
@@ -69,6 +70,7 @@ namespace Kuros.Actors.Heroes.States
             }
 
             Player.Velocity = Vector2.Zero;
+            _heldAtStart = Player.InventoryComponent?.FurnitureSlotStack;
             _hasRequestedThrow = false;
             _animationFinished = false;
             _phase = ThrowPhase.Warmup;
@@ -108,6 +110,7 @@ namespace Kuros.Actors.Heroes.States
         public override void Exit()
         {
             base.Exit();
+            _heldAtStart = null;
             _hasRequestedThrow = false;
 
             // B_004 蓄力状态清零(出手/取消/被打断均无残留)——贡献只在 ChargeSeconds>0 时生效
@@ -206,7 +209,7 @@ namespace Kuros.Actors.Heroes.States
                 Player.Velocity = Vector2.Zero;
             }
 
-            Player.MoveAndSlide();
+            Player.MoveFromInput();
             Player.ClampPositionToScreen();
         }
 
@@ -227,7 +230,7 @@ namespace Kuros.Actors.Heroes.States
             {
                 case ThrowPhase.Warmup:
                     // 蓄力结束：真正触发投掷（出手）
-                    _interaction!.TryTriggerThrowAfterAnimation();
+                    ReleaseHeldItem();
                     _hasRequestedThrow = true;
                     _phase = ThrowPhase.Active;
                     _phaseRemaining = ThrowActiveDuration;
@@ -278,7 +281,7 @@ namespace Kuros.Actors.Heroes.States
             }
             _animRemaining = Mathf.Max((ThrowAnimationTotalTime - ThrowWarmupDuration) / activeSpeed, 0f);
 
-            if (_interaction.TryTriggerThrowAfterAnimation())
+            if (ReleaseHeldItem())
             {
                 _hasRequestedThrow = true;
                 _phase = ThrowPhase.Active;
@@ -291,6 +294,11 @@ namespace Kuros.Actors.Heroes.States
                 _phaseRemaining = ThrowRecoveryDuration;
             }
         }
+
+        // 前摇期间临时家具失效时，不把原本选中的武器代投出去。
+        private bool ReleaseHeldItem() =>
+            ReferenceEquals(_heldAtStart, Player.InventoryComponent?.FurnitureSlotStack)
+            && _interaction!.TryTriggerThrowAfterAnimation();
 
         /// <summary>阶段切换时应用该阶段动画速度（参照 PlayerAttackTemplate.ApplyPhaseAnimationSpeed：
         /// 动态改速不重启动画）。</summary>

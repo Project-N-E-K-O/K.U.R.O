@@ -6,7 +6,7 @@ namespace Kuros.Core
 {
 	/// <summary>
 	/// 物品拾取属性 - 拾取物品时自动添加到玩家物品栏
-	/// 优先放入快捷栏2345，剩余放入物品栏
+	/// 整份物品都能入槽时才允许拾取。
 	/// </summary>
 	public partial class ItemPickupProperty : PickupProperty
 	{
@@ -14,6 +14,11 @@ namespace Kuros.Core
 		[Export] public ItemDefinition? Item { get; set; }
 		[Export(PropertyHint.Range, "1,9999,1")]
 		public int Quantity { get; set; } = 1;
+
+		// 该类拾取后会移除整个节点，不支持像世界物品那样保留剩余数量。
+		public override bool CanPickupByActor(GameActor actor) =>
+			base.CanPickupByActor(actor) && Item != null && Quantity > 0
+			&& actor is SamplePlayer player && player.InventoryComponent?.GetSmartAddCapacity(Item) >= Quantity;
 
 		protected override void OnPicked(GameActor actor)
 		{

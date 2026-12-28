@@ -18,17 +18,19 @@ curve = SubResource("Curve_dqqw5")
 
 [sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_srf2u"]
 particle_flag_disable_z = true
+particle_flag_damping_as_friction = true
 direction = Vector3(0, -0.1, 0)
 spread = 0.0
 initial_velocity_min = 25.0
 initial_velocity_max = 75.0
 gravity = Vector3(0, 0, 0)
-damping_min = 28.0
-damping_max = 28.0
+damping_min = 0.08
+damping_max = 0.145
 scale_min = 0.5
 scale_curve = SubResource("CurveTexture_iu77y")
 color_ramp = SubResource("GradientTexture1D_ofetj")
-turbulence_enabled = true
+tangential_accel_min = -12.0
+tangential_accel_max = 12.0
 
 [node name="Smoke" type="GPUParticles2D"]
 z_index = 2

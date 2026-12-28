@@ -1,0 +1,82 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/fx/FurnitureThrowFx.cs" id="1_trail"]
+[ext_resource type="PackedScene" path="res://resources/effects/ThrowContactFx.tscn" id="2_hit"]
+[ext_resource type="Script" path="res://scripts/fx/ThrowAfterimageProfile.cs" id="3_ghost"]
+
+[sub_resource type="Resource" id="Afterimage_small"]
+script = ExtResource("3_ghost")
+MaxCount = 2
+Spacing = 72.0
+Lifetime = 0.1
+StartAlpha = 0.3
+MaxLength = 200.0
+
+[sub_resource type="Resource" id="Afterimage_medium"]
+script = ExtResource("3_ghost")
+MaxCount = 3
+Spacing = 56.0
+Lifetime = 0.14
+StartAlpha = 0.4
+MaxLength = 260.0
+
+[sub_resource type="Resource" id="Afterimage_large"]
+script = ExtResource("3_ghost")
+MaxCount = 4
+Spacing = 38.0
+Lifetime = 0.18
+StartAlpha = 0.5
+MaxLength = 340.0
+
+[sub_resource type="Curve" id="Curve_taper"]
+_data = [Vector2(0, 0), 0.0, 0.95, 0, 0, Vector2(1, 1), 0.9, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="Gradient" id="Gradient_wake"]
+offsets = PackedFloat32Array(0, 0.6, 1)
+colors = PackedColorArray(0.55, 0.82, 1, 0, 0.91, 0.99, 1, 0.58, 1, 0.99, 0.92, 0.84)
+
+[sub_resource type="Gradient" id="Gradient_edge"]
+offsets = PackedFloat32Array(0, 0.55, 1)
+colors = PackedColorArray(0.83, 0.94, 1, 0, 1, 1, 1, 0.85, 1, 1, 0.97, 1)
+
+[node name="FurnitureThrowFx" type="Node2D" node_paths=PackedStringArray("Ribbons")]
+z_index = -1
+script = ExtResource("1_trail")
+TrailMode = 1
+SmallProfile = SubResource("Afterimage_small")
+MediumProfile = SubResource("Afterimage_medium")
+LargeProfile = SubResource("Afterimage_large")
+Ribbons = [NodePath("Wake"), NodePath("Upper"), NodePath("Lower")]
+Lifetime = 0.115
+MaxLength = 260.0
+RearFraction = 0.54
+TrailHeight = 0.3
+MaxRearInset = 96.0
+WallEffect = ExtResource("2_hit")
+TargetEffect = ExtResource("2_hit")
+FrontFraction = 0.85
+MaxFrontOffset = 96.0
+
+[node name="Wake" type="Line2D" parent="."]
+width = 54.0
+width_curve = SubResource("Curve_taper")
+gradient = SubResource("Gradient_wake")
+end_cap_mode = 2
+antialiased = true
+
+[node name="Upper" type="Line2D" parent="."]
+position = Vector2(0, -22)
+width = 9.0
+width_curve = SubResource("Curve_taper")
+gradient = SubResource("Gradient_edge")
+end_cap_mode = 2
+antialiased = true
+
+[node name="Lower" type="Line2D" parent="."]
+position = Vector2(0, 28)
+width = 5.0
+width_curve = SubResource("Curve_taper")
+gradient = SubResource("Gradient_edge")
+end_cap_mode = 2
+antialiased = true

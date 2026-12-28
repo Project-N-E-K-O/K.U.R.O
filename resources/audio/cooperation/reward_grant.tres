@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="AudioCue" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/audio/AudioCue.cs" id="script"]
+[ext_resource type="AudioStream" path="res://assets/audio/cooperation/reward_grant.wav" id="s0"]
+
+[resource]
+script = ExtResource("script")
+CueId = "reward.grant"
+Stream = ExtResource("s0")
+VolumeDb = -10.5
+Bus = "UI"
+Priority = 87
+MaxSimultaneous = 3
+PlayWhilePaused = true
+Spatial = false

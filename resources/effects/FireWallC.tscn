@@ -1,7 +1,6 @@
-[gd_scene load_steps=12 format=3 uid="uid://dqwi407bkjxy6"]
+[gd_scene load_steps=11 format=3 uid="uid://dqwi407bkjxy6"]
 
 [ext_resource type="Script" uid="uid://cnm33l1nmqohv" path="res://scripts/fx/DirectionalSceneEffect.cs" id="1_vwegb"]
-[ext_resource type="Script" uid="uid://dxqwo2iruswpp" path="res://scripts/fx/MeetingBarrier.cs" id="3_ven7a"]
 [ext_resource type="PackedScene" uid="uid://cbyomxyfgrnft" path="res://resources/effects/FireWallC_1.tscn" id="3_y77p8"]
 [ext_resource type="PackedScene" uid="uid://bij50y06bc3ox" path="res://resources/effects/FireWallC_2.tscn" id="4_4pqmv"]
 [ext_resource type="PackedScene" uid="uid://bjd8kckyc1wu1" path="res://resources/effects/FireWallC_4.tscn" id="4_vwegb"]
@@ -330,7 +329,6 @@ script = ExtResource("1_vwegb")
 
 [node name="FireWallC_1" parent="." instance=ExtResource("3_y77p8")]
 z_index = 3
-script = ExtResource("3_ven7a")
 
 [node name="FireWallC_2" parent="." instance=ExtResource("4_4pqmv")]
 z_index = 3

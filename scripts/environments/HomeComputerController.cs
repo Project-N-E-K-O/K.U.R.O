@@ -38,6 +38,14 @@ public partial class HomeComputerController : Node2D
     private CutsceneManager? _activeManager;
     private PauseManager? _desktopPauseManager;
 
+    protected Area2D InteractionArea => _interactionArea;
+    protected bool InInteractionRange(SamplePlayer player) => _interactionRange.ContainsPlayer(player);
+    protected bool IsComputerUser(SamplePlayer player) => _sessionRunning && !_closeRequested
+        && IsInstanceValid(_activeManager) && _activeManager!.Player == player;
+    protected virtual bool AllowsInteraction(SamplePlayer player) => true;
+    protected virtual CameraZoneArea? ResolveRoomZone() => GetNodeOrNull<CameraZoneArea>(RoomCameraZonePath);
+    protected virtual void ConfigureDesktop(DesktopMenu desktop, SamplePlayer player) { }
+
     public override void _Ready()
     {
         _interactionArea = GetNode<Area2D>("InteractArea");
@@ -66,7 +74,7 @@ public partial class HomeComputerController : Node2D
         var manager = GetTree().GetFirstNodeInGroup("cutscene_manager") as CutsceneManager;
         bool available = manager != null && !manager.IsPlaying && manager.Camera != null
             && manager.Player is SamplePlayer player && !player.IsDeadOrDying && player.CanProcess()
-            && _interactionRange.ContainsPlayer(player);
+            && InInteractionRange(player) && AllowsInteraction(player);
         SetInteractionFeedback(available);
         if (!available || !SamplePlayer.IsActionJustPressedGlobal("interact")) return;
 
@@ -113,7 +121,7 @@ public partial class HomeComputerController : Node2D
             HidePlayer = false,
         };
         var previousCenter = camera.GetScreenCenterPosition();
-        var roomZone = GetNodeOrNull<CameraZoneArea>(RoomCameraZonePath);
+        var roomZone = ResolveRoomZone();
         _sessionRunning = true;
         SetInteractionFeedback(false);
         _closeRequested = false;
@@ -166,6 +174,7 @@ public partial class HomeComputerController : Node2D
             if (arrivalLayer == null)
             {
                 desktop.IsInGameComputer = true;
+                if (ctx.Manager.Player is SamplePlayer player) ConfigureDesktop(desktop, player);
                 // 从玩家实际看到的画面中心开始，避免停用死区和跟随平滑时跳镜。
                 camera.GlobalPosition = previousCenter;
                 camera.ResetSmoothing();

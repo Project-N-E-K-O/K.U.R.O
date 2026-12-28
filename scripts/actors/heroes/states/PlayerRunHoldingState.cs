@@ -118,7 +118,7 @@ namespace Kuros.Actors.Heroes.States
                 Actor.FlipFacing(input.X > 0);
             }
             
-            Actor.MoveAndSlide();
+            Player.MoveFromInput();
             Actor.ClampPositionToScreen();
         }
 

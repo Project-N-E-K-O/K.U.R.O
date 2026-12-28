@@ -31,9 +31,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -240.0
-offset_top = -220.0
+offset_top = -197.0
 offset_right = 240.0
-offset_bottom = 220.0
+offset_bottom = 197.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -71,11 +71,6 @@ text = "继续游戏"
 layout_mode = 2
 theme_override_font_sizes/font_size = 22
 text = "设置"
-
-[node name="CompendiumButton" type="Button" parent="Window/WindowMargin/WindowVBox"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 22
-text = "图鉴系统"
 
 [node name="MenuSeparator" type="HSeparator" parent="Window/WindowMargin/WindowVBox"]
 layout_mode = 2

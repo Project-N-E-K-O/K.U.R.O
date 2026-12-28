@@ -21,7 +21,7 @@ namespace Kuros.Effects
 	/// 攻击来源通过 <see cref="IAttackerProvider"/> 注入给每个干扰区。
 	/// </summary>
 	[GlobalClass]
-	public partial class InterferenceHazardField : Node2D, IAttackerProvider
+	public partial class InterferenceHazardField : Node2D, IAttackContextReceiver
 	{
 		[ExportCategory("Spawn")]
 		[Export(PropertyHint.Range, "1,12,1")] public int ZoneCount { get; set; } = 4;
@@ -50,6 +50,7 @@ namespace Kuros.Effects
 		[Export(PropertyHint.Range, "0.5,10,0.1")] public float SpawnDebugDuration { get; set; } = 2f;
 
 		public GameActor? Attacker { get; set; }
+		public AttackContext? AttackContext { get; set; }
 
 		private bool _spawned;
 		private float _debugRemaining;
@@ -62,6 +63,8 @@ namespace Kuros.Effects
 		public override void _PhysicsProcess(double delta)
 		{
 			if (_spawned) return;
+			if (AttackContext is { IsCancelled: true } || EnemyAttackLifetime.IsCancelled(this))
+			{ QueueFree(); return; }
 			_spawned = true;
 			SpawnZones();
 
@@ -182,7 +185,8 @@ namespace Kuros.Effects
 				var zone = ZoneScene.Instantiate<InterferenceZone>();
 				if (zone == null) continue;
 
-				zone.Attacker = Attacker;
+				if (!AttackContext.TryBind(zone, Attacker, AttackContext)) { zone.Free(); break; }
+				EnemyAttackLifetime.Inherit(zone, this);
 				zone.Damage = Damage;
 				zone.Radius = (float)GD.RandRange(minRadius, maxRadius);
 
@@ -211,10 +215,14 @@ namespace Kuros.Effects
 					}
 					if (clearance >= ZoneEdgeSpacing) break;
 				}
+				// 独立部署第一块瞄准目标，保留预警时间和固定地面判定，其他块按原配置散布。
+				if (i == 0 && AttackContext is { IsRestricted: true } context && context.ResolveTarget() is { } target)
+					offset = target.GlobalPosition - GlobalPosition;
 				placements.Add((offset, zone.Radius));
 
-				parent.AddChild(zone);
-				zone.GlobalPosition = GlobalPosition + offset;
+				DestructionVisuals.PlaceAndAdd(zone, parent, GlobalPosition + offset);
+				if (AttackContext is { IsRestricted: true } restricted && !restricted.Contains(zone))
+					zone.QueueFree();
 				if (ShowSpawnDebug)
 					_debugZoneOffsets.Add(offset);
 			}

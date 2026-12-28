@@ -1,6 +1,7 @@
 using Godot;
 using Kuros.Core;
 using Kuros.Core.Effects;
+using Kuros.Fx;
 
 namespace Kuros.Effects
 {
@@ -14,6 +15,9 @@ namespace Kuros.Effects
     public partial class LaserPointerBeam : ActorEffect
     {
         [ExportCategory("Nodes")]
+        [Export] public BeamOrderingAnchor? Ordering { get; set; }
+        /// <summary>投影在施加前指定外观倍率。枪口偏移已经跟随持有者的局部坐标。</summary>
+        internal float VisualScale { get; set; } = 1f;
         /// <summary>命中检测射线节点路径（RayCast2D，决定光束长度）。</summary>
         [Export] public NodePath RayCastPath { get; set; } = new("RayCast2D");
         /// <summary>光晕层节点路径（Sprite2D，宽 GlowWidth）。</summary>
@@ -73,6 +77,10 @@ namespace Kuros.Effects
             base.OnApply();
             if (Actor != null && GetParent() != Actor)
                 Reparent(Actor);
+            // Reparent 保持原来的世界大小。根节点统一缩放光芯、光晕、光点与射线。
+            if (VisualScale != 1f)
+                Set("scale", Get("scale").AsVector2() * VisualScale);
+            if (Ordering != null) Ordering.AttachedActor = Actor;
 
             // 节点引用全部走导出路径（可重命名场景节点，无需改脚本）
             _ray = RayCastPath != null && !RayCastPath.IsEmpty ? GetNodeOrNull<RayCast2D>(RayCastPath) : null;
@@ -92,7 +100,7 @@ namespace Kuros.Effects
                 _glowMat.SetShaderParameter("fade", 1.0f);
                 _glowSprite.Material = _glowMat;
             }
-            if (_beamSprite?.Material is ShaderMaterial bm)
+            if (_beamSprite.Material is ShaderMaterial bm)
             {
                 _beamMat = (ShaderMaterial)bm.Duplicate();
                 _beamMat.SetShaderParameter("fade", 1.0f);
@@ -245,15 +253,18 @@ namespace Kuros.Effects
         /// </summary>
         private void DetachSpotlight()
         {
-            if (_spotlight == null || !IsInstanceValid(_spotlight)) return;
+            // 收回投影或角色卸载时父节点正在退树，光点随光束一起释放。
+            if (!IsInsideTree() || IsQueuedForDeletion() || !IsInstanceValid(_spotlight)
+                || !_spotlight!.IsInsideTree() || !IsInstanceValid(Actor) || Actor.IsQueuedForDeletion()) return;
 
             var newParent = GetParent();
             if (newParent == null) return;
 
             Vector2 globalPos = _spotlight.GlobalPosition;
-            _spotlight.GetParent()?.RemoveChild(_spotlight);
-            newParent.AddChild(_spotlight);
-            _spotlight.GlobalPosition = globalPos;
+            _spotlight.Reparent(newParent, false);
+            // 分离后保留原有的光点尺寸。让节点原点继续参与脚点排序，用纹理偏移保持枪口位置。
+            _spotlight.GlobalPosition = Ordering?.GlobalPosition ?? globalPos;
+            _spotlight.Offset += _spotlight.ToLocal(globalPos);
 
             var c = _spotlight.Modulate;
             _spotlight.Modulate = new Color(c.R, c.G, c.B, 1f);
@@ -292,10 +303,9 @@ namespace Kuros.Effects
             if (_ray == null || _beamSprite == null) return;
 
             _ray.ForceRaycastUpdate();
-            // ActorEffect 基类是 Node（无 ToLocal），用全局坐标差计算命中距离
-            Vector2 selfGlobal = Get("global_position").AsVector2();
+            // 光束和射线共用局部长度。直接使用世界距离会在绘制时再放大一次。
             float rawLength = _ray.IsColliding()
-                ? (_ray.GetCollisionPoint() - selfGlobal).Length()
+                ? _ray.ToLocal(_ray.GetCollisionPoint()).Length()
                 : BeamLength;
 
             float grow = GrowDuration > 0f

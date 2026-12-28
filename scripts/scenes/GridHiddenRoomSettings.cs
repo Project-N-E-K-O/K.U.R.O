@@ -2,7 +2,7 @@ using Godot;
 
 namespace Kuros.Scenes;
 
-[GlobalClass]
+[Tool, GlobalClass]
 public partial class GridHiddenRoomSettings : Resource
 {
     // 内容来源与主题由上层统一筛选；此资源只定义隐藏房生成策略。

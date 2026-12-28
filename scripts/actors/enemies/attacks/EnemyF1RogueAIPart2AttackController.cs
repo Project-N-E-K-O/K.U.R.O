@@ -10,7 +10,7 @@ namespace Kuros.Actors.Enemies.Attacks
 	///     UltimateHealthThresholds 语义一致）；<see cref="HealthThresholds"/> 是血量阈值列表
 	///     （升序配置、内部降序消费）。
 	///   · **通用血量阈值**：<see cref="HealthUpgradeThreshold"/> 是 part2 所有"Pro 升级"的唯一来源——
-	///     大招 Pro 与近战下砸 Pro 共用；基类不再导出"进度"字段（part1 用自己的 ProgressThresholds）。
+	///     普攻按当前血量，大招按本次消费的血量阈值，跨档后补放不会连续打出强化过载。
 	///     <see cref="HealthRatio"/> / <see cref="IsProUnlocked"/> 公开给攻击模板查询。
 	///   · 背景：二阶段本体的"血量"由部件驱动（EnemyF1RogueAIPart2），是真实进度量；而关卡进度在
 	///     phase-2 恒 ≥1，父类的进度判据会让全部大招出场即连放。part1 不受影响（仍用父类进度判据）。
@@ -25,6 +25,7 @@ namespace Kuros.Actors.Enemies.Attacks
 		[Export] public string ProximityAttackName { get; set; } = "RogueAIDownSlam";
 		/// <summary>近身下砸 Pro 攻击名（血量跌破 <see cref="HealthUpgradeThreshold"/> 后替换普通版）。</summary>
 		[Export] public string ProximityProAttackName { get; set; } = "RogueAIDownSlamPro";
+		[Export] public RogueAIEvadeAttack? Evade { get; private set; }
 		/// <summary>血量阈值数组（0~1，升序配置、内部降序消费）：每跨过一个允许放一次大招；
 		/// 长度 = 本场最多几发。</summary>
 		[Export] public float[] HealthThresholds { get; set; } = { 0.25f, 0.5f, 0.75f };
@@ -67,13 +68,31 @@ namespace Kuros.Actors.Enemies.Attacks
 		/// <summary>"血量已跌破阈值但还没放"：直接轮询当前血量比值，天然幂等（本体一次跌多件也不会漏）。</summary>
 		protected override bool ShouldTriggerUltimate()
 		{
+			if (Enemy?.CombatProfile != null) return base.ShouldTriggerUltimate();
+			if (!GodotObject.IsInstanceValid(Enemy) || Enemy!.IsDeadOrDying || Enemy.IsDead) return false;
 			if (_sortedThresholds.Length == 0) return false;
 			if (ConsumedUltimates >= _sortedThresholds.Length) return false;
 			return HealthRatio <= _sortedThresholds[ConsumedUltimates];
 		}
 
-		/// <summary>通用血量阈值 → 原版大招换成 Pro（与下砸 Pro 同源）。</summary>
-		protected override bool ShouldUpgradeUltimate() => IsProUnlocked;
+		// 消费发生在子招起手后。第 1、2 个阈值为普通版，第 3 个为 Pro。退还时自然跟随指针。
+		protected override bool ShouldUpgradeUltimate() => Enemy?.CombatProfile != null
+			? IsProUnlocked
+			: ConsumedUltimates < _sortedThresholds.Length
+				&& _sortedThresholds[ConsumedUltimates] <= HealthUpgradeThreshold;
+
+		protected override bool IsAttackAllowed(EnemyAttackTemplate attack)
+		{
+			if (!base.IsAttackAllowed(attack)) return false;
+			if (Enemy?.CombatProfile != null || HasPendingUltimate) return true;
+			// 已排队时玩家可能刚踏上移动台，立即撤下失效的坑位，不占用三秒选招超时。
+			if (attack is RogueAITrapdoorAttack && QueuedAttackName == attack.Name && !attack.IsPlayerInDetectionRange())
+				return false;
+			if (Evade == null) return true;
+			// 达到持续贴身条件后，下次选招只允许横移。保留正在运行的招式与反击间隔。
+			if (GetOriginalWeight(Evade.Name) > 0 && Evade.CanStart()) return attack == Evade;
+			return attack != Evade;
+		}
 
 		protected override IEnumerable<string> EnumerateMeleeNames()
 		{
@@ -86,6 +105,8 @@ namespace Kuros.Actors.Enemies.Attacks
 				yield return ProximityAttackName;
 			if (!string.IsNullOrEmpty(ProximityProAttackName))
 				yield return ProximityProAttackName;
+			if (Evade != null)
+				yield return Evade.Name;
 		}
 
 		/// <summary>近身下砸（普通或 Pro）此刻就能起手时绕过 MinInterAttackDelay 呼吸窗；

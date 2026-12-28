@@ -20,7 +20,14 @@
 
 ```
 MainCharacter (CharacterBody2D)
-├── SpineSprite (SpineSprite) - 挂载 SpineController.gd
+├── Shadow (Sprite2D)
+├── VisualGroup (SpineVisualGroup)
+│   └── SpineSprite (SpineController.gd)
+│       ├── SpineBoneNode
+│       ├── SpineHoldingBoneNode
+│       └── SpineShadowFolllowerBoneNode
+├── FlightPivot2D
+├── AfterimageController
 ├── CollisionShape2D
 ├── AttackArea (Area2D)
 ├── StateMachine (Node)
@@ -67,17 +74,34 @@ MainCharacter (CharacterBody2D)
 - `Attack` → `PlayerAttackState.cs`
   - `BasicMeleeAttack` → `PlayerBasicMeleeAttack.cs` 或 `MainCharacterBasicMeleeAttack.cs`
 
-### 3. Spine 动画设置
+### 3. Spine 动画与描边
 
-1. **SpineSprite 节点**：
-   - 挂载 `scripts/controllers/SpineController.gd` 脚本
-   - 配置 Spine 资源（.atlas, .spine-json）
+在玩家根节点的 `GameActor.VisualGroup` 属性中指定本实例的 `SpineVisualGroup`。把组内的主骨架拖到该组的 `SpineSprite` 属性，挂载 `scripts/controllers/SpineController.gd` 并配置骨架资源。玩家使用单骨架合成，`OutlineSource` 留空。描边开关、宽度、颜色、透明度和缩放模式由视觉组控制。
 
-2. **MainCharacter 脚本属性**：
-   - `IdleAnimationName`: Spine 动画名称（默认: "idle"）
-   - `WalkAnimationName`: Spine 动画名称（默认: "walk"）
-   - `RunAnimationName`: Spine 动画名称（默认: "run"）
-   - `AttackAnimationName`: Spine 动画名称（默认: "attack"）
+播放、跳帧、变速与翻转共用 `GameActor.ResolveSpineSprite()` 返回的主骨架。`IdleAnimationName`、`WalkAnimationName`、`RunAnimationName`、`AttackAnimationName` 默认分别为 `idle`、`walk`、`run`、`attack`。
+
+| 用途 | 场景引用 |
+|---|---|
+| 背部装备、左手挂点与攻击位移 | `VisualGroup/SpineSprite/SpineBoneNode` |
+| 持物与投掷 | `VisualGroup/SpineSprite/SpineHoldingBoneNode` |
+| 地面阴影 | `Shadow.TargetBone` 指向 `VisualGroup/SpineSprite/SpineShadowFolllowerBoneNode` |
+| 冲刺残影 | `AfterimageController.sprite_path` 直接指向主骨架 |
+| 飞行支援 | `FlightVisuals` 只绑定视觉组，`FlightPivot` 和 `FlightShadow` 分别绑定组外的旋转支点和阴影 |
+
+表中路径以玩家根节点为起点。配置 `NodePath` 时从持有该属性的节点选择目标。两个装备组件的 `AttachmentParentPath` 均指向主骨架，`SpineSlotNodePath` 分别指向背部和持物挂点。
+
+主骨架的 `back_attachment` 绑定直属背部挂点。两个挂点都保持相对 Z 为 0，`SpineController` 在就绪时把背部挂点移到网格前绘制，手持物保持在人物前方。负 Z 会让背部装备脱离视觉组合成。无敌闪烁调节整个视觉组的 `SelfModulate.A`，受击闪白仍由主骨架负责。
+
+玩家描边宽度为 20，随缩放变化，透明度为 0.85。更换骨架后，可用项目的 Spine Godot 在图形模式下以 `--fixed-fps 60 --script res://scripts/tests/PlayerOutlineProbe.gd` 验证装备、攻击、投掷和家具托举偏移。
+
+#### 调整单件家具的托举位置
+
+打开 `resources/items/Furniture_*.tres`，在 Inspector 的 **Presentation → Player Hold Offset**（`PlayerHoldOffset`）调整。默认 `(0, 0)` 保留原位置。以未翻转时的局部像素为单位，X 向右为正，Y 向下为正。家具挡脸时可以先试 `(0, -50)`，再看站立和跑动时双手与家具底部的接触位置。
+
+- 直接显示 `Icon` 时，偏移从图标中心计算。E 层家具沿用手部挂点的 0.33 缩放，按贴图可见底边设置托举偏移。例如 `Furniture_E_ToiletA` 的偏移为 `(0, -230)`。
+- 配有 `HoldScenePath` 时，偏移叠加在原有构图上，整组画面随根节点旋转、翻转和缩放。
+
+偏移仅用于玩家托举家具和投掷出手前的显示。无需改动通用挂点 `BoneIconOffset`、投掷起点 `ThrowStartOffset`、同伴偏移 `CompanionHoldOffset`、地面场景或 HUD 图标。
 
 ### 4. 攻击配置
 
@@ -139,7 +163,7 @@ MainCharacter (CharacterBody2D)
 ### 问题：动画不播放
 - 检查 SpineSprite 是否挂载了 `SpineController.gd`
 - 检查动画名称是否正确
-- 检查 `SpineSpritePath` 是否正确
+- 检查玩家的 `VisualGroup` 和组内的 `SpineSprite` 引用是否都属于当前实例
 
 ### 问题：攻击没有伤害
 - 检查 `AttackArea` 是否设置

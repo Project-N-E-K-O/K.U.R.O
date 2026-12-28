@@ -1,0 +1,19 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/fx/AmbientLightEmitter2D.cs" id="emitter"]
+
+[node name="PanelLight_E" type="Node2D"]
+
+[node name="LightHalo" type="Marker2D" parent="."]
+position = Vector2(-22, -300)
+script = ExtResource("emitter")
+Radius = 730.0
+DepthRatio = 0.48630137
+Intensity = 0.33
+
+[node name="LightCore" type="Marker2D" parent="."]
+position = Vector2(-22, -300)
+script = ExtResource("emitter")
+Radius = 280.0
+DepthRatio = 0.68571429
+Intensity = 0.49

@@ -1,0 +1,69 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/actors/characters/Enemy_F1_rogueAI_Cannon.tscn" id="base"]
+[ext_resource type="Script" path="res://scripts/actors/enemies/attacks/CannonGuardAttackController.cs" id="controller"]
+[ext_resource type="Script" path="res://scripts/actors/enemies/attacks/RogueCannonFloodAttack.cs" id="flood"]
+[ext_resource type="PackedScene" path="res://resources/effects/RogueCannonFlood.tscn" id="wave"]
+[ext_resource type="PackedScene" path="res://resources/effects/EnergyOrbShot.tscn" id="shot"]
+[ext_resource type="Script" path="res://scripts/actors/enemies/attacks/AttackEffectEntry.cs" id="entry"]
+[ext_resource type="PackedScene" path="res://resources/effects/EnergyOrbCharge.tscn" id="charge"]
+
+[sub_resource type="Resource" id="Charge"]
+script = ExtResource("entry")
+SpawnTiming = 0
+LifecycleBinding = 1
+Scene = ExtResource("charge")
+EffectOffset = Vector2(nan, nan)
+SpawnMarkerPaths = [NodePath("../../../../VisualGroup/SpineSprite/SpineBoneNode2/Marker2D")]
+OffsetFlip = 2
+PropertyOverrides = Dictionary[String, Variant]({
+"scale": Vector2(2, 2)
+})
+
+[sub_resource type="Resource" id="Hop"]
+script = ExtResource("entry")
+SpawnTiming = 1
+Scene = ExtResource("shot")
+EffectOffset = Vector2(nan, nan)
+SpawnMarkerPaths = [NodePath("../../../../VisualGroup/SpineSprite/SpineBoneNode2/Marker2D")]
+OffsetFlip = 2
+
+[node name="Enemy_F1_rogueAI_Cannon" instance=ExtResource("base")]
+GuardWing = true
+
+[node name="AttackController" parent="StateMachine/Attack" index="0" node_paths=PackedStringArray("Flood", "Fan", "WingDetectionShapes")]
+script = ExtResource("controller")
+Flood = NodePath("CannonFlood")
+Fan = NodePath("CannonFan")
+WingDetectionShapes = [NodePath("../../../Sprite2D/ControllerDetectionArea/WingDetection"), NodePath("../../../Sprite2D/AttackDetectionArea/WingDetection"), NodePath("../../../Sprite2D/AttackArea/WingDetection")]
+NormalOnlyAttackNames = PackedStringArray("HeavyCannon", "MeleeAttack", "JarAssistAttack")
+EmpoweredOnlyAttackNames = PackedStringArray("HeavyCannonPro", "MeleeAttackPro")
+RequireMeleeReadyBeforeQueue = true
+PlayerDetectionAreaPath = NodePath("../../../Sprite2D/ControllerDetectionArea")
+MinInterAttackDelay = 2.0
+QueuedAttackTimeout = 2.0
+MaxAllowedAngleToPlayer = 180.0
+
+[node name="SimpleMeleeAttack" parent="StateMachine/Attack/AttackController" index="0"]
+ShotInterval = 0.38
+SalvoWarmup = 1.2
+
+[node name="SimpleMeleeAttackPro" parent="StateMachine/Attack/AttackController" index="2"]
+ShotInterval = 0.3
+SalvoWarmup = 1.2
+
+[node name="CannonFlood" type="Node" parent="StateMachine/Attack/AttackController"]
+script = ExtResource("flood")
+AttackName = "CannonFlood"
+FloodScene = ExtResource("wave")
+FlightTime = 0.3
+WarmupDuration = 2.5
+WarmupClipDuration = 2.0
+ActiveDuration = 0.05
+RecoveryDuration = 0.25
+CooldownDurationMultiplier = 0.0
+MaxAllowedAngleToPlayer = 180.0
+TargetableFactions = 1
+GrantedImmunities = 24
+Effects = Array[ExtResource("entry")]([SubResource("Charge"), SubResource("Hop")])
+metadata/attack_weight = 1.0

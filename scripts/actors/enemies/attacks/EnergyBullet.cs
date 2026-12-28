@@ -15,6 +15,7 @@ namespace Kuros.Actors.Enemies.Attacks
     ///     出手**不会** 360° 瞬瞄玩家；之后只有很弱的追踪（<see cref="DragFactor"/> 越小越直），
     ///     <see cref="Duration"/> 到点自行淡出销毁。齐射想散开就开 <see cref="AimJitterPixels"/>。
     ///
+    /// 独立炮台按当前敌人受击中心确定射击方向，保留角度偏移、散布和弱追踪。
     /// 视觉与伤害分离（沿用两个参考实现的做法）：
     ///   · 视觉：旋转写入球体材质的 `rotation_angle`（shader 内绕贴图中心旋转，节点不动；判定区也不转）；
     ///   · 伤害：独立挂在子节点 <c>AttackArea</c> 上，靠 AreaEntered/BodyEntered 触发，
@@ -22,9 +23,12 @@ namespace Kuros.Actors.Enemies.Attacks
     ///
     /// 实现 <see cref="IFacingDirectional"/>：生成链会把射手的朝向注入进来（朝左时发射角自动镜像）。
     /// </summary>
-    public partial class EnergyBullet : Node2D, IAttackerProvider, IFacingDirectional
+    public partial class EnergyBullet : Node2D, IAttackContextReceiver, IFacingDirectional
     {
         public GameActor? Attacker { get; set; }
+        public AttackContext? AttackContext { get; set; }
+        private bool Cancelled => IsQueuedForDeletion() || EnemyAttackLifetime.IsCancelled(this)
+            || AttackContext is { IsCancelled: true };
 
         /// <summary>射手朝向（生成链注入）：发射角相对它取，朝左镜像。</summary>
         [Export] public bool FacingRight { get; set; } = true;
@@ -90,7 +94,16 @@ namespace Kuros.Actors.Enemies.Attacks
             // 但 TopLevel 还会把绘制顺序强制放到所有普通 CanvasItem 之上、脱离 y-sort；
             // 生成方若已把本弹挂到玩家父级（World，静止，如 EnemyF1RogueAITurretSimpleMeleeAttack），
             // 就保持普通 CanvasItem，与玩家按 Y 排序。
-            if (!SharesPlayerParent()) TopLevel = true;
+            if (AttackContext is { IsRestricted: true } context)
+            {
+                TopLevel = true;
+                var factions = TargetableFactions;
+                bool self = AllowSelfDamage;
+                context.ApplyPermissions(ref factions, ref self, directed: true);
+                TargetableFactions = factions;
+                AllowSelfDamage = self;
+            }
+            else if (!SharesPlayerParent()) TopLevel = true;
 
             _timer = Duration;
 
@@ -103,6 +116,9 @@ namespace Kuros.Actors.Enemies.Attacks
 
             if (_attackArea != null)
             {
+                if (AttackContext is { IsRestricted: true } && AttackContext.ResolveTarget() is GameActor target)
+                    _attackArea.CollisionMask |= target.CollisionLayer | (target.CombatHitArea?.CollisionLayer ?? 0u);
+                _attackArea.CollisionMask = DamageDispatcher.IncludeFeedback(_attackArea.CollisionMask, TargetableFactions);
                 _attackArea.AreaEntered += OnAreaEntered;
                 _attackArea.BodyEntered += OnBodyEntered;
             }
@@ -138,6 +154,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
         public override void _Process(double delta)
         {
+            if (Cancelled) { QueueFree(); return; }
             float dt = (float)delta;
 
             // ─ 淡出：冻结移动，只衰减视觉 alpha ─────────────────────
@@ -158,7 +175,9 @@ namespace Kuros.Actors.Enemies.Attacks
                 return;
             }
 
-            if (_player == null || !GodotObject.IsInstanceValid(_player))
+            if (AttackContext is { IsRestricted: true } context)
+                _player = context.ResolveTarget();
+            else if (_player == null || !GodotObject.IsInstanceValid(_player))
                 _player = GetTree().GetFirstNodeInGroup("player") as Node2D;
 
             // ─ 首帧：按**固定发射角**给初速（相对射手朝向）──────────
@@ -173,6 +192,12 @@ namespace Kuros.Actors.Enemies.Attacks
                 Vector2 dir = Vector2.Right.Rotated(Mathf.DegToRad(LaunchAngleDegrees));
                 if (!FacingRight)
                     dir.X = -dir.X;
+                // 炮口可在目标上方或已越过目标，按实际出手帧的目标定初速，再沿用原追踪曲线。
+                if (AttackContext is { IsRestricted: true } && _player != null)
+                {
+                    Vector2 aim = AttackContext.AimCenter(_player) + _aimJitter - GlobalPosition;
+                    if (!aim.IsZeroApprox()) dir = aim.Normalized().Rotated(Mathf.DegToRad(LaunchAngleDegrees));
+                }
                 _velocity = dir * Speed;
             }
 
@@ -180,9 +205,13 @@ namespace Kuros.Actors.Enemies.Attacks
             // 注意不能像 LaserBeamUltimate 那样插值整个速度向量：目标在正后方时
             // 速度会穿过零点 → 弹先"急停"再掉头。这里插值的是单位方向向量，
             // 速率永远不变；两者正好相反时 Lerp 退化成零向量，那一帧保持原方向、下一帧继续转。
-            if (_player != null && DragFactor > 0f && _velocity.LengthSquared() > 0.01f)
+            if (_player != null && DragFactor > 0f && _velocity.LengthSquared() > 0.01f
+                && (Attacker is not (EnemyF1RogueAITurret or EnemyF1RogueAIPart2)
+                    || AttackContext?.InSourceRoom(_player) != false))
             {
-                Vector2 toAim = (GetPlayerAimCenter(_player) + _aimJitter) - GlobalPosition;
+                Vector2 center = AttackContext is { IsRestricted: true }
+                    ? AttackContext.AimCenter(_player) : GetPlayerAimCenter(_player);
+                Vector2 toAim = center + _aimJitter - GlobalPosition;
                 if (toAim.LengthSquared() > 0.01f)
                 {
                     Vector2 dir = _velocity.Normalized();
@@ -213,20 +242,32 @@ namespace Kuros.Actors.Enemies.Attacks
 
         // ── 伤害（独立于移动/旋转：靠 AttackArea 的接触信号）──────────────
 
-        private void OnAreaEntered(Area2D area) => TryDealDamage(area.Owner ?? area);
+        private void OnAreaEntered(Area2D area) => TryDealDamage(area);
 
         private void OnBodyEntered(Node2D body) => TryDealDamage(body);
 
         private void TryDealDamage(Node? target)
         {
-            if (_hit || target == null || !GodotObject.IsInstanceValid(target)) return;
+            if (_hit || _fading || Cancelled || target is not Node2D contact || !IsInstanceValid(contact)
+                || contact.IsQueuedForDeletion() || AttackContext?.InSourceRoom(contact) == false) return;
+            if (AttackContext is { IsRestricted: true } context)
+            {
+                if (DamageDispatcher.ResolveDamageReceiver(target, TargetableFactions) is not GameActor actor
+                    || (actor.CombatHitArea is { } hit ? hit != target : actor != target)
+                    || !context.TryDamage(actor, Damage, GlobalPosition)) return;
+                _hit = true;
+                if (AttackContext.Live(actor) && context.Allows(actor)) ApplyKnockbackTo(actor);
+                StartFade();
+                return;
+            }
             if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(target, Attacker)) return;
 
             bool dealt = DamageDispatcher.DealDamage(target, Damage, GlobalPosition, Attacker,
-                DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, _attackArea, _velocity);
+                DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, _attackArea, _velocity,
+                impact: new(_velocity.Normalized(), KnockbackDistance, KnockbackDuration));
             if (!dealt) return;
 
-            if (target is GameActor hitActor) ApplyKnockbackTo(hitActor);
+            if (DamageDispatcher.ResolveDamageReceiver(target, TargetableFactions) is GameActor hitActor) ApplyKnockbackTo(hitActor);
             _hit = true;
             StartFade();
         }
@@ -248,13 +289,15 @@ namespace Kuros.Actors.Enemies.Attacks
         private void StartFade()
         {
             if (_fading) return;
+            _fading = true;
+            // 先关逻辑门，物理回调结束后再停止监测，避免同一帧的其余碰撞再次结算。
+            _attackArea?.SetDeferred(Area2D.PropertyName.Monitoring, false);
             if (FadeOutDuration <= 0f)
             {
                 QueueFree();
                 return;
             }
 
-            _fading = true;
             _fadeElapsed = 0f;
             _velocity = Vector2.Zero;   // 淡出期间原地衰减
         }

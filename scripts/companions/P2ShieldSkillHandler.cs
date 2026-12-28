@@ -10,7 +10,7 @@ using Kuros.Core.Interactions;
 namespace Kuros.Companions;
 
 [GlobalClass]
-public partial class P2ShieldSkillHandler : P2TreatmentHandler
+public partial class P2ShieldSkillHandler : P2PlayerSupportHandler
 {
     [Export(PropertyHint.Range, "1,10,1")] public int Charges { get; set; } = 1;
     [Export(PropertyHint.Range, "0.1,5,0.05")] public float ImmunitySeconds { get; set; } = 1;
@@ -25,13 +25,12 @@ public partial class P2ShieldSkillHandler : P2TreatmentHandler
     [Export] public float SlowPercent { get; set; } = 30;
     [Export] public PackedScene? ShockEffect { get; set; }
     [Export] public float StunSeconds { get; set; }
-    internal override bool AutomaticOnly => true;
     public override string GetHandlerTypeNormalized() => "shield";
     internal override void ScalePower(float scale) => Charges = Mathf.Max(1, Mathf.RoundToInt(Charges * scale));
 
-    internal override bool Automatic(P2SupportExecutor executor)
+    internal override bool NeedsSupport(P2SupportExecutor executor)
     {
-        if (!executor.Actor.CanApproachForSupport || AutoDangerRadius <= 0 || !CanContinue(executor)) return false;
+        if (AutoDangerRadius <= 0 || !CanContinue(executor)) return false;
         foreach (var node in executor.GetTree().GetNodesInGroup("enemies"))
             if (node is SampleEnemy { IsDeadOrDying: false } enemy && enemy.IsVisibleInTree() &&
                 ShieldEllipse.Contains(enemy.GlobalPosition - executor.Player.GlobalPosition, AutoDangerRadius, Depth) && executor.InRoom(enemy))

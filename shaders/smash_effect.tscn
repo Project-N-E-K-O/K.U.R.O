@@ -21,6 +21,7 @@ curve = SubResource("Curve_cfqno")
 
 [sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_g00l8"]
 particle_flag_disable_z = true
+particle_flag_damping_as_friction = true
 emission_shape = 6
 emission_ring_axis = Vector3(0, 0, 1)
 emission_ring_height = 0.0
@@ -36,15 +37,14 @@ angular_velocity_max = 299.99997
 radial_velocity_min = 200.0
 radial_velocity_max = 350.0
 gravity = Vector3(0, 100, 0)
-damping_min = 20.0
-damping_max = 40.0
+damping_min = 0.083
+damping_max = 0.111
 scale_min = 0.75
 scale_max = 2.0
 scale_curve = SubResource("CurveTex_large_scale")
 color_ramp = SubResource("GradientTex_large")
-turbulence_enabled = true
-turbulence_noise_strength = 0.3
-turbulence_noise_scale = 2.5
+tangential_accel_min = -50.0
+tangential_accel_max = 50.0
 
 [node name="SmashEffect" type="Node2D"]
 z_index = 1

@@ -46,7 +46,7 @@ shader_parameter/alpha = 0.4
 shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_nmbao"]
-size = Vector2(5000, 2500)
+size = Vector2(5400, 2500)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_2lj3c"]
 size = Vector2(850, 450)
@@ -87,11 +87,13 @@ texture = ExtResource("15_qnjvr")
 offset = Vector2(0, 20)
 
 [node name="SpawnArea" type="Area2D" parent="."]
+visible = false
 position = Vector2(2500, 400)
 collision_layer = 0
 collision_mask = 4
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="SpawnArea"]
+position = Vector2(-200, 0)
 shape = SubResource("RectangleShape2D_nmbao")
 
 [node name="InteractArea" type="Area2D" parent="."]

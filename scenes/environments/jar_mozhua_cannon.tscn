@@ -1,0 +1,36 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/environments/jar_mozhua.tscn" id="1_base"]
+[ext_resource type="Script" path="res://scripts/environments/CannonJar.cs" id="2_jar"]
+[ext_resource type="Script" path="res://scripts/environments/DestructibleStage.cs" id="3_stage"]
+
+[sub_resource type="Resource" id="Spawn"]
+script = ExtResource("3_stage")
+BreakAnimation = "jar_spawn"
+Threshold = 0.0
+
+[sub_resource type="Resource" id="OuterShell"]
+script = ExtResource("3_stage")
+IdleAnimation = "normal_1"
+HitAnimation = "normal_hit_1"
+BreakAnimation = "shell_broken"
+Threshold = 300.0
+
+[sub_resource type="Resource" id="InnerShell"]
+script = ExtResource("3_stage")
+IdleAnimation = "normal_2"
+HitAnimation = "normal_hit_2"
+BreakAnimation = "shell_destroy"
+Threshold = 600.0
+
+[sub_resource type="Resource" id="Core"]
+script = ExtResource("3_stage")
+IdleAnimation = "normal_3"
+BreakAnimation = "jar_destroy"
+Threshold = 610.0
+
+[node name="Jar_mozhua" instance=ExtResource("1_base")]
+script = ExtResource("2_jar")
+Stages = Array[ExtResource("3_stage")]([SubResource("Spawn"), SubResource("OuterShell"), SubResource("InnerShell"), SubResource("Core")])
+DeclaredFaction = 2
+MaxHealth = 610

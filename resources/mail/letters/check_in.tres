@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MailDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/mail/MailDefinition.cs" id="1_mail"]
+[ext_resource type="Resource" path="res://resources/mail/senders/kuro_hotel.tres" id="2_sender"]
+
+[resource]
+script = ExtResource("1_mail")
+MailId = "hotel.check_in"
+Sender = ExtResource("2_sender")
+Subject = "入住许可"
+Body = "尊敬的客人，您好！\n\n您的入住申请已获批准。我们已为您预留客房，\n入住许可随信附上。\n\n愿您在这里度过一个安静的夜晚。\n\nKURO 酒店前台"
+ImagePath = "res://assets/ui/menu/mail_pass.svg"
+DeliverOn = 1

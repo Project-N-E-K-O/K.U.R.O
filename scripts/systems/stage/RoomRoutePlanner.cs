@@ -28,13 +28,14 @@ public static class RoomRoutePlanner
         if (minimum.Any(pair => pair.Value > capacity.GetValueOrDefault(pair.Key))
             || minimum.Values.Sum() > config.MiddleRoomCount) return Fail(config);
 
-        return FindRoute(config, rules, minimum, config.MiddleRoomCount, _ => capacity,
-            consumeScenes: true, rng) ?? Fail(config);
+        return FindRoute(config, rules, minimum, config.MiddleRoomCount, _ => capacity, rng) ?? Fail(config);
     }
 
+    // 每个房间实例占一个槽，前 mainRouteCount 个是有顺序的主路中间房，其余为支路。
     internal static List<RoomType>? PlanGrid(StageConfig config,
-        IReadOnlyList<IReadOnlyDictionary<RoomType, int>> slotCandidates, RandomNumberGenerator rng)
+        IReadOnlyList<IReadOnlyDictionary<RoomType, int>> slotCandidates, int mainRouteCount, RandomNumberGenerator rng)
     {
+        if (mainRouteCount < 0 || mainRouteCount > slotCandidates.Count) return null;
         var rules = ReadRules(config);
         if (rules == null) return null;
         var minimum = rules.ToDictionary(pair => pair.Key, pair => pair.Value.MinCount);
@@ -48,8 +49,8 @@ public static class RoomRoutePlanner
             remainingCompatibleSlots.Add(type, suffixCounts);
         }
 
-        return FindRoute(config, rules, minimum, slotCandidates.Count, slot => slotCandidates[slot],
-            consumeScenes: false, rng, remainingCompatibleSlots);
+        return FindRoute(config, rules, minimum, slotCandidates.Count, slot => slotCandidates[slot], rng,
+            mainRouteCount, remainingCompatibleSlots);
     }
 
     private static Dictionary<RoomType, RoomTypeRule>? ReadRules(StageConfig config)
@@ -70,9 +71,11 @@ public static class RoomRoutePlanner
 
     private static List<RoomType>? FindRoute(StageConfig config, IReadOnlyDictionary<RoomType, RoomTypeRule> rules,
         IReadOnlyDictionary<RoomType, int> minimum, int slotCount,
-        Func<int, IReadOnlyDictionary<RoomType, int>> candidatesAt, bool consumeScenes,
-        RandomNumberGenerator rng, IReadOnlyDictionary<RoomType, int[]>? remainingCompatibleSlots = null)
+        Func<int, IReadOnlyDictionary<RoomType, int>> candidatesAt, RandomNumberGenerator rng,
+        int? gridMainRouteCount = null, IReadOnlyDictionary<RoomType, int[]>? remainingCompatibleSlots = null)
     {
+        bool isGrid = gridMainRouteCount.HasValue;
+        int mainRouteCount = gridMainRouteCount ?? slotCount;
         var result = new List<RoomType>();
         var counts = new Dictionary<RoomType, int>();
         int budget = 20000;
@@ -91,18 +94,22 @@ public static class RoomRoutePlanner
             }
             if (neededSlots > remaining) return false;
             if (remaining == 0) return true;
+            bool onMainRoute = position < mainRouteCount;
+            int limit = onMainRoute ? config.MaxConsecutiveRoomType : 0;
             var options = new List<(RoomType Type, double Rank)>();
             foreach (var (type, available) in candidatesAt(position))
             {
                 int count = counts.GetValueOrDefault(type);
                 rules.TryGetValue(type, out var rule);
                 int max = rule?.MaxCount ?? -1;
-                int remainingScenes = consumeScenes ? available - count : available;
+                int remainingScenes = isGrid ? available : available - count;
                 if (remainingScenes <= 0 || (max >= 0 && count >= max)) continue;
-                float weight = rule?.Weight ?? (rules.Count == 0 ? remainingScenes : 1f);
+                // 网格沿用主路按场景数、支路按类型等权的基准。仅设置数量限制不改变抽取权重。
+                double weight = isGrid
+                    ? (onMainRoute ? available : 1d) * (rule?.Weight ?? 1f)
+                    : rule?.Weight ?? (rules.Count == 0 ? remainingScenes : 1f);
                 bool needed = count < minimum.GetValueOrDefault(type);
                 if (weight <= 0 && !needed) continue;
-                int limit = config.MaxConsecutiveRoomType;
                 if (limit > 0 && result.Count >= limit && result.Skip(result.Count - limit).All(item => item == type))
                     continue;
                 double rank = -Math.Log(Math.Max(0.000001, rng.Randf())) / Math.Max(weight, 0.000001f);

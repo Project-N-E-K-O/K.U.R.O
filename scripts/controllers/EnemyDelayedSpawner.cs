@@ -1,5 +1,7 @@
 using Godot;
 using Kuros.Core;
+using Kuros.Items.World;
+using Kuros.Scenes;
 
 namespace Kuros.Controllers
 {
@@ -20,7 +22,6 @@ namespace Kuros.Controllers
 		[Export(PropertyHint.Range, "0,100,1")] public float SpawnChance = 100f;
 
 		private Node? _destroyTarget;
-		private bool _triggered;
 		private bool _hasSpawned;
 		private RandomNumberGenerator _rng = new();
 
@@ -56,30 +57,30 @@ namespace Kuros.Controllers
 
 		public override void _PhysicsProcess(double delta)
 		{
-			if (_triggered || TriggerArea == null || EnemyScene == null) return;
+			if (TriggerArea == null || EnemyScene == null || !IsInstanceValid(_destroyTarget)) return;
+			var furniture = _destroyTarget as RigidBodyWorldItemEntity;
+			if (furniture != null && !furniture.CanCheckTransformation) return;
 			foreach (Area2D area in TriggerArea.GetOverlappingAreas())
 			{
 				if (!IsInstanceValid(area) || area.GetParent() is not Node2D player || !player.IsInGroup("player"))
 					continue;
 				if (!IsPlayerInSameRoom(player)) continue;
-				Trigger();
+				Trigger(furniture);
 				return;
 			}
 		}
 
-		// 家具可能挂在房间场景内，也可能被玩家放置到 World 下；按几何房间范围判断，不依赖节点祖先所有者。
-		private bool IsPlayerInSameRoom(Node2D player)
-		{
-			if (Kuros.Scenes.RoomScope2D.TryResolve(this, out var room) && room != null)
-				return room.Contains(player.GlobalPosition);
-			return true; // 独立场景或未归属任何房间时保持原规则。
-		}
+		// 房间内的家具按所属实例判断，放置到世界下的家具按位置判断。
+		private bool IsPlayerInSameRoom(Node2D player) =>
+			RoomScope2D.TryResolveMember(this, out var room)
+			&& RoomScope2D.TryResolveMember(player, out var playerRoom) && room == playerRoom;
 
-		private void Trigger()
+		private void Trigger(RigidBodyWorldItemEntity? furniture)
 		{
-			if (_triggered) return;
-			_triggered = true;
-			if (_rng.Randf() * 100f >= SpawnChance) return;
+			SetPhysicsProcess(false);
+			bool transform = SpawnChance >= 100f || _rng.Randf() * 100f < SpawnChance;
+			furniture?.RecordTransformation(transform);
+			if (!transform) return;
 
 			if (DelayEnemySpawn <= 0f)
 				DoSpawnDeferred();
@@ -92,7 +93,7 @@ namespace Kuros.Controllers
 
 		private void DoSpawnDeferred()
 		{
-			if (!IsInstanceValid(this)) return;
+			if (!IsInstanceValid(this) || !IsInsideTree() || IsQueuedForDeletion()) return;
 			if (_hasSpawned) return;
 			_hasSpawned = true;
 
@@ -111,6 +112,7 @@ namespace Kuros.Controllers
 			if (instance is Node node)
 				node.Name = System.IO.Path.GetFileNameWithoutExtension(EnemyScene.ResourcePath);
 
+			Kuros.Core.Events.CombatFeedbackEvents.ReportSpawn(instance);
 			if (DelayDestroySelf > 0f)
 			{
 				var destroyTimer = GetTree().CreateTimer(DelayDestroySelf);

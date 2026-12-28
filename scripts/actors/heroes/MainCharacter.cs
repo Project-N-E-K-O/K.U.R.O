@@ -1,6 +1,5 @@
 using Godot;
 using System;
-using System.Collections.Generic;
 using Kuros.Core;
 using Kuros.Actors.Enemies;
 using Kuros.Items.Attributes;
@@ -16,8 +15,6 @@ namespace Kuros.Actors.Heroes
 	public partial class MainCharacter : SamplePlayer
 	{
 	[ExportCategory("Animation")]
-	[Export] public NodePath SpineSpritePath { get; set; } = new NodePath("SpineSprite");
-	[Export] public NodePath OutlineSpineSpritePath { get; set; } = new NodePath("OutlineSpineSprite");
 	[Export] public string IdleAnimationName { get; set; } = "idle";
 	[Export] public string WalkAnimationName { get; set; } = "walk";
 	[Export] public string RunAnimationName { get; set; } = "run";
@@ -49,11 +46,7 @@ namespace Kuros.Actors.Heroes
 	[Export(PropertyHint.Range, "0,1,0.01")] public float InvincibleFlashMinAlpha { get; set; } = 0.35f;
 	[Export(PropertyHint.Range, "0,60,0.1,or_greater")] public float InvincibleFlashSpeed { get; set; } = 18.0f;
 
-	// Spine 相关（使用 Node 引用，通过 Call 调用 GDScript 方法）
-	private Node? _spineController;
-	private readonly List<Node> _outlineSpineControllers = new();
-	private CanvasItem? _spineBoneNode;
-	private Color _defaultOutlineModulate = new Color(0.02f, 0.02f, 0.02f, 0.85f);
+	private CanvasItem? _backAttachment;
 	private string _currentAnimation = string.Empty;
 	/// <summary>当前正在播放的 Spine 动画名（供外部判断是否已在该动画，避免重复重播）。</summary>
 	public string CurrentAnimationName => _currentAnimation;
@@ -62,26 +55,21 @@ namespace Kuros.Actors.Heroes
 	{
 		get
 		{
-			if (_spineController == null) return 0f;
-			var result = _spineController.Call("get_track_time");
+			if (!IsInstanceValid(_spineCharacter)) return 0f;
+			var result = _spineCharacter.Call("get_track_time");
 			return result.AsSingle();
 		}
 	}
 	private float _hitInvincibilityRemaining = 0.0f;
 	private float _invincibleFlashElapsed = 0.0f;
-	private float _defaultSpineAlpha = 1.0f;
-	private float _defaultSpriteAlpha = 1.0f;
+	private float? _beforeFlashAlpha;
 	private bool _pendingHitKnockback;
 
 	public bool IsHitInvincible => _hitInvincibilityRemaining > 0.0f;
 
 	public override void _Ready()
 	{
-		// 必须在 base._Ready() 之前初始化 SpineController，
-		// 否则 StateMachine 进入 Idle 状态时 _spineController 仍为 null，
-		// 导致默认动画无法播放，角色显示 "--Empty--"
-		InitializeSpine();
-
+		// GameActor 在启动状态机前已解析主骨架，初始 Idle 与后续攻击使用同一实例。
 		base._Ready();
 		AddToGroup("player");
 
@@ -90,9 +78,9 @@ namespace Kuros.Actors.Heroes
 		{
 			AttackArea = GetNodeOrNull<Area2D>("AttackArea");
 		}
-		_defaultSpineAlpha = _spineCharacter != null ? _spineCharacter.Modulate.A : 1.0f;
-		_defaultSpriteAlpha = _sprite != null ? _sprite.Modulate.A : 1.0f;
-		SyncOutlineFacing(FacingRight);
+		if (_spineCharacter?.Get("back_attachment").AsGodotObject() is CanvasItem attachment
+			&& _spineCharacter.IsAncestorOf(attachment))
+			_backAttachment = attachment;
 
 		// 检查并验证组件初始化
 		ValidateComponents();
@@ -113,7 +101,7 @@ namespace Kuros.Actors.Heroes
 
 		// 状态机会在进入 Idle 状态时播放待机动画
 		// 这里不需要手动播放，让状态机管理
-		UpdateSpineBoneNodeVisibility();
+		UpdateBackAttachmentVisibility();
 	}
 
 	/// <summary>
@@ -154,142 +142,6 @@ namespace Kuros.Actors.Heroes
 	}
 
 
-	/// <summary>
-	/// 初始化 SpineController（查找挂载了 SpineController.gd 的 SpineSprite 节点）
-	/// </summary>
-	private void InitializeSpine()
-	{
-		// 尝试通过路径获取 SpineSprite 节点
-		Node? spineNode = null;
-		if (!SpineSpritePath.IsEmpty)
-		{
-			spineNode = GetNodeOrNull(SpineSpritePath);
-		}
-
-		// 如果路径获取失败，尝试按名称查找
-		if (spineNode == null)
-		{
-			spineNode = GetNodeOrNull("SpineSprite");
-		}
-
-		// 如果还是找不到，尝试递归查找
-		if (spineNode == null)
-		{
-			spineNode = FindChild("SpineSprite", recursive: true, owned: false);
-		}
-
-		if (spineNode == null)
-		{
-			//GD.PushWarning($"[{Name}] 未找到 SpineSprite 节点！请确保场景中有 SpineSprite 子节点，并且挂载了 SpineController.gd 脚本。");
-			return;
-		}
-
-		// SpineController.gd 应该直接挂载在 SpineSprite 节点上
-		_spineController = spineNode;
-
-		// 验证节点是否有 play 方法（即是否挂载了 SpineController.gd）
-		if (_spineController != null && _spineController.HasMethod("play"))
-		{
-			//GD.Print($"[{Name}] SpineController 初始化成功");
-		}
-		else
-		{
-			//GD.PushWarning($"[{Name}] SpineSprite 节点未挂载 SpineController.gd 脚本！请在 SpineSprite 节点上附加 scripts/controllers/SpineController.gd 脚本。");
-			_spineController = null;
-		}
-
-		ResolveOutlineSpines();
-	}
-
-	private void ResolveOutlineSpines()
-	{
-		_outlineSpineControllers.RemoveAll(node => node == null || !IsInstanceValid(node));
-		if (_outlineSpineControllers.Count > 0)
-		{
-			return;
-		}
-
-		if (!OutlineSpineSpritePath.IsEmpty)
-		{
-			Node? configuredNode = GetNodeOrNull(OutlineSpineSpritePath);
-			if (configuredNode != null)
-			{
-				if (configuredNode.HasMethod("play"))
-				{
-					_outlineSpineControllers.Add(configuredNode);
-				}
-
-				foreach (Node child in configuredNode.GetChildren())
-				{
-					if (child.HasMethod("play") && child.Name.ToString().StartsWith("OutlineSpineSprite", StringComparison.OrdinalIgnoreCase))
-					{
-						_outlineSpineControllers.Add(child);
-					}
-				}
-			}
-		}
-
-		foreach (Node candidate in FindChildren("OutlineSpineSprite*", recursive: true, owned: false))
-		{
-			if (!candidate.HasMethod("play") || _outlineSpineControllers.Contains(candidate))
-			{
-				continue;
-			}
-
-			_outlineSpineControllers.Add(candidate);
-		}
-
-		if (_outlineSpineControllers.Count == 0)
-		{
-			return;
-		}
-
-		Variant outlineColor = _outlineSpineControllers[0].Get("modulate");
-		if (outlineColor.VariantType == Variant.Type.Color)
-		{
-			_defaultOutlineModulate = outlineColor.AsColor();
-		}
-	}
-
-	private void SyncOutlineFacing(bool faceRight)
-	{
-		ResolveOutlineSpines();
-		if (_outlineSpineControllers.Count == 0)
-		{
-			return;
-		}
-
-		float sign = faceRight ? 1.0f : -1.0f;
-		if (FaceLeftByDefault)
-		{
-			sign *= -1.0f;
-		}
-
-		foreach (Node outlineNode in _outlineSpineControllers)
-		{
-			if (!IsInstanceValid(outlineNode))
-			{
-				continue;
-			}
-
-			Variant scaleVariant = outlineNode.Get("scale");
-			if (scaleVariant.VariantType != Variant.Type.Vector2)
-			{
-				continue;
-			}
-
-			Vector2 scale = scaleVariant.AsVector2();
-			float absX = Mathf.Abs(scale.X);
-			outlineNode.Set("scale", new Vector2(absX * sign, scale.Y));
-		}
-	}
-
-	public override void FlipFacing(bool faceRight)
-	{
-		base.FlipFacing(faceRight);
-		SyncOutlineFacing(faceRight);
-	}
-
 	// 注意：需要保留 _UnhandledInput 来调用基类方法，让状态机处理输入
 	// StateMachine 会自动调用 _PhysicsProcess 和 _UnhandledInput
 	public override void _UnhandledInput(InputEvent @event)
@@ -303,31 +155,27 @@ namespace Kuros.Actors.Heroes
 	{
 		base._Process(delta);
 		UpdateHitInvincibility(delta);
-		UpdateSpineBoneNodeVisibility();
+		UpdateBackAttachmentVisibility();
 	}
 
-	private void UpdateSpineBoneNodeVisibility(string? stateOrAnimationName = null)
+	private void UpdateBackAttachmentVisibility(string? stateOrAnimationName = null)
 	{
-		ResolveSpineBoneNode();
-		if (_spineBoneNode == null || !IsInstanceValid(_spineBoneNode))
-		{
-			return;
-		}
+		if (!IsInstanceValid(_backAttachment)) return;
 
 		string currentName = string.IsNullOrWhiteSpace(stateOrAnimationName)
 			? StateMachine?.CurrentState?.Name ?? string.Empty
 			: stateOrAnimationName;
 
-		bool shouldShow = ShouldShowSpineBoneNode(currentName);
-		if (_spineBoneNode.Visible == shouldShow)
+		bool shouldShow = ShouldShowBackAttachment(currentName);
+		if (_backAttachment.Visible == shouldShow)
 		{
 			return;
 		}
 
-		_spineBoneNode.Visible = shouldShow;
+		_backAttachment.Visible = shouldShow;
 	}
 
-	private bool ShouldShowSpineBoneNode(string? stateOrAnimationName)
+	private bool ShouldShowBackAttachment(string? stateOrAnimationName)
 	{
 		if (string.IsNullOrWhiteSpace(stateOrAnimationName))
 		{
@@ -343,24 +191,10 @@ namespace Kuros.Actors.Heroes
 			|| stateOrAnimationName.Equals(IdleAnimationName, StringComparison.OrdinalIgnoreCase)
 			|| stateOrAnimationName.Equals(WalkAnimationName, StringComparison.OrdinalIgnoreCase)
 			|| stateOrAnimationName.Equals(RunAnimationName, StringComparison.OrdinalIgnoreCase)
-			|| stateOrAnimationName.Equals("stun", StringComparison.OrdinalIgnoreCase)
 			|| stateOrAnimationName.Equals("IdleHolding", StringComparison.OrdinalIgnoreCase)
 			|| stateOrAnimationName.Equals("RunHolding", StringComparison.OrdinalIgnoreCase)
 			|| stateOrAnimationName.Equals("Throw", StringComparison.OrdinalIgnoreCase)
-				|| stateOrAnimationName.Equals("Dash", StringComparison.OrdinalIgnoreCase);
-			
-	}
-
-	private void ResolveSpineBoneNode()
-	{
-		if (_spineBoneNode != null && IsInstanceValid(_spineBoneNode))
-		{
-			return;
-		}
-
-		_spineBoneNode = GetNodeOrNull<CanvasItem>("SpineSprite/SpineBoneNode")
-			?? GetNodeOrNull<CanvasItem>("SpineBoneNode")
-			?? FindChild("SpineBoneNode", recursive: true, owned: false) as CanvasItem;
+			|| stateOrAnimationName.Equals("Dash", StringComparison.OrdinalIgnoreCase);
 	}
 
 		/// <summary>
@@ -373,7 +207,7 @@ namespace Kuros.Actors.Heroes
 		public void PlaySpineAnimation(string animName, bool loop = true, float timeScale = 1.0f)
 		{
 			// 如果 SpineController 未初始化，跳过
-			if (_spineController == null)
+			if (!IsInstanceValid(_spineCharacter))
 			{
 				GD.PushWarning($"[{Name}] SpineController 未初始化，无法播放动画: {animName}");
 				return;
@@ -387,27 +221,9 @@ namespace Kuros.Actors.Heroes
 			}
 
 			_currentAnimation = animName;
-			UpdateSpineBoneNodeVisibility(animName);
+			UpdateBackAttachmentVisibility(animName);
 
-			try
-			{
-				// 调用 SpineController.gd 的 play 方法
-				// play(anim: String, loop := true, mix_duration := 0.1, time_scale := 1.0)
-				_spineController.Call("play", animName, loop, AnimationMixDuration, timeScale);
-
-				ResolveOutlineSpines();
-				foreach (Node outlineNode in _outlineSpineControllers)
-				{
-					if (IsInstanceValid(outlineNode) && outlineNode.HasMethod("play"))
-					{
-						outlineNode.Call("play", animName, loop, AnimationMixDuration, timeScale);
-					}
-				}
-			}
-			catch (Exception)
-			{
-				//GD.PushWarning($"[{Name}] 播放动画失败: {animName}");
-			}
+			_spineCharacter.Call("play", animName, loop, AnimationMixDuration, timeScale);
 		}
 
 		/// <summary>
@@ -419,36 +235,21 @@ namespace Kuros.Actors.Heroes
 		/// <param name="timeScale">时间缩放</param>
 		public void PlaySpineAnimationFrom(string animName, float startTime, bool loop = false, float timeScale = 1.0f)
 		{
-			if (_spineController == null)
+			if (!IsInstanceValid(_spineCharacter))
 			{
 				GD.PushWarning($"[{Name}] SpineController 未初始化，无法播放动画: {animName}");
 				return;
 			}
 
 			_currentAnimation = animName;
-			UpdateSpineBoneNodeVisibility(animName);
+			UpdateBackAttachmentVisibility(animName);
 
-			try
-			{
-				_spineController.Call("play_from", animName, startTime, loop, AnimationMixDuration, timeScale);
-
-				ResolveOutlineSpines();
-				foreach (Node outlineNode in _outlineSpineControllers)
-				{
-					if (IsInstanceValid(outlineNode) && outlineNode.HasMethod("play_from"))
-					{
-						outlineNode.Call("play_from", animName, startTime, loop, AnimationMixDuration, timeScale);
-					}
-				}
-			}
-			catch (Exception)
-			{
-			}
+			_spineCharacter.Call("play_from", animName, startTime, loop, AnimationMixDuration, timeScale);
 		}
 
 		public Node? GetSpineControllerNode()
 		{
-			return _spineController;
+			return _spineCharacter;
 		}
 
 		/// <summary>
@@ -456,24 +257,14 @@ namespace Kuros.Actors.Heroes
 		/// </summary>
 		public void SetSpineAnimationSpeed(float timeScale)
 		{
-			if (_spineController == null || !IsInstanceValid(_spineController))
+			if (_spineCharacter == null || !IsInstanceValid(_spineCharacter))
 				return;
 
-			if (_spineController.HasMethod("change_time_scale"))
+			if (_spineCharacter.HasMethod("change_time_scale"))
 			{
-				_spineController.Call("change_time_scale", timeScale);
-			}
-
-			ResolveOutlineSpines();
-			foreach (Node outlineNode in _outlineSpineControllers)
-			{
-				if (IsInstanceValid(outlineNode) && outlineNode.HasMethod("change_time_scale"))
-				{
-					outlineNode.Call("change_time_scale", timeScale);
-				}
+				_spineCharacter.Call("change_time_scale", timeScale);
 			}
 		}
-
 
 		/// <summary>
 		/// 执行攻击检测（集成 WeaponSkillController）
@@ -582,7 +373,7 @@ namespace Kuros.Actors.Heroes
 		_hitInvincibilityRemaining = Mathf.Max(0.0f, duration);
 		_invincibleFlashElapsed = 0.0f;
 
-		if (!EnableInvincibleFlash)
+		if (!EnableInvincibleFlash || _hitInvincibilityRemaining <= 0.0f)
 		{
 			RestoreInvincibleFlash();
 			return;
@@ -624,58 +415,22 @@ namespace Kuros.Actors.Heroes
 
 	private void ApplyInvincibleFlashAlpha(float alpha)
 	{
-		if (_spineCharacter != null && IsInstanceValid(_spineCharacter))
-		{
-			var color = _spineCharacter.Modulate;
-			color.A = alpha;
-			_spineCharacter.Modulate = color;
-		}
-
-		if (_sprite != null && IsInstanceValid(_sprite))
-		{
-			var color = _sprite.Modulate;
-			color.A = alpha;
-			_sprite.Modulate = color;
-		}
-
-		ResolveOutlineSpines();
-		foreach (Node outlineNode in _outlineSpineControllers)
-		{
-			if (!IsInstanceValid(outlineNode))
-			{
-				continue;
-			}
-
-			var color = _defaultOutlineModulate;
-			color.A = Mathf.Clamp(_defaultOutlineModulate.A * alpha, 0.0f, 1.0f);
-			outlineNode.Set("modulate", color);
-		}
+		// 只调合成结果的透明度，避免 Spine 各部件相互透出，也不覆盖主骨架的受击闪白。
+		if (!IsInstanceValid(VisualGroup) || !IsAncestorOf(VisualGroup)) return;
+		var color = VisualGroup.SelfModulate;
+		_beforeFlashAlpha ??= color.A;
+		color.A = _beforeFlashAlpha.Value * Mathf.Clamp(alpha, 0.0f, 1.0f);
+		VisualGroup.SelfModulate = color;
 	}
 
 	private void RestoreInvincibleFlash()
 	{
-		if (_spineCharacter != null && IsInstanceValid(_spineCharacter))
-		{
-			var color = _spineCharacter.Modulate;
-			color.A = _defaultSpineAlpha;
-			_spineCharacter.Modulate = color;
-		}
-
-		if (_sprite != null && IsInstanceValid(_sprite))
-		{
-			var color = _sprite.Modulate;
-			color.A = _defaultSpriteAlpha;
-			_sprite.Modulate = color;
-		}
-
-		ResolveOutlineSpines();
-		foreach (Node outlineNode in _outlineSpineControllers)
-		{
-			if (IsInstanceValid(outlineNode))
-			{
-				outlineNode.Set("modulate", _defaultOutlineModulate);
-			}
-		}
+		if (_beforeFlashAlpha is not float alpha) return;
+		_beforeFlashAlpha = null;
+		if (!IsInstanceValid(VisualGroup) || !IsAncestorOf(VisualGroup)) return;
+		var color = VisualGroup.SelfModulate;
+		color.A = alpha;
+		VisualGroup.SelfModulate = color;
 	}
 
 	/// <summary>开关投掷指示器（ThrowCoreEffect 调用）。</summary>

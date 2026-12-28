@@ -1,6 +1,7 @@
-[gd_scene load_steps=13 format=3 uid="uid://cnrhl7kxikejk"]
+[gd_scene load_steps=14 format=3 uid="uid://cnrhl7kxikejk"]
 
 [ext_resource type="Script" uid="uid://ufacv8lblpwq" path="res://scripts/effects/SlowHitAreaEffect.cs" id="1_slow"]
+[ext_resource type="Script" uid="uid://dysumllfdydys" path="res://scripts/environments/GroundObjectController.cs" id="ground"]
 [ext_resource type="Shader" uid="uid://brx1cpcxxgrup" path="res://shaders/materials/energy_orb.gdshader" id="2_orb"]
 [ext_resource type="Texture2D" uid="uid://dx40t86586dxk" path="res://assets/effect/EnergyOrb/liquid.png" id="4_8w0uh"]
 [ext_resource type="Texture2D" uid="uid://dabxdflvss2xs" path="res://assets/art/godot_icon.png" id="4_icon"]
@@ -81,6 +82,9 @@ DamageInterval = 0.5
 SpeedSlowPercent = 40.0
 TargetCollisionMask = 4
 FadeOutDuration = 1.0
+
+[node name="GroundObjectController" type="Node" parent="."]
+script = ExtResource("ground")
 
 [node name="Splash" type="GPUParticles2D" parent="."]
 modulate = Color(0.08235294, 0.44705883, 0, 1)

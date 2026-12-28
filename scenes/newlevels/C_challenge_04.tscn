@@ -1,57 +1,477 @@
-[gd_scene load_steps=10 format=3 uid="uid://isuapp6vwbd3"]
+[gd_scene load_steps=34 format=3 uid="uid://isuapp6vwbd3"]
 
-[ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_bln75"]
-[ext_resource type="Texture2D" uid="uid://bh8t4jl8ruovc" path="res://assets/environments/scene_3_hotel/地面B.png" id="16_spmjd"]
-[ext_resource type="Script" uid="uid://d1rj05i2ikhu2" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="17_h4adu"]
-[ext_resource type="Texture2D" uid="uid://rdkxsi015v7m" path="res://assets/environments/scene_3_hotel/地面B_反射.png" id="18_gskhe"]
-[ext_resource type="PackedScene" uid="uid://dljq0wjncyrhy" path="res://scenes/environments/reward_chest.tscn" id="28_4y3vq"]
+[ext_resource type="Shader" uid="uid://sy1wcbveay3p" path="res://shaders/materials/rect_edge_fade.gdshader" id="11_c8m62"]
+[ext_resource type="Texture2D" uid="uid://b0ybetkr5fi8e" path="res://assets/environments/scene_6_hotel/地板前面遮挡升降机_裁切.png" id="11_kluv0"]
+[ext_resource type="Shader" uid="uid://dwi65rioev5hr" path="res://shaders/materials/pseudo_3d_card.gdshader" id="12_c8m62"]
+[ext_resource type="PackedScene" uid="uid://bv3mcr680483k" path="res://scenes/environments/partitionA_fwd.tscn" id="17_nrl4w"]
+[ext_resource type="PackedScene" uid="uid://bl4fmhr1nukci" path="res://scenes/environments/partitionA.tscn" id="19_c8m62"]
+[ext_resource type="PackedScene" uid="uid://b2e7k31ar0h13" path="res://scenes/environments/partitionA_short.tscn" id="21_kluv0"]
 [ext_resource type="Script" uid="uid://c4hlps04aio8q" path="res://scripts/environments/TimedChestAccess.cs" id="access"]
-[ext_resource type="PackedScene" path="res://scenes/environments/rebound_lever.tscn" id="lever"]
-[ext_resource type="Script" uid="uid://tc3shx53kvye" path="res://scripts/environments/LeverLink2D.cs" id="link"]
+[ext_resource type="Script" uid="uid://dv6cc660xs2wu" path="res://scripts/environments/FallActivationArea.cs" id="activation"]
+[ext_resource type="Texture2D" uid="uid://cfqcvbhy00mr1" path="res://assets/environments/scene_6_hotel/警戒条.png" id="belt"]
+[ext_resource type="PackedScene" uid="uid://dljq0wjncyrhy" path="res://scenes/environments/reward_chest.tscn" id="chest"]
+[ext_resource type="Resource" uid="uid://dlryy7nhodf10" path="res://resources/puzzles/PitCrossingDifficulty.tres" id="difficulty"]
+[ext_resource type="Texture2D" uid="uid://bh8t4jl8ruovc" path="res://assets/environments/scene_3_hotel/地面B.png" id="floor"]
+[ext_resource type="Material" path="res://shaders/materials/floors/C_diamond_b.tres" id="floor_material"]
+[ext_resource type="Script" uid="uid://d1rj05i2ikhu2" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual"]
+[ext_resource type="Script" uid="uid://dtlh7op6q4uex" path="res://scripts/environments/FallHazardArea.cs" id="hazard"]
+[ext_resource type="PackedScene" uid="uid://bbct0gns8kpnr" path="res://resources/effects/TimedChestIndicator.tscn" id="indicator"]
+[ext_resource type="PackedScene" uid="uid://brxvayfhitaii" path="res://scenes/environments/rebound_lever.tscn" id="lever"]
+[ext_resource type="PackedScene" uid="uid://dxpolkx35jbp" path="res://scenes/environments/FallMovingPlatformA.tscn" id="platform"]
+[ext_resource type="Texture2D" uid="uid://rdkxsi015v7m" path="res://assets/environments/scene_3_hotel/地面B_反射.png" id="reflection"]
+[ext_resource type="Script" uid="uid://bxk0txq4kyb38" path="res://scripts/environments/FallRegion.cs" id="region"]
+[ext_resource type="Script" uid="uid://c0jhp250hr2ad" path="res://scripts/environments/PitCrossingRoom.cs" id="room"]
+[ext_resource type="Texture2D" uid="uid://byroa21hhbw65" path="res://assets/environments/scene_6_hotel/升降滑槽单个.png" id="track"]
 
 [sub_resource type="NavigationPolygon" id="Navigation"]
 resource_local_to_scene = true
-vertices = PackedVector2Array(207.82031, 220, 2735.3203, -3099.6328, 2760.6719, 3089.8672, 186.67188, 298.90625, 186.67188, 141.09375, -2746.4219, -3143.3516, 128.90625, 83.328125, 60.53125, 65, -60.53125, 65, -128.90625, 83.328125, 128.90625, 356.67188, -2702.5469, 3081.1172, 60.53125, 375, -60.53125, 375, -128.90625, 356.67188, -186.67188, 298.90625, -207.82031, 220, -186.67188, 141.09375)
-polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Array(1, 0, 4), PackedInt32Array(5, 1, 4, 6), PackedInt32Array(5, 6, 7), PackedInt32Array(5, 7, 8), PackedInt32Array(5, 8, 9), PackedInt32Array(10, 3, 2), PackedInt32Array(10, 2, 11, 12), PackedInt32Array(13, 12, 11), PackedInt32Array(14, 13, 11), PackedInt32Array(15, 14, 11), PackedInt32Array(15, 11, 5, 16), PackedInt32Array(17, 16, 5), PackedInt32Array(5, 9, 17)])
-outlines = Array[PackedVector2Array]([PackedVector2Array(-2827, -3224, 2815, -3179, 2841, 3170, -2782, 3161)])
+vertices = PackedVector2Array(-2795, -3170, -1720, -3170, -1720, -1185, -2795, -1185, -2795, 2440, -1720, 2440, -1720, 3170, -2795, 3170, -480, -3170, -480, -1185, -480, 2440, -480, 3170, 480, -3170, 480, -1185, 480, 2440, 480, 3170, 1720, -3170, 1720, -1185, 1720, 2440, 1720, 3170, 2795, -3170, 2795, -1185, 2795, 2440, 2795, 3170, 480, -1025, -480, -1025, -1380, 1265, -205, 1265, -205, 1420, -1380, 1420, -205, 1720, -1380, 1720, -205, 2080, -1380, 2080, 205, 1265, 205, 1420, 205, 1720, 205, 2080, 1380, 1265, 1380, 1420, 1380, 1720, 1380, 2080)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Array(4, 5, 6, 7), PackedInt32Array(3, 2, 5, 4), PackedInt32Array(1, 8, 9, 2), PackedInt32Array(5, 10, 11, 6), PackedInt32Array(8, 12, 13, 9), PackedInt32Array(10, 14, 15, 11), PackedInt32Array(12, 16, 17, 13), PackedInt32Array(14, 18, 19, 15), PackedInt32Array(16, 20, 21, 17), PackedInt32Array(18, 22, 23, 19), PackedInt32Array(17, 21, 22, 18), PackedInt32Array(9, 13, 24, 25), PackedInt32Array(26, 27, 28, 29), PackedInt32Array(29, 28, 30, 31), PackedInt32Array(31, 30, 32, 33), PackedInt32Array(27, 34, 35, 28), PackedInt32Array(30, 36, 37, 32), PackedInt32Array(34, 38, 39, 35), PackedInt32Array(35, 39, 40, 36), PackedInt32Array(36, 40, 41, 37)])
+outlines = Array[PackedVector2Array]([PackedVector2Array(-2875, -3250, 2875, -3250, 2875, 3250, -2875, 3250)])
 source_geometry_mode = 2
 agent_radius = 80.0
 
-[node name="C_challenge_04" type="Node2D"]
+[sub_resource type="RectangleShape2D" id="Activation"]
+size = Vector2(4120, 4200)
+
+[sub_resource type="RectangleShape2D" id="Pit"]
+size = Vector2(2920, 2372)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_n3x4h"]
+shader = ExtResource("12_c8m62")
+shader_parameter/cull_backface = true
+shader_parameter/use_front = true
+shader_parameter/fov = 10.0000004275
+shader_parameter/rot_y_deg = 0.0
+shader_parameter/rot_x_deg = -39.99998479999999
+shader_parameter/inset = 0.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_kluv0"]
+shader = ExtResource("11_c8m62")
+shader_parameter/fade_left = 0.1999999955296
+shader_parameter/fade_right = 0.1999999955296
+shader_parameter/fade_top = 0.1999999955296
+shader_parameter/fade_bottom = 0.3999999910592
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_vj8vo"]
+shader = ExtResource("11_c8m62")
+shader_parameter/fade_left = 0.8499999810008
+shader_parameter/fade_right = 0.6999999843536
+shader_parameter/fade_top = 0.0999999977648
+shader_parameter/fade_bottom = 0.1999999955296
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_f6nei"]
+shader = ExtResource("12_c8m62")
+shader_parameter/cull_backface = true
+shader_parameter/use_front = true
+shader_parameter/fov = 1.0
+shader_parameter/rot_y_deg = -34.9999845625
+shader_parameter/rot_x_deg = 0.0
+shader_parameter/inset = 0.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_8r43j"]
+shader = ExtResource("12_c8m62")
+shader_parameter/cull_backface = true
+shader_parameter/use_front = true
+shader_parameter/fov = 1.0
+shader_parameter/rot_y_deg = -34.9999845625
+shader_parameter/rot_x_deg = 0.0
+shader_parameter/inset = 0.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_c8m62"]
+shader = ExtResource("12_c8m62")
+shader_parameter/cull_backface = true
+shader_parameter/use_front = true
+shader_parameter/fov = 1.0
+shader_parameter/rot_y_deg = -34.9999845625
+shader_parameter/rot_x_deg = 0.0
+shader_parameter/inset = 0.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_77mdk"]
+shader = ExtResource("12_c8m62")
+shader_parameter/cull_backface = true
+shader_parameter/use_front = true
+shader_parameter/fov = 1.0
+shader_parameter/rot_y_deg = -29.999984325000018
+shader_parameter/rot_x_deg = 0.0
+shader_parameter/inset = 0.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_12s8i"]
+shader = ExtResource("12_c8m62")
+shader_parameter/cull_backface = true
+shader_parameter/use_front = true
+shader_parameter/fov = 1.0
+shader_parameter/rot_y_deg = -34.9999845625
+shader_parameter/rot_x_deg = 0.0
+shader_parameter/inset = 0.0
+
+[node name="C_challenge_04" type="Node2D" node_paths=PackedStringArray("Access", "CorePlatforms", "RemovablePlatforms")]
 y_sort_enabled = true
-script = ExtResource("1_bln75")
+script = ExtResource("room")
+Profile = ExtResource("difficulty")
+Access = NodePath("RewardChest/AccessPolicy")
+CorePlatforms = [NodePath("MovingPlatforms/Upper"), NodePath("MovingPlatforms/Lower")]
+RemovablePlatforms = [NodePath("MovingPlatforms/North"), NodePath("MovingPlatforms/Center"), NodePath("MovingPlatforms/South")]
+ReducedPhaseDelay = 0.1
 Footprint = Vector2i(1, 2)
 
 [node name="Environments" type="Node2D" parent="."]
 
-[node name="floor" type="Sprite2D" parent="Environments"]
+[node name="NorthFloor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 position = Vector2(0, -1625)
-texture = ExtResource("16_spmjd")
-script = ExtResource("17_h4adu")
-NorthExteriorTexture = ExtResource("18_gskhe")
+texture = ExtResource("floor")
+script = ExtResource("floor_visual")
+NorthExteriorTexture = ExtResource("reflection")
 
-[node name="floor2" type="Sprite2D" parent="Environments"]
+[node name="SouthFloor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 position = Vector2(0, 1625)
-texture = ExtResource("16_spmjd")
+texture = ExtResource("floor")
 
-[node name="ReboundLever" parent="." instance=ExtResource("lever")]
-position = Vector2(-1630, -480)
-
-[node name="LeverLink" type="Node2D" parent="." node_paths=PackedStringArray("Lever", "Chest")]
-z_index = -1
-script = ExtResource("link")
-Lever = NodePath("../ReboundLever")
-Chest = NodePath("../RewardChest")
+[node name="FloorSeam" type="Sprite2D" parent="Environments"]
+z_index = -11
+material = ExtResource("floor_material")
+position = Vector2(0, 254)
+scale = Vector2(1, -1.05)
+texture = ExtResource("floor")
+region_enabled = true
+region_rect = Rect2(0, 964, 5750, 1824)
 
 [node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
 visible = false
 navigation_polygon = SubResource("Navigation")
 
-[node name="RewardChest" parent="." instance=ExtResource("28_4y3vq")]
-position = Vector2(0, 300)
+[node name="FallRegion" type="Node2D" parent="."]
+position = Vector2(0, 120)
+script = ExtResource("region")
+FallbackMarkerPaths = Array[NodePath]([NodePath("NorthBank"), NodePath("SouthBank")])
+
+[node name="ActivationArea" type="Area2D" parent="FallRegion"]
+visible = false
+collision_layer = 131072
+collision_mask = 0
+monitoring = false
+script = ExtResource("activation")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="FallRegion/ActivationArea"]
+shape = SubResource("Activation")
+debug_color = Color(1, 0.85, 0, 0.2)
+
+[node name="HazardArea" type="Area2D" parent="FallRegion"]
+collision_layer = 262144
+collision_mask = 0
+monitoring = false
+script = ExtResource("hazard")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="FallRegion/HazardArea"]
+position = Vector2(0, -192)
+shape = SubResource("Pit")
+debug_color = Color(1, 0.1, 0.1, 0.4)
+
+[node name="NorthBank" type="Marker2D" parent="FallRegion"]
+position = Vector2(0, -1450)
+
+[node name="SouthBank" type="Marker2D" parent="FallRegion"]
+position = Vector2(630, 1580)
+
+[node name="NavigationObstacle2D" type="NavigationObstacle2D" parent="FallRegion" groups=["navigation_polygon_source_geometry_group"]]
+vertices = PackedVector2Array(1460, 1065, -1460, 1065, -1460, -1065, 1460, -1065)
+affect_navigation_mesh = true
+
+[node name="Shaft" type="Polygon2D" parent="FallRegion"]
+z_index = -7
+color = Color(0.09, 0.086, 0.161, 1)
+polygon = PackedVector2Array(-1460, -1365, 1460, -1365, 1460, 1065, -1460, 1065)
+
+[node name="Inset" type="Sprite2D" parent="FallRegion"]
+z_index = -5
+material = SubResource("ShaderMaterial_n3x4h")
+position = Vector2(0, -1340.0001)
+scale = Vector2(0.498, 0.9)
+texture = ExtResource("11_kluv0")
+
+[node name="InsetShadow" type="Polygon2D" parent="FallRegion"]
+z_index = -5
+position = Vector2(0, -1520)
+polygon = PackedVector2Array(-1460, 300, 1460, 300, 1460, 0, -1460, 0)
+vertex_colors = PackedColorArray(0.02, 0.01, 0.06, 0.92, 0.02, 0.01, 0.06, 0.92, 0.02, 0.01, 0.06, 0, 0.02, 0.01, 0.06, 0)
+
+[node name="InsetShadow2" type="ColorRect" parent="FallRegion"]
+z_index = -5
+material = SubResource("ShaderMaterial_kluv0")
+offset_left = -1750.0
+offset_top = -1200.0
+offset_right = 1750.0
+offset_bottom = 1600.0
+color = Color(0, 0, 0, 0.6117647)
+
+[node name="Right" type="Node2D" parent="FallRegion"]
+position = Vector2(0, -120)
+
+[node name="InsetShadow3" type="Polygon2D" parent="FallRegion/Right"]
+z_index = -4
+position = Vector2(1360, -1300)
+color = Color(0, 0, 0, 1)
+polygon = PackedVector2Array(100, 2450, -100, 2450, -100, 290, 100, 0)
+vertex_colors = PackedColorArray(0.19553831, 0.24097583, 0.20057327, 1, 0.019607844, 0.011764706, 0.05882353, 1, 0.019607844, 0.011764706, 0.05882353, 1, 0.1952861, 0.2549605, 0.213628, 1)
+
+[node name="ColorRect" type="ColorRect" parent="FallRegion/Right"]
+z_index = -4
+material = SubResource("ShaderMaterial_vj8vo")
+offset_left = 1220.0
+offset_top = -1140.0
+offset_right = 1420.0
+offset_bottom = 1160.0
+color = Color(0, 0, 0, 1)
+
+[node name="ColorRect2" type="ColorRect" parent="FallRegion/Right"]
+z_index = -3
+material = SubResource("ShaderMaterial_vj8vo")
+offset_left = 1320.0
+offset_top = -1140.0
+offset_right = 1420.0
+offset_bottom = 1160.0
+color = Color(0, 0, 0, 1)
+
+[node name="Left" type="Node2D" parent="FallRegion"]
+position = Vector2(0, -120)
+scale = Vector2(-1, 1)
+
+[node name="InsetShadow3" type="Polygon2D" parent="FallRegion/Left"]
+z_index = -4
+position = Vector2(1360, -1300)
+color = Color(0, 0, 0, 1)
+polygon = PackedVector2Array(100, 2450, -100, 2450, -100, 290, 100, 0)
+vertex_colors = PackedColorArray(0.19553831, 0.24097583, 0.20057327, 1, 0.019607844, 0.011764706, 0.05882353, 1, 0.019607844, 0.011764706, 0.05882353, 1, 0.1952861, 0.2549605, 0.213628, 1)
+
+[node name="ColorRect" type="ColorRect" parent="FallRegion/Left"]
+z_index = -4
+material = SubResource("ShaderMaterial_vj8vo")
+offset_left = 1220.0
+offset_top = -1140.0
+offset_right = 1420.0
+offset_bottom = 1160.0
+color = Color(0, 0, 0, 1)
+
+[node name="ColorRect2" type="ColorRect" parent="FallRegion/Left"]
+z_index = -3
+material = SubResource("ShaderMaterial_vj8vo")
+offset_left = 1320.0
+offset_top = -1140.0
+offset_right = 1420.0
+offset_bottom = 1160.0
+color = Color(0, 0, 0, 1)
+
+[node name="Tracks" type="Node2D" parent="FallRegion"]
+modulate = Color(0.62, 0.56, 0.7, 1)
+z_index = -4
+
+[node name="A" type="Sprite2D" parent="FallRegion/Tracks"]
+modulate = Color(0.5890956, 0.5890956, 0.5890956, 1)
+material = SubResource("ShaderMaterial_f6nei")
+position = Vector2(-692, -1050)
+rotation = 1.5707964
+scale = Vector2(0.7, 0.75)
+texture = ExtResource("track")
+
+[node name="Sprite2D" type="Sprite2D" parent="FallRegion/Tracks/A"]
+material = SubResource("ShaderMaterial_8r43j")
+position = Vector2(0, -1846)
+texture = ExtResource("track")
+
+[node name="B" type="Sprite2D" parent="FallRegion/Tracks"]
+modulate = Color(0.5890956, 0.5890956, 0.5890956, 1)
+material = SubResource("ShaderMaterial_c8m62")
+position = Vector2(-692, -600)
+rotation = 1.5707964
+scale = Vector2(0.7, 0.75)
+texture = ExtResource("track")
+
+[node name="Sprite2D" type="Sprite2D" parent="FallRegion/Tracks/B"]
+material = SubResource("ShaderMaterial_c8m62")
+position = Vector2(0, -1846)
+texture = ExtResource("track")
+
+[node name="C" type="Sprite2D" parent="FallRegion/Tracks"]
+modulate = Color(0.5890956, 0.5890956, 0.5890956, 1)
+material = SubResource("ShaderMaterial_77mdk")
+position = Vector2(-692, -160)
+rotation = 1.5707964
+scale = Vector2(0.7, 0.75)
+texture = ExtResource("track")
+
+[node name="Sprite2D" type="Sprite2D" parent="FallRegion/Tracks/C"]
+material = SubResource("ShaderMaterial_77mdk")
+position = Vector2(0, -1846)
+texture = ExtResource("track")
+
+[node name="D" type="Sprite2D" parent="FallRegion/Tracks"]
+modulate = Color(0.5890956, 0.5890956, 0.5890956, 1)
+material = SubResource("ShaderMaterial_12s8i")
+position = Vector2(-692, 275)
+rotation = 1.5707964
+scale = Vector2(0.7, 0.75)
+texture = ExtResource("track")
+
+[node name="Sprite2D" type="Sprite2D" parent="FallRegion/Tracks/D"]
+material = SubResource("ShaderMaterial_12s8i")
+position = Vector2(0, -1846)
+texture = ExtResource("track")
+
+[node name="E" type="Sprite2D" parent="FallRegion/Tracks"]
+modulate = Color(0.5890956, 0.5890956, 0.5890956, 1)
+material = SubResource("ShaderMaterial_12s8i")
+position = Vector2(-692, 700)
+rotation = 1.5707964
+scale = Vector2(0.7, 0.75)
+texture = ExtResource("track")
+
+[node name="Sprite2D" type="Sprite2D" parent="FallRegion/Tracks/E"]
+material = SubResource("ShaderMaterial_12s8i")
+position = Vector2(0, -1846)
+texture = ExtResource("track")
+
+[node name="NorthStripe" type="Sprite2D" parent="FallRegion"]
+z_index = -4
+position = Vector2(0, -1450)
+texture = ExtResource("belt")
+region_enabled = true
+region_rect = Rect2(612, 0, 2888, 51)
+
+[node name="SouthStripe" type="Sprite2D" parent="FallRegion"]
+z_index = -4
+position = Vector2(0, 1050)
+texture = ExtResource("belt")
+region_enabled = true
+region_rect = Rect2(0, 0, 2920, 51)
+
+[node name="MovingPlatforms" type="Node2D" parent="."]
+
+[node name="North" parent="MovingPlatforms" instance=ExtResource("platform")]
+position = Vector2(-715, -902)
+scale = Vector2(0.9, 0.9)
+TravelOffset = Vector2(1430, 0)
+Speed = 500.0
+
+[node name="Upper" parent="MovingPlatforms" instance=ExtResource("platform")]
+position = Vector2(715, -462)
+scale = Vector2(0.9, 0.9)
+TravelOffset = Vector2(-1430, 0)
+Speed = 500.0
+
+[node name="Center" parent="MovingPlatforms" instance=ExtResource("platform")]
+position = Vector2(-715, -22)
+scale = Vector2(0.9, 0.9)
+TravelOffset = Vector2(1430, 0)
+Speed = 500.0
+
+[node name="Lower" parent="MovingPlatforms" instance=ExtResource("platform")]
+position = Vector2(715, 418)
+scale = Vector2(0.9, 0.9)
+TravelOffset = Vector2(-1430, 0)
+Speed = 500.0
+
+[node name="South" parent="MovingPlatforms" instance=ExtResource("platform")]
+position = Vector2(-715, 858)
+scale = Vector2(0.9, 0.9)
+TravelOffset = Vector2(1430, 0)
+Speed = 500.0
+
+[node name="ReboundLever" parent="." instance=ExtResource("lever")]
+position = Vector2(0, -1620)
+
+[node name="ChestIndicatorLayer" type="CanvasLayer" parent="."]
+layer = 8
+
+[node name="ChestIndicator" parent="ChestIndicatorLayer" instance=ExtResource("indicator")]
+visible = false
+EdgeInset = Vector2(64, 158)
+
+[node name="RewardChest" parent="." instance=ExtResource("chest")]
+position = Vector2(0, 1640)
 
 [node name="AccessPolicy" type="Node" parent="RewardChest" node_paths=PackedStringArray("Lever")]
 script = ExtResource("access")
 Lever = NodePath("../../ReboundLever")
+
+[node name="partitionA_fwd" parent="." instance=ExtResource("17_nrl4w")]
+position = Vector2(-1650, -600)
+
+[node name="partitionA_fwd6" parent="." instance=ExtResource("17_nrl4w")]
+position = Vector2(1650, -600)
+
+[node name="partitionA_fwd2" parent="." instance=ExtResource("17_nrl4w")]
+position = Vector2(-1650, 425)
+
+[node name="partitionA_fwd5" parent="." instance=ExtResource("17_nrl4w")]
+position = Vector2(1650, 425)
+
+[node name="partitionA_fwd3" parent="." instance=ExtResource("17_nrl4w")]
+position = Vector2(-1650, 1450)
+
+[node name="partitionA_fwd4" parent="." instance=ExtResource("17_nrl4w")]
+position = Vector2(1650, 1450)
+
+[node name="partitionA_short" parent="." instance=ExtResource("21_kluv0")]
+position = Vector2(1650, -1345)
+
+[node name="partitionA_short2" parent="." instance=ExtResource("21_kluv0")]
+position = Vector2(-1650, -1345)
+
+[node name="partitionA" parent="." instance=ExtResource("19_c8m62")]
+position = Vector2(-800, 1960)
+
+[node name="partitionA2" parent="." instance=ExtResource("19_c8m62")]
+position = Vector2(785, 1960)
+
+[node name="partitionA3" parent="." instance=ExtResource("19_c8m62")]
+position = Vector2(-1100, -1760)
+
+[node name="partitionA4" parent="." instance=ExtResource("19_c8m62")]
+position = Vector2(1063, -1757.0001)
+
+[node name="Right" type="Node2D" parent="."]
+position = Vector2(0, -120)
+
+[node name="ColorRect" type="ColorRect" parent="Right"]
+z_index = -4
+material = SubResource("ShaderMaterial_vj8vo")
+offset_left = 1220.0
+offset_top = -1140.0
+offset_right = 1420.0
+offset_bottom = 1160.0
+color = Color(0, 0, 0, 1)
+
+[node name="ColorRect2" type="ColorRect" parent="Right"]
+z_index = -3
+material = SubResource("ShaderMaterial_vj8vo")
+offset_left = 1320.0
+offset_top = -1140.0
+offset_right = 1420.0
+offset_bottom = 1160.0
+color = Color(0, 0, 0, 1)
+
+[node name="Left" type="Node2D" parent="."]
+position = Vector2(0, -120)
+scale = Vector2(-1, 1)
+
+[node name="ColorRect" type="ColorRect" parent="Left"]
+z_index = -4
+material = SubResource("ShaderMaterial_vj8vo")
+offset_left = 1220.0
+offset_top = -1140.0
+offset_right = 1420.0
+offset_bottom = 1160.0
+color = Color(0, 0, 0, 1)
+
+[node name="ColorRect2" type="ColorRect" parent="Left"]
+z_index = -3
+material = SubResource("ShaderMaterial_vj8vo")
+offset_left = 1320.0
+offset_top = -1140.0
+offset_right = 1420.0
+offset_bottom = 1160.0
+color = Color(0, 0, 0, 1)

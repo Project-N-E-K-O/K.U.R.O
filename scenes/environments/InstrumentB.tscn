@@ -1,0 +1,34 @@
+[gd_scene load_steps=6 format=3 uid="uid://dnpgia1tt6wyd"]
+
+[ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="1_jkmmd"]
+[ext_resource type="Texture2D" uid="uid://yqyehx8p1m2t" path="res://assets/furnitures/hotel_scene3/InstrumentB.png" id="instrument"]
+[ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="shadow"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_84ng2"]
+shader = ExtResource("1_jkmmd")
+shader_parameter/softness = 0.25
+shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
+
+[sub_resource type="RectangleShape2D" id="Base"]
+size = Vector2(176, 90)
+
+[node name="InstrumentB" type="StaticBody2D" groups=["flight_passable", "navigation_polygon_source_geometry_group"]]
+
+[node name="Shadow" type="Sprite2D" parent="."]
+material = SubResource("ShaderMaterial_84ng2")
+position = Vector2(0, 19)
+scale = Vector2(4, 2.5)
+texture = ExtResource("shadow")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+z_index = 2
+z_as_relative = false
+y_sort_enabled = true
+texture = ExtResource("instrument")
+offset = Vector2(0, -80)
+
+[node name="Base" type="CollisionShape2D" parent="."]
+visible = false
+position = Vector2(-14, 29)
+shape = SubResource("Base")

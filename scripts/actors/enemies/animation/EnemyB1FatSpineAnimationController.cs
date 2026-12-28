@@ -139,7 +139,7 @@ namespace Kuros.Actors.Enemies.Animation
                         return;
                     }
 
-                    if (skill1Attack.IsEvaluatingEscape || !skill1Attack.AreEscapeCountersCleared)
+                    if (skill1Attack.HasActiveGrab || !skill1Attack.AreEscapeCountersCleared)
                     {
                         PlayLoopIfNeeded("Skill2", Skill2Animation, SkillMixDuration);
                         return;
@@ -174,7 +174,7 @@ namespace Kuros.Actors.Enemies.Animation
                 return false;
             }
 
-            if (skill1Attack.IsEvaluatingEscape || !skill1Attack.AreEscapeCountersCleared)
+            if (skill1Attack.HasActiveGrab || !skill1Attack.AreEscapeCountersCleared)
             {
                 return false;
             }

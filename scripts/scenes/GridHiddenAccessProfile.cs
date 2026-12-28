@@ -9,7 +9,7 @@ public enum HiddenUnlockKind { Destroy, Interact, Mechanism }
 /// 隐藏房的进入规则，与房间内容分别配置。
 /// 当前支持 Doorway + Destroy、Teleport + Interact/Mechanism；机关完成后调用传送门 Unlock()。
 /// </summary>
-[GlobalClass]
+[Tool, GlobalClass]
 public partial class GridHiddenAccessProfile : Resource
 {
     [Export] public HiddenConnectionKind Connection { get; set; } = HiddenConnectionKind.Doorway;

@@ -24,6 +24,12 @@ public partial class InteractionKeyHint : Control
     /// <summary>按键底板高度。0 跟随正文字号，正数单独指定；长键名自动扩展宽度。</summary>
     [Export(PropertyHint.Range, "0,512,1,or_greater")]
     public float KeySize { get => _keySize; set { _keySize = Mathf.Max(0, value); RequestRefresh(); } }
+    /// <summary>可选美术键帽。配置后直接叠放字形，未配置时使用原来的镂空材质。</summary>
+    [Export] public StyleBoxTexture? PlateStyle
+    {
+        get => _plateStyle;
+        set { _plateStyle = value; RequestRefresh(); }
+    }
     [Export] public Color PlateColor
     {
         get => _plateColor;
@@ -95,6 +101,7 @@ public partial class InteractionKeyHint : Control
     private bool _keyOnly, _refreshQueued, _repositionQueued;
     private int _fontSize = 32;
     private int _glyphFillAlpha = KeyHintBadge.DefaultGlyphFillAlpha;
+    private StyleBoxTexture? _plateStyle;
     private float _keySize, _roughness = 1;
     private Color _plateColor = Colors.White, _statusTint = Colors.White, _glyphColor = Colors.Black;
     private float _glyphStrokeRatio = KeyHintGlyph.DefaultStrokeRatio;
@@ -350,7 +357,9 @@ public partial class InteractionKeyHint : Control
         foreach (var part in list)
             if (part.Key)
             {
-                var badge = new KeyHintBadge(); badge.Configure(part.Text, BodyFontSize, EffectivePlateColor, Roughness, GlyphStrokeRatio, KeySize, GlyphFillAlpha, GlyphColor);
+                var badge = new KeyHintBadge();
+                badge.Configure(part.Text, BodyFontSize, EffectivePlateColor, Roughness,
+                    GlyphStrokeRatio, KeySize, GlyphFillAlpha, GlyphColor, PlateStyle);
                 flow.AddChild(badge); _badges.Add(badge); width += badge.CustomMinimumSize.X; count++;
             }
             else if (part.Text.Length > 0)

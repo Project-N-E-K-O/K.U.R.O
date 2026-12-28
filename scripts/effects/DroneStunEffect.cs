@@ -26,10 +26,8 @@ namespace Kuros.Effects
 
         public override void _Process(double delta)
         {
-            // 扫描放在首个"可处理帧"而不是 _Ready：物品的投掷破坏特效**预热**会以
-            // ProcessMode.Disabled + 隐藏 的方式实例化本场景一次（RigidBodyWorldItemEntity.WarmUpThrowDestroyEffectShaders），
-            // _Ready 照跑，而 Disabled 的实例永远走不到这里——不会被预热误当成一次真触发。
-            if (_scanned) return;
+            // 扫描留到首个可处理帧，避免禁用的实例在入树时触发。
+            if (_scanned || IsQueuedForDeletion()) return;
             _scanned = true;
             InstantScan();
         }
@@ -51,35 +49,35 @@ namespace Kuros.Effects
             var query = new PhysicsShapeQueryParameters2D
             {
                 Shape = shapeNode.Shape,
-                Transform = new Transform2D(0f, GlobalPosition),
+                Transform = shapeNode.GlobalTransform,
                 CollisionMask = 1u,
                 CollideWithAreas = true,
                 CollideWithBodies = false,
             };
 
-            foreach (var result in spaceState.IntersectShape(query))
+            // 单次只影响最近的有效接收者，不依赖空间查询的返回顺序。
+            GameActor? selected = null;
+            float nearest = float.PositiveInfinity;
+            var freeze = new FreezeEffect { Duration = Duration, EffectId = $"drone_stun_{GetInstanceId()}" };
+            foreach (var result in spaceState.IntersectShape(query, 256))
             {
-                if (!result.TryGetValue("collider", out var colliderVar)) continue;
-                if (colliderVar.As<GodotObject>() is not Area2D other) continue;
-                if (other.Name != "StunArea") continue;
-
-                var enemy = other.GetParent()?.GetParent() as GameActor;
-                if (enemy == null || !IsInstanceValid(enemy)) continue;
-                if (enemy.ActiveImmunities.HasFlag(ImmunityFlags.Stun)) continue;
-
-                // 同一敌人身上的旧无人机眩晕先移除，再压新的（避免叠成两份 FreezeEffect）
-                var existing = enemy.EffectController?.GetEffect<FreezeEffect>();
-                if (existing?.EffectId?.StartsWith("drone_stun_") == true)
-                    enemy.RemoveEffect(existing.EffectId);
-                enemy.FrozenStateRemainingTime = 0f;
-
-                enemy.ApplyEffect(new FreezeEffect
-                {
-                    Duration = Duration,
-                    EffectId = $"drone_stun_{GetInstanceId()}"
-                });
-                break;
+                if (result["collider"].As<Node>() is not DroneStunTarget areaTarget
+                    || areaTarget.Resolve(this) is not { } enemy || !enemy.IsInGroup("enemies")
+                    || enemy.ActiveImmunities.HasFlag(ImmunityFlags.Stun) || !enemy.CanBeAffected(freeze)) continue;
+                float distance = shapeNode.GlobalPosition.DistanceSquaredTo(areaTarget.GlobalPosition);
+                if (distance >= nearest) continue;
+                nearest = distance;
+                selected = enemy;
             }
+            if (selected != null)
+            {
+                var previous = selected.EffectController?.GetEffect<FreezeEffect>();
+                selected.ApplyEffect(freeze);
+                if (freeze.GetParent() != null && previous != null
+                    && previous.EffectId.StartsWith("drone_stun_"))
+                    selected.RemoveEffect(previous.EffectId);
+            }
+            if (freeze.GetParent() == null) freeze.Free();
 
             QueueFree();
         }

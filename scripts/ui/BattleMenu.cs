@@ -14,8 +14,6 @@ namespace Kuros.UI
     /// </summary>
     public partial class BattleMenu : Control
     {
-        private const string CompendiumScenePath = "res://scenes/ui/windows/CompendiumWindow.tscn";
-
         // 信号
         [Signal] public delegate void ResumeRequestedEventHandler();
         [Signal] public delegate void SettingsRequestedEventHandler();
@@ -25,7 +23,6 @@ namespace Kuros.UI
         [ExportCategory("UI References")]
         [Export] public Button ResumeButton { get; private set; } = null!;
         [Export] public Button SettingsButton { get; private set; } = null!;
-        [Export] public Button CompendiumButton { get; private set; } = null!;
         [Export] public Button ReturnButton { get; private set; } = null!;
         [Export] public Button ExitButton { get; private set; } = null!;
         private ConfirmationDialog? _confirmAbandon;
@@ -33,11 +30,8 @@ namespace Kuros.UI
         private bool _leavingRun;
 
         private bool _isOpen = false;
-        private CompendiumWindow? _compendiumWindow;
-        private PackedScene? _compendiumScene;
 
         // 缓存的窗口引用，避免每次ESC都遍历场景树
-        private CompendiumWindow? _cachedCompendiumWindow;
         private SkillDetailWindow? _cachedSkillDetailWindow;
         private EnemySpawnConsoleWindow? _cachedEnemySpawnConsoleWindow;
         private Kuros.Systems.Cutscene.CutsceneManager? _cutsceneManager;
@@ -78,17 +72,13 @@ namespace Kuros.UI
             // 自动查找节点引用
             ResumeButton ??= GetNodeOrNull<Button>("Window/WindowMargin/WindowVBox/ResumeButton");
             SettingsButton ??= GetNodeOrNull<Button>("Window/WindowMargin/WindowVBox/SettingsButton");
-            CompendiumButton ??= GetNodeOrNull<Button>("Window/WindowMargin/WindowVBox/CompendiumButton");
             ExitButton ??= GetNodeOrNull<Button>("Window/WindowMargin/WindowVBox/ExitButton");
 
             // 使用 Godot 原生 Connect 方法连接信号，在导出版本中更可靠
             ConnectButtonSignal(ResumeButton, nameof(OnResumePressed));
             ConnectButtonSignal(SettingsButton, nameof(OnSettingsPressed));
-            ConnectButtonSignal(CompendiumButton, nameof(OnCompendiumPressed));
             ConnectButtonSignal(ReturnButton, nameof(OnReturnPressed));
             ConnectButtonSignal(ExitButton, nameof(OnExitGamePressed));
-
-            LoadCompendiumWindow();
 
             // 缓存窗口引用，避免每次ESC都遍历场景树
             CacheWindowReferences();
@@ -148,16 +138,6 @@ namespace Kuros.UI
                     return;
                 }
                 
-                // 检查图鉴窗口是否打开
-                bool compendiumOpen = IsCompendiumWindowOpen();
-                
-                if (compendiumOpen)
-                {
-                    // 图鉴窗口打开时，ESC键会被图鉴窗口处理，这里不处理
-                    GD.Print("BattleMenu._Input: 图鉴窗口打开，ESC键由图鉴窗口处理，不拦截");
-                    return; // 不处理，也不调用SetInputAsHandled，让图鉴窗口处理
-                }
-                
                 // 检查技能详情窗口是否打开
                 bool skillDetailOpen = IsSkillDetailWindowOpen();
                 
@@ -212,9 +192,6 @@ namespace Kuros.UI
         {
             var root = GetTree().Root;
             if (root == null) return;
-
-            // CompendiumWindow 已经在 _compendiumWindow 中缓存了
-            _cachedCompendiumWindow = _compendiumWindow;
 
             // 查找 SkillDetailWindow
             var skillDetailWindows = FindAllNodesOfType<SkillDetailWindow>(root);
@@ -280,23 +257,6 @@ namespace Kuros.UI
         }
 
         /// <summary>
-        /// <summary>
-        /// 检查图鉴窗口是否打开（使用缓存）
-        /// </summary>
-        private bool IsCompendiumWindowOpen()
-        {
-            // CompendiumWindow 已经在 _compendiumWindow 中缓存了
-            if (_cachedCompendiumWindow != null && IsInstanceValid(_cachedCompendiumWindow) && _cachedCompendiumWindow.Visible)
-            {
-                GD.Print($"BattleMenu.IsCompendiumWindowOpen: 找到打开的图鉴窗口，Visible={_cachedCompendiumWindow.Visible}");
-                return true;
-            }
-            
-            GD.Print("BattleMenu.IsCompendiumWindowOpen: 未找到打开的图鉴窗口");
-            return false;
-        }
-
-        /// <summary>
         /// 检查技能详情窗口是否打开（使用缓存）
         /// </summary>
         private bool IsSkillDetailWindowOpen()
@@ -334,21 +294,6 @@ namespace Kuros.UI
 
             return _cachedEnemySpawnConsoleWindow != null && _cachedEnemySpawnConsoleWindow.Visible;
         }
-
-        private void LoadCompendiumWindow()
-        {
-            _compendiumScene ??= GD.Load<PackedScene>(CompendiumScenePath);
-            if (_compendiumScene == null)
-            {
-                GD.PrintErr("无法加载图鉴窗口场景：", CompendiumScenePath);
-                return;
-            }
-
-            _compendiumWindow = _compendiumScene.Instantiate<CompendiumWindow>();
-            AddChild(_compendiumWindow);
-            // HideWindow() is called in CompendiumWindow._Ready(), so no need to call it here
-        }
-
 
         public void OpenMenu()
         {
@@ -520,24 +465,5 @@ namespace Kuros.UI
             EmitSignal(SignalName.ExitGameRequested);
             GetTree().Quit();
         }
-
-        private void OnCompendiumPressed()
-        {
-            if (_compendiumWindow == null)
-            {
-                GD.PrintErr("图鉴窗口未创建");
-                return;
-            }
-
-            if (_compendiumWindow.Visible)
-            {
-                _compendiumWindow.HideWindow();
-            }
-            else
-            {
-                _compendiumWindow.ShowWindow();
-            }
-        }
-
     }
 }

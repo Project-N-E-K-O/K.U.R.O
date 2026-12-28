@@ -1,10 +1,11 @@
-[gd_resource type="Resource" script_class="ItemDefinition" load_steps=7 format=3 uid="uid://c85bfuwu0x3m8"]
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=8 format=3 uid="uid://c85bfuwu0x3m8"]
 
 [ext_resource type="Script" uid="uid://b4tcdtjy6u7ee" path="res://scripts/items/attributes/ItemAttributeEntry.cs" id="1_q00hu"]
 [ext_resource type="Script" uid="uid://bv0es4osw3x0r" path="res://scripts/items/effects/ItemEffectEntry.cs" id="2_qwcde"]
 [ext_resource type="Texture2D" uid="uid://boj3u1fybi1od" path="res://assets/weapons/护盾伞.png" id="3_qwcde"]
 [ext_resource type="Resource" uid="uid://cep7en8fj3kpr" path="res://resources/items/skills/WeaponSkill_Stab_Umbrella.tres" id="4_qwcde"]
 [ext_resource type="Script" uid="uid://dfgtff7mly02w" path="res://scripts/items/ItemDefinition.cs" id="5_vndrb"]
+[ext_resource type="Resource" path="res://resources/audio/weapon/profiles/Umbrella.tres" id="weaponaudio"]
 
 [sub_resource type="Resource" id="Attribute_AttackPower"]
 script = ExtResource("1_q00hu")
@@ -21,10 +22,10 @@ Category = "Weapon"
 Tags = Array[String](["tag_weapon", "tag_stab", "hit_1"])
 MaxStackSize = 1
 AttributeEntries = Array[ExtResource("1_q00hu")]([SubResource("Attribute_AttackPower")])
-EffectEntries = Array[ExtResource("2_qwcde")]([null])
 WeaponSkillResources = Array[Resource]([ExtResource("4_qwcde")])
 UnpickedLifetime = 20.0
 ThrowStartOffset = Vector2(0, -250)
 ThrowParabolicPeakHeight = 100.0
 ThrowParabolicLandingYOffset = 250.0
+WeaponAudio = ExtResource("weaponaudio")
 WorldScenePath = "uid://6ghjqyjkk37w"

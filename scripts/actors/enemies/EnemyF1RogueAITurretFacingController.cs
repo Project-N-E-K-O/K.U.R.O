@@ -80,6 +80,7 @@ namespace Kuros.Actors.Enemies
 
 			if (_enemy == null || !GodotObject.IsInstanceValid(_enemy)) return;
 			if (_enemy is EnemyF1RogueAITurret { IsAIShutdown: true } || _enemy.IsDead || _enemy.IsDeathSequenceActive) return;
+			if (_enemy is EnemyF1RogueAITurret { HomeRoom: not null, HasLiveContact: false }) return;
 
 			// 眩晕期间朝向锁定：连正在播放的转身也立即取消，避免眩晕中继续检测玩家并反转。
 			if ((_enemy.StateMachine?.CurrentState?.Name ?? string.Empty) == "JarAssistStun")
@@ -92,10 +93,18 @@ namespace Kuros.Actors.Enemies
 				return;
 			}
 
-			var player = ResolvePlayer();
-			if (player == null) return;
+			var player = _enemy.CombatProfile != null ? _enemy.CombatTarget : ResolvePlayer();
+			if (player == null)
+			{
+				if (_enemy.CombatProfile == null) return;
+				_turning = false;
+				_initialFacingPending = true;
+				return;
+			}
 
-			float dx = player.GlobalPosition.X - _enemy.GlobalPosition.X;
+			// 指定炮位朝向射界，避免玩家站在桩后或转身死区导致整轮反向。仍走同一套转身动画。
+			var aim = (_enemy as EnemyF1RogueAITurret)?.PostAim;
+			float dx = (IsInstanceValid(aim) ? aim!.GlobalPosition.X : player.GlobalPosition.X) - _enemy.GlobalPosition.X;
 
 			// 开局第一次：直接提交朝向（不播转身片）——否则炮台会先朝默认侧、再当着玩家面转一次
 			if (_initialFacingPending)

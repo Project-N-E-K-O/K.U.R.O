@@ -1,10 +1,11 @@
-[gd_resource type="Resource" script_class="ItemDefinition" load_steps=7 format=3 uid="uid://cc08x8n7rmhjb"]
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=8 format=3 uid="uid://cc08x8n7rmhjb"]
 
 [ext_resource type="Script" uid="uid://b4tcdtjy6u7ee" path="res://scripts/items/attributes/ItemAttributeEntry.cs" id="1_pyhb0"]
 [ext_resource type="Script" uid="uid://bv0es4osw3x0r" path="res://scripts/items/effects/ItemEffectEntry.cs" id="2_pyhb0"]
 [ext_resource type="Texture2D" uid="uid://y8dbeoijxbbg" path="res://assets/weapons/琴弓.png" id="3_gcq0r"]
 [ext_resource type="Resource" uid="uid://cc6ds1t4rkcpm" path="res://resources/items/skills/WeaponSkill_Slash_ViolinBow.tres" id="4_pyhb0"]
 [ext_resource type="Script" uid="uid://dfgtff7mly02w" path="res://scripts/items/ItemDefinition.cs" id="5_qj310"]
+[ext_resource type="Resource" path="res://resources/audio/weapon/profiles/ViolinBow.tres" id="weaponaudio"]
 
 [sub_resource type="Resource" id="Resource_ax0uh"]
 script = ExtResource("1_pyhb0")
@@ -27,4 +28,5 @@ UnpickedLifetime = 30.0
 ThrowStartOffset = Vector2(0, -250)
 ThrowParabolicPeakHeight = 100.0
 ThrowParabolicLandingYOffset = 250.0
+WeaponAudio = ExtResource("weaponaudio")
 WorldScenePath = "uid://3d7hnjx31f45"

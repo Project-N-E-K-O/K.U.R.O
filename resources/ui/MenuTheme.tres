@@ -1,7 +1,21 @@
-[gd_resource type="Theme" load_steps=14 format=3 uid="uid://klrcn17xd86i"]
+[gd_resource type="Theme" load_steps=29 format=3 uid="uid://klrcn17xd86i"]
 
 [ext_resource type="FontFile" uid="uid://cum5d5o2xdkut" path="res://assets/fonts/NotoSansSC-VF.ttf" id="1_body"]
-[ext_resource type="Script" uid="uid://dq1f2r33g2027" path="res://scripts/ui/MenuInkStyleBox.gd" id="2_ink"]
+[ext_resource type="Texture2D" uid="uid://onee70luij0l" path="res://assets/ui/menu/menu_controls.png" id="2_skin"]
+[ext_resource type="Texture2D" uid="uid://dimbwj2pixft3" path="res://assets/ui/menu/window_scroll_grip.png" id="3_grip"]
+[ext_resource type="FontFile" uid="uid://dt3oc85l6hqrr" path="res://assets/fonts/TsangerYuMoW03.ttf" id="4_5pi4o"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBox_panel"]
+content_margin_left = 22.0
+content_margin_top = 18.0
+content_margin_right = 22.0
+content_margin_bottom = 18.0
+texture = ExtResource("2_skin")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 16.0
+region_rect = Rect2(176, 4, 202, 52)
 
 [sub_resource type="FontVariation" id="FontVariation_display"]
 base_font = ExtResource("1_body")
@@ -9,120 +23,193 @@ variation_opentype = {
 2003265652: 780
 }
 
-[sub_resource type="StyleBox" id="StyleBox_disabled"]
-resource_local_to_scene = false
-resource_name = ""
+[sub_resource type="StyleBoxTexture" id="StyleBox_disabled"]
 content_margin_left = 15.0
 content_margin_top = 8.0
 content_margin_right = 15.0
 content_margin_bottom = 9.0
-script = ExtResource("2_ink")
-fill = Color(0.87, 0.866, 0.817, 1)
-ink = Color(0.31, 0.29, 0.27, 1)
-stroke_width = 2.0
-wobble = 0.85
+texture = ExtResource("2_skin")
+texture_margin_left = 14.0
+texture_margin_top = 14.0
+texture_margin_right = 14.0
+texture_margin_bottom = 14.0
+region_rect = Rect2(4, 4, 164, 48)
+modulate_color = Color(0.88, 0.9, 0.92, 0.68)
 
-[sub_resource type="StyleBox" id="StyleBox_focus"]
-resource_local_to_scene = false
-resource_name = ""
-content_margin_left = -1.0
-content_margin_top = -1.0
-content_margin_right = -1.0
-content_margin_bottom = -1.0
-script = ExtResource("2_ink")
-fill = Color(0, 0, 0, 0)
-ink = Color(0.13, 0.43, 0.55, 1)
-stroke_width = 2.0
-wobble = 0.6
-inset = 6.0
+[sub_resource type="StyleBoxTexture" id="StyleBox_focus"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+texture = ExtResource("2_skin")
+texture_margin_left = 13.0
+texture_margin_top = 13.0
+texture_margin_right = 13.0
+texture_margin_bottom = 13.0
+region_rect = Rect2(138, 62, 148, 43)
+modulate_color = Color(0.09, 0.39, 0.68, 1)
+draw_center = false
 
-[sub_resource type="StyleBox" id="StyleBox_hover"]
-resource_local_to_scene = false
-resource_name = ""
+[sub_resource type="StyleBoxTexture" id="StyleBox_hover"]
 content_margin_left = 15.0
 content_margin_top = 8.0
 content_margin_right = 15.0
 content_margin_bottom = 9.0
-script = ExtResource("2_ink")
-fill = Color(0.825, 0.942, 0.953, 1)
-wobble = 1.15
+texture = ExtResource("2_skin")
+texture_margin_left = 14.0
+texture_margin_top = 14.0
+texture_margin_right = 14.0
+texture_margin_bottom = 14.0
+region_rect = Rect2(4, 4, 164, 48)
+modulate_color = Color(0.84, 0.98, 1.12, 1)
 
-[sub_resource type="StyleBox" id="StyleBox_button"]
-resource_local_to_scene = false
-resource_name = ""
+[sub_resource type="StyleBoxTexture" id="StyleBox_selected"]
 content_margin_left = 15.0
 content_margin_top = 8.0
 content_margin_right = 15.0
 content_margin_bottom = 9.0
-script = ExtResource("2_ink")
-fill = Color(0.984, 0.946, 0.836, 1)
-wobble = 1.15
+texture = ExtResource("2_skin")
+texture_margin_left = 14.0
+texture_margin_top = 14.0
+texture_margin_right = 14.0
+texture_margin_bottom = 14.0
+region_rect = Rect2(4, 4, 164, 48)
+modulate_color = Color(0.64, 0.88, 1.09, 1)
 
-[sub_resource type="StyleBox" id="StyleBox_selected"]
-resource_local_to_scene = false
-resource_name = ""
+[sub_resource type="StyleBoxTexture" id="StyleBox_button"]
 content_margin_left = 15.0
 content_margin_top = 8.0
 content_margin_right = 15.0
 content_margin_bottom = 9.0
-script = ExtResource("2_ink")
-fill = Color(0.634, 0.835, 0.892, 1)
-wobble = 1.15
+texture = ExtResource("2_skin")
+texture_margin_left = 14.0
+texture_margin_top = 14.0
+texture_margin_right = 14.0
+texture_margin_bottom = 14.0
+region_rect = Rect2(4, 4, 164, 48)
 
-[sub_resource type="StyleBoxLine" id="StyleBox_rule"]
-color = Color(0.1, 0.12, 0.14, 0.56)
-thickness = 2
+[sub_resource type="AtlasTexture" id="On"]
+atlas = ExtResource("2_skin")
+region = Rect2(450, 4, 52, 28)
+filter_clip = true
 
-[sub_resource type="StyleBoxFlat" id="StyleBox_grabber"]
-content_margin_left = 5.0
-content_margin_top = 5.0
-content_margin_right = 5.0
-content_margin_bottom = 5.0
-bg_color = Color(0.22, 0.36, 0.44, 1)
-corner_radius_top_left = 5
-corner_radius_top_right = 5
-corner_radius_bottom_right = 5
-corner_radius_bottom_left = 5
+[sub_resource type="AtlasTexture" id="Off"]
+atlas = ExtResource("2_skin")
+region = Rect2(388, 4, 52, 28)
+filter_clip = true
 
-[sub_resource type="StyleBoxFlat" id="StyleBox_track"]
-content_margin_left = 5.0
-content_margin_top = 5.0
-content_margin_right = 5.0
-content_margin_bottom = 5.0
-bg_color = Color(0.83, 0.85, 0.82, 1)
-corner_radius_top_left = 5
-corner_radius_top_right = 5
-corner_radius_bottom_right = 5
-corner_radius_bottom_left = 5
+[sub_resource type="StyleBoxEmpty" id="Shortcut"]
 
-[sub_resource type="StyleBox" id="StyleBox_sheet"]
-resource_local_to_scene = false
-resource_name = ""
+[sub_resource type="StyleBoxTexture" id="StyleBox_rule"]
+content_margin_left = 0.0
+content_margin_top = 2.0
+content_margin_right = 0.0
+content_margin_bottom = 2.0
+texture = ExtResource("2_skin")
+region_rect = Rect2(104, 112, 400, 4)
+
+[sub_resource type="AtlasTexture" id="Thumb"]
+atlas = ExtResource("2_skin")
+region = Rect2(420, 42, 34, 34)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="ThumbHover"]
+atlas = ExtResource("2_skin")
+region = Rect2(462, 40, 38, 38)
+filter_clip = true
+
+[sub_resource type="StyleBoxTexture" id="StyleBox_grabber"]
+content_margin_left = 7.0
+content_margin_top = 7.0
+content_margin_right = 7.0
+content_margin_bottom = 7.0
+texture = ExtResource("2_skin")
+texture_margin_left = 6.0
+texture_margin_top = 6.0
+texture_margin_right = 6.0
+texture_margin_bottom = 6.0
+region_rect = Rect2(4, 108, 92, 14)
+modulate_color = Color(0.31, 0.59, 0.96, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBox_track"]
+content_margin_left = 7.0
+content_margin_top = 7.0
+content_margin_right = 7.0
+content_margin_bottom = 7.0
+texture = ExtResource("2_skin")
+texture_margin_left = 6.0
+texture_margin_top = 6.0
+texture_margin_right = 6.0
+texture_margin_bottom = 6.0
+region_rect = Rect2(4, 108, 92, 14)
+modulate_color = Color(0.94, 0.99, 1.08, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBox_sheet"]
 content_margin_left = 15.0
 content_margin_top = 12.0
 content_margin_right = 15.0
 content_margin_bottom = 12.0
-script = ExtResource("2_ink")
-fill = Color(1, 0.99, 0.944, 1)
-stroke_width = 2.5
-wobble = 1.25
+texture = ExtResource("2_skin")
+texture_margin_left = 11.0
+texture_margin_top = 11.0
+texture_margin_right = 11.0
+texture_margin_bottom = 11.0
+region_rect = Rect2(4, 64, 124, 36)
+modulate_color = Color(1.02, 1.035, 1.06, 1)
 
-[sub_resource type="StyleBox" id="StyleBox_panel"]
-resource_local_to_scene = false
-resource_name = ""
-content_margin_left = 22.0
-content_margin_top = 18.0
-content_margin_right = 22.0
-content_margin_bottom = 18.0
-script = ExtResource("2_ink")
-fill = Color(1, 0.974, 0.9, 1)
-stroke_width = 4.5
-wobble = 2.3
-shadow = true
+[sub_resource type="AtlasTexture" id="Arrow"]
+atlas = ExtResource("2_skin")
+region = Rect2(388, 42, 22, 16)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="RadioSelected"]
+atlas = ExtResource("2_skin")
+region = Rect2(328, 66, 20, 20)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="RadioEmpty"]
+atlas = ExtResource("2_skin")
+region = Rect2(300, 66, 20, 20)
+filter_clip = true
+
+[sub_resource type="StyleBoxTexture" id="StyleBox_grip"]
+content_margin_left = 16.0
+content_margin_top = 12.0
+content_margin_bottom = 12.0
+texture = ExtResource("3_grip")
+
+[sub_resource type="StyleBoxEmpty" id="StyleBox_scroll"]
+content_margin_left = 16.0
+
+[sub_resource type="AtlasTexture" id="WindowClose"]
+atlas = ExtResource("2_skin")
+region = Rect2(354, 64, 34, 28)
+filter_clip = true
+
+[sub_resource type="StyleBoxTexture" id="DialogBorder"]
+texture = ExtResource("2_skin")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 16.0
+expand_margin_left = 4.0
+expand_margin_top = 48.0
+expand_margin_right = 4.0
+expand_margin_bottom = 4.0
+region_rect = Rect2(176, 4, 202, 52)
+modulate_color = Color(0.28, 0.52, 0.89, 1)
+
+[sub_resource type="FontVariation" id="FontVariation_body"]
+base_font = ExtResource("4_5pi4o")
+variation_opentype = {
+2003265652: 510
+}
 
 [resource]
-default_font = ExtResource("1_body")
+default_font = SubResource("FontVariation_body")
 default_font_size = 20
+AcceptDialog/constants/buttons_separation = 18
+AcceptDialog/styles/panel = SubResource("StyleBox_panel")
 Button/colors/font_color = Color(0.1, 0.12, 0.14, 1)
 Button/colors/font_disabled_color = Color(0.35, 0.34, 0.31, 1)
 Button/colors/font_focus_color = Color(0.08, 0.13, 0.16, 1)
@@ -133,17 +220,37 @@ Button/fonts/font = SubResource("FontVariation_display")
 Button/styles/disabled = SubResource("StyleBox_disabled")
 Button/styles/focus = SubResource("StyleBox_focus")
 Button/styles/hover = SubResource("StyleBox_hover")
+Button/styles/hover_pressed = SubResource("StyleBox_selected")
 Button/styles/normal = SubResource("StyleBox_button")
 Button/styles/pressed = SubResource("StyleBox_selected")
+CheckBox/constants/h_separation = 12
+CheckBox/icons/checked = SubResource("On")
+CheckBox/icons/checked_disabled = SubResource("On")
+CheckBox/icons/unchecked = SubResource("Off")
+CheckBox/icons/unchecked_disabled = SubResource("Off")
 CheckButton/colors/font_color = Color(0.1, 0.12, 0.14, 1)
 CheckButton/colors/font_disabled_color = Color(0.35, 0.34, 0.31, 1)
 CheckButton/colors/font_focus_color = Color(0.08, 0.13, 0.16, 1)
 CheckButton/colors/font_hover_color = Color(0.08, 0.13, 0.16, 1)
 CheckButton/colors/font_pressed_color = Color(0.08, 0.13, 0.16, 1)
+CheckButton/constants/h_separation = 12
+CheckButton/icons/checked = SubResource("On")
+CheckButton/icons/checked_disabled = SubResource("On")
+CheckButton/icons/unchecked = SubResource("Off")
+CheckButton/icons/unchecked_disabled = SubResource("Off")
 DesktopShortcut/base_type = &"Button"
-DesktopShortcut/constants/icon_max_width = 46
-DesktopShortcut/font_sizes/font_size = 19
+DesktopShortcut/colors/icon_disabled_color = Color(0.72, 0.72, 0.72, 0.52)
+DesktopShortcut/constants/icon_max_width = 74
+DesktopShortcut/styles/disabled = SubResource("Shortcut")
+DesktopShortcut/styles/focus = SubResource("Shortcut")
+DesktopShortcut/styles/hover = SubResource("Shortcut")
+DesktopShortcut/styles/hover_pressed = SubResource("Shortcut")
+DesktopShortcut/styles/normal = SubResource("Shortcut")
+DesktopShortcut/styles/pressed = SubResource("Shortcut")
 HSeparator/styles/separator = SubResource("StyleBox_rule")
+HSlider/icons/grabber = SubResource("Thumb")
+HSlider/icons/grabber_disabled = SubResource("Thumb")
+HSlider/icons/grabber_highlight = SubResource("ThumbHover")
 HSlider/styles/grabber_area = SubResource("StyleBox_grabber")
 HSlider/styles/grabber_area_highlight = SubResource("StyleBox_grabber")
 HSlider/styles/slider = SubResource("StyleBox_track")
@@ -166,6 +273,9 @@ OptionButton/colors/font_disabled_color = Color(0.35, 0.34, 0.31, 1)
 OptionButton/colors/font_focus_color = Color(0.08, 0.13, 0.16, 1)
 OptionButton/colors/font_hover_color = Color(0.08, 0.13, 0.16, 1)
 OptionButton/colors/font_pressed_color = Color(0.08, 0.13, 0.16, 1)
+OptionButton/constants/arrow_margin = 15
+OptionButton/constants/modulate_arrow = 0
+OptionButton/icons/arrow = SubResource("Arrow")
 OptionButton/styles/disabled = SubResource("StyleBox_disabled")
 OptionButton/styles/focus = SubResource("StyleBox_focus")
 OptionButton/styles/hover = SubResource("StyleBox_hover")
@@ -176,11 +286,20 @@ PanelContainer/styles/panel = SubResource("StyleBox_panel")
 PopupMenu/colors/font_color = Color(0.1, 0.13, 0.16, 1)
 PopupMenu/colors/font_disabled_color = Color(0.35, 0.34, 0.31, 1)
 PopupMenu/colors/font_hover_color = Color(0.08, 0.13, 0.16, 1)
+PopupMenu/constants/h_separation = 12
+PopupMenu/constants/item_start_padding = 10
+PopupMenu/constants/v_separation = 14
+PopupMenu/font_sizes/font_size = 24
+PopupMenu/icons/radio_checked = SubResource("RadioSelected")
+PopupMenu/icons/radio_checked_disabled = SubResource("RadioSelected")
+PopupMenu/icons/radio_unchecked = SubResource("RadioEmpty")
+PopupMenu/icons/radio_unchecked_disabled = SubResource("RadioEmpty")
 PopupMenu/styles/hover = SubResource("StyleBox_hover")
 PopupMenu/styles/panel = SubResource("StyleBox_sheet")
 RichTextLabel/colors/default_color = Color(0.1, 0.13, 0.16, 1)
 RichTextLabel/colors/font_selected_color = Color(0.05, 0.07, 0.1, 1)
 RichTextLabel/colors/selection_color = Color(0.63, 0.84, 0.9, 1)
+TabContainer/colors/font_disabled_color = Color(0.35, 0.34, 0.31, 1)
 TabContainer/colors/font_hovered_color = Color(0.08, 0.13, 0.16, 1)
 TabContainer/colors/font_selected_color = Color(0.08, 0.13, 0.16, 1)
 TabContainer/colors/font_unselected_color = Color(0.15, 0.18, 0.2, 1)
@@ -191,7 +310,27 @@ TabContainer/styles/tab_focus = SubResource("StyleBox_focus")
 TabContainer/styles/tab_hovered = SubResource("StyleBox_hover")
 TabContainer/styles/tab_selected = SubResource("StyleBox_selected")
 TabContainer/styles/tab_unselected = SubResource("StyleBox_button")
-VScrollBar/styles/grabber = SubResource("StyleBox_grabber")
-VScrollBar/styles/grabber_highlight = SubResource("StyleBox_grabber")
-VScrollBar/styles/grabber_pressed = SubResource("StyleBox_grabber")
-VScrollBar/styles/scroll = SubResource("StyleBox_track")
+TextEdit/colors/caret_color = Color(0.1, 0.12, 0.14, 1)
+TextEdit/colors/font_color = Color(0.1, 0.12, 0.14, 1)
+TextEdit/colors/font_placeholder_color = Color(0.38, 0.39, 0.38, 1)
+TextEdit/colors/font_selected_color = Color(0.08, 0.13, 0.16, 1)
+TextEdit/colors/selection_color = Color(0.63, 0.84, 0.9, 1)
+TextEdit/styles/focus = SubResource("StyleBox_focus")
+TextEdit/styles/normal = SubResource("StyleBox_sheet")
+TextEdit/styles/read_only = SubResource("StyleBox_disabled")
+TooltipLabel/colors/font_color = Color(0.1, 0.13, 0.16, 1)
+TooltipPanel/styles/panel = SubResource("StyleBox_sheet")
+VScrollBar/styles/grabber = SubResource("StyleBox_grip")
+VScrollBar/styles/grabber_highlight = SubResource("StyleBox_grip")
+VScrollBar/styles/grabber_pressed = SubResource("StyleBox_grip")
+VScrollBar/styles/scroll = SubResource("StyleBox_scroll")
+Window/colors/title_color = Color(1, 0.99, 0.94, 1)
+Window/constants/close_h_offset = 42
+Window/constants/close_v_offset = 38
+Window/constants/title_height = 48
+Window/font_sizes/title_font_size = 24
+Window/fonts/title_font = SubResource("FontVariation_display")
+Window/icons/close = SubResource("WindowClose")
+Window/icons/close_pressed = SubResource("WindowClose")
+Window/styles/embedded_border = SubResource("DialogBorder")
+Window/styles/embedded_unfocused_border = SubResource("DialogBorder")

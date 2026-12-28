@@ -11,9 +11,11 @@ namespace Kuros.UI;
 public partial class RunHistoryApp : Control
 {
     private const int PageSize = 20;
-    private static readonly Color ClearedColor = new(0.65f, 0.87f, 0.63f);
-    private static readonly Color NeutralColor = new(0.76f, 0.80f, 0.86f);
+    [Export] public DesktopAppFrame Frame { get; private set; } = null!;
+    [Export] public Color ClearedColor { get; set; } = new("146649");
+    [Export] public Color NeutralColor { get; set; } = new("343139");
 
+    private ScrollContainer _entryScroll = null!;
     private VBoxContainer _entries = null!;
     private HBoxContainer _pages = null!;
     private Label _pageLabel = null!;
@@ -30,15 +32,15 @@ public partial class RunHistoryApp : Control
 
     public override void _Ready()
     {
-        const string columns = "Panel/Content/Columns/";
-        var history = GetNode<VBoxContainer>(columns + "History/Body");
-        _entries = history.GetNode<VBoxContainer>("Scroll/Entries");
+        var history = Frame.GetNode<VBoxContainer>("Columns/History/Body");
+        _entryScroll = history.GetNode<ScrollContainer>("Scroll");
+        _entries = _entryScroll.GetNode<VBoxContainer>("Entries");
         _pages = history.GetNode<HBoxContainer>("Pages");
         _pageLabel = _pages.GetNode<Label>("PageLabel");
         _pages.GetNode<Button>("Previous").Pressed += () => SetPage(_page - 1);
         _pages.GetNode<Button>("Next").Pressed += () => SetPage(_page + 1);
-        _cards = GetNode<BuildCardList>(columns + "Build/Body/BuildCardList");
-        _stats = GetNode<ScrollContainer>(columns + "Stats/Scroll");
+        _cards = Frame.GetNode<BuildCardList>("Columns/Build/Body/BuildCardList");
+        _stats = Frame.GetNode<ScrollContainer>("Columns/Stats/Body/Scroll");
         var stats = _stats.GetNode<VBoxContainer>("Sections");
         _status = stats.GetNode<Label>("Result");
         _elapsed = stats.GetNode<Label>("Elapsed/Value");
@@ -63,6 +65,7 @@ public partial class RunHistoryApp : Control
         _pages.GetNode<Button>("Next").Disabled = _page == pages - 1;
         _pageLabel.Text = $"{_page + 1} / {pages}";
         ClearChildren(_entries);
+        _entryScroll.ScrollVertical = 0;
         var group = new ButtonGroup();
         int start = _page * PageSize;
         foreach (var record in _records.Skip(start).Take(PageSize))
@@ -70,7 +73,7 @@ public partial class RunHistoryApp : Control
             var button = new Button
             {
                 Text = $"{DateTimeOffset.FromUnixTimeSeconds(record.FinishedAt).ToLocalTime():MM-dd HH:mm}   {Status(record)}",
-                ToggleMode = true, ButtonGroup = group, Alignment = HorizontalAlignment.Left,
+                ToggleMode = true, ButtonGroup = group, MouseDefaultCursorShape = CursorShape.PointingHand,
                 CustomMinimumSize = new Vector2(0, 56),
             };
             button.AddThemeColorOverride("font_color", record.Outcome == RunOutcome.Cleared ? ClearedColor : NeutralColor);
@@ -80,7 +83,7 @@ public partial class RunHistoryApp : Control
         if (_entries.GetChildCount() > 0)
             _entries.GetChild<Button>(0).SetPressedNoSignal(true);
         else
-            _entries.AddChild(new Label { Text = "暂无结算记录" });
+            _entries.AddChild(new Label { Text = "暂无结算记录", HorizontalAlignment = HorizontalAlignment.Center });
         ShowRecord(_records.ElementAtOrDefault(start));
     }
 

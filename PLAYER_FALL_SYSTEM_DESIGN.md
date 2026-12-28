@@ -3,7 +3,7 @@
 > 2026-11-04 架构更新：地面检测统一至 GroundContactSensor，玩家和敌人继承 FallController；物品、武器、特效统一接入 GroundObjectController。平台统一执行承载位移，ItemFallController 中间实现已移除。当前配置与职责以 [地面系统架构](GROUND_SYSTEM_ARCHITECTURE.md) 为准；下文较早的验证记录及实现描述保留作历史参考。
 
 日期：2026-11-02  
-状态：基础系统已实施；具体使用与当前边界见 `res://PLAYER_FALL_SYSTEM_USAGE.md`。  
+状态：基础系统已实施，当前配置见[深坑与平台的场景归属](GROUND_SYSTEM_ARCHITECTURE.md#深坑与平台的场景归属)。
 适用场景：F_begin 系列 Boss 房间，以及后续存在深坑、移动平台的俯视关卡。
 
 ## 1. 目标与已确定规则
@@ -53,7 +53,7 @@ FallActivationArea 开启 Monitoring，默认监听敌人身体层 2 与玩家�
 
 | 组件 | 位置 | 职责 |
 | --- | --- | --- |
-| FallRegion | 场景 Node2D | 组织一组黄区、红区、平台和兜底点；提供统一空间判定 |
+| FallRegion | 场景 Node2D | 组织黄区、红区与回退点，提供坠落规则。平台独立提供承托 |
 | FallActivationArea | 黄色 Area2D | 登记玩家进入、离开和所属 Region |
 | FallHazardArea | 红色 Area2D | 标记深坑范围，可支持多个形状或子区域 |
 | FallSupportArea | 平台 Area2D | 标记实际可承托表面和所属平台 |
@@ -74,7 +74,7 @@ FallArea 信号只登记重叠关系、设置待处理标记。由玩家侧统�
 
 1. 脚底查询：是否在深坑内、是否由平台承托。
 2. 安全距离查询：以候选脚底为圆心、SafeDistance 为半径，是否与相关危险区域相交。
-3. 身体放置查询：把实际玩家碰撞形状放到候选根坐标，是否与实体障碍重叠。
+3. 身体放置查询将实际玩家碰撞形状放到候选根坐标，检查与实体障碍的重叠。默认 `ObstacleMask` 包含环境、敌人、第 24 层的外放玩家分身与第 25 层的敌人投影。A006 残留战斗期间仍占位，实际退场后可立即复用该落点，淡出图像和第 23 层的受击反馈区不占位置。
 
 各查询使用专门碰撞层或明确过滤，不把触发器、玩家自身和纯视觉效果当成实体障碍。安全距离需要覆盖其他相关深坑，不能只避开触发本次坠落的那一个坑。
 
@@ -82,7 +82,9 @@ FallArea 信号只登记重叠关系、设置待处理标记。由玩家侧统�
 
 ### 5.1 记录内容
 
-第一版每个 FallRegion 保存一个最近有效安全点即可，无需默认维护 16 条历史。该记录属于玩家；不能把玩家当前位置写进共享场景 Marker。
+每个 FallRegion 默认开启 `UseSafeHistory`，由玩家为该区域保存一个最近有效安全点。不能把玩家当前位置写进共享场景 Marker。
+
+传送带等持续推动玩家的区域可在 Inspector 关闭 `UseSafeHistory`（如 `F_a1` 的 `FallRegion_F_a2`）。关闭后跳过安全点采样并忽略旧记录，坠落开始和恢复时都按踩空位置选择最近的有效锚点。保留完整黄色检测区，锚点须放在黄区内、传送带作用范围外的固定地面，并通过原有安全检查。
 
 记录包括：
 
@@ -199,7 +201,7 @@ PlayerAttackTemplate 在 TryStart 中沿用本次 `_resolvedDashAttack` 判定�
 
 CSV 在 `data/skills.csv` 末尾追加同名两列，ExportCsv 导出未配置值为 0，ImportCsv 按整数写回；旧 CSV 缺列或空值不覆盖配置，明确填 0 会清除配置。当前全部技能默认无免疫。已通过 14 项玩家运行检查，并验证技能 CSV 的 14 条默认零值导出；临时检测场景、脚本及日志在验证后删除。
 
-- 玩家 `FallController` 通过导出属性 `FallEffectScene` 配置替身，`main_character.tscn` 已指定 `res://scenes/objects/Animation_character.tscn`。FallRegion 不再配置角色动画场景、生成点或特效偏移，仅负责区域规则、时长、伤害和安全回退。
+- 玩家 `FallController` 通过导出属性 `FallEffectScene` 配置替身，`main_character.tscn` 已指定 `res://scenes/objects/Animation_character.tscn`。动画、生成点和空间偏移归玩家管理。区域如有地板遮挡，可用 `FallRegion.PlayerFallVisualZOffset` 调整本次替身的绘制层级，不改变动画轨道、角色位置与坠落结算。
 - 玩家控制器通过 `FallAnimationName` 配置动画名（默认 `fall`）；加入场景树前设置 `DirectionalSceneEffect.AnimationName`，避免 Ready 自动播放其他动画。
 - 根节点必须主动显示。核对根动画及子级 Spine 轨道，不盲目缩放所有子 AnimationPlayer 的速度。
 - 生成坐标固定为触发时玩家世界坐标 + 玩家控制器的 `FallEffectOffset`（默认零）。偏移以世界单位计算，不随玩家缩放、旋转或朝向变化，不影响真实本体与回退坐标。已删除区域的 `EffectMarkerPath`、`EffectOffset` 和 `EffectPosition()`，不再将不同踩空位置的替身集中到固定演出点。
@@ -239,16 +241,19 @@ MainCharacter
 └─ StateMachine
    └─ Fall
 
-FallRegion
-├─ ActivationArea
-│  └─ CollisionShape2D / CollisionPolygon2D
-├─ HazardArea
-│  └─ CollisionShape2D / CollisionPolygon2D
-├─ FallbackLeft (Marker2D)
-├─ FallbackRight (Marker2D，可选)
-└─ MovingPlatforms
-   └─ Platform
-      └─ SupportArea
+房间
+├─ FallRegion
+│  ├─ ActivationArea
+│  │  └─ CollisionShape2D / CollisionPolygon2D
+│  ├─ HazardArea
+│  │  └─ CollisionShape2D / CollisionPolygon2D
+│  ├─ FallbackLeft (Marker2D)
+│  ├─ FallbackRight (Marker2D，可选)
+│  └─ NavigationObstacle2D
+└─ MovingPlatforms（可选）
+   └─ FallMovingPlatformA（独立场景实例）
+      ├─ SupportArea
+      └─ NavigationRegion2D
 ```
 
 | 参数 | 初始约定 |
@@ -257,6 +262,7 @@ FallRegion
 | SafeDistance | 按角色脚底大小、地图比例与坑边验证调节 |
 | MinRecordDistance | 可选，避免原地重复提交 |
 | FallDuration | N，必须大于 0，与动画同步 |
+| PlayerFallVisualZOffset | 默认 0。与玩家替身根节点的 ZIndex 相加，仅影响本次活体玩家坠落 |
 | FallEffectScene（玩家 FallController） | Animation_character.tscn |
 | FallAnimationName（玩家 FallController） | fall |
 | FallEffectOffset（玩家 FallController） | 世界空间偏移，默认 (0, 0) |

@@ -34,9 +34,7 @@ namespace Kuros.Effects
 
         public override void _Process(double delta)
         {
-            // 全部逻辑走 _Process 而非 _Ready：物品投掷会先预热 OnThrowDestroy 特效场景
-            //（隐藏 + ProcessMode.Disabled + 入树，见 RigidBodyWorldItemEntity.WarmUpThrowDestroyEffectShaders），
-            // 那时 _Ready 照跑、这里不会——预热实例不会被误当成一次真触发。
+            // 从首个可处理帧计时，避免禁用的实例在入树时触发震屏。
             _elapsed += (float)delta;
 
             if (_elapsed >= Mathf.Max(Duration, ShakeDelay + 0.1f))

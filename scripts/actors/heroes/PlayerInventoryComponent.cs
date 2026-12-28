@@ -293,11 +293,7 @@ namespace Kuros.Actors.Heroes
             // 家具物品：路由到家具槽位（隐藏第6格）
             // 家具类型不显示新获取介绍弹窗
             if (item.IsFurniture)
-            {
-                int added = AddFurnitureItem(item, amount, owner, showPopupIfFirstTime: false);
-                if (recordAcquisition && added > 0) SaveManager.Instance?.RecordRunItem(item, added);
-                return added;
-            }
+                return AddFurnitureItem(new InventoryItemStack(item, 1), owner, recordAcquisition);
 
             int requestedAmount = amount;
             if (IsWeaponItem(item))
@@ -414,8 +410,10 @@ namespace Kuros.Actors.Heroes
         /// 将家具物品放入家具槽位（隐藏第6格）。
         /// 家具槽只能容纳1件 IsFurniture=true 的物品。
         /// </summary>
-        private int AddFurnitureItem(ItemDefinition item, int amount, GameActor? owner, bool showPopupIfFirstTime)
+        internal int AddFurnitureItem(InventoryItemStack stack, GameActor? owner, bool recordAcquisition = true)
         {
+            var item = stack.Item;
+            if (!item.IsFurniture || stack.Quantity != 1 || stack.Binding != null) return 0;
             if (HasFurnitureItem)
             {
                 GameLogger.Info(nameof(PlayerInventoryComponent), $"AddFurnitureItem: 家具槽已被占用（{FurnitureSlotStack!.Item.DisplayName}），无法拾取 '{item.DisplayName}'。");
@@ -423,26 +421,29 @@ namespace Kuros.Actors.Heroes
             }
 
             bool isFirstTime = IsFirstTimeObtaining(item);
-            FurnitureSlotStack = new InventoryItemStack(item, 1);
-            int totalAdded = 1;
+            // 入槽通知可能同步取出家具，必须先准备好该件的完整运行状态。
+            SetFurniture(stack, owner);
 
-            if (owner != null)
-            {
-                item.ApplyEffects(owner, ItemEffectTrigger.OnEquip);
-            }
+            if (isFirstTime) MarkItemAsObtained(item);
+            if (recordAcquisition) SaveManager.Instance?.RecordRunItem(item, 1);
 
+            return 1;
+        }
+
+        internal bool TryHoldBoundFurniture(InventoryItemStack stack, GameActor owner)
+        {
+            if (HasFurnitureItem || stack.Binding == null || stack.Quantity != 1 || !stack.Item.IsFurniture)
+                return false;
+            SetFurniture(stack, owner);
+            return ReferenceEquals(FurnitureSlotStack, stack);
+        }
+
+        private void SetFurniture(InventoryItemStack stack, GameActor? owner)
+        {
+            FurnitureSlotStack = stack;
+            if (owner is SamplePlayer player) stack.Issue?.Hold(player);
+            if (owner != null) stack.Item.ApplyEffects(owner, ItemEffectTrigger.OnEquip);
             FurnitureSlotChanged?.Invoke();
-
-            if (totalAdded > 0 && isFirstTime)
-            {
-                MarkItemAsObtained(item);
-                if (showPopupIfFirstTime)
-                {
-                    ShowItemObtainedPopup(item);
-                }
-            }
-
-            return totalAdded;
         }
 
         /// <summary>
@@ -451,21 +452,14 @@ namespace Kuros.Actors.Heroes
         public bool TryExtractFromFurnitureSlot(int amount, out InventoryItemStack? extracted, GameActor? owner = null)
         {
             extracted = null;
-            if (!HasFurnitureItem)
+            if (!HasFurnitureItem || FurnitureSlotStack?.Binding != null)
             {
                 return false;
             }
 
-            extracted = new InventoryItemStack(FurnitureSlotStack!.Item, 1);
-            extracted.RuntimeSourceTag = FurnitureSlotStack.RuntimeSourceTag;   // 来源身份随栈副本转移(放置出口消费)
-            extracted.RuntimeIsThrowCoreCopy = FurnitureSlotStack.RuntimeIsThrowCoreCopy;
-            extracted.RuntimeThrowCountUsed = FurnitureSlotStack.RuntimeThrowCountUsed; // 投掷耐久已用次数(B_006)随件转移
-            if (owner != null)
-            {
-                FurnitureSlotStack.Item.RemoveEffects(owner, ItemEffectTrigger.OnEquip);
-            }
-            FurnitureSlotStack = null;
-            FurnitureSlotChanged?.Invoke();
+            // 家具槽始终只有一件。复制完整运行态，连同核心来源、复制件身份和撤回耐久一起交给实体。
+            extracted = new InventoryItemStack(FurnitureSlotStack!);
+            ClearFurnitureSlot(owner);
             return true;
         }
 

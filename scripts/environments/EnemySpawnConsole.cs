@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Linq;
 using Kuros.Core;
 using Kuros.Managers;
+using Kuros.Scenes;
+using System.Threading.Tasks;
 using Kuros.UI;
 using Kuros.Core.Interactions;
 using Kuros.Utils;
@@ -71,10 +73,6 @@ namespace Kuros.Environments
         [Export] public string FrontEffectScenePath { get; set; }
             = "res://scenes/actors/etc/enemy_spawn_front.tscn";
 
-        // 按需加载的运行时特效场景（在 ProcessSpawnRequestsAsync 期间加载，结束后释放）
-        private PackedScene? _runtimeBackEffectScene;
-        private PackedScene? _runtimeFrontEffectScene;
-
         /// <summary>背景特效的位置偏移。</summary>
         [Export] public Vector2 SpawnBackEffectOffset { get; set; } = Vector2.Zero;
 
@@ -115,6 +113,12 @@ namespace Kuros.Environments
         /// <summary>是否同时生成所有敌人（true 时并行生成，false 时顺序生成）。</summary>
         [Export] public bool SimultaneousSpawn { get; set; } = false;
 
+        [ExportCategory("Friendly Spawns")]
+        [Export] public Color FriendlyTint { get; set; } = new(0.76f, 1f, 0.92f);
+        /// <summary>友军相对普通生成网格的横向偏移，以列间距为单位。</summary>
+        [Export(PropertyHint.Range, "-0.75,0.75,0.05")] public float FriendlyColumnShift { get; set; } = -0.5f;
+        [Export(PropertyHint.Range, "0.05,2,0.05")] public float FriendlyTargetInterval { get; set; } = 0.2f;
+
         [ExportCategory("Spawn Rewards")]
         /// <summary>开发者选项：控制台生成的敌人死亡时是否加分。默认 false = 不加分。</summary>
         [Export] public bool SpawnedEnemiesGrantScore { get; set; } = false;
@@ -143,7 +147,9 @@ namespace Kuros.Environments
         private Node2D? _testAreaBoundary;  // 空气墙边界
         private EnemySpawnConsoleWindow? _spawnWindow;
         private bool _playerInRange;
-        private EnemySpawnConfig? _currentSpawnConfig;
+        private int _spawnGeneration;
+        private readonly List<(SampleEnemy Actor, bool Paused)> _allies = new();
+        private double _targetRefresh;
         private GameActor? _playerActor;         // 玩家引用，用于死亡监听
         private bool _playerInSpawnArea;         // 玩家是否在 SpawnArea 内
 
@@ -199,19 +205,14 @@ namespace Kuros.Environments
                 _spawnArea.BodyExited += OnSpawnAreaBodyExited;
             }
 
-            // 查找玩家并监听血量变化（用于死亡检测）
-            if (GetTree().GetFirstNodeInGroup("player") is GameActor pa)
-            {
-                _playerActor = pa;
-                _playerActor.HealthChanged += OnPlayerHealthChanged;
-            }
-
             // 改键后实时刷新提示文本
             GameSettingsManager.Instance.InputBindingsChanged += OnInputBindingsChanged;
         }
 
         public override void _ExitTree()
         {
+            if (IsInstanceValid(_spawnWindow)) _spawnWindow!.CloseFor(this);
+            CancelDeployments();
             base._ExitTree();
             if (GodotObject.IsInstanceValid(_interactionRange)) _interactionRange!.RangeChanged -= OnRangeChanged;
 
@@ -235,7 +236,16 @@ namespace Kuros.Environments
         {
             if (_playerInRange && SamplePlayer.IsActionJustPressedGlobal("interact"))
             {
-                OpenSpawnWindow();
+                // 共享输入只允许当前交互区内唯一的玩家打开本机。
+                if (!IsInstanceValid(_interactArea)) return;
+                GameActor? player = null;
+                foreach (var body in _interactArea!.GetOverlappingBodies())
+                {
+                    if (body is not GameActor actor || !CanInteract(actor)) continue;
+                    if (player != null) return;
+                    player = actor;
+                }
+                if (player != null) OpenSpawnWindow(player);
             }
         }
 
@@ -263,15 +273,30 @@ namespace Kuros.Environments
 
         // ── SpawnArea 边界 & 玩家死亡处理 ─────────────────────────
 
+        private bool InConsoleRoom(GameActor actor) =>
+            RoomScope2D.TryResolveMember(this, out var room) && AttackContext.InRoom(actor, GetWorld2D(), room);
+
+        private bool CanInteract(GameActor player) => _playerInRange && IsVisibleInTree()
+            && AttackContext.Live(player) && _interactionRange?.ContainsPlayer(player) == true && InConsoleRoom(player);
+
+        private void BindPlayer(GameActor player)
+        {
+            if (_playerActor == player) return;
+            if (IsInstanceValid(_playerActor)) _playerActor!.HealthChanged -= OnPlayerHealthChanged;
+            _playerActor = player;
+            _playerActor.HealthChanged += OnPlayerHealthChanged;
+        }
+
         private void OnSpawnAreaBodyEntered(Node2D body)
         {
-            if (!body.IsInGroup("player")) return;
+            if (body is not GameActor player || !player.IsInGroup("player") || !InConsoleRoom(player)) return;
+            BindPlayer(player);
             _playerInSpawnArea = true;
         }
 
         private void OnSpawnAreaBodyExited(Node2D body)
         {
-            if (!body.IsInGroup("player")) return;
+            if (body != _playerActor || !_playerInSpawnArea || IsQueuedForDeletion() || !IsInsideTree()) return;
             _playerInSpawnArea = false;
             KillAllEnemies();
 
@@ -312,18 +337,64 @@ namespace Kuros.Environments
             KillAllEnemies();
         }
 
-        /// <summary>消灭场景内所有敌人（与 EnemySpawnConsoleWindow.OnKillAllEnemiesPressed 逻辑一致）。
-        /// 统一走 GameActor.KillForced()——免疫解除策略由敌人自身实现（如 netAdmin 先眩晕再伤害）。</summary>
+        // 测试区的物理掩码只检测玩家，选敌和清场按实际区域形状、房间实例过滤。
+        private IEnumerable<Node2D> TestEnemies()
+        {
+            if (!IsInstanceValid(_testArea) || !RoomScope2D.TryResolveMember(this, out var room)) yield break;
+            var world = GetWorld2D();
+            foreach (var node in GetTree().GetNodesInGroup("enemies"))
+                if (node is Node2D enemy && AttackContext.InRoom(enemy, world, room)
+                    && WorldActionInteractable.ContainsPoint(_testArea!, enemy.GlobalPosition))
+                    yield return enemy;
+        }
+
         private void KillAllEnemies()
         {
-            var enemies = GetTree().GetNodesInGroup("enemies");
-            foreach (var enemyNode in enemies)
+            CancelDeployments();
+            foreach (var enemy in TestEnemies())
             {
-                if (!GodotObject.IsInstanceValid(enemyNode)) continue;
-                if (enemyNode is GameActor actor)
-                    actor.KillForced();
-                else if (enemyNode is Node2D node2D)
-                    node2D.QueueFree();
+                if (enemy is GameActor actor) actor.KillForced();
+                else enemy.QueueFree();
+            }
+        }
+
+        private static void Recall(SampleEnemy ally)
+        {
+            if (!IsInstanceValid(ally)) return;
+            ally.CombatProfile?.Cancel();
+            if (!ally.IsQueuedForDeletion()) ally.QueueFree();
+        }
+
+        private void CancelDeployments()
+        {
+            ++_spawnGeneration;
+            foreach (var (ally, _) in _allies) Recall(ally);
+            _allies.Clear();
+        }
+
+        public override void _PhysicsProcess(double delta)
+        {
+            if (_allies.Count == 0 || (_targetRefresh -= delta) > 0) return;
+            _targetRefresh = FriendlyTargetInterval;
+            GameActor[]? candidates = null;
+            for (int i = _allies.Count - 1; i >= 0; --i)
+            {
+                var (ally, paused) = _allies[i];
+                if (!AttackContext.Live(ally) || ally.CombatProfile is not { IsCancelled: false } profile
+                    || !AttackContext.Live(profile.Beneficiary) || !InConsoleRoom(profile.Beneficiary) || !InConsoleRoom(ally))
+                {
+                    Recall(ally);
+                    _allies.RemoveAt(i);
+                    continue;
+                }
+                if (paused) continue;
+                // 维持有效锁定，避免因距离波动打断正在进行的瞄准与投掷。
+                if (ally.CombatTarget is { } current && IsInstanceValid(_testArea)
+                    && WorldActionInteractable.ContainsPoint(_testArea!, current.GlobalPosition)) continue;
+                candidates ??= TestEnemies().OfType<GameActor>()
+                    .Where(actor => AttackContext.Live(actor) && actor.CanBeAffected(null)).ToArray();
+                profile.SetTarget(candidates.Where(profile.Allows)
+                    .MinBy(actor => ally.GlobalPosition.DistanceSquaredTo(actor.GlobalPosition)));
             }
         }
 
@@ -445,16 +516,12 @@ namespace Kuros.Environments
         // ── 窗口打开 ──────────────────────────────────────────────
 
 #if DEBUG
-        internal bool DebugOpen(SamplePlayer player)
-        {
-            if (!_playerInRange || _playerActor != player || !IsVisibleInTree()) return false;
-            OpenSpawnWindow();
-            return _spawnWindow != null;
-        }
+        internal bool DebugOpen(SamplePlayer player) => CanInteract(player) && OpenSpawnWindow(player);
 #endif
 
-        private void OpenSpawnWindow()
+        private bool OpenSpawnWindow(GameActor player)
         {
+            BindPlayer(player);
             var scenes = GetConfiguredEnemyScenes();
             if (scenes.Count == 0)
             {
@@ -464,10 +531,26 @@ namespace Kuros.Environments
             }
 
             EnsureSpawnWindow();
-            if (_spawnWindow != null)
+            if (!IsInstanceValid(_spawnWindow)) return false;
+
+            // 只检查已选中的型号。探测实例不入树、不运行 AI，缓存随本次窗口关闭一起释放。
+            var support = new Dictionary<PackedScene, bool>();
+            bool SupportsFriendly(PackedScene scene)
             {
-                _spawnWindow.ShowWindow(scenes);
+                if (support.TryGetValue(scene, out bool supported)) return supported;
+                if (!scene.CanInstantiate()) return false;
+                var probe = scene.Instantiate();
+                supported = probe is SampleEnemy { SupportsCombatProfile: true };
+                probe?.Free();
+                return support[scene] = supported;
             }
+
+            _spawnWindow!.ShowWindow(scenes, this, config =>
+            {
+                if (CanInteract(player))
+                    _ = ProcessSpawnRequestsAsync(config, scenes, player);
+            }, KillAllEnemies, SupportsFriendly);
+            return _spawnWindow.Visible;
         }
 
         private void EnsureSpawnWindow()
@@ -485,236 +568,103 @@ namespace Kuros.Environments
                 SpawnConsoleWindowPath, UILayer.GameUI, "EnemySpawnConsoleWindow");
 
             if (_spawnWindow == null)
-            {
                 GD.PushError("[EnemySpawnConsole] Failed to load EnemySpawnConsoleWindow!");
-                return;
-            }
-
-            // 传递 TestArea 给窗口，以便窗口可以消灭敌人
-            _spawnWindow.SetTestArea(_testArea);
-            
-            _spawnWindow.SpawnConfirmed += OnSpawnConfirmed;
         }
 
         // ── 生成处理 ──────────────────────────────────────────────
 
-        private void OnSpawnConfirmed(EnemySpawnConfig config)
+        // 不同批次可同时处于出场动画中。每批独立保存玩家、阵营、AI 开关与特效。
+        private sealed record SpawnBatch(int Generation, GameActor Player, bool Friendly, bool DisableAI,
+            PackedScene? Back, PackedScene? Front);
+
+        private bool IsCurrent(int generation, GameActor player) =>
+            generation == _spawnGeneration && IsInstanceValid(this) && IsInsideTree() && !IsQueuedForDeletion()
+            && player == _playerActor && AttackContext.Live(player) && InConsoleRoom(player);
+
+        private async Task ProcessSpawnRequestsAsync(EnemySpawnConfig config, List<PackedScene> scenes, GameActor player)
         {
-            var scenes = GetConfiguredEnemyScenes();
-            if (scenes.Count == 0) return;
-
-            _currentSpawnConfig = config;
-            _ = ProcessSpawnRequestsAsync(config.Requests, scenes);
-        }
-
-        private async System.Threading.Tasks.Task ProcessSpawnRequestsAsync(
-            Dictionary<int, int> requests, List<PackedScene> scenes)
-        {
-            var totalSpawns = requests.Values.Sum();
-            if (totalSpawns == 0) return;
-
-            EmitSignal(SignalName.SpawnStarted);
-
-            await LoadSpawnEffectScenesAsync();
-
-            // 构建敌人场景队列
-            List<PackedScene> spawnQueue = new();
-            foreach (var kvp in requests)
+            var queue = new List<PackedScene>();
+            foreach (var (index, count) in config.Requests)
             {
-                int sceneIndex = kvp.Key;
-                int count = kvp.Value;
-
-                if (sceneIndex < 0 || sceneIndex >= scenes.Count) continue;
-
-                for (int i = 0; i < count; i++)
-                {
-                    spawnQueue.Add(scenes[sceneIndex]);
-                }
+                if (index < 0 || index >= scenes.Count) return;
+                for (int i = 0; i < count; i++) queue.Add(scenes[index]);
             }
+            if (queue.Count == 0) return;
 
+            int generation = _spawnGeneration;
+            EmitSignal(SignalName.SpawnStarted);
+            var back = LoadEffectAsync(BackEffectScenePath);
+            var front = LoadEffectAsync(FrontEffectScenePath);
+            var batch = new SpawnBatch(generation, player, config.Friendly, config.DisableAI, await back, await front);
+            if (!IsCurrent(generation, player)) return;
             if (SimultaneousSpawn)
             {
-                // 同时启动所有敌人的生成流程，互不等待
-                var tasks = new System.Threading.Tasks.Task[spawnQueue.Count];
-                for (int i = 0; i < spawnQueue.Count; i++)
-                {
-                    tasks[i] = SpawnSingleEnemyAsync(spawnQueue[i], i, spawnQueue.Count);
-                }
-                await System.Threading.Tasks.Task.WhenAll(tasks);
+                await Task.WhenAll(queue.Select((scene, i) => SpawnSingleEnemyAsync(scene, i, queue.Count, batch)));
             }
             else
             {
-                // 顺序生成敌人
-                for (int i = 0; i < spawnQueue.Count; i++)
-                {
-                    await SpawnSingleEnemyAsync(spawnQueue[i], i, spawnQueue.Count);
-                }
+                for (int i = 0; i < queue.Count && IsCurrent(generation, player); i++)
+                    await SpawnSingleEnemyAsync(queue[i], i, queue.Count, batch);
             }
-
-            EmitSignal(SignalName.SpawnCompleted);
-            ReleaseSpawnEffectScenes();
+            if (IsCurrent(generation, player)) EmitSignal(SignalName.SpawnCompleted);
         }
 
-        private async System.Threading.Tasks.Task LoadSpawnEffectScenesAsync()
+        private async Task<PackedScene?> LoadEffectAsync(string path)
         {
-            bool needBack  = !string.IsNullOrEmpty(BackEffectScenePath);
-            bool needFront = !string.IsNullOrEmpty(FrontEffectScenePath);
-
-            if (needBack)
-                ResourceLoader.LoadThreadedRequest(BackEffectScenePath);
-            if (needFront)
-                ResourceLoader.LoadThreadedRequest(FrontEffectScenePath);
-
-            if (needBack)
-            {
-                while (ResourceLoader.LoadThreadedGetStatus(BackEffectScenePath) == ResourceLoader.ThreadLoadStatus.InProgress)
-                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                _runtimeBackEffectScene = ResourceLoader.LoadThreadedGet(BackEffectScenePath) as PackedScene;
-            }
-
-            if (needFront)
-            {
-                while (ResourceLoader.LoadThreadedGetStatus(FrontEffectScenePath) == ResourceLoader.ThreadLoadStatus.InProgress)
-                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                _runtimeFrontEffectScene = ResourceLoader.LoadThreadedGet(FrontEffectScenePath) as PackedScene;
-            }
+            if (string.IsNullOrEmpty(path) || ResourceLoader.LoadThreadedRequest(path) != Error.Ok) return null;
+            var tree = GetTree();
+            while (ResourceLoader.LoadThreadedGetStatus(path) == ResourceLoader.ThreadLoadStatus.InProgress)
+                await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            return ResourceLoader.LoadThreadedGet(path) as PackedScene;
         }
 
-        private void ReleaseSpawnEffectScenes()
+        private async Task SpawnSingleEnemyAsync(PackedScene enemyScene, int spawnIndex, int totalCount, SpawnBatch batch)
         {
-            _runtimeBackEffectScene  = null;
-            _runtimeFrontEffectScene = null;
-        }
+            var anchor = ResolveSpawnPosition(spawnIndex, totalCount, batch.Friendly);
+            var effects = PlaySpawnEffects(anchor + SpawnBackEffectOffset, anchor + SpawnFrontEffectOffset, batch);
+            await WaitForEnemyAppearGateAsync(effects.BackAnimatedSprite);
+            if (!IsCurrent(batch.Generation, batch.Player)) return;
 
-        private async System.Threading.Tasks.Task SpawnSingleEnemyAsync(
-            PackedScene enemyScene, int spawnIndex, int totalCount)
-        {
-            // 基准生成位置
-            var spawnAnchorPosition = ResolveSpawnPosition(spawnIndex, totalCount);
-            
-            // 特效位置 = 基准位置 + 特效偏移
-            var backEffectPos = spawnAnchorPosition + SpawnBackEffectOffset;
-            var frontEffectPos = spawnAnchorPosition + SpawnFrontEffectOffset;
-            
-            // 播放特效并获取特效实例
-            var effectRefs = PlaySpawnEffects(backEffectPos, frontEffectPos);
-
-            // 等待敌人出场（根据模式）
-            await WaitForEnemyAppearGateAsync(effectRefs.BackAnimatedSprite);
-
-            // 敌人生成位置 = 基准位置 + 敌人偏移
-            var enemySpawnPos = spawnAnchorPosition + EnemySpawnOffset;
-            
-            var enemy = SpawnEnemyDirect(enemyScene, enemySpawnPos, spawnIndex);
-            if (enemy != null)
-            {
-                if (_currentSpawnConfig != null && _currentSpawnConfig.DisableAI)
-                {
-                    DisableEnemyAI(enemy);
-                }
-
-                EmitSignal(SignalName.EnemySpawned, enemy, spawnIndex);
-                
-                if (AutoLowerFrontEffectAfterEnemySpawn && effectRefs.FrontEffectInstance != null)
-                {
-                    LowerFrontEffectAfterEnemySpawn(effectRefs.FrontEffectInstance, enemy);
-                }
-                
-                if (LogSpawnEffects)
-                {
-                    GD.Print($"[EnemySpawnConsole] Enemy spawned {spawnIndex + 1}/{totalCount} at {enemySpawnPos} (anchor={spawnAnchorPosition}, offset={EnemySpawnOffset})");
-                }
-            }
+            var enemy = SpawnEnemyDirect(enemyScene, anchor + EnemySpawnOffset, spawnIndex, batch);
+            if (enemy == null) return;
+            if (batch.DisableAI && !batch.Friendly) DisableEnemyAI(enemy);
+            EmitSignal(SignalName.EnemySpawned, enemy, spawnIndex);
+            if (AutoLowerFrontEffectAfterEnemySpawn && effects.FrontEffectInstance != null)
+                LowerFrontEffectAfterEnemySpawn(effects.FrontEffectInstance, enemy);
         }
 
         /// <summary>
         /// 根据 SpawnArea 的 CollisionShape2D 尺寸计算均匀分布的生成位置。
         /// 将生成位置在矩形区域内均匀分布，避免所有敌人重叠。
         /// </summary>
-        private Vector2 ResolveSpawnPosition(int spawnIndex, int totalCount)
+        private Vector2 ResolveSpawnPosition(int spawnIndex, int totalCount, bool friendly)
         {
-            if (_spawnArea == null)
-                return GlobalPosition;
+            if (_spawnArea == null) return GlobalPosition;
+            var shape = _spawnArea.GetChildren().OfType<CollisionShape2D>()
+                .FirstOrDefault(s => !s.Disabled && s.Shape is RectangleShape2D);
+            if (shape?.Shape is not RectangleShape2D rect) return _spawnArea.GlobalPosition;
 
-            // 从 SpawnArea 的 CollisionShape2D 获取实际范围中心
-            Vector2 spawnAreaCenter = GetSpawnAreaCenter();
-            Vector2 extents = GetSpawnAreaExtents();
-            
-            // 只生成一个时放在中心
-            if (totalCount == 1)
-                return spawnAreaCenter;
-            
-            // 计算网格布局：按列数均匀分布
             int cols = Mathf.CeilToInt(Mathf.Sqrt(totalCount));
             int rows = Mathf.CeilToInt((float)totalCount / cols);
-            
-            int row = spawnIndex / cols;
-            int col = spawnIndex % cols;
-            
-            // 计算步长（区域分成 cols+1 和 rows+1 份，在中间部分生成）
-            float stepX = (extents.X * 2f) / (cols + 1);
-            float stepY = (extents.Y * 2f) / (rows + 1);
-            
-            // 计算相对偏移（-extents 到 +extents 范围内）
-            float offsetX = -extents.X + stepX * (col + 1);
-            float offsetY = -extents.Y + stepY * (row + 1);
-            
-            // 基于 SpawnArea 中心计算生成点
-            var result = spawnAreaCenter + new Vector2(offsetX, offsetY);
-            
-            if (LogSpawnEffects)
-            {
-                GD.Print($"[EnemySpawnConsole] Resolved spawn pos for index {spawnIndex}/{totalCount}: center={spawnAreaCenter}, grid [{row},{col}] offset ({offsetX:F1}, {offsetY:F1}) → {result}");
-            }
-            
-            return result;
+            // 沿用普通批次的均匀网格。友军默认向左错开半格，避免与单只或双只敌人重叠。
+            float x = (spawnIndex % cols + 1f + (friendly ? FriendlyColumnShift : 0f)) / (cols + 1);
+            float y = (spawnIndex / cols + 1f) / (rows + 1);
+            return shape.ToGlobal((new Vector2(x, y) - Vector2.One / 2f) * rect.Size);
         }
 
-        /// <summary>
-        /// 获取 SpawnArea 的实际中心位置（考虑 CollisionShape2D 的偏移）。
-        /// </summary>
-        private Vector2 GetSpawnAreaCenter()
-        {
-            if (_spawnArea == null)
-                return GlobalPosition;
-
-            var collisionShape = _spawnArea.GetNode<CollisionShape2D>("CollisionShape2D");
-            if (collisionShape == null)
-                return _spawnArea.GlobalPosition;
-
-            // SpawnArea 全局位置 + CollisionShape2D 的本地位置偏移 = 实际中心
-            return _spawnArea.GlobalPosition + collisionShape.Position;
-        }
-
-        /// <summary>
-        /// 从 SpawnArea 的 CollisionShape2D 获取生成范围的 Extents。
-        /// </summary>
-        private Vector2 GetSpawnAreaExtents()
-        {
-            if (_spawnArea == null)
-                return Vector2.Zero;
-
-            var collisionShape = _spawnArea.GetNode<CollisionShape2D>("CollisionShape2D");
-            if (collisionShape == null || collisionShape.Shape is not RectangleShape2D rect)
-                return Vector2.Zero;
-
-            // RectangleShape2D 的 Size 是完整大小，Extents 是半径（Size / 2）
-            return rect.Size / 2f;
-        }
-
-        private SpawnEffectRefs PlaySpawnEffects(Vector2 backEffectPos, Vector2 frontEffectPos)
+        private SpawnEffectRefs PlaySpawnEffects(Vector2 backEffectPos, Vector2 frontEffectPos, SpawnBatch batch)
         {
             SpawnEffectRefs effectRefs = new();
 
-            if (_runtimeBackEffectScene == null && _runtimeFrontEffectScene == null)
+            if (batch.Back == null && batch.Front == null)
                 return effectRefs;
 
             Node? parent = GetParent() ?? GetTree().Root;
             if (parent == null) return effectRefs;
 
-            if (_runtimeBackEffectScene != null)
+            if (batch.Back != null)
             {
-                var backInstance = _runtimeBackEffectScene.Instantiate<Node2D>();
+                var backInstance = batch.Back.Instantiate<Node2D>();
                 if (backInstance != null)
                 {
                     parent.AddChild(backInstance);
@@ -731,9 +681,9 @@ namespace Kuros.Environments
                 }
             }
 
-            if (_runtimeFrontEffectScene != null)
+            if (batch.Front != null)
             {
-                var frontInstance = _runtimeFrontEffectScene.Instantiate<Node2D>();
+                var frontInstance = batch.Front.Instantiate<Node2D>();
                 if (frontInstance != null)
                 {
                     parent.AddChild(frontInstance);
@@ -1004,7 +954,10 @@ namespace Kuros.Environments
         /// <summary>
         /// 直接生成敌人（不依赖EnemySpawnManager）。
         /// </summary>
-        public Node? SpawnEnemyDirect(PackedScene enemyScene, Vector2 spawnPosition, int spawnIndex)
+        public Node? SpawnEnemyDirect(PackedScene enemyScene, Vector2 spawnPosition, int spawnIndex) =>
+            SpawnEnemyDirect(enemyScene, spawnPosition, spawnIndex, null);
+
+        private Node? SpawnEnemyDirect(PackedScene enemyScene, Vector2 spawnPosition, int spawnIndex, SpawnBatch? batch)
         {
             if (enemyScene == null)
             {
@@ -1019,40 +972,40 @@ namespace Kuros.Environments
                 return null;
             }
 
-            // 在添加到场景树之前禁用 EnemySpawn 状态
-            // 这样当 _Ready() 被调用时，EnemySpawn 已经被禁用了
-            DisableEnemySpawnState(instance);
+            bool friendly = batch?.Friendly == true;
+            if (friendly)
+            {
+                // 入树前再次核对真实实例。即使场景在确认后变化，也绝不能退回普通敌人生成。
+                if (instance is not SampleEnemy { SupportsCombatProfile: true } ally)
+                {
+                    GD.PushWarning($"[{nameof(EnemySpawnConsole)}] 该型号不支持友军：{enemyScene.ResourcePath}");
+                    instance.Free();
+                    return null;
+                }
+                ally.ConfigureCombat(new AttackProfile(batch!.Player, null, TargetableFactions.Enemy));
+                ally.Modulate *= FriendlyTint;
+            }
 
-            // 所有生成入口共用奖励开关，并在 _Ready/出生逻辑前清除当前实例的掉落表。
-            if (!SpawnedEnemiesDropLoot)
-                DisableEnemyLoot(instance);
+            DisableEnemySpawnState(instance);
+            if (friendly || !SpawnedEnemiesDropLoot) DisableEnemyLoot(instance);
+            if (instance is SampleEnemy sampleEnemy) sampleEnemy.GrantsScore = !friendly && SpawnedEnemiesGrantScore;
 
             var parent = ResolveSpawnParent();
+            if (instance is Node2D actorNode)
+                actorNode.Position = parent is Node2D parent2D && !actorNode.TopLevel
+                    ? parent2D.ToLocal(spawnPosition) : spawnPosition;
             parent.AddChild(instance);
-
-            if (instance is Node2D node2D)
-            {
-                node2D.GlobalPosition = spawnPosition;
-                node2D.Visible = true;
-                StabilizeSpawnedEnemyVisualAsync(node2D);
-            }
-
+            if (instance is Node2D node2D) StabilizeSpawnedEnemyVisualAsync(node2D);
             EnsureSpawnedEnemyVisible(instance);
-
-            if (instance is GameActor actor)
+            if (instance is GameActor actor) actor.FlipFacing(false);
+            instance.Name = $"{instance.Name}_{spawnIndex + 1}";
+            if (friendly)
             {
-                actor.FlipFacing(false);
+                _allies.Add(((SampleEnemy)instance, batch!.DisableAI));
+                _targetRefresh = 0;
             }
 
-            // 加分是开发者选项，默认关闭（控制台生成的敌人死亡/清场都不加分）
-            if (instance is SampleEnemy sampleEnemy)
-                sampleEnemy.GrantsScore = SpawnedEnemiesGrantScore;
-
-            if (instance is Node node)
-            {
-                node.Name = $"{node.Name}_{spawnIndex + 1}";
-            }
-
+            Kuros.Core.Events.CombatFeedbackEvents.ReportSpawn(instance);
             return instance;
         }
 
@@ -1152,6 +1105,7 @@ namespace Kuros.Environments
 
             for (int i = 0; i < 3; i++)
             {
+                if (!IsInstanceValid(this) || !IsInsideTree()) return;
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
                 if (!GodotObject.IsInstanceValid(enemyNode2D))

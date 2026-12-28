@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3 uid="uid://cidtvgskeql12"]
+
+[ext_resource type="Script" uid="uid://bx3c7ejekhnox" path="res://scripts/environments/MusicStageNumberVisual.cs" id="visual"]
+
+[node name="NumberVisual" type="Node2D"]
+z_as_relative = false
+script = ExtResource("visual")
+Perspective = 0.2
+Thickness = 26.0
+FrameIrregularity = 0.015

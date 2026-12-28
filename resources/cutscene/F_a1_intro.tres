@@ -3,8 +3,8 @@
 [ext_resource type="Script" uid="uid://ctrko7add3r5h" path="res://scripts/systems/cutscene/CutsceneStep.cs" id="1_frb52"]
 [ext_resource type="Script" uid="uid://dhch281hkryms" path="res://scripts/systems/cutscene/steps/EffectConfig.cs" id="5_y35ol"]
 [ext_resource type="PackedScene" uid="uid://be30f0gopxel3" path="res://scenes/actors/etc/SlideRail_wheel.tscn" id="6_p0ecy"]
-[ext_resource type="PackedScene" uid="uid://duryvwia2gyyc" path="res://scenes/actors/characters/Enemy_F1_rogueAI_Cannon.tscn" id="7_tnmxw"]
-[ext_resource type="PackedScene" uid="uid://d7oxw7fsq2i3" path="res://scenes/environments/jar_mozhua.tscn" id="11_y1wgi"]
+[ext_resource type="PackedScene" path="res://scenes/actors/characters/Enemy_F1_rogueAI_Cannon_wing.tscn" id="7_tnmxw"]
+[ext_resource type="PackedScene" path="res://scenes/environments/jar_mozhua_cannon.tscn" id="11_y1wgi"]
 [ext_resource type="Script" uid="uid://bdni42t83syt8" path="res://scripts/systems/cutscene/steps/EffectGroupSpawnStep.cs" id="12_xitru"]
 [ext_resource type="Script" uid="uid://cgnajq1ykl2mn" path="res://scripts/systems/cutscene/CutsceneSequence.cs" id="13_x0irt"]
 
@@ -17,10 +17,12 @@ SpawnParentPath = NodePath("../World/F_boss_left")
 SpawnDelay = 3.5
 SpawnTag = "SlideRailWheelLeft"
 PropertyOverrides = Dictionary[String, Variant]({
+"CarriageFarOffset": 70.0,
 "CarriageGroupToAdd": "rogueai_part2_part",
+"CarriageNearOffset": 11000.0,
 "CarriagePrefab": ExtResource("7_tnmxw"),
 "CarriageSpawn": 3,
-"CarriageSpawnOffset": Vector2(6200, 0)
+"CarriageSpawnOffset": Vector2(7400, 0)
 })
 metadata/_custom_type_script = "uid://dhch281hkryms"
 

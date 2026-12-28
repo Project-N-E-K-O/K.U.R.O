@@ -1,0 +1,60 @@
+[gd_scene load_steps=6 format=3 uid="uid://dyq5ktf2xnbk0"]
+
+[ext_resource type="Script" uid="uid://dq1dy3wa1d6b0" path="res://scripts/ui/MachineHeatGauge.cs" id="1_gauge"]
+[ext_resource type="Texture2D" uid="uid://pcibytrv85fx" path="res://assets/builds/parcel/Machine.png" id="2_shell"]
+[ext_resource type="Shader" uid="uid://b8p4vidx6ysyk" path="res://shaders/ui/machine_heat.gdshader" id="3_heat"]
+[ext_resource type="FontFile" uid="uid://dt3oc85l6hqrr" path="res://assets/fonts/TsangerYuMoW03.ttf" id="4_114is"]
+
+[sub_resource type="ShaderMaterial" id="Heat"]
+resource_local_to_scene = true
+shader = ExtResource("3_heat")
+shader_parameter/heat = 0.0
+shader_parameter/wave_phase = 0.0
+shader_parameter/flame_phase = 0.0
+shader_parameter/seconds = 0.0
+shader_parameter/ignition = 0.0
+shader_parameter/overclock = 0.0
+
+[node name="MachineHeatGauge" type="Control" node_paths=PackedStringArray("ShakeRoot", "Art", "Surface", "ValueLabel")]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 86.0
+offset_bottom = 130.0
+mouse_filter = 2
+script = ExtResource("1_gauge")
+ShakeRoot = NodePath("ShakeRoot")
+Art = NodePath("ShakeRoot/Art")
+Surface = NodePath("ShakeRoot/Art/Surface")
+ValueLabel = NodePath("ShakeRoot/ValueLabel")
+
+[node name="ShakeRoot" type="Node2D" parent="."]
+
+[node name="Art" type="Node2D" parent="ShakeRoot"]
+position = Vector2(43, 94)
+scale = Vector2(0.25, 0.25)
+
+[node name="Shell" type="Sprite2D" parent="ShakeRoot/Art"]
+texture_filter = 2
+scale = Vector2(0.25, 0.25)
+texture = ExtResource("2_shell")
+
+[node name="Surface" type="ColorRect" parent="ShakeRoot/Art"]
+material = SubResource("Heat")
+offset_left = -160.0
+offset_top = -360.0
+offset_right = 160.0
+offset_bottom = 80.0
+mouse_filter = 2
+
+[node name="ValueLabel" type="Label" parent="ShakeRoot"]
+offset_top = 80.0
+offset_right = 86.0
+offset_bottom = 112.0
+theme_override_colors/font_color = Color(1, 0.976, 0.925, 1)
+theme_override_colors/font_outline_color = Color(0.047, 0.008, 0.067, 1)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("4_114is")
+theme_override_font_sizes/font_size = 13
+text = "0%"
+horizontal_alignment = 1
+vertical_alignment = 1

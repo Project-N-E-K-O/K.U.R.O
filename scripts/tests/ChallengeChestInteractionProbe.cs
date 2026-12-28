@@ -2,10 +2,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Kuros.Environments;
-using Kuros.Fx;
 using Kuros.Items.Pickups;
 using Kuros.Systems.Challenges;
-using Kuros.Systems.Loot;
 using Kuros.Systems.Rewards;
 using Kuros.UI;
 

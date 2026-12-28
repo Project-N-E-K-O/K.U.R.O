@@ -1,0 +1,38 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/builds/replica/PlayerReplica.cs" id="1_replica"]
+[ext_resource type="Script" path="res://scripts/builds/replica/PlayerReplicaSpine.gd" id="2_pose"]
+[ext_resource type="Script" path="res://scripts/core/SpineVisualGroup.cs" id="3_visual"]
+
+[sub_resource type="CapsuleShape2D" id="Body"]
+radius = 100.0
+height = 300.0
+
+[node name="PlayerReplica" type="CharacterBody2D" node_paths=PackedStringArray("VisualGroup", "Weapon")]
+z_index = 1
+y_sort_enabled = true
+scale = Vector2(0.33, 0.33)
+collision_layer = 8388608
+collision_mask = 1048583
+motion_mode = 1
+script = ExtResource("1_replica")
+VisualGroup = NodePath("VisualGroup")
+Weapon = NodePath("VisualGroup/Weapon")
+
+[node name="Footprint" type="CollisionShape2D" parent="."]
+rotation = 1.5707964
+shape = SubResource("Body")
+
+[node name="VisualGroup" type="CanvasGroup" parent="." node_paths=PackedStringArray("SpineSprite")]
+fit_margin = 13.0
+clear_margin = 13.0
+script = ExtResource("3_visual")
+SpineSprite = NodePath("Pose")
+OutlineColor = Color(0.15, 0.62, 0.56, 1)
+OutlineWidth = 14.0
+
+[node name="Weapon" type="Sprite2D" parent="VisualGroup"]
+visible = false
+
+[node name="Pose" type="SpineSprite" parent="VisualGroup"]
+script = ExtResource("2_pose")

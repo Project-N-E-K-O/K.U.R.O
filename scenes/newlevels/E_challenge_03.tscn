@@ -1,0 +1,416 @@
+[gd_scene load_steps=23 format=3 uid="uid://b0e8axbs2aw60"]
+
+[ext_resource type="Script" path="res://scripts/scenes/HiddenPortalAnchor.cs" id="23_3fa42"]
+[ext_resource type="PackedScene" uid="uid://dljq0wjncyrhy" path="res://scenes/environments/reward_chest.tscn" id="29_7nkot"]
+[ext_resource type="Script" path="res://scripts/environments/SearchlightAlarm.cs" id="alarm"]
+[ext_resource type="Script" path="res://scripts/environments/AlarmThrowAttack.cs" id="throw_attack"]
+[ext_resource type="Script" path="res://scripts/environments/SearchlightBeam.cs" id="beam"]
+[ext_resource type="PackedScene" uid="uid://cteokvs1c87ul" path="res://resources/effects/SearchlightWarning.tscn" id="beam_warning"]
+[ext_resource type="Script" path="res://scripts/environments/SearchlightCover.cs" id="dark"]
+[ext_resource type="Resource" uid="uid://cb8865ya28typ" path="res://resources/puzzles/SearchlightDifficulty.tres" id="difficulty"]
+[ext_resource type="PackedScene" uid="uid://c41bp3hlh4ix7" path="res://resources/effects/EnemyGuard3ThrowEffect.tscn" id="guard_throw"]
+[ext_resource type="PackedScene" uid="uid://mbg4mhhy4dk1" path="res://resources/effects/SearchlightProjection.tscn" id="projection"]
+[ext_resource type="Script" path="res://scripts/environments/SearchlightRoom.cs" id="room"]
+[ext_resource type="Script" path="res://scripts/scenes/RoomScope2D.cs" id="scope"]
+[ext_resource type="Script" path="res://scripts/environments/SearchlightSweep.cs" id="zone"]
+[ext_resource type="PackedScene" path="res://scenes/environments/partitionE.tscn" id="divider"]
+[ext_resource type="Texture2D" path="res://assets/environments/scene_5_hotel/floor_typeA.png" id="floor"]
+[ext_resource type="Texture2D" path="res://assets/environments/scene_5_hotel/地毯.png" id="carpet"]
+[ext_resource type="PackedScene" path="res://scenes/items/Furniture_E_plantB.tscn" id="plantB"]
+[ext_resource type="PackedScene" path="res://scenes/items/Furniture_E_tableRoundD.tscn" id="tableRoundD"]
+[ext_resource type="PackedScene" path="res://scenes/items/Furniture_E_projectorA.tscn" id="projectorA"]
+[ext_resource type="PackedScene" path="res://scenes/items/Furniture_E_bedB.tscn" id="bedB"]
+[ext_resource type="PackedScene" path="res://scenes/items/Furniture_E_tableBedsideB.tscn" id="tableBedsideB"]
+
+[sub_resource type="NavigationPolygon" id="Navigation"]
+resource_local_to_scene = true
+vertices = PackedVector2Array(4880, -20, 4880, -440, 5220, -645, 5220, 1395, -5220, -645, 3120, -440, 1680, -460, 785, 204, 785, 595, 205, 415, 497.5, 204, 205, 115, 497.5, -40, -497.5, -40, -205, 115, -497.5, 204, -205, 415, 4880, 610, 3860, 610, 3860, 292.5, 4370, 212.5, 3240, 292.5, 3240, 610, 3120, 610, 3130, 340, 3120, 830, 2250, 830, 2250, 592.5, 2790, 340, 1670, 592.5, 1670, 760, -1670, 760, 1465, 595, -2250, 592.5, -2250, 830, -3120, 830, -3030, 732.5, -3120, 732.5, -3030, 297.5, -2830, 340, -3650, 297.5, -3650, 610, -4880, 610, -4280, 212.5, -3700, 212.5, -4880, 1030, -3280, 1030, -3280, 1250, -5220, 1395, -1520, 1250, -1520, 1180, 1520, 1180, 1520, 1250, 3280, 1250, 3280, 1030, 4880, 1030, 3120, -225, 1680, -225, -1680, -460, -1680, -225, -3120, -225, -3120, -440, -4880, -440, -4880, -20, -4280, -20, -3700, -20, -3280, -20, -3280, 195, -2830, 195, -2490, 340, -2490, 195, -1520, 195, -1465, 595, -1670, 592.5, -1520, -40, -1465, -40, -785, 595, -785, 204, 1465, -40, 1520, -40, 1520, 195, 2790, 195, 3130, 195, 3280, 195, 3280, -20, 3790, -20, 3790, 212.5, 4370, -20)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Array(4, 2, 1, 5, 6), PackedInt32Array(7, 8, 9, 10), PackedInt32Array(10, 9, 11, 12), PackedInt32Array(13, 12, 11, 14), PackedInt32Array(15, 13, 14, 16), PackedInt32Array(17, 18, 19, 20), PackedInt32Array(21, 22, 23, 24), PackedInt32Array(23, 25, 26, 27, 28), PackedInt32Array(29, 30, 31, 32), PackedInt32Array(33, 34, 35, 36), PackedInt32Array(35, 37, 36), PackedInt32Array(33, 36, 38, 39), PackedInt32Array(40, 41, 42, 43, 44), PackedInt32Array(45, 46, 47, 48), PackedInt32Array(49, 50, 51, 52), PackedInt32Array(53, 54, 55, 3), PackedInt32Array(5, 56, 57, 6), PackedInt32Array(4, 6, 58), PackedInt32Array(58, 59, 60, 61), PackedInt32Array(4, 58, 61, 62), PackedInt32Array(48, 4, 62, 63), PackedInt32Array(63, 64, 43, 42), PackedInt32Array(44, 65, 66, 67, 40), PackedInt32Array(67, 68, 39, 38), PackedInt32Array(69, 70, 71, 72, 73), PackedInt32Array(71, 74, 75, 72), PackedInt32Array(76, 77, 15, 16), PackedInt32Array(32, 78, 79, 80), PackedInt32Array(32, 80, 81, 28, 29), PackedInt32Array(24, 82, 83, 21), PackedInt32Array(83, 84, 85, 86), PackedInt32Array(20, 87, 0, 17), PackedInt32Array(53, 3, 48, 52), PackedInt32Array(49, 52, 48), PackedInt32Array(47, 49, 48), PackedInt32Array(3, 55, 17), PackedInt32Array(0, 3, 17), PackedInt32Array(86, 20, 19, 21), PackedInt32Array(83, 86, 21), PackedInt32Array(28, 24, 23), PackedInt32Array(42, 45, 48), PackedInt32Array(42, 48, 63), PackedInt32Array(38, 40, 67), PackedInt32Array(33, 39, 69, 73), PackedInt32Array(31, 73, 72), PackedInt32Array(31, 72, 76), PackedInt32Array(28, 27, 29), PackedInt32Array(8, 32, 31), PackedInt32Array(8, 31, 76), PackedInt32Array(8, 76, 16, 9)])
+outlines = Array[PackedVector2Array]([PackedVector2Array(-5300, -725, 5300, -725, 5300, 1475, -5300, 1475)])
+source_geometry_mode = 2
+agent_radius = 80.0
+
+[node name="E_challenge_03" type="Node2D" node_paths=PackedStringArray("Alarm", "ExtraLights")]
+editor_description = "红灯潜行"
+y_sort_enabled = true
+script = ExtResource("room")
+Profile = ExtResource("difficulty")
+Alarm = NodePath("Alarm")
+ExtraLights = [NodePath("Patrols/Light9"), NodePath("Patrols/Light10")]
+Footprint = Vector2i(2, 1)
+StandaloneNodes = [NodePath("Scope")]
+HiddenPortalAnchors = [NodePath("HiddenEntrances/TeleportAnchor")]
+
+[node name="HiddenEntrances" type="Node2D" parent="."]
+y_sort_enabled = true
+position = Vector2(2450, 345)
+
+[node name="TeleportAnchor" type="Marker2D" parent="HiddenEntrances"]
+y_sort_enabled = true
+script = ExtResource("23_3fa42")
+
+[node name="ArrivalPoint" type="Marker2D" parent="HiddenEntrances/TeleportAnchor"]
+position = Vector2(0, 150)
+
+[node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+visible = false
+navigation_polygon = SubResource("Navigation")
+
+[node name="RewardChest" parent="." instance=ExtResource("29_7nkot")]
+position = Vector2(0, 335)
+StartsLocked = false
+
+[node name="LightAnchor" type="Marker2D" parent="RewardChest"]
+position = Vector2(0, -122)
+
+[node name="Environments" type="Node2D" parent="."]
+
+[node name="WestFloor" type="Sprite2D" parent="Environments"]
+z_index = -11
+position = Vector2(-2875, 0)
+texture = ExtResource("floor")
+
+[node name="EastFloor" type="Sprite2D" parent="Environments"]
+z_index = -11
+position = Vector2(2875, 0)
+texture = ExtResource("floor")
+
+[node name="WestCarpet" type="Sprite2D" parent="Environments"]
+z_index = -10
+position = Vector2(-2875, 246)
+texture = ExtResource("carpet")
+scale = Vector2(1.151, 0.815)
+region_enabled = true
+region_rect = Rect2(65, 0, 5000, 1038)
+
+[node name="EastCarpet" type="Sprite2D" parent="Environments"]
+z_index = -10
+position = Vector2(2875, 246)
+texture = ExtResource("carpet")
+scale = Vector2(1.151, 0.815)
+flip_h = true
+region_enabled = true
+region_rect = Rect2(65, 0, 5000, 1038)
+
+[node name="NorthPanel1" parent="." instance=ExtResource("divider")]
+position = Vector2(-4000, -230)
+
+[node name="SouthPanel1" parent="." instance=ExtResource("divider")]
+position = Vector2(-4000, 820)
+
+[node name="NorthPanel2" parent="." instance=ExtResource("divider")]
+position = Vector2(-2400, -15)
+
+[node name="SouthPanel2" parent="." instance=ExtResource("divider")]
+position = Vector2(-2400, 1040)
+
+[node name="NorthPanel3" parent="." instance=ExtResource("divider")]
+position = Vector2(-800, -250)
+
+[node name="SouthPanel3" parent="." instance=ExtResource("divider")]
+position = Vector2(-800, 970)
+
+[node name="NorthPanel4" parent="." instance=ExtResource("divider")]
+position = Vector2(800, -250)
+
+[node name="SouthPanel4" parent="." instance=ExtResource("divider")]
+position = Vector2(800, 970)
+
+[node name="NorthPanel5" parent="." instance=ExtResource("divider")]
+position = Vector2(2400, -15)
+
+[node name="SouthPanel5" parent="." instance=ExtResource("divider")]
+position = Vector2(2400, 1040)
+
+[node name="NorthPanel6" parent="." instance=ExtResource("divider")]
+position = Vector2(4000, -230)
+
+[node name="SouthPanel6" parent="." instance=ExtResource("divider")]
+position = Vector2(4000, 820)
+
+[node name="WestPlant" parent="." instance=ExtResource("plantB")]
+position = Vector2(-3990, -65)
+
+[node name="WestTable" parent="." instance=ExtResource("tableRoundD")]
+position = Vector2(-3340, 465)
+
+[node name="WestProjector" parent="." instance=ExtResource("projectorA")]
+position = Vector2(-2660, 190)
+
+[node name="WestSuitePlant" parent="." instance=ExtResource("plantB")]
+position = Vector2(-1960, 670)
+
+[node name="WestBed" parent="." instance=ExtResource("bedB")]
+position = Vector2(-1125, 125)
+
+[node name="WestNightstand" parent="." instance=ExtResource("tableBedsideB")]
+position = Vector2(-690, -68)
+
+[node name="EastBed" parent="." instance=ExtResource("bedB")]
+position = Vector2(1125, 125)
+
+[node name="EastNightstand" parent="." instance=ExtResource("tableBedsideB")]
+position = Vector2(690, -68)
+
+[node name="EastSuitePlant" parent="." instance=ExtResource("plantB")]
+position = Vector2(1960, 670)
+
+[node name="EastProjector" parent="." instance=ExtResource("projectorA")]
+position = Vector2(2960, 190)
+
+[node name="EastTable" parent="." instance=ExtResource("tableRoundD")]
+position = Vector2(3550, 460)
+
+[node name="EastPlant" parent="." instance=ExtResource("plantB")]
+position = Vector2(4080, -65)
+
+[node name="Scope" type="Node2D" parent="."]
+script = ExtResource("scope")
+Bounds = Rect2(-5750, -1625, 11500, 3250)
+
+[node name="DarkCovers" type="Polygon2D" parent="." node_paths=PackedStringArray("Alarm", "ChestAnchor", "ExtraReceivers")]
+z_index = 3
+position = Vector2(0, -1625)
+script = ExtResource("dark")
+Alarm = NodePath("../Alarm")
+ChestAnchor = NodePath("../RewardChest/LightAnchor")
+LightFurniture = true
+ExtraReceivers = [NodePath("../NorthPanel1/Sprite2D"), NodePath("../SouthPanel1/Sprite2D"), NodePath("../NorthPanel2/Sprite2D"), NodePath("../SouthPanel2/Sprite2D"), NodePath("../NorthPanel3/Sprite2D"), NodePath("../SouthPanel3/Sprite2D"), NodePath("../NorthPanel4/Sprite2D"), NodePath("../SouthPanel4/Sprite2D"), NodePath("../NorthPanel5/Sprite2D"), NodePath("../SouthPanel5/Sprite2D"), NodePath("../NorthPanel6/Sprite2D"), NodePath("../SouthPanel6/Sprite2D")]
+SilhouetteLayers = 983040
+
+[node name="Alarm" type="Node2D" parent="." node_paths=PackedStringArray("Scope", "Chest", "Beams", "Attack")]
+y_sort_enabled = true
+script = ExtResource("alarm")
+Scope = NodePath("../Scope")
+Chest = NodePath("../RewardChest")
+Beams = [NodePath("../Patrols/Light1"), NodePath("../Patrols/Light2"), NodePath("../Patrols/Light3"), NodePath("../Patrols/Light4"), NodePath("../Patrols/Light5"), NodePath("../Patrols/Light6"), NodePath("../Patrols/Light7"), NodePath("../Patrols/Light8"), NodePath("../Patrols/Light9"), NodePath("../Patrols/Light10")]
+Attack = NodePath("AlarmThrowAttack")
+
+[node name="AlarmThrowAttack" type="Node2D" parent="Alarm"]
+y_sort_enabled = true
+script = ExtResource("throw_attack")
+LandingBounds = Rect2(-5510, -55, 11020, 830)
+BombFuseSeconds = 0.0
+BombDamage = 20
+ThrowScene = ExtResource("guard_throw")
+
+[node name="Patrols" type="Node2D" parent="."]
+z_index = 4
+
+[node name="Light1" type="Node2D" parent="Patrols"]
+position = Vector2(-4410, 100)
+script = ExtResource("beam")
+TravelOffset = Vector2(0, 470)
+Phase = 0.1
+Speed = 245.0
+Radius = 250.0
+DepthRatio = 0.7
+ProjectionScene = ExtResource("projection")
+StrokeSeed = 1
+WarningScene = ExtResource("beam_warning")
+
+[node name="Sweep" type="Node2D" parent="Patrols/Light1" node_paths=PackedStringArray("Alarm", "Lights", "Scope")]
+position = Vector2(0, 235)
+script = ExtResource("zone")
+Alarm = NodePath("../../../Alarm")
+Lights = [NodePath("..")]
+AutoFit = true
+Scope = NodePath("../../../Scope")
+Size = Vector2(510, 830)
+
+[node name="Light2" type="Node2D" parent="Patrols"]
+position = Vector2(-3940, 490)
+script = ExtResource("beam")
+TravelOffset = Vector2(1440, -265)
+Phase = 0.25
+Speed = 250.0
+Radius = 250.0
+DepthRatio = 0.7
+ProjectionScene = ExtResource("projection")
+StrokeSeed = 2
+WarningScene = ExtResource("beam_warning")
+
+[node name="Sweep" type="Node2D" parent="Patrols/Light2" node_paths=PackedStringArray("Alarm", "Lights", "Scope")]
+position = Vector2(720, -132.5)
+script = ExtResource("zone")
+Alarm = NodePath("../../../Alarm")
+Lights = [NodePath("..")]
+AutoFit = true
+Scope = NodePath("../../../Scope")
+Size = Vector2(1950, 625)
+
+[node name="Light3" type="Node2D" parent="Patrols"]
+position = Vector2(-2010, 240)
+script = ExtResource("beam")
+TravelOffset = Vector2(0, 540)
+Phase = 0.56
+Speed = 250.0
+Radius = 250.0
+DepthRatio = 0.7
+ProjectionScene = ExtResource("projection")
+StrokeSeed = 3
+WarningScene = ExtResource("beam_warning")
+
+[node name="Sweep" type="Node2D" parent="Patrols/Light3" node_paths=PackedStringArray("Alarm", "Lights", "Scope")]
+position = Vector2(0, 270)
+script = ExtResource("zone")
+Alarm = NodePath("../../../Alarm")
+Lights = [NodePath("..")]
+AutoFit = true
+Scope = NodePath("../../../Scope")
+Size = Vector2(510, 900)
+
+[node name="Light4" type="Node2D" parent="Patrols"]
+position = Vector2(-1650, 680)
+script = ExtResource("beam")
+TravelOffset = Vector2(1250, -500)
+Phase = 0.58
+Speed = 250.0
+Radius = 250.0
+DepthRatio = 0.7
+ProjectionScene = ExtResource("projection")
+StrokeSeed = 4
+WarningScene = ExtResource("beam_warning")
+
+[node name="Sweep" type="Node2D" parent="Patrols/Light4" node_paths=PackedStringArray("Alarm", "Lights", "Scope")]
+position = Vector2(625, -250)
+script = ExtResource("zone")
+Alarm = NodePath("../../../Alarm")
+Lights = [NodePath("..")]
+AutoFit = true
+Scope = NodePath("../../../Scope")
+Size = Vector2(1760, 860)
+
+[node name="Light5" type="Node2D" parent="Patrols"]
+position = Vector2(400, 200)
+script = ExtResource("beam")
+TravelOffset = Vector2(1250, 475)
+Phase = 0.08
+Speed = 250.0
+Radius = 250.0
+DepthRatio = 0.7
+ProjectionScene = ExtResource("projection")
+StrokeSeed = 5
+WarningScene = ExtResource("beam_warning")
+
+[node name="Sweep" type="Node2D" parent="Patrols/Light5" node_paths=PackedStringArray("Alarm", "Lights", "Scope")]
+position = Vector2(625, 237.5)
+script = ExtResource("zone")
+Alarm = NodePath("../../../Alarm")
+Lights = [NodePath("..")]
+AutoFit = true
+Scope = NodePath("../../../Scope")
+Size = Vector2(1760, 835)
+
+[node name="Light6" type="Node2D" parent="Patrols"]
+position = Vector2(2010, 240)
+script = ExtResource("beam")
+TravelOffset = Vector2(0, 540)
+Phase = 0.05
+Speed = 250.0
+Radius = 250.0
+DepthRatio = 0.7
+ProjectionScene = ExtResource("projection")
+StrokeSeed = 6
+WarningScene = ExtResource("beam_warning")
+
+[node name="Sweep" type="Node2D" parent="Patrols/Light6" node_paths=PackedStringArray("Alarm", "Lights", "Scope")]
+position = Vector2(0, 270)
+script = ExtResource("zone")
+Alarm = NodePath("../../../Alarm")
+Lights = [NodePath("..")]
+AutoFit = true
+Scope = NodePath("../../../Scope")
+Size = Vector2(510, 900)
+
+[node name="Light7" type="Node2D" parent="Patrols"]
+position = Vector2(2510, 235)
+script = ExtResource("beam")
+TravelOffset = Vector2(1430, 270)
+Phase = 0.66
+Speed = 250.0
+Radius = 250.0
+DepthRatio = 0.7
+ProjectionScene = ExtResource("projection")
+StrokeSeed = 7
+WarningScene = ExtResource("beam_warning")
+
+[node name="Sweep" type="Node2D" parent="Patrols/Light7" node_paths=PackedStringArray("Alarm", "Lights", "Scope")]
+position = Vector2(715, 135)
+script = ExtResource("zone")
+Alarm = NodePath("../../../Alarm")
+Lights = [NodePath("..")]
+AutoFit = true
+Scope = NodePath("../../../Scope")
+Size = Vector2(1940, 630)
+
+[node name="Light8" type="Node2D" parent="Patrols"]
+position = Vector2(4410, 100)
+script = ExtResource("beam")
+TravelOffset = Vector2(0, 470)
+Phase = 0.56
+Speed = 245.0
+Radius = 250.0
+DepthRatio = 0.7
+ProjectionScene = ExtResource("projection")
+StrokeSeed = 8
+WarningScene = ExtResource("beam_warning")
+
+[node name="Sweep" type="Node2D" parent="Patrols/Light8" node_paths=PackedStringArray("Alarm", "Lights", "Scope")]
+position = Vector2(0, 235)
+script = ExtResource("zone")
+Alarm = NodePath("../../../Alarm")
+Lights = [NodePath("..")]
+AutoFit = true
+Scope = NodePath("../../../Scope")
+Size = Vector2(510, 830)
+
+[node name="Light9" type="Node2D" parent="Patrols"]
+position = Vector2(-3940, 95)
+script = ExtResource("beam")
+TravelOffset = Vector2(1430, 480)
+Phase = 0.03
+Speed = 250.0
+Radius = 250.0
+DepthRatio = 0.7
+Enabled = false
+ProjectionScene = ExtResource("projection")
+StrokeSeed = 9
+WarningScene = ExtResource("beam_warning")
+
+[node name="Sweep" type="Node2D" parent="Patrols/Light9" node_paths=PackedStringArray("Alarm", "Lights", "Scope")]
+position = Vector2(715, 240)
+script = ExtResource("zone")
+Alarm = NodePath("../../../Alarm")
+Lights = [NodePath("..")]
+AutoFit = true
+Scope = NodePath("../../../Scope")
+Size = Vector2(1940, 840)
+
+[node name="Light10" type="Node2D" parent="Patrols"]
+position = Vector2(2510, 665)
+script = ExtResource("beam")
+TravelOffset = Vector2(1430, -570)
+Phase = 0.08
+Speed = 250.0
+Radius = 250.0
+DepthRatio = 0.7
+Enabled = false
+ProjectionScene = ExtResource("projection")
+StrokeSeed = 10
+WarningScene = ExtResource("beam_warning")
+
+[node name="Sweep" type="Node2D" parent="Patrols/Light10" node_paths=PackedStringArray("Alarm", "Lights", "Scope")]
+position = Vector2(715, -285)
+script = ExtResource("zone")
+Alarm = NodePath("../../../Alarm")
+Lights = [NodePath("..")]
+AutoFit = true
+Scope = NodePath("../../../Scope")
+Size = Vector2(1940, 930)
+
+[node name="WestShelter" type="Marker2D" parent="."]
+position = Vector2(-5200, 330)
+
+[node name="EastShelter" type="Marker2D" parent="."]
+position = Vector2(5200, 330)

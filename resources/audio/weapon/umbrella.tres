@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AudioCue" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/audio/AudioCue.cs" id="script"]
+[ext_resource type="AudioStream" path="res://assets/audio/weapon/umbrella.wav" id="s0"]
+
+[resource]
+script = ExtResource("script")
+CueId = "weapon.umbrella"
+Stream = ExtResource("s0")
+VolumeDb = -10
+PitchJitter = 0.049
+Bus = "Combat"
+Priority = 50
+MaxSimultaneous = 3
+MinIntervalSeconds = 0.036
+MaxDistance = 4200.0

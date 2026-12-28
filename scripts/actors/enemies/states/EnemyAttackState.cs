@@ -10,6 +10,7 @@ namespace Kuros.Actors.Enemies.States
 
         private readonly List<EnemyAttackTemplate> _attackTemplates = new();
         private EnemyAttackTemplate? _activeTemplate;
+        internal float CurrentActionRate => _activeTemplate?.ActionRate ?? 1f;
 
         protected override void _ReadyState()
         {
@@ -101,7 +102,7 @@ namespace Kuros.Actors.Enemies.States
 			var template = _activeTemplate;
 			if (template == null) return false;
 
-            Enemy.MoveAndSlide();
+            Enemy.MoveEnemy();
             Enemy.ClampPositionToScreen();
 
 			template.Tick(delta);

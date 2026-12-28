@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="AudioCue" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/audio/AudioCue.cs" id="script"]
+[ext_resource type="AudioStream" path="res://assets/audio/combat/hurt1.wav" id="s0"]
+[ext_resource type="AudioStream" path="res://assets/audio/combat/hurt2.wav" id="s1"]
+
+[resource]
+script = ExtResource("script")
+CueId = "combat.hurt"
+Stream = ExtResource("s0")
+Variants = Array[AudioStream]([ExtResource("s1")])
+VolumeDb = -6.5
+PitchJitter = 0.032
+Bus = "Combat"
+Priority = 90
+MaxSimultaneous = 2
+MinIntervalSeconds = 0.047
+MaxDistance = 5200.0

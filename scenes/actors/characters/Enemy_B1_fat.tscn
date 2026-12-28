@@ -1,5 +1,6 @@
-[gd_scene load_steps=37 format=3 uid="uid://cofm45kotvgto"]
+[gd_scene load_steps=38 format=3 uid="uid://cofm45kotvgto"]
 
+[ext_resource type="PackedScene" uid="uid://g0iraap2g074" path="res://resources/effects/StunStars.tscn" id="stun_stars"]
 [ext_resource type="Script" uid="uid://b8q1vhuc5h8vx" path="res://scripts/actors/enemies/EnemyB1Fat.cs" id="1"]
 [ext_resource type="Script" uid="uid://cenpuhlcgesin" path="res://scripts/systems/fsm/StateMachine.cs" id="2"]
 [ext_resource type="Resource" uid="uid://biq1vqy017vmi" path="res://resources/loot/Enemy_NormalDrops.tres" id="2_ao33d"]
@@ -75,6 +76,7 @@ collision_layer = 2
 collision_mask = 15
 motion_mode = 1
 script = ExtResource("1")
+AllowDistraction = true
 DebugOverlayOffset = Vector2(-1200, 200)
 DebugOverlayFontSize = 128
 DetectionArea = NodePath("Sprite2D/ControllerDetectionArea")
@@ -116,6 +118,9 @@ position = Vector2(-32.206936, -721.34863)
 rotation = -1.5865043
 scale = Vector2(0.9999999, 0.9999998)
 bone_name = "bone2"
+
+[node name="StunStars" parent="VisualGroup/SpineSprite" instance=ExtResource("stun_stars")]
+position = Vector2(100, -2390)
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 modulate = Color(0.8, 0.6, 0.5, 1)
@@ -204,6 +209,7 @@ QueuedAttackTimeout = 3.0
 
 [node name="ChargeEscapeAttack" type="Node" parent="StateMachine/Attack/AttackController"]
 script = ExtResource("11_otg7e")
+DashSpeedMultiplier = 4.0
 DashDistance = 800.0
 SnapshotDelaySeconds = 0.9
 DestroyFurnitureDuringDash = true
@@ -247,8 +253,9 @@ metadata/attack_weight = 80.0
 script = ExtResource("6")
 RecoverDuration = 0.3
 
-[node name="Frozen" type="Node" parent="StateMachine"]
+[node name="Frozen" type="Node" parent="StateMachine" node_paths=PackedStringArray("StunEffect")]
 script = ExtResource("7")
+StunEffect = NodePath("../../VisualGroup/SpineSprite/StunStars")
 
 [node name="CooldownFrozen" type="Node" parent="StateMachine"]
 script = ExtResource("14")

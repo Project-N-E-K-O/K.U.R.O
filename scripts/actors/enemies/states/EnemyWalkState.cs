@@ -72,7 +72,7 @@ namespace Kuros.Actors.Enemies.States
 				Enemy.FlipFacing(direction.X > 0);
 			}
 
-			Enemy.MoveAndSlide();
+			Enemy.MoveEnemy();
 			Enemy.ClampPositionToScreen();
 		}
 	}

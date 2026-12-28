@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=13 format=3 uid="uid://dj5gf4v4bqksl"]
+
+[ext_resource type="Script" uid="uid://b4tcdtjy6u7ee" path="res://scripts/items/attributes/ItemAttributeEntry.cs" id="attribute"]
+[ext_resource type="Script" uid="uid://bv0es4osw3x0r" path="res://scripts/items/effects/ItemEffectEntry.cs" id="effect"]
+[ext_resource type="PackedScene" uid="uid://bi7guxtti6ocl" path="res://resources/effects/HeavyCarrySlowEffect.tscn" id="slow"]
+[ext_resource type="PackedScene" uid="uid://ciwlpetibguab" path="res://shaders/destroy_somke.tscn" id="smoke"]
+[ext_resource type="PackedScene" uid="uid://cmh3bnabinwi0" path="res://resources/effects/CameraShakeEffect.tscn" id="shake"]
+[ext_resource type="Texture2D" uid="uid://bnf55mr7mipw6" path="res://assets/furnitures/hotel_scene5/ToiletA.png" id="art"]
+[ext_resource type="Script" uid="uid://dfgtff7mly02w" path="res://scripts/items/ItemDefinition.cs" id="definition"]
+[ext_resource type="Resource" path="res://resources/audio/materials/Ceramic.tres" id="material_audio"]
+
+[sub_resource type="Resource" id="AttackPower"]
+script = ExtResource("attribute")
+AttributeId = "attack_power"
+metadata/_custom_type_script = "uid://b4tcdtjy6u7ee"
+
+[sub_resource type="Resource" id="CarrySlow"]
+script = ExtResource("effect")
+Trigger = 1
+EffectScene = ExtResource("slow")
+Notes = "中型家具：减速50%"
+metadata/_custom_type_script = "uid://bv0es4osw3x0r"
+
+[sub_resource type="Resource" id="BreakSmoke"]
+script = ExtResource("effect")
+Trigger = 4
+EffectScene = ExtResource("smoke")
+metadata/_custom_type_script = "uid://bv0es4osw3x0r"
+
+[sub_resource type="Resource" id="BreakShake"]
+script = ExtResource("effect")
+Trigger = 4
+EffectScene = ExtResource("shake")
+PropertyOverrides = Dictionary[String, Variant]({
+"ShakeStrength": 18.0
+})
+metadata/_custom_type_script = "uid://bv0es4osw3x0r"
+
+[resource]
+script = ExtResource("definition")
+ItemId = "Furniture_E_ToiletA"
+DisplayName = "马桶"
+Description = "一次性投掷道具：马桶"
+Icon = ExtResource("art")
+PlayerHoldOffset = Vector2(0, -230)
+Category = "Furniture"
+Tags = Array[String](["tag_throw", "furniture", "tier_2"])
+MaxStackSize = 1
+AttributeEntries = Array[ExtResource("attribute")]([SubResource("AttackPower")])
+EffectEntries = Array[ExtResource("effect")]([SubResource("CarrySlow"), SubResource("BreakSmoke"), SubResource("BreakShake")])
+IsThrowable = true
+ThrowStartOffset = Vector2(0, -250)
+ThrowParabolicDuration = 0.0
+ThrowParabolicPeakHeight = 100.0
+ThrowHorizontalDistance = 0.0
+ThrowParabolicLandingYOffset = 250.0
+ThrowTier = 2
+FurnitureAudio = ExtResource("material_audio")
+WorldScenePath = "res://scenes/items/Furniture_E_toiletA.tscn"

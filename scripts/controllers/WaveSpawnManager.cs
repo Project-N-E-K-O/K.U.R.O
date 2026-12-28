@@ -81,7 +81,7 @@ public partial class WaveSpawnManager : Node2D
     {
         _runCancellation?.Cancel();
         DetachActiveManagers();
-        SetArenaLock(false);
+        SetArenaLock(false, interrupted: true);
         if (GodotObject.IsInstanceValid(TriggerArea))
             TriggerArea!.BodyEntered -= OnTriggerBodyEntered;
     }
@@ -167,7 +167,7 @@ public partial class WaveSpawnManager : Node2D
         finally
         {
             DetachActiveManagers();
-            SetArenaLock(false);
+            SetArenaLock(false, interrupted: !completed && !IsEncounterCompleted);
             _isRunning = false;
             _runCancellation = null;
             cancellation.Dispose();
@@ -208,10 +208,10 @@ public partial class WaveSpawnManager : Node2D
         _activeManagers.Clear();
     }
 
-    private void SetArenaLock(bool locked)
+    private void SetArenaLock(bool locked, bool interrupted = false)
     {
         if (GodotObject.IsInstanceValid(_battleArena) && !_battleArena!.IsQueuedForDeletion())
-            _battleArena.SetForceLock(locked);
+            _battleArena.ApplyForceLock(locked, interrupted);
     }
 
     private void ReportFailure(int index, string reason)

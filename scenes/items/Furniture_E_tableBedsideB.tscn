@@ -1,0 +1,95 @@
+[gd_scene load_steps=16 format=3 uid="uid://c6yo0arts1om5"]
+
+[ext_resource type="Script" uid="uid://dhfq2rrha0awm" path="res://scripts/items/world/RigidBodyWorldItemEntity.cs" id="item"]
+[ext_resource type="Resource" uid="uid://bmhqo6lse4hft" path="res://resources/items/Furniture_E_TableBedsideB.tres" id="definition"]
+[ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="shadow"]
+[ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="shadow_texture"]
+[ext_resource type="Shader" uid="uid://cgt8onjsoqr12" path="res://shaders/materials/sprite_outline.gdshader" id="outline"]
+[ext_resource type="Texture2D" uid="uid://dwbdgu24s6c3v" path="res://assets/furnitures/hotel_scene5/TableBedsideB.png" id="art"]
+[ext_resource type="Script" uid="uid://dysumllfdydys" path="res://scripts/environments/GroundObjectController.cs" id="ground"]
+[ext_resource type="PackedScene" uid="uid://dby51i7slqvd5" path="res://scenes/objects/Animation_item.tscn" id="fall"]
+[ext_resource type="Script" uid="uid://bp7k64w3rc75b" path="res://scripts/controllers/ShadowGroundController.cs" id="shadow_ground"]
+[ext_resource type="PackedScene" path="res://resources/effects/Furniture_E_TableBedsideB_Hold.tscn" id="visual"]
+
+[sub_resource type="ShaderMaterial" id="Shadow"]
+shader = ExtResource("shadow")
+shader_parameter/softness = 0.5
+shader_parameter/alpha = 0.4
+
+[sub_resource type="ShaderMaterial" id="Outline"]
+shader = ExtResource("outline")
+shader_parameter/outline_color = Color(0.02, 0.02, 0.02, 0)
+shader_parameter/outline_size = 32.0
+shader_parameter/alpha_threshold = 0.5
+shader_parameter/edge_softness = 0.12
+shader_parameter/preserve_fill = true
+
+[sub_resource type="RectangleShape2D" id="Pickup"]
+size = Vector2(75, 10)
+
+[sub_resource type="RectangleShape2D" id="Attack"]
+size = Vector2(10, 200)
+
+[sub_resource type="RectangleShape2D" id="Footprint"]
+size = Vector2(225, 160)
+
+[node name="FurnitureTableBedsideB" type="Node2D"]
+z_index = 2
+y_sort_enabled = true
+script = ExtResource("item")
+ItemDefinition = ExtResource("definition")
+GrabAreaPath = NodePath("RigidBody2D/CollisionArea")
+HighlightSpritePath = NodePath("RigidBody2D/Outline")
+DefaultOutlineColor = Color(0, 0, 0, 0)
+MinDamageVelocity = 0.0
+DestructionAnimationDuration = 0.0
+LandingHideDelay = 0.01
+Destructible = true
+HitFlashSpritePath = NodePath("RigidBody2D/Outline/Sprite2D")
+RigidBodyPath = NodePath("RigidBody2D")
+HitboxAreaPath = NodePath("RigidBody2D/AttackArea")
+
+[node name="RigidBody2D" type="RigidBody2D" parent="."]
+gravity_scale = 0.0
+can_sleep = false
+freeze = true
+freeze_mode = 1
+
+[node name="Shadow" type="Sprite2D" parent="RigidBody2D"]
+material = SubResource("Shadow")
+position = Vector2(0, 112)
+scale = Vector2(4.5, 3.3)
+texture = ExtResource("shadow_texture")
+
+[node name="Outline" type="Sprite2D" parent="RigidBody2D"]
+material = SubResource("Outline")
+position = Vector2(0, 82.5)
+scale = Vector2(0.33, 0.33)
+texture = ExtResource("art")
+
+[node name="Sprite2D" parent="RigidBody2D/Outline" instance=ExtResource("visual")]
+
+[node name="CollisionArea" type="Area2D" parent="RigidBody2D"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RigidBody2D/CollisionArea"]
+position = Vector2(0, 112)
+shape = SubResource("Pickup")
+
+[node name="AttackArea" type="Area2D" parent="RigidBody2D"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RigidBody2D/AttackArea"]
+shape = SubResource("Attack")
+
+[node name="StaticBody2D" type="StaticBody2D" parent="RigidBody2D" groups=["navigation_polygon_source_geometry_group"]]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RigidBody2D/StaticBody2D"]
+position = Vector2(0, 112)
+shape = SubResource("Footprint")
+
+[node name="GroundObjectController" type="Node" parent="."]
+script = ExtResource("ground")
+FallEffectScene = ExtResource("fall")
+FallAnimationName = "fall_table_bedside_b"
+
+[node name="ShadowGroundController" type="Node" parent="RigidBody2D/Shadow"]
+script = ExtResource("shadow_ground")

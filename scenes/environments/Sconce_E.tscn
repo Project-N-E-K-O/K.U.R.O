@@ -1,0 +1,25 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Texture2D" uid="uid://bgokei0tka23a" path="res://assets/environments/scene_5_hotel/墙面装饰左.png" id="art"]
+[ext_resource type="Script" path="res://scripts/fx/AmbientLightEmitter2D.cs" id="emitter"]
+
+[node name="Sconce_E" type="Sprite2D"]
+texture = ExtResource("art")
+
+[node name="LightHalo" type="Marker2D" parent="."]
+position = Vector2(-9, -46)
+script = ExtResource("emitter")
+Radius = 665.0
+DepthRatio = 1.10526316
+Intensity = 0.56
+Softness = 1.0
+Color = Color(1, 0.71, 0.32, 0.23)
+
+[node name="LightCore" type="Marker2D" parent="."]
+position = Vector2(-9, -46)
+script = ExtResource("emitter")
+Radius = 210.0
+DepthRatio = 2.16666667
+Intensity = 1.28
+Softness = 1.0
+Color = Color(1, 0.71, 0.32, 0.23)

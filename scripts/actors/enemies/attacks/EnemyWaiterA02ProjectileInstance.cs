@@ -1,27 +1,20 @@
 using Godot;
 using Kuros.Core;
 using Kuros.Core.Events;
+using Kuros.Fx;
 using Kuros.Actors.Heroes;
 using Kuros.Actors.Heroes.States;
 
 namespace Kuros.Actors.Enemies.Attacks
 {
     /// <summary>
-    /// WaiterA 碟子投掷物的单个实例。
-    /// 负责：
-    ///   1. 执行参数化抛物线运动（不依赖玩家位置）
-    ///   2. 检测与玩家的碰撞
-    ///   3. 造成伤害和击退效果
-    ///   4. 到达目标点后销毁自身
-    /// 
-    /// 参数说明：
-    ///   - Duration, PeakHeight, RotationSpeed, Damage, Knockback* 等由此脚本控制
-    ///   - 发射方向由 EnemyWaiterA02WheelAttackController 设置
+    /// 单个飞碟沿轮盘给出的方向飞行。命中有效目标后造成伤害和击退，到达终点后销毁。
     /// </summary>
-    public partial class EnemyWaiterA02ProjectileInstance : Node2D
+    public partial class EnemyWaiterA02ProjectileInstance : Node2D, IAttackContextReceiver
     {
+        internal const float DefaultDistance = 800f;
         /// <summary>每个碟子的发射距离（像素）。</summary>
-        [Export] public float ProjectileDistance { get; set; } = 800f;
+        [Export] public float ProjectileDistance { get; set; } = DefaultDistance;
 
         /// <summary>飞行总时长（秒）。</summary>
         [Export] public float Duration { get; set; } = 0.8f;
@@ -36,7 +29,7 @@ namespace Kuros.Actors.Enemies.Attacks
         public TargetableFactions TargetableFactions = TargetableFactions.Player | TargetableFactions.WorldItem;
         [Export] public bool AllowSelfDamage { get; set; } = false;
 
-        /// <summary>击中玩家时造成的伤害。</summary>
+        /// <summary>命中时造成的伤害。</summary>
         [Export] public int Damage { get; set; } = 1;
 
         /// <summary>击退距离（像素）。</summary>
@@ -64,11 +57,18 @@ namespace Kuros.Actors.Enemies.Attacks
                 return dir == Vector2.Zero ? Vector2.Right : dir;
             }
         }
-        private GameActor? _attacker;
+        public GameActor? Attacker { get; set; }
+        public AttackContext? AttackContext { get; set; }
         private Node2D? _visual;
 
         public override void _Ready()
         {
+            if (AttackContext != null)
+            {
+                var self = AllowSelfDamage;
+                AttackContext.ApplyPermissions(ref TargetableFactions, ref self, directed: true);
+                AllowSelfDamage = self;
+            }
             _visual = GetNodeOrNull<Node2D>("Visual");
 
             // 获取 hitbox（用于检测碰撞）
@@ -77,8 +77,9 @@ namespace Kuros.Actors.Enemies.Attacks
                 _hitbox = GetNodeOrNull<Area2D>(HitboxPath);
             }
 
-            if (_hitbox != null)
+            if (_hitbox != null && AttackContext?.IsRestricted != true)
             {
+                _hitbox.CollisionMask = DamageDispatcher.IncludeFeedback(_hitbox.CollisionMask, TargetableFactions);
                 _hitbox.AreaEntered += OnHitboxAreaEntered;
                 _hitbox.BodyEntered += OnHitboxBodyEntered;
             }
@@ -88,6 +89,11 @@ namespace Kuros.Actors.Enemies.Attacks
 
         public override void _PhysicsProcess(double delta)
         {
+            if (AttackContext?.IsCancelled == true || EnemyAttackLifetime.IsCancelled(this))
+            {
+                QueueFree();
+                return;
+            }
             if (!_launched)
             {
                 // 第一帧：记录起点
@@ -99,11 +105,20 @@ namespace Kuros.Actors.Enemies.Attacks
             _elapsed += (float)delta;
             float t = Mathf.Clamp(_elapsed / Duration, 0f, 1f);
 
-            // 参考 EnemyWaiterAThrowProjectile 的参数化抛物线公式
-            float upDown = Mathf.Sin(t * Mathf.Pi);
-            float x = Mathf.Lerp(_startPos.X, _targetPos.X, t);
-            float y = Mathf.Lerp(_startPos.Y, _targetPos.Y, t) - upDown * PeakHeight;
-            GlobalPosition = new Vector2(x, y);
+            GlobalPosition = _startPos.Lerp(_targetPos, t) + ArcOffset(t);
+            if (AttackContext is { IsRestricted: true } context)
+            {
+                if (!context.Contains(this)) { QueueFree(); return; }
+                foreach (var actor in context.TargetsInArea(_hitbox))
+                {
+                    if (!context.TryDamage(actor, Damage, GlobalPosition)) continue;
+                    if (KnockbackDistance > 0f && AttackContext.Live(actor) && context.Allows(actor))
+                        actor.ApplyKnockbackDisplacement(PushDirection(actor.GlobalPosition), KnockbackDistance,
+                            Mathf.Max(KnockbackDuration, 0.01f));
+                    QueueFree();
+                    return;
+                }
+            }
 
             // 旋转只作用于视觉层（飞旋的碟子）：判定 Area2D 固定不随旋转偏移
             if (Mathf.Abs(RotationDegreesPerSecond) > 0.01f)
@@ -121,9 +136,30 @@ namespace Kuros.Actors.Enemies.Attacks
             }
         }
 
+        private Vector2 ArcOffset(float t) => Vector2.Up * (Mathf.Sin(t * Mathf.Pi) * PeakHeight);
+
+        /// <summary>用飞碟实际抛物线求出穿过目标的出射角，只在第一发时取样。</summary>
+        internal float OpeningAngle(Vector2 aim)
+        {
+            Vector2 offset = aim - GlobalPosition;
+            if (offset.LengthSquared() >= ProjectileDistance * ProjectileDistance || offset.IsZeroApprox())
+                return offset.Angle();
+
+            // 时刻 t 的整圈飞碟以弧线偏移为圆心，半径为射程乘 t。二分求目标落在圈上的时刻。
+            float low = 0f, high = 1f;
+            for (int i = 0; i < 12; i++)
+            {
+                float t = (low + high) * 0.5f;
+                float radius = ProjectileDistance * t;
+                if ((offset - ArcOffset(t)).LengthSquared() > radius * radius) low = t;
+                else high = t;
+            }
+            return (offset - ArcOffset(high)).Angle();
+        }
+
         public void SetAttacker(GameActor attacker)
         {
-            _attacker = attacker;
+            Attacker = attacker;
         }
 
         /// <summary>
@@ -144,7 +180,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
         public override void _ExitTree()
         {
-            if (_hitbox != null)
+            if (_hitbox != null && AttackContext?.IsRestricted != true)
             {
                 _hitbox.AreaEntered -= OnHitboxAreaEntered;
                 _hitbox.BodyEntered -= OnHitboxBodyEntered;
@@ -157,14 +193,14 @@ namespace Kuros.Actors.Enemies.Attacks
         {
             if (_hasHit) return;
 
-            var target = area.Owner ?? area;
-            if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(target, _attacker)) return;
+            if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(area, Attacker)) return;
 
-            bool dealt = DamageDispatcher.DealDamage(target, Damage, GlobalPosition, _attacker,
-                DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, _hitbox, FlightDirection);
+            bool dealt = DamageDispatcher.DealDamage(area, Damage, GlobalPosition, Attacker,
+                DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, _hitbox, FlightDirection,
+                impact: new(PushDirection(area.GlobalPosition), KnockbackDistance, KnockbackDuration));
             if (!dealt) return;
 
-            if (area.Owner is SamplePlayer player)
+            if (DamageDispatcher.ResolveDamageReceiver(area, TargetableFactions) is SamplePlayer player)
                 TryApplyPlayerKnockback(player);
 
             _hasHit = true;
@@ -175,10 +211,11 @@ namespace Kuros.Actors.Enemies.Attacks
         {
             if (_hasHit) return;
 
-            if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(body, _attacker)) return;
+            if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(body, Attacker)) return;
 
-            bool dealt = DamageDispatcher.DealDamage(body, Damage, GlobalPosition, _attacker,
-                DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, _hitbox, FlightDirection);
+            bool dealt = DamageDispatcher.DealDamage(body, Damage, GlobalPosition, Attacker,
+                DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, _hitbox, FlightDirection,
+                impact: body is Node2D target ? new(PushDirection(target.GlobalPosition), KnockbackDistance, KnockbackDuration) : default);
             if (!dealt) return;
 
             if (body is SamplePlayer player)
@@ -188,14 +225,12 @@ namespace Kuros.Actors.Enemies.Attacks
             QueueFree();
         }
 
+        private Vector2 PushDirection(Vector2 position)
+            => position == GlobalPosition ? Vector2.Right : (position - GlobalPosition).Normalized();
+
         private void TryApplyPlayerKnockback(SamplePlayer player)
         {
-            // 计算击退方向（从碟子指向玩家）
-            Vector2 knockbackDir = (player.GlobalPosition - GlobalPosition).Normalized();
-            if (knockbackDir == Vector2.Zero)
-            {
-                knockbackDir = Vector2.Right;
-            }
+            Vector2 knockbackDir = PushDirection(player.GlobalPosition);
 
             float clampedDuration = Mathf.Max(KnockbackDuration, 0.01f);
             float clampedDistance = Mathf.Max(0f, KnockbackDistance);

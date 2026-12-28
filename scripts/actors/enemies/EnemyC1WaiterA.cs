@@ -11,7 +11,7 @@ namespace Kuros.Actors.Enemies
     /// </summary>
     public partial class EnemyC1WaiterA : SampleEnemy
     {
-
+        public override bool SupportsCombatProfile => !IsBoss;
     }
 }
 

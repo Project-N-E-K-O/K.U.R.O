@@ -409,6 +409,7 @@ namespace Kuros.Controllers
                 node.Name = $"{node.Name}_{spawnIndex + 1}";
             }
 
+            Kuros.Core.Events.CombatFeedbackEvents.ReportSpawn(instance);
             return instance;
         }
 

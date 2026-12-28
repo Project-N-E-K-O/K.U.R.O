@@ -2,6 +2,7 @@ using Godot;
 using Kuros.Core;
 using Kuros.Core.Events;
 using Kuros.Environments;
+using Kuros.Scenes;
 
 namespace Kuros.Actors.Enemies.Attacks
 {
@@ -21,7 +22,7 @@ namespace Kuros.Actors.Enemies.Attacks
 		[ExportCategory("Blink")]
 		/// <summary>沿"指向玩家快照"方向的最大瞬移距离（世界像素）。</summary>
 		[Export(PropertyHint.Range, "0,3000,10")] public float BlinkDistance { get; set; } = 1200f;
-		/// <summary>障碍扫掠碰撞层；0 = 使用敌人自身的 CollisionMask 去掉玩家层。</summary>
+		/// <summary>障碍扫掠碰撞层。默认从自身掩码排除玩家层，友军突进还会穿越敌人。</summary>
 		[Export(PropertyHint.Layers2DPhysics)] public uint ObstacleMask { get; set; }
 		/// <summary>Active 期间暂时忽略玩家层碰撞（瞬移后与玩家重叠不推挤）；Recovery/结束时恢复。</summary>
 		[Export] public bool IgnorePlayerCollisionDuringActive { get; set; } = true;
@@ -45,8 +46,10 @@ namespace Kuros.Actors.Enemies.Attacks
 		private Vector2 _blinkStart;
 		private Vector2 _blinkEnd;
 		private Vector2 _blinkDirection = Vector2.Right;
+		protected override Vector2 ContactDirection => _blinkDirection;
 		private bool _blinked;
 		private bool _sweepApplied;
+		private AttackContext? _sweepContext;
 		private bool _maskSaved;
 		private uint _savedMask;
 		private Node? _afterimage;
@@ -60,6 +63,7 @@ namespace Kuros.Actors.Enemies.Attacks
 			base.OnAttackStarted();
 			_blinked = false;
 			_sweepApplied = false;
+			_sweepContext = null;
 			_blinkDirection = Enemy?.FacingRight == true ? Vector2.Right : Vector2.Left;
 			_blinkStart = Enemy?.GlobalPosition ?? Vector2.Zero;
 			_blinkEnd = _blinkStart;
@@ -80,7 +84,7 @@ namespace Kuros.Actors.Enemies.Attacks
 			// 在 Warmup 结束前 SnapshotLeadSeconds 锁定玩家位置，留出躲避窗口。
 			if (CurrentPhase == AttackPhase.Warmup && !_snapshotTaken)
 			{
-				_attackElapsed += (float)delta;
+				_attackElapsed += (float)delta * ActionRate;
 				float snapshotAt = Mathf.Max(WarmupDuration - SnapshotLeadSeconds, 0f);
 				if (_attackElapsed >= snapshotAt)
 					TakePlayerSnapshot();
@@ -89,8 +93,8 @@ namespace Kuros.Actors.Enemies.Attacks
 
 		private void TakePlayerSnapshot()
 		{
-			if (Player == null || !GodotObject.IsInstanceValid(Player)) return;
-			_playerSnapshot = Player.GlobalPosition;
+			if (!IsInstanceValid(Enemy.CombatTarget)) return;
+			_playerSnapshot = Enemy.AimPosition;
 			_snapshotTaken = true;
 		}
 
@@ -111,6 +115,15 @@ namespace Kuros.Actors.Enemies.Attacks
 
 			float distance = ComputeClampedDistance(_blinkDirection);
 			_blinkEnd = origin + _blinkDirection * distance;
+			if (Enemy.CombatProfile != null)
+			{
+				_sweepContext = AttackContext.Capture(Enemy);
+				if (_sweepContext == null || !RoomScope2D.TryResolveMember(Enemy, out var room)) return;
+				if (room != null && !room.Contains(_blinkEnd))
+					_blinkEnd = room.Contains(targetPos) ? origin + _blinkDirection * Mathf.Min(distance, toTarget.Length()) : origin;
+				if (Enemy.CombatProfile.SolidReplica)
+					_blinkEnd = ResolveReplicaEnd(origin, _blinkEnd, targetPos);
+			}
 
 			Enemy.GlobalPosition = _blinkEnd;
 			Enemy.Velocity = Vector2.Zero;
@@ -119,15 +132,38 @@ namespace Kuros.Actors.Enemies.Attacks
 			Enemy.ForceUpdateTransform();
 			_blinked = true;
 
-			ApplyPlayerPassThrough();
+			ApplyPassThrough();
 			StartAfterimage();
 			SpawnDebugDraw();
+		}
+
+		private Vector2 ResolveReplicaEnd(Vector2 origin, Vector2 desired, Vector2 target)
+		{
+			var end = GeishaReplicaLanding.Resolve(Enemy, desired, Enemy.CollisionMask, alongPath: true);
+			// 同伴挡在目标前方，沿原路缩短会打空时，尝试在原突进走廊内错开一排。
+			if (end == desired || target.DistanceTo(desired) > CorridorHalfWidth
+				|| target.DistanceTo(end) <= CorridorHalfWidth) return end;
+			float step = Kuros.Builds.Replica.ReplicaPlacement.FootprintSize(Enemy, Enemy.GlobalTransform).Y + 2 * Enemy.SafeMargin;
+			if (step > CorridorHalfWidth) return end;
+			float length = desired.DistanceTo(origin);
+			foreach (float offset in new[] { -step, step })
+			{
+				var motion = (desired + Vector2.Down * offset - origin).LimitLength(length);
+				var candidate = origin + motion;
+				if (motion.IsZeroApprox() || candidate.DistanceTo(target) > CorridorHalfWidth
+					|| !GeishaReplicaLanding.Clear(Enemy, candidate, Enemy.CollisionMask)) continue;
+				var direction = motion.Normalized();
+				if (ComputeClampedDistance(direction) + .001f < motion.Length()) continue;
+				_blinkDirection = direction;
+				return candidate;
+			}
+			return end;
 		}
 
 		protected override void OnRecoveryStarted()
 		{
 			base.OnRecoveryStarted();
-			RestorePlayerCollision();
+			RestoreCollision();
 			StopAfterimage();
 		}
 
@@ -139,7 +175,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
 		protected override void OnAttackFinished()
 		{
-			RestorePlayerCollision();
+			RestoreCollision();
 			StopAfterimage();
 			FreeDebugDraw();
 			base.OnAttackFinished();
@@ -147,7 +183,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
 		public override void _ExitTree()
 		{
-			RestorePlayerCollision();
+			RestoreCollision();
 			StopAfterimage();
 			FreeDebugDraw();
 			base._ExitTree();
@@ -187,7 +223,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
 			uint mask = ObstacleMask != 0
 				? ObstacleMask
-				: (Enemy.CollisionMask & ~PlayerLayerBit());
+				: (Enemy.CollisionMask & ~PassThroughLayers());
 			var exclude = new Godot.Collections.Array<Rid> { Enemy.GetRid() };
 			Vector2 clipped = PlatformCarryPhysics.ClipMotion(Enemy, direction * desired, mask, exclude);
 			return clipped.Length();
@@ -198,16 +234,37 @@ namespace Kuros.Actors.Enemies.Attacks
 		{
 			if (_sweepApplied || !_blinked || Enemy == null) return;
 			_sweepApplied = true;
+			float damage = GetDamage();
+			if (damage <= 0f) return;
+			bool InCorridor(Vector2 point, out Vector2 nearest)
+			{
+				nearest = Geometry2D.GetClosestPointToSegment(point, _blinkStart, _blinkEnd);
+				return point.DistanceTo(nearest) <= CorridorHalfWidth;
+			}
+			Vector2 path = _blinkEnd - _blinkStart;
+			float diameter = Mathf.Max(.001f, 2f * CorridorHalfWidth);
+			using var bounds = new RectangleShape2D { Size = new Vector2(path.Length() + diameter, diameter) };
+			if (Enemy.CombatProfile != null)
+			{
+				if (_sweepContext is not { IsCancelled: false } context) return;
+				var transform = new Transform2D(path.Angle(), _blinkStart + path * .5f);
+				foreach (var target in context.TargetsInShape(bounds, transform))
+				{
+					if (InCorridor(AttackContext.AimCenter(target), out var nearest))
+						ResolveDeploymentContact(context, target, damage, nearest, _blinkDirection);
+				}
+				return;
+			}
+			DamageDispatcher.NotifyPassThroughHits(Enemy, damage, TargetableFactions,
+				bounds, new Transform2D(path.Angle(), _blinkStart + path * .5f),
+				area => InCorridor(area.GlobalPosition, out _), ContactImpact);
 			if (Player == null || !GodotObject.IsInstanceValid(Player)) return;
 
 			Vector2 center = Player.HitArea is { } hit && GodotObject.IsInstanceValid(hit)
 				? hit.GlobalPosition
 				: Player.GlobalPosition;
-			Vector2 closest = Geometry2D.GetClosestPointToSegment(center, _blinkStart, _blinkEnd);
-			if (center.DistanceTo(closest) > CorridorHalfWidth) return;
+			if (!InCorridor(center, out var closest)) return;
 
-			float damage = GetDamage();
-			if (damage <= 0f) return;
 			if (!DamageDispatcher.DealDamage(Player, damage, closest, Enemy, DamageSource.MeleeContact,
 					TargetableFactions.Player, AllowSelfDamage, null, _blinkDirection))
 			{
@@ -217,15 +274,15 @@ namespace Kuros.Actors.Enemies.Attacks
 			TryApplyPlayerKnockback(Player, KnockbackDistance, KnockbackDuration, _blinkDirection);
 		}
 
-		private void ApplyPlayerPassThrough()
+		private void ApplyPassThrough()
 		{
 			if (!IgnorePlayerCollisionDuringActive || Enemy == null || _maskSaved) return;
 			_savedMask = Enemy.CollisionMask;
-			Enemy.CollisionMask = _savedMask & ~PlayerLayerBit();
+			Enemy.CollisionMask = _savedMask & ~PassThroughLayers();
 			_maskSaved = true;
 		}
 
-		private void RestorePlayerCollision()
+		private void RestoreCollision()
 		{
 			if (!_maskSaved) return;
 			if (Enemy != null && GodotObject.IsInstanceValid(Enemy))
@@ -233,8 +290,14 @@ namespace Kuros.Actors.Enemies.Attacks
 			_maskSaved = false;
 		}
 
-		private uint PlayerLayerBit()
-			=> 1u << (Mathf.Clamp(PlayerCollisionLayer, 1, 32) - 1);
+		private uint PassThroughLayers()
+		{
+			uint mask = 1u << (Mathf.Clamp(PlayerCollisionLayer, 1, 32) - 1);
+			mask |= GameActor.ReplicaBodyMask;
+			if (Enemy.CombatProfile != null && EffectiveFactions.HasFlag(TargetableFactions.Enemy))
+				mask |= 1u << (Mathf.Clamp(EnemyCollisionLayer, 1, 32) - 1);
+			return mask;
+		}
 
 		private void StartAfterimage()
 		{

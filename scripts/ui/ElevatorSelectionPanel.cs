@@ -11,6 +11,12 @@ public partial class ElevatorSelectionPanel : CanvasLayer
     public event Action<int>? Confirmed;
     public event Action? Cancelled;
 
+    [ExportGroup("Room Icons")]
+    [Export] public RoomIconSet? IconSet { get; set; }
+    /// <summary>路线文字和共享图标的颜色。房间专属图片保留原色。</summary>
+    [Export] public Color RouteInk { get; set; } = new("#44434a");
+    [Export(PropertyHint.Range, "8,40,1")] public Vector2I IconBounds { get; set; } = new(22, 18);
+
     private const string Art = "res://assets/ui/elevator/";
     private const float DefaultCardHeight = 120;
     private readonly List<Card> _cards = new();
@@ -147,11 +153,10 @@ public partial class ElevatorSelectionPanel : CanvasLayer
 
     private void AddCard(StagePlan plan, int index)
     {
-        bool grid = plan.Config.RouteMode == StageRouteMode.Grid;
         var button = new Button { Flat = true, CustomMinimumSize = new Vector2(0, DefaultCardHeight),
             FocusMode = Control.FocusModeEnum.None, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
         _rows.AddChild(button);
-        var background = AddCardBackground(button, grid);
+        var background = AddCardBackground(button);
         var arrow = Picture(button, "选中框箭头.png", 0, 44, 33, 32);
         string floorName = plan.Config.IsHiddenFloor ? "?" :
             (plan.Config.Floor < 0 ? $"B{-plan.Config.Floor}" : $"{plan.Config.Floor}F");
@@ -162,36 +167,22 @@ public partial class ElevatorSelectionPanel : CanvasLayer
         var route = new RichTextLabel
         {
             Position = new Vector2(130, 56), Size = new Vector2(206, 52),
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart, FitContent = true,
             ScrollActive = false, MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        route.AddThemeColorOverride("default_color", new Color("#44434a"));
+        route.AddThemeColorOverride("default_color", RouteInk);
         route.AddThemeFontSizeOverride("normal_font_size", 15);
+        route.AddThemeConstantOverride("line_separation", 4);
         button.AddChild(route);
-        bool first = true;
-        foreach (var (label, icon) in plan.GetElevatorPreview())
+        PopulateRoute(route, plan);
+        void FitCard()
         {
-            if (!first) route.AddText(" → ");
-            first = false;
-            if (icon != null && icon.GetWidth() > 0 && icon.GetHeight() > 0)
-            {
-                float scale = Mathf.Min(26f / icon.GetWidth(), 22f / icon.GetHeight());
-                route.AddImage(icon, Mathf.Max(1, Mathf.RoundToInt(icon.GetWidth() * scale)),
-                    Mathf.Max(1, Mathf.RoundToInt(icon.GetHeight() * scale)), altText: label);
-            }
-            else route.AddText(label);
+            float height = Mathf.Max(DefaultCardHeight, route.Position.Y + route.GetCombinedMinimumSize().Y + 12);
+            button.CustomMinimumSize = new Vector2(0, height);
         }
-        if (grid)
-        {
-            route.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            route.FitContent = true;
-            void FitGridCard()
-            {
-                float height = Mathf.Max(DefaultCardHeight, route.Position.Y + route.GetCombinedMinimumSize().Y + 12);
-                button.CustomMinimumSize = new Vector2(0, height);
-            }
-            route.MinimumSizeChanged += FitGridCard;
-            FitGridCard();
-        }
+        route.MinimumSizeChanged += FitCard;
+        FitCard();
         button.TooltipText = plan.DescribeRoute();
 
         var backing = Picture(button, "未选中图片底图.png", 339, 17, 156, 85);
@@ -212,11 +203,67 @@ public partial class ElevatorSelectionPanel : CanvasLayer
         button.Pressed += () => Confirmed?.Invoke(index);
     }
 
-    private static Control AddCardBackground(Button button, bool grid)
+    private void PopulateRoute(RichTextLabel route, StagePlan plan)
+    {
+        var font = route.GetThemeFont("normal_font");
+        int textSize = route.GetThemeFontSize("normal_font_size");
+        int arrowSize = Mathf.RoundToInt(textSize * .8f);
+        const string arrow = "\u200a→\u200a";
+        float arrowWidth = font.GetStringSize(arrow, fontSize: arrowSize).X;
+        var items = new List<(Texture2D? Icon, Color Tint, Vector2I Size, string Label, float Width)>();
+        float total = 0;
+        foreach (var room in plan.GetElevatorPreview())
+        {
+            var (icon, tint) = ResolveIcon(room);
+            var size = Vector2I.Zero;
+            if (icon != null)
+            {
+                var fit = (Vector2)IconBounds / icon.GetSize();
+                size = ((Vector2I)(icon.GetSize() * Mathf.Min(fit.X, fit.Y)).Round()).Max(Vector2I.One);
+            }
+            float width = icon != null ? size.X : font.GetStringSize(room.Text, fontSize: textSize).X;
+            total += width + (items.Count > 0 ? arrowWidth : 0);
+            items.Add((icon, tint, size, room.Text, width));
+        }
+
+        // 长路线按实际宽度均分各行，箭头随对应房间一起换行。
+        float used = 0;
+        foreach (var item in items)
+        {
+            float width = item.Width + (used > 0 ? arrowWidth : 0);
+            if (used > 0)
+            {
+                int lines = Mathf.CeilToInt(total / route.Size.X);
+                if (used + width > route.Size.X || (lines > 1 && used + width * .5f > total / lines))
+                {
+                    route.Newline();
+                    total -= used;
+                    used = 0;
+                }
+                route.PushFontSize(arrowSize);
+                route.AddText(arrow);
+                route.Pop();
+            }
+            if (item.Icon != null)
+                route.AddImage(item.Icon, item.Size.X, item.Size.Y, item.Tint, altText: item.Label);
+            else route.AddText(item.Label);
+            used += width;
+        }
+    }
+
+    internal (Texture2D? Icon, Color Tint) ResolveIcon(StagePlan.PreviewRoom room)
+    {
+        static bool Valid(Texture2D? texture) => texture != null && texture is not AtlasTexture { Atlas: null }
+            && texture.GetWidth() > 0 && texture.GetHeight() > 0;
+
+        if (Valid(room.Icon)) return (room.Icon, Colors.White);
+        var shared = room.Type is RoomType type ? IconSet?.GetIcon(type) : null;
+        return (Valid(shared) ? shared : null, RouteInk);
+    }
+
+    private static Control AddCardBackground(Button button)
     {
         const string file = "未选中-底图.png";
-        if (!grid) return Picture(button, file, 17, 2, 493, 117);
-
         // Pull down the middle of the frame while keeping the floor badge and corners at their original sizes.
         var background = new NinePatchRect
         {

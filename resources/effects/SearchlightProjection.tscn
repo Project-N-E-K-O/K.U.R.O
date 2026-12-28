@@ -1,0 +1,33 @@
+[gd_scene load_steps=4 format=3 uid="uid://mbg4mhhy4dk1"]
+
+[ext_resource type="Shader" uid="uid://brjd2q16qpwxs" path="res://shaders/materials/searchlight_projection.gdshader" id="clip"]
+[ext_resource type="Script" uid="uid://chao7eqni1cgx" path="res://scripts/fx/SearchlightProjection.cs" id="projected"]
+
+[sub_resource type="ShaderMaterial" id="foreground"]
+resource_local_to_scene = true
+shader = ExtResource("clip")
+shader_parameter/foreground_a_rect = Vector4(0, 0, 0, 0)
+shader_parameter/foreground_b_rect = Vector4(0, 0, 0, 0)
+shader_parameter/projection_motion = Vector4(0, 0, 0, 0)
+
+[node name="SearchlightProjection" type="Node2D"]
+material = SubResource("foreground")
+script = ExtResource("projected")
+FrameIrregularity = 0.015
+RingWidth = 10.0
+SideWidth = 1.5
+CornerBreak = 0.34
+Retrace = 0.5
+RandomizeStrokeSeed = true
+StrokeFrameSeconds = 0.1
+StrokeMotionPixels = 2.5
+FlickerStrength = 0.08
+Loop = true
+CrossCount = 0
+Radius = 250.0
+ShowRing = true
+DepthRatio = 0.7
+ProjectionHeight = 1540.0
+BeamOpacity = 0.34
+TopFadeRatio = 0.33
+Tint = Color(1, 0.0980392, 0.235294, 1)

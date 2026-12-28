@@ -1,4 +1,4 @@
-[gd_scene load_steps=55 format=3 uid="uid://ufprfd4r8ijj"]
+[gd_scene load_steps=58 format=3 uid="uid://ufprfd4r8ijj"]
 
 [ext_resource type="Script" uid="uid://dj1eq3skmq5qf" path="res://scripts/actors/heroes/attacks/PlayerLaserPointerAttack.cs" id="0_laserptr"]
 [ext_resource type="Script" uid="uid://12wblt72y8xt" path="res://scripts/actors/heroes/MainCharacter.cs" id="1_om6pm"]
@@ -9,6 +9,7 @@
 [ext_resource type="Script" uid="uid://4dd56677a2aa" path="res://scripts/controllers/ShadowFollower.cs" id="4_oyipt"]
 [ext_resource type="Script" uid="uid://bp7k64w3rc75b" path="res://scripts/controllers/ShadowGroundController.cs" id="5_d8jc4"]
 [ext_resource type="Script" uid="uid://cenpuhlcgesin" path="res://scripts/systems/fsm/StateMachine.cs" id="5_y1hyr"]
+[ext_resource type="Shader" uid="uid://c8pk3bgx84cqs" path="res://shaders/materials/group_outline.gdshader" id="6_lmt3r"]
 [ext_resource type="Script" uid="uid://0u5whf0qv6i5" path="res://scripts/actors/heroes/states/PlayerIdleState.cs" id="6_r1uv4"]
 [ext_resource type="Script" uid="uid://cue6hp5ws2264" path="res://scripts/actors/heroes/states/PlayerWalkState.cs" id="7_mcamx"]
 [ext_resource type="Script" uid="uid://d3ancpb5wo2ie" path="res://scripts/actors/heroes/states/PlayerAttackState.cs" id="8_rfchi"]
@@ -49,12 +50,23 @@
 [ext_resource type="PackedScene" uid="uid://dva26mfp5yohw" path="res://scenes/objects/Animation_character.tscn" id="fall_effect"]
 [ext_resource type="Script" uid="uid://25fh1q2hxwa0" path="res://scripts/actors/heroes/states/PlayerFallState.cs" id="fall_state"]
 [ext_resource type="Script" uid="uid://ce7lkxrd5xsq0" path="res://scripts/actors/heroes/states/PlayerFlightState.cs" id="flight_state"]
+[ext_resource type="Script" uid="uid://gf6brq2akpmn" path="res://scripts/core/SpineVisualGroup.cs" id="visual_group"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_0y2r2"]
 shader = ExtResource("2_4ht1x")
 shader_parameter/softness = 0.5
 shader_parameter/alpha = 0.4
 shader_parameter/shadow_color = Color(0, 0, 0, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_lmt3r"]
+resource_local_to_scene = true
+shader = ExtResource("6_lmt3r")
+shader_parameter/outline_color = Color(0.02, 0.02, 0.02, 0.85)
+shader_parameter/outline_size = 20.0
+shader_parameter/outline_basis = Vector4(0.24793388, 0, 0, 0.24793388)
+shader_parameter/outline_samples = 12
+shader_parameter/outline_alpha_threshold = 0.0
+shader_parameter/outline_only = false
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_t2lf0"]
 radius = 100.0
@@ -69,7 +81,7 @@ size = Vector2(600, 300)
 [sub_resource type="CircleShape2D" id="CircleShape2D_0y2r2"]
 radius = 700.0
 
-[node name="MainCharacter" type="CharacterBody2D" node_paths=PackedStringArray("AttackArea", "AttackArea", "FlightVisuals", "FlightPivot", "FlightShadow", "StateMachine", "EffectController")]
+[node name="MainCharacter" type="CharacterBody2D" node_paths=PackedStringArray("AttackArea", "AttackArea", "FlightVisuals", "FlightPivot", "FlightShadow", "StateMachine", "EffectController", "VisualGroup")]
 z_index = 2
 y_sort_enabled = true
 position = Vector2(0, 0.99999994)
@@ -87,8 +99,9 @@ DebugOverlayOffset = Vector2(-1200, 200)
 DebugOverlayFontSize = 128
 DebugOverlayColor = Color(0, 0.76862746, 0, 1)
 AttackArea = NodePath("AttackArea")
-LeftHandAttachmentPath = NodePath("SpineSprite/SpineBoneNode")
-FlightVisuals = [NodePath("SpineSprite"), NodePath("OutlineLayer")]
+AttackMotionBonePath = NodePath("VisualGroup/SpineSprite/SpineBoneNode")
+LeftHandAttachmentPath = NodePath("VisualGroup/SpineSprite/SpineBoneNode")
+FlightVisuals = [NodePath("VisualGroup")]
 FlightPivot = NodePath("FlightPivot2D")
 FlightShadow = NodePath("Shadow")
 Speed = 500.0
@@ -98,6 +111,7 @@ MaxHealth = 120
 AiDescription = "玩家，受博士委托前来调查失控酒店AI的搭档、伙伴"
 StateMachine = NodePath("StateMachine")
 EffectController = NodePath("EffectController")
+VisualGroup = NodePath("VisualGroup")
 DamageFlashColor = Color(18.892157, 18.892157, 18.892157, 1)
 AllowDashFromThrowWeaponHolding = true
 
@@ -106,82 +120,43 @@ material = SubResource("ShaderMaterial_0y2r2")
 scale = Vector2(12, 5)
 texture = ExtResource("3_tdm7a")
 script = ExtResource("4_oyipt")
-TargetBone = NodePath("../SpineSprite/SpineShadowFolllowerBoneNode")
+TargetBone = NodePath("../VisualGroup/SpineSprite/SpineShadowFolllowerBoneNode")
 
 [node name="ShadowGroundController" type="Node" parent="Shadow"]
 script = ExtResource("5_d8jc4")
 
-[node name="OutlineLayer" type="Node2D" parent="."]
-show_behind_parent = true
+[node name="VisualGroup" type="CanvasGroup" parent="." node_paths=PackedStringArray("SpineSprite")]
+material = SubResource("ShaderMaterial_lmt3r")
+fit_margin = 7.0
+clear_margin = 7.0
+script = ExtResource("visual_group")
+SpineSprite = NodePath("SpineSprite")
+OutlineOpacity = 0.85
 
-[node name="OutlineSpineSprite_Left" type="SpineSprite" parent="OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(-20, 0)
-skeleton_data_res = ExtResource("4_o4xwm")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 0.99
-script = ExtResource("4_ixg0x")
-
-[node name="OutlineSpineSprite_Right" type="SpineSprite" parent="OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(20, 0)
-skeleton_data_res = ExtResource("4_o4xwm")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 0.99
-script = ExtResource("4_ixg0x")
-
-[node name="OutlineSpineSprite_Up" type="SpineSprite" parent="OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(0, -20)
-skeleton_data_res = ExtResource("4_o4xwm")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 0.99
-script = ExtResource("4_ixg0x")
-
-[node name="OutlineSpineSprite_Down" type="SpineSprite" parent="OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(0, 20)
-skeleton_data_res = ExtResource("4_o4xwm")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 0.99
-script = ExtResource("4_ixg0x")
-
-[node name="SpineSprite" type="SpineSprite" parent="."]
+[node name="SpineSprite" type="SpineSprite" parent="VisualGroup" node_paths=PackedStringArray("back_attachment")]
 skeleton_data_res = ExtResource("4_o4xwm")
 preview_skin = "default"
 preview_animation = "-- Empty --"
-preview_frame = false
-preview_time = 0.53
+preview_frame = true
+preview_time = 1.0666667
 script = ExtResource("4_ixg0x")
+back_attachment = NodePath("SpineBoneNode")
 
-[node name="SpineBoneNode" type="SpineBoneNode" parent="SpineSprite"]
-show_behind_parent = true
-z_index = -1
-position = Vector2(0.81878656, -473.96185)
-rotation = -1.6159917
-scale = Vector2(0.9999998, 0.9999998)
-bone_name = "Upper Body"
-
-[node name="SpineHoldingBoneNode" type="SpineBoneNode" parent="SpineSprite"]
+[node name="SpineBoneNode" type="SpineBoneNode" parent="VisualGroup/SpineSprite"]
 show_behind_parent = true
 position = Vector2(0.81878656, -473.96185)
 rotation = -1.6159917
 scale = Vector2(0.9999998, 0.9999998)
 bone_name = "Upper Body"
 
-[node name="SpineShadowFolllowerBoneNode" type="SpineBoneNode" parent="SpineSprite"]
+[node name="SpineHoldingBoneNode" type="SpineBoneNode" parent="VisualGroup/SpineSprite"]
+show_behind_parent = true
+position = Vector2(0.81878656, -473.96185)
+rotation = -1.6159917
+scale = Vector2(0.9999998, 0.9999998)
+bone_name = "Upper Body"
+
+[node name="SpineShadowFolllowerBoneNode" type="SpineBoneNode" parent="VisualGroup/SpineSprite"]
 show_behind_parent = true
 position = Vector2(-8.999531, -324.90057)
 rotation = -1.5050236
@@ -295,7 +270,7 @@ MoveSpeedPercent = 25.0
 HitEffectScene = ExtResource("11_6hy0m")
 HitEffectForceTopLevel = true
 HitEffectLocalOffset = Vector2(0, -350)
-RequiredItemId = "Weapon_Brawl_iscoBall"
+RequiredItemId = "Weapon_Brawl_DiscoBall"
 
 [node name="SlashExpandBaton" type="Node" parent="StateMachine/Attack"]
 script = ExtResource("9_13pt2")
@@ -376,7 +351,7 @@ EnableEnemyContactStop = false
 HitEffectScene = ExtResource("13_f18x1")
 HitEffectForceTopLevel = true
 HitEffectLocalOffset = Vector2(0, -350)
-RequiredItemId = "Weapon_Stab_umbrella"
+RequiredItemId = "Weapon_Stab_Umbrella"
 
 [node name="StabDrill" type="Node" parent="StateMachine/Attack"]
 script = ExtResource("19_battery")
@@ -418,8 +393,9 @@ MoveSpeedPercent = 30.0
 RequiredItemId = "Weapon_Stab_laserPointer"
 SkipWarmupOnRecoveryRestart = true
 
-[node name="Hit" type="Node" parent="StateMachine"]
+[node name="Hit" type="Node" parent="StateMachine" node_paths=PackedStringArray("ItemInteraction")]
 script = ExtResource("10_utqjm")
+ItemInteraction = NodePath("../../ItemInteraction")
 HitImpactDuration = 0.13
 RecoverDuration = 0.2
 
@@ -477,18 +453,20 @@ ShowObtainedPopupEnabled = false
 script = ExtResource("18_utqjm")
 Inventory = NodePath("../Inventory")
 
-[node name="ItemInteraction" type="Node" parent="." node_paths=PackedStringArray("InventoryComponent")]
+[node name="ItemInteraction" type="Node" parent="." node_paths=PackedStringArray("InventoryComponent", "HoldingAttachment", "PickupState")]
 script = ExtResource("19_t3prk")
 InventoryComponent = NodePath("../Inventory")
+HoldingAttachment = NodePath("../ItemHoldingAttachment")
 DropOffset = Vector2(50, -100)
 ThrowOffset = Vector2(0, -10)
 InteractionAreaPath = NodePath("../GrabArea")
+PickupState = NodePath("../StateMachine/PickUp")
 
 [node name="ItemAttachment" type="Node" parent="." node_paths=PackedStringArray("Inventory")]
 script = ExtResource("20_4ht1x")
 Inventory = NodePath("../Inventory")
-AttachmentParentPath = NodePath("../SpineSprite")
-SpineSlotNodePath = NodePath("../SpineSprite/SpineBoneNode")
+AttachmentParentPath = NodePath("../VisualGroup/SpineSprite")
+SpineSlotNodePath = NodePath("../VisualGroup/SpineSprite/SpineBoneNode")
 ManageThrowableItems = false
 RotateBoneOffsetWithBone = true
 IconRotationDegrees = -120.0
@@ -496,8 +474,8 @@ IconRotationDegrees = -120.0
 [node name="ItemHoldingAttachment" type="Node" parent="." node_paths=PackedStringArray("Inventory")]
 script = ExtResource("20_4ht1x")
 Inventory = NodePath("../Inventory")
-AttachmentParentPath = NodePath("../SpineSprite")
-SpineSlotNodePath = NodePath("../SpineSprite/SpineHoldingBoneNode")
+AttachmentParentPath = NodePath("../VisualGroup/SpineSprite")
+SpineSlotNodePath = NodePath("../VisualGroup/SpineSprite/SpineHoldingBoneNode")
 ShowHoldingItemStates = Array[String](["IdleHolding", "RunHolding", "Throw"])
 BoneIconOffset = Vector2(1024, 0)
 RotateBoneOffsetWithBone = true
@@ -512,6 +490,7 @@ script = ExtResource("21_utqjm")
 
 [node name="AfterimageController" type="Node" parent="."]
 script = ExtResource("45_afterimage")
+sprite_path = NodePath("../VisualGroup/SpineSprite")
 lifetime = 0.2
 ghost_color = Color(0.20784314, 0.49803922, 0.40392157, 1)
 
@@ -532,7 +511,7 @@ scale = Vector2(2.205, 2.205)
 
 [node name="ThrowTrajectoryPreview" type="Node2D" parent="."]
 visible = false
-z_index = 1
+z_index = 2
 z_as_relative = false
 script = ExtResource("43_throwpreview")
 HorizontalDistanceMultiplier = 2.1

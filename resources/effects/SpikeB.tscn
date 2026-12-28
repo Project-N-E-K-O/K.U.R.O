@@ -1,0 +1,157 @@
+[gd_scene load_steps=21 format=3 uid="uid://51wpbdo64f7b"]
+
+[ext_resource type="Script" uid="uid://bgpjqwoephpsr" path="res://scripts/effects/SpikeB.cs" id="1"]
+[ext_resource type="Script" uid="uid://ufacv8lblpwq" path="res://scripts/effects/SlowHitAreaEffect.cs" id="2"]
+[ext_resource type="Shader" uid="uid://cgt8onjsoqr12" path="res://shaders/materials/sprite_outline.gdshader" id="2_6bjac"]
+[ext_resource type="Texture2D" uid="uid://hieghj58smcg" path="res://assets/effect/SpawnEffect/SpawnEffectA/dianti0008.png" id="3_6m2bj"]
+[ext_resource type="Shader" uid="uid://caxdo713k5kug" path="res://shaders/materials/sparkling.gdshader" id="6_lddqg"]
+[ext_resource type="Texture2D" uid="uid://c4ho7jeurelbt" path="res://assets/objects/spikeB/SpikeB_000.png" id="f0"]
+[ext_resource type="Texture2D" uid="uid://wgk404674rei" path="res://assets/objects/spikeB/SpikeB_001.png" id="f1"]
+[ext_resource type="Texture2D" uid="uid://bk4wssqt1u48x" path="res://assets/objects/spikeB/SpikeB_002.png" id="f2"]
+[ext_resource type="Texture2D" uid="uid://uusupaecqbkw" path="res://assets/objects/spikeB/SpikeB_003.png" id="f3"]
+[ext_resource type="Texture2D" uid="uid://8hmfb0tfa2p7" path="res://assets/objects/spikeB/SpikeB_004.png" id="f4"]
+[ext_resource type="Texture2D" uid="uid://b2rgxll1fq4vo" path="res://assets/objects/spikeB/SpikeB_005.png" id="f5"]
+[ext_resource type="Texture2D" uid="uid://bx4myvaujye8o" path="res://assets/objects/spikeB/SpikeB_006.png" id="f6"]
+[ext_resource type="Texture2D" uid="uid://dcvk1f053ram5" path="res://assets/objects/spikeB/SpikeB_007.png" id="f7"]
+[ext_resource type="Texture2D" uid="uid://d1tvfy3m74qlf" path="res://assets/objects/spikeB/SpikeB_008.png" id="f8"]
+[ext_resource type="Texture2D" uid="uid://bwj2fkxfhi5fg" path="res://assets/objects/spikeB/SpikeB_009.png" id="f9"]
+
+[sub_resource type="ConvexPolygonShape2D" id="base"]
+points = PackedVector2Array(-30, 0, -21, -14, 0, -20, 21, -14, 30, 0, 21, 14, 0, 20, -21, 14)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_6m2bj"]
+shader = ExtResource("2_6bjac")
+shader_parameter/outline_color = Color(0.019607844, 0.019607844, 0.019607844, 1)
+shader_parameter/outline_size = 12.0000001788144
+shader_parameter/alpha_threshold = 0.5
+shader_parameter/edge_softness = 0.12
+shader_parameter/preserve_fill = true
+
+[sub_resource type="SpriteFrames" id="outline_frames"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("3_6m2bj")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_6m2bj")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_6m2bj")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_6m2bj")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_6m2bj")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_6m2bj")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_6m2bj")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_6m2bj")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_6m2bj")
+}, {
+"duration": 1.0,
+"texture": ExtResource("f8")
+}, {
+"duration": 1.0,
+"texture": ExtResource("f9")
+}],
+"loop": false,
+"name": &"default",
+"speed": 25.0
+}]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_83nt0"]
+shader = ExtResource("6_lddqg")
+shader_parameter/highlight_width = 0.08
+shader_parameter/highlight_speed = 2.0
+shader_parameter/highlight_intensity = 1.2
+shader_parameter/highlight_interval = 1.00000002375
+shader_parameter/brightness = 1.0
+shader_parameter/alpha_factor = 1.0
+
+[sub_resource type="SpriteFrames" id="spike_frames"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("3_6m2bj")
+}, {
+"duration": 1.0,
+"texture": ExtResource("f0")
+}, {
+"duration": 1.0,
+"texture": ExtResource("f1")
+}, {
+"duration": 1.0,
+"texture": ExtResource("f2")
+}, {
+"duration": 1.0,
+"texture": ExtResource("f3")
+}, {
+"duration": 1.0,
+"texture": ExtResource("f4")
+}, {
+"duration": 1.0,
+"texture": ExtResource("f5")
+}, {
+"duration": 1.0,
+"texture": ExtResource("f6")
+}, {
+"duration": 1.0,
+"texture": ExtResource("f7")
+}, {
+"duration": 1.0,
+"texture": ExtResource("f8")
+}, {
+"duration": 1.0,
+"texture": ExtResource("f9")
+}],
+"loop": false,
+"name": &"default",
+"speed": 25.0
+}]
+
+[node name="SpikeB" type="Node2D"]
+z_index = 1
+script = ExtResource("1")
+Cells = Array[Vector2i]([])
+FrameRate = 25.0
+HideRestFrame = true
+FirstOutlineFrame = 9
+FirstHitFrame = 7
+SpritePath = NodePath("AnimatedSprite2D")
+OutlinePath = NodePath("Outline")
+ContactPath = NodePath("Contact")
+Footprint = SubResource("base")
+
+[node name="Outline" type="AnimatedSprite2D" parent="."]
+material = SubResource("ShaderMaterial_6m2bj")
+scale = Vector2(0.33, 0.33)
+sprite_frames = SubResource("outline_frames")
+frame = 10
+centered = false
+offset = Vector2(-250, -372)
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+material = SubResource("ShaderMaterial_83nt0")
+scale = Vector2(0.33, 0.33)
+sprite_frames = SubResource("spike_frames")
+frame = 10
+centered = false
+offset = Vector2(-250, -372)
+
+[node name="Contact" type="Node2D" parent="." node_paths=PackedStringArray("HitArea")]
+script = ExtResource("2")
+HitArea = NodePath("Footprints")
+
+[node name="Footprints" type="Area2D" parent="Contact"]
+collision_layer = 0
+collision_mask = 4
+monitorable = false

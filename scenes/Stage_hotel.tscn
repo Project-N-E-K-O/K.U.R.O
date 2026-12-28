@@ -49,7 +49,7 @@ Catalog = ExtResource("hotel_rooms")
 [node name="StageSession" type="Node" parent="." node_paths=PackedStringArray("CompanionSkills", "ProgressPlayer")]
 script = ExtResource("16_sess")
 AllConfigs = Array[ExtResource("17_scfg")]([ExtResource("hotel_lobby"), ExtResource("9_bldtf"), ExtResource("8_83iw7"), ExtResource("9_5g8wj"), ExtResource("10_axi2i"), ExtResource("11_i2bjf"), ExtResource("12_axi2i"), ExtResource("13_i2bjf"), ExtResource("13_ohqcc"), ExtResource("14_i2bjf"), ExtResource("hotel_exit")])
-StartStage = ExtResource("9_bldtf")
+StartStage = ExtResource("14_i2bjf")
 Difficulty = ExtResource("18_diff")
 Progression = ExtResource("progression")
 CompanionSkills = NodePath("../World/P2/AI_Executor")

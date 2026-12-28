@@ -76,7 +76,7 @@ namespace Kuros.Builds.Throw
         private void OnPieceThrown(RigidBodyWorldItemEntity entity)
         {
             if (Actor == null || !GodotObject.IsInstanceValid(entity)) return;
-            if (entity.LastDroppedBy != Actor) return;
+            if (entity.LastDroppedBy != Actor || entity.IsHitDrop) return;
             // 仅乱码块(件)分裂:投掷/放置恢复与直接生成的件都在身份组;环境家具不分
             if (!entity.IsInGroup(RigidBodyWorldItemEntity.ThrowCorePieceIdentityTag)) return;
 

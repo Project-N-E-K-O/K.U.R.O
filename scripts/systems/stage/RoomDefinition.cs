@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace Kuros.Systems.Stage
@@ -25,5 +26,14 @@ namespace Kuros.Systems.Stage
         [Export] public Texture2D? ElevatorPreviewIcon { get; set; }
         [Export] public string[] RouteTags { get; set; } = System.Array.Empty<string>();
         [Export(PropertyHint.File, "*.tscn,*.scn")] public string ScenePath { get; set; } = "";
+
+        // 只有普通网格房的位置限制使用这两个标签，其他路线标签仍由楼层筛选。
+        internal bool AllowsGridPosition(bool onMainRoute)
+        {
+            bool main = Array.Exists(RouteTags, tag => string.Equals(tag, "Main", StringComparison.OrdinalIgnoreCase));
+            bool branch = Array.Exists(RouteTags, tag => string.Equals(tag, "Branch", StringComparison.OrdinalIgnoreCase));
+            if (!main && !branch) return true;
+            return onMainRoute ? main : branch;
+        }
     }
 }

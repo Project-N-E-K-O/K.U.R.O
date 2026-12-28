@@ -1,4 +1,4 @@
-[gd_scene load_steps=37 format=3 uid="uid://c8vybjepi2mam"]
+[gd_scene load_steps=38 format=3 uid="uid://c8vybjepi2mam"]
 
 [ext_resource type="Texture2D" uid="uid://brjaqxel52a2o" path="res://assets/BuildIcon/icon.svg" id="1_sd8aq"]
 [ext_resource type="Script" uid="uid://cra7y7mt0x1j8" path="res://scripts/managers/CameraZoneArea.cs" id="1_un2cb"]
@@ -13,6 +13,7 @@
 [ext_resource type="Texture2D" uid="uid://bh8t4jl8ruovc" path="res://assets/environments/scene_3_hotel/地面B.png" id="10_lwmi3"]
 [ext_resource type="Texture2D" uid="uid://jy25fbx75r7w" path="res://assets/environments/scene_3_hotel/墙壁C.png" id="11_8jfe3"]
 [ext_resource type="PackedScene" uid="uid://df51wgv346jhn" path="res://scenes/environments/elevatorGate_C_flip.tscn" id="12_er0dh"]
+[ext_resource type="Material" path="res://shaders/materials/floors/C_diamond_b.tres" id="floor_material"]
 [ext_resource type="PackedScene" uid="uid://dtnlow2ek5g46" path="res://scenes/items/Furniture_C_chairB.tscn" id="13_phl0c"]
 [ext_resource type="PackedScene" uid="uid://dnq70gu3rymcb" path="res://scenes/items/Furniture_C_chairB_fwd.tscn" id="14_4smve"]
 [ext_resource type="PackedScene" uid="uid://bjjo7k06e4sqb" path="res://scenes/items/Furniture_C_tableSquareA.tscn" id="15_5esb7"]
@@ -166,7 +167,6 @@ EnableTrigger = false
 SpawnAreaExtents = Vector2(2400, 1000)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
-EnemyAppearDelay = 1.0
 AutoLowerFrontEffectAfterEnemySpawn = true
 ShowDebugOverlay = false
 DebugLineWidth = 8.0
@@ -175,6 +175,7 @@ DebugLineWidth = 8.0
 
 [node name="Floor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 texture = ExtResource("10_lwmi3")
 script = ExtResource("floor_visual_script")
 NorthExteriorTexture = ExtResource("floor_reflection_texture")
@@ -228,6 +229,7 @@ shape = SubResource("RectangleShape2D_qm83g")
 debug_color = Color(0, 0, 0, 0.21568628)
 
 [node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+visible = false
 position = Vector2(122, -196)
 navigation_polygon = SubResource("NavigationPolygon_ka7vx")
 

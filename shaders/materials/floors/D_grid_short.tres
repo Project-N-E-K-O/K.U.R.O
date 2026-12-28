@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://shaders/materials/floor_tile_density.gdshader" id="1_density"]
+
+[resource]
+shader = ExtResource("1_density")
+shader_parameter/repeat_band_px = Vector2(607, 1040)
+shader_parameter/extra_cycles = 1
+shader_parameter/smooth_grid = true

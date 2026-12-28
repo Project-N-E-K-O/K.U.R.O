@@ -154,13 +154,14 @@ size = Vector2(10, 200)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_vps3s"]
 size = Vector2(250, 120)
 
-[node name="FurnitureDrone" type="Node2D"]
+[node name="FurnitureDrone" type="Node2D" node_paths=PackedStringArray("ThrowVisualAnchor")]
 z_index = 2
 y_sort_enabled = true
 script = ExtResource("1_cu1mk")
 ItemDefinition = ExtResource("2_cu1mk")
 GrabAreaPath = NodePath("RigidBody2D/CollisionArea")
 HighlightSpritePath = NodePath("RigidBody2D/Outline")
+ThrowVisualAnchor = NodePath("RigidBody2D/Outline/DroneBase")
 DefaultOutlineColor = Color(0, 0, 0, 0)
 MinDamageVelocity = 0.0
 DestructionAnimationDuration = 0.0

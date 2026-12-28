@@ -38,7 +38,7 @@ namespace Kuros.Effects
         private bool _subscribed;
         /// <summary>正在被本音波减速的敌人（减速本身记在 SharedSpeedSlowManager 里，这里只记"我登记过谁"）。</summary>
         private readonly HashSet<GameActor> _slowedEnemies = new();
-        private readonly List<Node2D> _activeVisuals = new();
+        private readonly HashSet<GameActor> _inside = new();
         private Node2D? _coneTemplate;
 
         private Vector2 _coneOrigin;
@@ -80,8 +80,8 @@ namespace Kuros.Effects
                 DamageEventBus.UnsubscribeWithSource(OnDamageResolved);
                 _subscribed = false;
             }
-            RestoreSlowedEnemies();
-            ClearAllVisuals();
+            DeactivateCone();
+
             base.OnRemoved();
         }
 
@@ -90,14 +90,15 @@ namespace Kuros.Effects
             if (!_coneActive) return;
 
             // 目标失效/死亡 → 锥形终止
-            if (_coneTarget == null || !IsInstanceValid(_coneTarget) || _coneTarget.IsDeadOrDying)
+            if (!AttackContext.Live(Actor) || !AttackContext.Live(_coneTarget)
+                || !AttackContext.SameRoom(Actor, _coneTarget))
             {
                 DeactivateCone();
                 return;
             }
 
             // 声波跟随被命中敌人移动（原点每帧刷新到敌人当前受击中心）
-            _coneOrigin = GetEnemyHitCenter(_coneTarget);
+            _coneOrigin = AttackContext.AimCenter(_coneTarget);
             if (_coneVisual != null && IsInstanceValid(_coneVisual))
             {
                 _coneVisual.GlobalPosition = _coneOrigin;
@@ -115,19 +116,18 @@ namespace Kuros.Effects
             }
 
             _damageTickTimer += (float)delta;
-            if (_damageTickTimer >= DamageInterval)
-            {
-                _damageTickTimer -= DamageInterval;
-                ApplyPeriodicDamage();
-            }
+            bool pulse = _damageTickTimer >= DamageInterval;
+            if (pulse) _damageTickTimer -= DamageInterval;
+            UpdateCone(pulse);
         }
+
 
         private void OnDamageResolved(GameActor attacker, GameActor target, int damage, DamageSource source)
         {
             if (source != DamageSource.DirectAttack) return;
             if (Actor == null || attacker != Actor) return;
             if (damage <= 0) return;
-            if (target.IsDeadOrDying) return;
+            if (!AttackContext.Live(Actor) || !AttackContext.Live(target) || !AttackContext.SameRoom(Actor, target)) return;
 
             // 只有挂载本特效的武器命中才驱动锥形（其他武器的命中不触发、不刷新）
             if (!IsHitFromEffectWeapon(attacker)) return;
@@ -137,13 +137,15 @@ namespace Kuros.Effects
                 // 锥形激活期间：同一目标再次被该武器命中 → 刷新锥形持续时间（视觉重新生成，伤害周期计时不重置）
                 if (target == _coneTarget)
                 {
+                    Refresh();
                     _coneRemaining = Duration;
                     RefreshConeVisual();
                 }
                 return;
             }
 
-            var origin = GetEnemyHitCenter(target);
+            var origin = AttackContext.AimCenter(target);
+            Refresh();
             var coneDir = (origin - Actor.GlobalPosition).Normalized();
 
             _coneOrigin = origin;
@@ -154,79 +156,50 @@ namespace Kuros.Effects
             _damageTickTimer = 0f;
 
             _coneVisual = SpawnConeVisual(origin, coneDir);
-            ApplyPeriodicDamage();
-            ApplyConeSlow(origin, coneDir);
+            UpdateCone(true);
         }
 
-        private void ApplyPeriodicDamage()
+        // 减速跟随当前锥形，伤害仅在首击和周期到达时触发。每个音波只撤销自己登记的一份。
+        private void UpdateCone(bool pulse)
         {
-            var tree = GetTree();
-            if (tree == null) return;
+            float halfAngle = Mathf.DegToRad(ConeAngle * 0.5f);
+            bool InArc(Vector2 point)
+            {
+                Vector2 offset = point - _coneOrigin;
+                return offset.LengthSquared() <= ConeRange * ConeRange
+                    && (offset.IsZeroApprox() || Mathf.Abs(_coneDir.AngleTo(offset)) <= halfAngle);
+            }
 
-            float halfAngleRad = Mathf.DegToRad(ConeAngle * 0.5f);
-
+            _inside.Clear();
             if (TargetableFactions.HasFlag(TargetableFactions.Enemy))
             {
-                foreach (var node in tree.GetNodesInGroup("enemies"))
+                foreach (var enemy in AttackContext.EnemiesInRadius(Actor, _coneOrigin, ConeRange))
                 {
-                    if (node is not GameActor enemy || !IsInstanceValid(enemy) || enemy.IsDeadOrDying)
-                        continue;
-
-                    if (!IsEnemyInCone(enemy, _coneOrigin, _coneDir, halfAngleRad))
-                        continue;
-
-                    if (Damage > 0)
+                    if (!InArc(AttackContext.AimCenter(enemy))) continue;
+                    if (pulse && Damage > 0)
                         enemy.TakeDamage(Damage, _coneOrigin, Actor, DamageSource.AreaEffect);
+                    if (!_coneActive) return;
+                    if (!AttackContext.Live(enemy) || !enemy.CanBeAffected(this)
+                        || enemy.ActiveImmunities.HasFlag(ImmunityFlags.SpeedSlow)) continue;
+                    _inside.Add(enemy);
+                    if (_slowedEnemies.Add(enemy)) SharedSpeedSlowManager.Apply(enemy, SlowMultiplier);
                 }
             }
-
-            if (TargetableFactions.HasFlag(TargetableFactions.WorldItem))
+            _slowedEnemies.RemoveWhere(enemy =>
             {
-                foreach (var node in tree.GetNodesInGroup("world_items"))
-                {
-                    if (node is not Node2D item || !IsInstanceValid(item)) continue;
+                if (_inside.Contains(enemy)) return false;
+                SharedSpeedSlowManager.Remove(enemy, SlowMultiplier);
+                return true;
+            });
 
-                    var toTarget = item.GlobalPosition - _coneOrigin;
-                    float dist = toTarget.Length();
-                    if (dist > ConeRange) continue;
-                    float angle = _coneDir.AngleTo(toTarget);
-                    if (Mathf.Abs(angle) > halfAngleRad) continue;
-
-                    if (Damage > 0)
-                        DamageDispatcher.DealDamage(item, Damage, _coneOrigin, Actor, DamageSource.AreaEffect, TargetableFactions);
-                }
+            if (!pulse || Damage <= 0 || !TargetableFactions.HasFlag(TargetableFactions.WorldItem)) return;
+            foreach (var node in GetTree().GetNodesInGroup("world_items"))
+            {
+                if (node is Node2D item && AttackContext.SameRoom(Actor, item) && InArc(item.GlobalPosition))
+                    DamageDispatcher.DealDamage(item, Damage, _coneOrigin, Actor, DamageSource.AreaEffect, TargetableFactions);
             }
         }
 
-        private void ApplyConeSlow(Vector2 coneOrigin, Vector2 coneDir)
-        {
-            var tree = GetTree();
-            if (tree == null) return;
-
-            float halfAngleRad = Mathf.DegToRad(ConeAngle * 0.5f);
-
-            foreach (var node in tree.GetNodesInGroup("enemies"))
-            {
-                if (node is not GameActor enemy || !IsInstanceValid(enemy) || enemy.IsDeadOrDying)
-                    continue;
-                if (_slowedEnemies.Contains(enemy))
-                    continue;
-
-                if (!IsEnemyInCone(enemy, coneOrigin, coneDir, halfAngleRad))
-                    continue;
-
-                ApplySlow(enemy);
-            }
-        }
-
-        private bool IsEnemyInCone(GameActor enemy, Vector2 origin, Vector2 dir, float halfAngleRad)
-        {
-            var toTarget = GetEnemyHitCenter(enemy) - origin;
-            float dist = toTarget.Length();
-            if (dist > ConeRange) return false;
-            float angle = dir.AngleTo(toTarget);
-            return Mathf.Abs(angle) <= halfAngleRad;
-        }
 
         private Node2D? SpawnConeVisual(Vector2 origin, Vector2 coneDir)
         {
@@ -236,8 +209,10 @@ namespace Kuros.Effects
             if (clone == null) return null;
 
             clone.Visible = true;
+            GetTree().CurrentScene.AddChild(clone);
             clone.GlobalPosition = origin;
-            clone.Rotation = coneDir.Angle();
+            clone.GlobalRotation = coneDir.Angle();
+
 
             var coneRect = clone.GetNodeOrNull<ColorRect>("ConeRect");
             if (coneRect?.Material is ShaderMaterial mat)
@@ -271,22 +246,6 @@ namespace Kuros.Effects
                 clone.AddChild(debug);
             }
 
-            GetTree()?.CurrentScene?.AddChild(clone);
-            _activeVisuals.Add(clone);
-
-            if (Duration > 0f)
-            {
-                var timer = new Timer { OneShot = true, WaitTime = Duration };
-                timer.Timeout += () =>
-                {
-                    _activeVisuals.Remove(clone);
-                    clone.QueueFree();
-                    timer.QueueFree();
-                };
-                clone.AddChild(timer);
-                timer.Start();
-            }
-
             return clone;
         }
 
@@ -294,6 +253,11 @@ namespace Kuros.Effects
         {
             _coneActive = false;
             _coneTarget = null;
+            foreach (var enemy in _slowedEnemies)
+                SharedSpeedSlowManager.Remove(enemy, SlowMultiplier);
+            _slowedEnemies.Clear();
+            _inside.Clear();
+            if (IsInstanceValid(_coneVisual)) _coneVisual!.QueueFree();
             _coneVisual = null;
         }
 
@@ -335,61 +299,9 @@ namespace Kuros.Effects
         {
             if (_coneVisual != null && IsInstanceValid(_coneVisual))
             {
-                _activeVisuals.Remove(_coneVisual);
                 _coneVisual.QueueFree();
             }
             _coneVisual = SpawnConeVisual(_coneOrigin, _coneDir);
-        }
-
-        private static Vector2 GetEnemyHitCenter(GameActor enemy)
-        {
-            var hitArea = enemy.GetNodeOrNull<Area2D>("HitArea")
-                ?? enemy.FindChild("HitArea", recursive: true, owned: false) as Area2D;
-            var hitShape = hitArea?.GetNodeOrNull<CollisionShape2D>("CollisionShape2D");
-            return hitShape?.GlobalPosition
-                ?? hitArea?.GlobalPosition
-                ?? enemy.GlobalPosition;
-        }
-
-        private void ApplySlow(GameActor enemy)
-        {
-            // 已经在减速中就不重复登记（重复登记会让之后撤不干净）
-            if (!_slowedEnemies.Add(enemy)) return;
-
-            SharedSpeedSlowManager.Apply(enemy, SlowMultiplier);
-
-            if (Duration > 0f)
-            {
-                var timer = new Timer { OneShot = true, WaitTime = Duration };
-                var capturedEnemy = enemy;
-                timer.Timeout += () =>
-                {
-                    if (_slowedEnemies.Remove(capturedEnemy) && IsInstanceValid(capturedEnemy))
-                        SharedSpeedSlowManager.Remove(capturedEnemy, SlowMultiplier);
-                    timer.QueueFree();
-                };
-                enemy.AddChild(timer);
-                timer.Start();
-            }
-        }
-
-        private void RestoreSlowedEnemies()
-        {
-            foreach (var enemy in _slowedEnemies)
-            {
-                if (IsInstanceValid(enemy))
-                    SharedSpeedSlowManager.Remove(enemy, SlowMultiplier);
-            }
-            _slowedEnemies.Clear();
-        }
-
-        private void ClearAllVisuals()
-        {
-            foreach (var visual in _activeVisuals)
-            {
-                visual.QueueFree();
-            }
-            _activeVisuals.Clear();
         }
 
         private partial class DebugConeOverlay : Node2D

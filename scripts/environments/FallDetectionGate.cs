@@ -22,13 +22,18 @@ public partial class FallDetectionGate : Node
     public void Configure(Node2D actor, Func<Vector2> foot, Action<bool> changed)
     { _actor = actor; _foot = foot; _changed = changed; }
 
+    public override void _EnterTree()
+    {
+        _actorId = _actor.GetInstanceId();
+        Gates[_actorId] = this;
+        _initialized = _fallbackHazard = Active = false;
+        RequestRefresh();
+    }
+
     public override void _Ready()
     {
         ProcessPhysicsPriority = 99;
-        _actorId = _actor.GetInstanceId();
-        Gates[_actorId] = this;
         CreateProbe();
-        RequestRefresh();
     }
 
     private void CreateProbe()
@@ -112,8 +117,9 @@ public partial class FallDetectionGate : Node
 
     public override void _ExitTree()
     {
-        Gates.Remove(_actorId);
-        if (IsInstanceValid(_probe)) { _probe!.AreaEntered -= ProbeEntered; _probe.AreaExited -= ProbeExited; }
+        if (Gates.TryGetValue(_actorId, out var current) && current == this) Gates.Remove(_actorId);
+        // 探针是门自身的子节点。家具重挂会重复退树但不会重复执行 _Ready，
+        // 保留同一对连接，随探针销毁由引擎释放。
         _areas.Clear();
     }
 }

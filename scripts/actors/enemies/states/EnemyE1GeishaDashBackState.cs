@@ -1,4 +1,5 @@
 using Godot;
+using Kuros.Scenes;
 
 namespace Kuros.Actors.Enemies.States
 {
@@ -59,6 +60,7 @@ namespace Kuros.Actors.Enemies.States
 		public override void PhysicsUpdate(double delta)
 		{
 			_elapsed += (float)delta;
+			if (Enemy.CombatProfile != null && Enemy.CombatTarget == null) _elapsed = _totalDuration;
 			if (_elapsed >= _totalDuration)
 			{
 				Enemy.Velocity = Vector2.Zero;
@@ -83,7 +85,14 @@ namespace Kuros.Actors.Enemies.States
 			float t = Mathf.Clamp((_elapsed - BurstDuration) / Mathf.Max(RecoveryDuration, 0.01f), 0f, 1f);
 			float speed = Mathf.Lerp(RecoveryDriftSpeed, 0f, t);
 			Enemy.Velocity = _blinkDirection * speed;
-			Enemy.MoveAndSlide();
+			// 随机落点可以紧邻房间边缘，收招漂移也要守住房间边界。
+			if (Enemy.CombatProfile != null && (!RoomScope2D.TryResolveMember(Enemy, out var room)
+				|| room != null && !room.Contains(Enemy.GlobalPosition + Enemy.Velocity * (float)delta)))
+			{
+				Enemy.Velocity = Vector2.Zero;
+				return;
+			}
+			Enemy.MoveEnemy();
 			Enemy.ClampPositionToScreen();
 		}
 
@@ -109,23 +118,28 @@ namespace Kuros.Actors.Enemies.States
 				return _origin;
 
 			Vector2 current = Enemy.GlobalPosition;
-			bool hasPlayer = Player != null && IsInstanceValid(Player);
-			Vector2 playerPosition = hasPlayer ? Player!.GlobalPosition : current;
+			bool hasPlayer = IsInstanceValid(Enemy.CombatTarget);
+			Vector2 playerPosition = hasPlayer ? Enemy.AimPosition : current;
 			float currentDistance = hasPlayer ? current.DistanceTo(playerPosition) : 0f;
 			float minDistance = MinPlayerDistance > 0f ? MinPlayerDistance : currentDistance;
 
 			var agent = Enemy.GetNodeOrNull<NavigationAgent2D>("NavigationAgent2D");
 			bool navReady = agent != null && IsNavigationReady(agent);
+			RoomScope2D? room = null;
+			if (Enemy.CombatProfile != null && !RoomScope2D.TryResolveMember(Enemy, out room)) return _origin;
 
 			for (int i = 0; i < Mathf.Max(SampleAttempts, 1); i++)
 			{
 				float angle = GD.Randf() * Mathf.Tau;
 				float distance = radius * Mathf.Sqrt(GD.Randf());   // 圆内按面积均匀
 				Vector2 candidate = current + Vector2.FromAngle(angle) * distance;
+				if (room != null && !room.Contains(candidate)) continue;
 
 				if (AvoidPlayer && hasPlayer && candidate.DistanceTo(playerPosition) < minDistance)
 					continue;
 
+				if (Enemy.CombatProfile?.SolidReplica == true && !GeishaReplicaLanding.Clear(Enemy, candidate, Enemy.CollisionMask))
+					continue;
 				if (!navReady || IsOnNavigation(agent!, current, candidate))
 					return candidate;
 			}
@@ -169,9 +183,9 @@ namespace Kuros.Actors.Enemies.States
 
 		private Vector2 AwayFromPlayerDirection()
 		{
-			if (Player != null && IsInstanceValid(Player))
+			if (IsInstanceValid(Enemy.CombatTarget))
 			{
-				float sign = Mathf.Sign(Enemy.GlobalPosition.X - Player.GlobalPosition.X);
+				float sign = Mathf.Sign(Enemy.GlobalPosition.X - Enemy.AimPosition.X);
 				return Mathf.IsZeroApprox(sign) ? Vector2.Right : new Vector2(sign, 0f);
 			}
 			return Enemy.FacingRight ? Vector2.Left : Vector2.Right;

@@ -14,7 +14,7 @@ public partial class ChallengeRoomProbe
         await UnlockedChallengeChestRules();
         var scene=GD.Load<PackedScene>("res://scenes/levels/Test_begin.tscn");
         var room=scene.Instantiate<Node2D>();
-        var chest=room.GetNode<RewardChest>("RewardChest");
+        var chest=room.GetChildren().OfType<RewardChest>().Single();
         Check(!chest.StartsLocked && chest.GetNodeOrNull<ChestAccessPolicy>("AccessPolicy")==null,
             "Test_begin authors an ordinary unlocked chest without a challenge access policy");
         // 单独保留实际实例及其场景变换，避免测试退出时销毁同房武器触发无关的爆炸特效。
@@ -57,7 +57,7 @@ public partial class ChallengeRoomProbe
 
     private async Task UnlockedChallengeChestRules()
     {
-        // Stage_test当前候选中的真实穿越房：完成条件与宝箱发奖分开。
+        // 正式红灯房的宝箱仍可直接交互，开箱后停机。
         var room = GD.Load<PackedScene>("res://scenes/newlevels/C_challenge_03.tscn").Instantiate<Node2D>();
         room.Position = new Vector2(90000, 12000);
         var chest = room.GetNode<RewardChest>("RewardChest");
@@ -66,14 +66,15 @@ public partial class ChallengeRoomProbe
         await Delay(.2);
         Check(chest.GetNodeOrNull<ChestAccessPolicy>("AccessPolicy") == null
             && room.GetNodeOrNull<Kuros.Systems.Challenges.ChallengeRoomController>("Challenge") == null,
-            "the authored traversal room does not depend on a challenge configuration or access policy");
+            "the searchlight room does not depend on a challenge configuration or access policy");
         Check(chest.IsUnlocked && !chest.AutoOpenBubble && chest.CanInteract(_player),
-            "the authored Stage_test traversal chest is already unlocked and directly interactable");
+            "the authored Stage_test searchlight chest is already unlocked and directly interactable");
         int opened = 0; chest.Opened += () => opened++;
         chest.Interact(_player);
         for (int i = 0; i < 200 && !chest.IsOpened; i++) await Delay(.02);
         Check(chest.IsOpened && opened == 1 && room.GetChildren().Any(n => n is RewardPickup or Coin),
-            "an already-unlocked Stage_test traversal chest opens and drops rewards independently");
+            "an already-unlocked Stage_test searchlight chest opens and drops rewards independently");
+        Check(room is SearchlightRoom { Alarm.Completed: true }, "opening the C03 chest stops its searchlights");
         Check(!chest.TryUnlockAndOpen(_player) && !chest.TryOpen(_player),
             "the Stage_test chest cannot pay a second reward");
         room.QueueFree(); await Frames(4);

@@ -1,6 +1,7 @@
-[gd_scene load_steps=10 format=3 uid="uid://calasrptr0be2"]
+[gd_scene load_steps=11 format=3 uid="uid://calasrptr0be2"]
 
 [ext_resource type="Script" uid="uid://e6e7psk7sgay" path="res://scripts/effects/LaserPointerBeam.cs" id="1_script"]
+[ext_resource type="Script" path="res://scripts/fx/BeamOrderingAnchor.cs" id="5_ordering"]
 [ext_resource type="Texture2D" uid="uid://cv6ol02rd852j" path="res://assets/effect/LightEffect/spotlight_1.png" id="2_spot"]
 [ext_resource type="Shader" uid="uid://mgoi3nxo6p5p" path="res://shaders/materials/laser_blaster_glow.gdshader" id="3_shader"]
 [ext_resource type="Texture2D" uid="uid://dpaedwsaacise" path="res://assets/effect/noise/noise_combined.png" id="4_2epx5"]
@@ -54,9 +55,15 @@ shader_parameter/flow_speed = Vector2(-10, -20)
 shader_parameter/flow_scale = 8.0
 shader_parameter/flow_strength = 0.30000001425
 
-[node name="LaserPointerBeam" type="Node2D"]
+[node name="LaserPointerBeam" type="Node2D" node_paths=PackedStringArray("Ordering")]
 z_index = 2
+z_as_relative = false
+y_sort_enabled = true
 script = ExtResource("1_script")
+Ordering = NodePath("Ordering")
+GlowSpritePath = NodePath("Ordering/Visual/GlowSprite")
+BeamSpritePath = NodePath("Ordering/Visual/BeamSprite")
+SpotlightPath = NodePath("Ordering/Visual/Spotlight")
 DelaySeconds = 0.3
 BeamLength = 2100.0
 BeamWidth = 60.0
@@ -73,26 +80,31 @@ visible = false
 target_position = Vector2(3000, 0)
 collision_mask = 4
 
-[node name="GlowSprite" type="Sprite2D" parent="."]
+[node name="Ordering" type="Node2D" parent="."]
+script = ExtResource("5_ordering")
+
+[node name="Visual" type="Node2D" parent="Ordering"]
+
+[node name="GlowSprite" type="Sprite2D" parent="Ordering/Visual"]
 modulate = Color(0, 3.0465322, 18.897633, 1)
 material = SubResource("ShaderMaterial_glow")
 texture = ExtResource("4_beam")
 centered = false
 offset = Vector2(0, -10)
 
-[node name="BeamSprite" type="Sprite2D" parent="."]
+[node name="BeamSprite" type="Sprite2D" parent="Ordering/Visual"]
 material = SubResource("ShaderMaterial_beam")
 texture = ExtResource("4_beam")
 centered = false
 offset = Vector2(0, -10)
 
-[node name="Spotlight" type="Sprite2D" parent="."]
+[node name="Spotlight" type="Sprite2D" parent="Ordering/Visual"]
 modulate = Color(0, 1.1005182, 18.897633, 1)
 material = SubResource("ShaderMaterial_ueeh5")
 scale = Vector2(1.25, 1.25)
 texture = ExtResource("2_spot")
 
-[node name="Spotlight2" type="Sprite2D" parent="."]
+[node name="Spotlight2" type="Sprite2D" parent="Ordering/Visual"]
 material = SubResource("ShaderMaterial_xtew0")
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("2_spot")

@@ -1,5 +1,14 @@
 # P2（2P 伴随角色）架构文档
 
+## 红灯房中的自主移动与派遣
+
+- `P2TaskSource` 记录请求来自哪里，`P2MovementIntent` 决定是否需要避让。自主闲逛和主动拾币要避让本房启用的 `RoamExclusion2D`。本地明确指令和在游戏内批准的外部派遣可穿越，所有移动方式均接受实际光斑检测。跟随、救援、手动飞行和受击位移沿用各自逻辑。
+- `P2RoamPlanner` 使用当前实例变换、同伴占用范围、额外间距和可选绕行点检查整段路线。`P2CompanionController` 还会检查平滑后的实际位移。无路时本地停等重选，外部请求返回失败原因。已在区内的同伴可以撤出。没有启用范围时保留原房间行为。
+- 本地选目标仍由 `P2CommandController` 处理。外部通过 `NekoTaskBridge` 提议，`P2TaskController.TryExternalCommand` 复核当前任务、房间与交互权限。自主请求只能移动，不能抢占驻守、压杆和开箱。已批准的明确派遣可指向同房屏外目标，代开仍要求「破解」和原宝箱许可。玩家可召回，任务结束后不保留穿越权限。
+- 按 F6 运行[挑战房统一试玩](scenes/tests/ChallengeRoomPreview.tscn)，「红灯潜行」提供模拟和本机连接。监听默认关闭，配对只在本机有效。派遣等待玩家批准。断开连接会取消待批准请求，已接令任务继续。重开红灯房会清除旧请求和授权，切换到其他房型会断开连接。协议、插件和验证步骤见 [NEKO 接入说明](integrations/neko/README.md)。
+
+> 当前动画 ID、状态映射、挂点和待制作动作见 [Yui Spine 动画清单](P2_SPINE_ANIMATIONS.md)。
+
 > 2026-12-17 更新。新版技能、分支、永久装备槽和验收状态统一见 [Yui 技能系统实施规范](P2_SKILL_SYSTEM.md)。本文第三阶段和第 8 节描述现有接线，包含尚待迁移的旧规则。
 
 ## 第一阶段 · 本地指令和任务
@@ -13,16 +22,21 @@
 - 瞄准与短按使用同一个目标。指令层只在悬停对象变化时通知 [ICommandHighlight](scripts/core/interactions/ICommandHighlight.cs)。武器与宝箱合并鼠标和玩家靠近的描边，彼此不改写交互权限。机关在 `CompanionInteractable2D.HighlightReceiver` 指定表现节点。轮盘打开时清除鼠标描边，下令后的落点指示器独立保留。
 - [指令菜单](scenes/ui/hud/P2CommandMenu.tscn) 的 ActionName 与 CancelAction 使用 InputMap。可调整 LongPressSeconds、WheelRadius、CancelRadiusPixels、PointerGain、SwitchHintSeconds、提示与落点的间距 SwitchHintGap 和轮盘高亮颜色。可选指令均分圆周，技能由 ShowInCommandWheel 控制。
 - 默认读取鼠标位置。测试或其他输入设备可给 `P2CommandController.VirtualCursor` 传入视口坐标，清空后恢复鼠标输入。菜单方向、目标选择和世界落点共用该坐标。
-- [任务组件](scripts/companions/P2TaskController.cs) 的 `TravelTimeout` 限制单程行走时间，已就位的驻守不计时。拾取和交付距离分别使用 `PickupReach`、`DeliveryReach`。物件随行锚点、搬运速度、落点偏移在 [搬运组件](scripts/companions/P2WeaponCarrier.cs) 设置。眩晕时长在 P2 根节点的 `StunDuration` 设置。
+- [任务组件](scripts/companions/P2TaskController.cs) 的 `TravelTimeout` 限制单程行走时间，已就位的驻守不计时。拾取和交付距离分别使用 `PickupReach`、`DeliveryReach`。物件随行锚点、搬运速度、落点偏移在 [搬运组件](scripts/companions/P2WeaponCarrier.cs) 设置。P2 根节点的 `StunDuration` 是无参 `Stun()` 的默认时长，招式命中时沿用招式配置。
 
 ### 移动指令与归队后的行为
 
 | 菜单 | 移动目标 | 到达后 |
 |---|---|---|
 | 召回 `Recall` | 驻点房间内为该房间的驻点，其他房间为玩家 | 驻点房间内返回接令时绑定的锚点并恢复驻守，其他房间进入 `FollowRangeMax` 后归队 |
-| 前往 `HoldPosition` | 下令时的指定位置 | 到达后驻守，允许原地支援 |
+| 前往 `HoldPosition` | 下令时的指定位置 | 到达后驻守，可连续原地使用诱饵和同行投掷。复活和自动坠落救援结束后返回原点 |
 
 召回会松开机关、将拖运中的物品就地放下。非驻点房间归队后恢复自主行动。`MoveTo` 仍可供脚本使用。轮盘只列前往、召回和已装备的主动技能。
+
+对移动机关持续压杆时，由 [CompanionInteractable2D](scripts/companions/CompanionInteractable2D.cs) 的 `FollowWhileHolding` 显式授权，默认关闭。[回弹拉杆](scenes/environments/rebound_lever.tscn) 统一开启此选项。Yui 限速靠近操作点，进入 `Reach` 并成功激活后，复核同房目标与持有者，当帧对齐旋转后的把头。随后按速度上限跟随平台。平台折返保持同一任务，超出 `Reach`、受击、召回、换房或目标卸载时松手。未授权跟随的机关仍原地操作。专项检查见 [PitLeverHoldChecks](scripts/tests/PitLeverHoldChecks.cs)。
+
+- [指令控制器](scripts/companions/P2CommandController.cs) 的 `AllowStandbySupport` 默认开启。轮盘前往与短按默认前往共用这项配置。脚本调用 `TryCommand` 默认严格驻守，传入 `allowStandbySupport: true` 才给本次前往授权。挑战箱确认、持续压杆、搬运、赶路均不借用这项授权。
+- [任务控制器](scripts/companions/P2TaskController.cs) 保留同一任务编号、房间和落点。原地施放期间保持 `Holding`，每次起手和生效时检查任务。紧急救援进入 `Rescuing`，结束后按原点进入 `Returning`，重新到达后恢复 `Holding`。返回使用已有的抵达距离和行走超时。换房、召回、手动飞行或其他有效新指令结束旧待命。详见[前往后的自动支援](P2_SKILL_SYSTEM.md#前往后的自动支援)。
 
 无活动任务时 `task` 为 `Idle`，自动追赶不占用任务。`Recall` 为一次性指令，旧 `Follow` 值已停用。判断能否接令仍读取 `available` 和 `stunned`。
 
@@ -51,16 +65,16 @@
 
 [指令控制器](scripts/companions/P2CommandController.cs) 通过 `Tasks.TryCommand(kind, point, target)` 请求前往、待命、一次操作、持续操作、搬运或召回。返回成功表示接令，完成以 `TaskChanged(id, kind, stage, message)` 为准。目标、权限和距离在抵达时复查。有效的新指令替换旧任务，失效指令保留原任务。角色物理更新统一写入位移，旧的自动搬运和移动建议无权改写目标。
 
-同伴受击进入眩晕，攻击继续传递。移动类任务暂停后继续，搬运撤销并归还物件。持续机关默认立即松手，只有开启 `ResumeHoldAfterStun` 才会在恢复时重新核验并接续。就位后的驻守允许原地支援。切房、玩家死亡、传送或目标离树会清理区域任务与占用。
+同伴普通受击进入 Hit，眩晕效果直接进入 Stun，攻击继续传递。两种状态都会暂停移动类任务，搬运撤销并归还物件。持续机关默认立即松手，只有开启 `ResumeHoldAfterStun` 才会在恢复时重新核验并接续。就位后的驻守允许原地支援。切房、玩家死亡、传送或目标离树会清理区域任务与占用。
 
 ## 第二阶段 · 回弹拉杆房、代开与取回
 
-[C_challenge_04](scenes/newlevels/C_challenge_04.tscn) 复用 [回弹拉杆](scenes/environments/rebound_lever.tscn) 和普通宝箱。单房可直接运行 [LeverRoomPreview](scenes/tests/LeverRoomPreview.tscn)。预览中的说明条只存在于测试场景，按键读取当前绑定。
+[C_challenge_04](scenes/newlevels/C_challenge_04.tscn) 复用 [回弹拉杆](scenes/environments/rebound_lever.tscn) 和普通宝箱。在[挑战房统一试玩](scenes/tests/ChallengeRoomPreview.tscn)中选择「03 限时过坑」验证正式房，或选择「单杆测试」单独验证协作。预览中的说明条只存在于测试场景，按键读取当前绑定。
 
-- **压杆**　玩家使用世界交互键。Yui 短按同伴键接受持续操作指令。可用 `AimRadius` 放宽鼠标指向范围，角色仍须到 `ActionPoint` 的 `Reach` 内才会开始操作。眩晕、召回和离房释放机关，开箱受理后正常完成压杆任务。
+- **压杆**　玩家使用世界交互键。Yui 短按同伴键接受持续操作指令。可用 `AimRadius` 放宽鼠标指向范围，角色仍须到 `ActionPoint` 的 `Reach` 内才会开始操作。普通受击、眩晕、召回和离房释放机关，开箱受理后正常完成压杆任务。
 - **授权**　[reward_chest.tscn](scenes/environments/reward_chest.tscn) 自带一个 [CompanionChestTarget](scripts/companions/CompanionChestTarget.cs)，实例根节点用 `AllowCompanionOpen` 控制是否可委托。装备破解后，指向高亮宝箱短按同伴键发出 `OpenChest`。已解锁箱可以直接执行，锁定箱需策略显式返回 `CompanionWindow`。本房的 [TimedChestAccess](scripts/environments/TimedChestAccess.cs) 读取对应拉杆的这一轮或下一轮编号。任务始终绑定原房间、原目标与该编号。就位后等待期间不计赶路超时。
 - **掉落**　开箱任务只登记本次 `DropSpawned` 中可搬运的物件。金币沿用本体吸附，超出范围的金币留在原地。`CompanionTarget.AfterOpenOffset` 指定相对交互点的本地停留偏移，`AfterOpenWaitSeconds` 指定等候掉落的时长，设为 0 可取消等候。可搬运奖励落地后即可去取，保留快照、节点与投影，`RewardDragSeconds` 调整拖尾。送达后由玩家在原有气泡领取或选牌。
-- **中断**　开箱前中断会撤销委托。已受理的开箱继续结算。召回、眩晕、新指令覆盖或离房中断拖运时，原物就地留下，可再次指向该奖励并短按交互。已领金币不回滚。代开开关只决定开箱权限，不影响玩家亲自开箱或单独委托搬运已落地的奖励。
+- **中断**　开箱前中断会撤销委托。已受理的开箱继续结算。召回、普通受击、眩晕、新指令覆盖或离房中断拖运时，原物就地留下，可再次指向该奖励并短按交互。已领金币不回滚。代开开关只决定开箱权限，不影响玩家亲自开箱或单独委托搬运已落地的奖励。
 
 ### 通用宝箱接入（2026-12-14）
 
@@ -84,22 +98,22 @@
 
 ## 第三阶段 · 模块化支援技能
 
-> 现有目录的 Guard 仍在运行，Taunt 已替换为新版诱饵，投掷支援尚未实施。具体差异见 [实施清单](P2_SKILL_SYSTEM.md#1-实施清单)。
+> [正式目录](resources/companions/Progression.tres) 现有六项技能。旧挡伤已移除，护盾仍通过玩家的 `ChargeShieldController` 结算。分支和验收状态见 [实施清单](P2_SKILL_SYSTEM.md#1-实施清单)。
 
 在 [P2.tscn](scenes/actors/characters/P2.tscn) 选中 `AI_Executor`。将 [技能资源](resources/companions/skills/) 中需要的技能拖入 `EquippedSkills`，数组下标对应槽位，固定三个槽，默认全空。可在场景实例上配置，修改共享资源会影响后续装配。执行器装配时复制技能与所选处理器，倍率只作用于副本。
 
 - `Progression → Skills` 是可供装配的目录，旧装配面板通过 `SupportSkills` 只读访问，仅加入目录不会授予技能。独立场景从初始装配读入槽位，拒绝重复 ID。仅在允许换装的场景开启 `AllowLoadoutChanges` 后可调用 `EquipSlot(index, skillId)`，传空字符串卸载。正式出击由存档预设接管并锁定装配，见第 8 节。
-- 长按选择并在松开时施放，短按空地再次施放。方向类技能使用本次按下时的世界落点。治疗、护盾、诱饵与破解默认不出现在轮盘。
+- 长按选择并在松开时施放，短按空地再次施放。方向类技能使用本次按下时的世界落点。诱饵分支生效期间，玩家指令在[加速预警](P2_SKILL_SYSTEM.md#诱饵实施细节)结算后执行，只保留最后一条有效指令。自动救援立即接管并取消预警和待执行指令。治疗、护盾、诱饵、破解与投掷支援默认不出现在轮盘。
 - 每个技能分别设置冷却、施放距离、移动任务中能否施放、外部决策权限与施放表现。距离为 0 只放宽距离，仍校验同房。冷却随物理时间推进，手动和自动共用，失败不消耗，卸下重装不刷新。超距时保留原任务。
 
 | 资源 | Handler 参数与边界 |
 | --- | --- |
 | Heal | 严格低于 1/4 自动恢复 30 点。复活和持续治疗圈由独立分支处理器替代基础治疗，参见[生命恢复实施细节](P2_SKILL_SYSTEM.md#生命恢复实施细节) |
 | Shield | 自动触发。IdleSeconds 控制未受击时限，ImmunitySeconds 控制受击后的免疫窗口。AutoDangerRadius 为 0 时关闭自动施放。共用玩家次数盾，卸下仅移除自己仍持有的效果。分支配置见[电击与反震](P2_SKILL_SYSTEM.md#护盾实施细节) |
-| Guard | 前方临时 Area2D 按 Size、ForwardOffset、ArcDegrees、Layer 和 Duration 拦截通过 DamageDispatcher 判定、命中后结束的正面来袭。范围伤害、穿透及直接扣血不提供全局免疫。新指令、眩晕、换房会撤销 |
-| 诱饵（Taunt） | TriggerRadius、Radius、SampleSpacing、Duration 与各分支结束效果决定自主选点、吸引范围、持续与结束表现，接近沿用治疗流程。敌人自行开启 AllowDistraction，普通保安 1～3 已开启。追踪与选招读取 CombatTarget，伤害结算和计分仍使用实际玩家；投影期间 HitArea 充当被攻击目标。自定义瞄准逻辑需读 AimPosition |
-| Intrusion（破解） | 基础形态允许代开。刷新分支通过 OverrideHandler 启用 AllowChallengeRefresh。仅显示在目标交互中 |
+| 诱饵（Taunt） | TriggerRadius、Radius、SampleSpacing、Duration 与各分支结束效果决定自主选点、吸引范围、持续与结束表现，接近沿用治疗流程。敌人自行开启 AllowDistraction，普通保安 1～5 和 B、C、D、E 系列普通敌人已开启，精英、Boss 和 Boss 部件不参与。追踪与选招读取 CombatTarget，伤害结算和计分仍使用实际玩家；投影期间 HitArea 充当被攻击目标。自定义瞄准逻辑需读 AimPosition |
+| Intrusion（破解） | 仅通过目标交互使用。基础形态允许代开。两个分支各自通过 OverrideHandler 额外启用 AllowChallengeRefresh 或 AllowMapReveal。治疗房的 [FloorMapConsole](scripts/companions/FloorMapConsole.cs) 复用 HoldInteract，由任务控制器复核当前目标、距离和权限后调用 TickHold。面板通过本层 [StageTestMinimap](scripts/ui/StageTestMinimap.cs) 的 `BeginHack`、`ReportHack` 和 `CancelHack` 控制液晶屏进度。仅当前面板可以更新、取消或提交。成功提交后立即完成任务，地图独立播放满格、扫描和缩回。 |
 | Flight（飞行支援） | 手动时先接近玩家，再由玩家控制移动。持续 5 秒，冷却 10 秒。坠落救援分支共用冷却。飞行只忽略 `flight_passable` 声明的身体碰撞，攻击判定仍有效。FlightVisuals 指定玩家视觉挂点，AirEffect 可留空 |
+| Throw（投掷支援） | 空闲时轮流取非手持投掷武器，锁定敌人与武器栈。自由行动时可纵向对齐，前往待命时只从原地水平发射。分支一仅在投掷反制窗口内起手。分支二允许玩家在 Yui 空闲、前往途中或到点待命时拾起她。拾起时挂起原指令，直接放下或落地眩晕结束后继续前往原目标点。详见[配置与判定](P2_SKILL_SYSTEM.md#投掷支援实施细节) |
 
 可选的 `CastEffect` 接受 Node2D 场景，`EffectOnPlayer` 选择挂点，`EffectSeconds` 限制存在时间。持续型技能的 `ActiveEffect` 随实际效果结束回收。表现可以自行提前结束或留空。技能逻辑不查找特效子节点，不读写着色器参数，碰撞尺寸由技能单独配置。自定义技能继承 `P2SupportSkillHandler`，运行状态交给各自的执行器管理。
 
@@ -111,7 +125,8 @@
 - 脱手时采样玩家实际水平速度，按 `ReleaseVelocityRetention`（45%）继承并按 `ReleaseDrag`（每秒 5）指数衰减。主精灵与描边同步偏移，阴影只跟随水平漂移并随高度缩放。Yui 碰撞根节点在回位前保持原位。
 - Yui 的 `Hit` 状态在进入时选定动画，按 Spine 当前轨道的实际播放进度退出。无法读取进度时，普通受击使用 `HitDuration`（0.43 秒），脱手使用 `FlightCarryHitDuration`（0.73 秒）。
 - 手动发动时 Yui 先接近玩家头顶，坠落救援直接接住玩家。接住时 MainCharacter 进入独立的 `Flight` 状态，循环播放角色的 `IdleHoldingAnimationName`（默认 `idle_holding_item`）。移动、转向沿用地面碰撞，空手也能维持姿势。攻击、冲刺、投掷、拾取和受击动作不会切换姿势。伤害和死亡结算仍有效。
-- 两个角色各自通过 `FlightVisuals` 指定 SpineSprite、OutlineLayer，通过 `FlightShadow` 指定地面阴影。升降只影响绘制位置与阴影缩放，根节点负责地面运动。技能资源的 `Lift` 是玩家本地高度（默认 300），Yui 同步相同的世界位移，`CarryOffset` 以世界单位设置头顶相对位置，当前为 `(0, -395)`。基础形态使用 [Flight.tres](resources/companions/skills/Flight.tres) 的 Handler，坠落救援使用 [Flight_Rescue.tres](resources/companions/skills/branches/Flight_Rescue.tres) 的 OverrideHandler，两者可独立调节。
+- 玩家和 Yui 的 `FlightVisuals` 都只引用各自的 `VisualGroup`。飞行升降和摆动施加在视觉组上，朝向由组内的 `SpineSprite` 控制。两者通过 `FlightShadow` 指定组外的地面阴影，根节点负责地面运动。正常落地、受击下坠或卸装中断时恢复原始变换。
+- 技能资源的 `Lift` 是玩家本地高度（默认 300），Yui 同步相同的世界位移，`CarryOffset` 以世界单位设置头顶相对位置，当前为 `(0, -395)`。基础形态使用 [Flight.tres](resources/companions/skills/Flight.tres) 的 Handler，坠落救援使用 [Flight_Rescue.tres](resources/companions/skills/branches/Flight_Rescue.tres) 的 OverrideHandler，两者可独立调节。
 - `Duration` 包括 `TakeoffDuration` 和 `LandingDuration`，可分别指定 `TakeoffCurve` 和 `LandingCurve`，空曲线使用平滑插值。`ShadowMinScale` 是最高点阴影相对原始缩放的比例。正常落地后玩家恢复操作，Yui 在 `SeparationDuration` 内回到跟随位置。中断时立即还原。
 
 ### 飞行通行与落地
@@ -132,7 +147,7 @@
 P2 是一个 AI 伴随角色（Spine 骨骼 `Enemy_A1_yui`），独立场景挂载在 Stage 场景的 World 下（与玩家 MainCharacter 是兄弟节点）。核心能力：
 
 - **移动**：自由游走（环形区域）+ 跟随模式（双模式切换）+ 射线碰撞（自由游走时）
-- **动画**：状态机驱动 5 个 Spine 动画（walk/move/action/hit/stun）
+- **动画**：历史状态机结构仅供追溯，当前播放入口见 [已导出动画](P2_SPINE_ANIMATIONS.md#已导出动画)。
 - **决策**：LLM（本地 Ollama）优先 + 规则脚本兜底
 - **动作**：治疗（技能路径）、护盾、气泡提示、武器拾取拖拽、移动
 - **受击**：可被敌人攻击（碰撞体 + HitArea + TakeDamage）
@@ -144,10 +159,11 @@ CharacterBody2D (P2CompanionController)           ← 总控制器（移动/朝�
 ├── Anchor_Hint (Marker2D)                       ← 气泡锚点（Dialogic 气泡显示位置）
 ├── Anchor_ItemDrop (Marker2D)                   ← 武器放置锚点（拖拽武器生成位置）
 ├── Shadow (Sprite2D)                            ← 地面阴影
-├── OutlineLayer (Node2D)                        ← 描边层（4 个 OutlineSpineSprite 同骨骼）
-│   └── OutlineSpineSprite_Left/Right/Up/Down
-├── SpineSprite (SpineController.gd)             ← 主精灵（Spine 播放接口）
-│   └── SpineBoneNode (bone5)                    ← 武器挂载骨骼
+├── VisualGroup (SpineVisualGroup)              ← 合成主骨架与手持物，统一描边
+│   ├── StunStars (StunStars.tscn)              ← 由 P2StunState.StunEffect 可选引用
+│   └── SpineSprite (SpineController.gd)         ← 播放动画并处理朝向
+│       └── SpineBoneNode (bone5)
+│           └── HeldVisualAnchor (Marker2D)      ← 武器显示挂点
 ├── HintBubble (P2HintBubble.tscn)               ← 世界空间气泡（预留，实际气泡走 Dialogic）
 ├── AI_Brain (P2SupportBrain)                    ← 决策层（规则评估 + LLM 请求）
 ├── AI_Executor (P2SupportExecutor)              ← 执行层（意图白名单 → 动作）
@@ -160,12 +176,13 @@ CharacterBody2D (P2CompanionController)           ← 总控制器（移动/朝�
 ├── AiOutputDebugPanel (CanvasLayer)             ← LLM 输出调试面板（原挂玩家，已迁移）
 ├── HitArea (Area2D)                             ← 受击判定区
 │   └── CollisionShape2D (RectangleShape2D)
+├── CombatReaction (P2CombatReaction)            ← 累计受击、减速、击退扫掠
 ├── StateMachine (StateMachine.cs)               ← 行为状态机（动画驱动）
 │   ├── Idle (P2IdleState)    → walk 循环
 │   ├── Walk (P2WalkState)    → walk/move（跟随模式播 move）
 │   ├── Action (P2ActionState) → action（决策动作播放）
 │   ├── Hit (P2HitState)      → hit（受击硬直）
-│   └── Stun (P2StunState)    → stun（预留）
+│   └── Stun (P2StunState)    → stun（按眩晕时长循环）
 ├── DebugPanel (P2DebugPanel.tscn)               ← 调试面板（隐藏）
 └── LoadoutPanel (P2LoadoutPanel.tscn)           ← 技能/装备面板（隐藏）
 ```
@@ -182,9 +199,15 @@ CharacterBody2D (P2CompanionController)           ← 总控制器（移动/朝�
 - **跟随超时**：`FollowMaxDuration` 后强制退出跟随
 - **边界碰撞**：自由游走时向移动方向发射线（`ApplyRayCollision`），命中墙体贴墙停住；拾取/跟随/action 期间不检测（可穿墙执行任务）
 
-**朝向**：统一跟随移动 X 轴（Scale.X 翻转主精灵 + 描边层），不跟随玩家朝向
+**朝向**随移动方向翻转主骨架的 `Scale.X`，描边随合成结果更新。飞行携带期间与玩家同向。
 
-**受击**：`TakeDamage`（DamageDispatcher 通过 `HasMethod` 命中）→ 扣 `ReportedCurrentHp` + 免疫窗口 + 切 Hit 状态
+**受击与眩晕**
+
+- [CombatReaction](scripts/companions/P2CombatReaction.cs) 由 P2 显式引用，每个实例独立记录有效普通命中、待结算眩晕、击退进度和减速期限。根节点在物理帧应用组件算出的世界位移。组件缺失时保留普通 Hit 和显式 Stun。参数与优先级见[技能规范](P2_SKILL_SYSTEM.md#yui-受击与眩晕)。
+- 受击区常驻第 23 层，`PassThroughImpact` 携带同一击的方向、距离、时长与减速。沿途有攻击判定的冲刺通过 `CheckDashContacts` 检查扫过的真实形状，按本次出招和受击区去重。仅动画帧生效的招式保留原窗口。普通同伴不会改变仇恨、阻挡冲刺或成为抓取目标。
+- 运行 `./scripts/tests/RunP2Checks.ps1 -CombatReaction` 验证招式命中、位移与保护、眩晕和减速。完整模式还覆盖复活、飞行、投影和任务恢复。
+- [伤害分发器](scripts/core/DamageDispatcher.cs) 通过 `IPassThroughHitReceiver` 通知实际命中的同伴。Yui 不扣 HP，也不拦截攻击。普通正伤害播放一次 `hit`。带眩晕的区域攻击通过 `OnHitStunSeconds` 传入时长，命中时直接播放 `stun`。保安盾冲、艺伎闪击和砸地分别沿用 `PlayerStunSeconds`、`StunSeconds` 和 `AppliedStunDuration`，各自的玩家判定保持独立。
+- 直接调用 `Stun(duration)` 可以接管普通 Hit，重复眩晕保留较长的剩余时间。`Stun()` 使用根节点的 `StunDuration`。两种状态下 AI 均读到 `Available = false`，仅眩晕时 `Stunned = true`。恢复后按 `HitInvincibilityDuration` 保护，默认 0.5 秒。复活可中断两种状态，诱饵受击只表现投影干扰。
 
 **气泡**：`PushHint`（预定义 dtl 文本）/ `PushHintDirect`（动态文本），队列 + 过场抑制 + 隐藏取消
 
@@ -206,8 +229,8 @@ CharacterBody2D (P2CompanionController)           ← 总控制器（移动/朝�
 | `fetch_weapon` | 武器拾取（交给 AI_WeaponCarrier） |
 | `hold` | 无动作 |
 
-- 治疗/护盾执行成功 → `TriggerAction()`（两阶段：切跟随接近玩家 → 距离 ≤ `FollowRangeMin` → 播 action 动画）
-- 治疗统一走技能路径（玩家背包食物路径已废弃）；技能 CD（导出）
+- 基础治疗和护盾通过 [P2PlayerSupportHandler](scripts/companions/P2PlayerSupportHandler.cs) 结合技能需求、施放距离及任务权限发起支援。`P2CompanionController` 只在自由且超距时向玩家接近，进入 `SupportRadius` 即可原地播放动作。待命时等玩家靠近。起手后玩家在同房内走远仍能收到这次支援，详见[施放距离](P2_SKILL_SYSTEM.md#治疗和护盾的施放距离)。
+- 持续治疗圈单独判断有效椭圆。待命时原地开圈，追随权限和开圈条件分开。复活与自动坠落救援仍可临时离开待命点。
 
 **护盾视觉挂载（2026-09 修订）**：`SpawnActionEffect` 经 `Kuros.Fx.VisualAnchorAttach.Attach` 挂载——
 特效根挂 `VisualEffectPosition` 容器且**坐标留原点**（y_sort 容器中节点 Y 即排序键，根摆锚点会被排到角色后被遮挡），
@@ -256,7 +279,7 @@ LLM（每 1s Ollama）→ AI_DecisionBridge 映射+校验 ─┐
 
 - `Anchor_*`：Marker2D 锚点（Anchor_Hint / Anchor_ItemDrop）
 - `AI_*`：决策/执行组件（AI_Brain / AI_Executor / AI_DecisionBridge / AI_WeaponCarrier）
-- 视觉（Shadow/OutlineLayer/SpineSprite/SpineBoneNode）、StateMachine 状态、UI（DebugPanel/LoadoutPanel）保持原名
+- 控制器通过 `VisualGroup` 引用主视觉，武器显示使用 `HeldVisualAnchor`。Shadow、StateMachine 状态与 UI（DebugPanel/LoadoutPanel）保持原名。
 - 脚本内相对 NodePath 约定：组件在 P2 子节点下引用兄弟用 `../名字`；引用 P2 根用 `..`；引用玩家用 `../MainCharacter`（Stage 中兄弟）
 
 ## 6. 未来扩展指南
@@ -295,9 +318,7 @@ LLM（每 1s Ollama）→ AI_DecisionBridge 映射+校验 ─┐
 
 ### 6.3 添加新状态/动画
 
-1. Spine 骨骼加动画 → `P2State` 子类（挂 StateMachine 子节点，命名如 `Defend`）
-2. `UpdateMotionState` 目前只认 Walk/Idle——新状态若需移动动画，在对应状态内处理（如 P2WalkState 按模式切 walk/move 的先例）
-3. 新状态不会被 `UpdateMotionState` 打断（Action/Hit/Stun 同理）
+新增动画时参考 [接入与验收](P2_SPINE_ANIMATIONS.md#接入与验收)，按当前控制器的状态切换规则检查中断与恢复。
 
 ### 6.4 兼容性注意事项
 
@@ -312,13 +333,11 @@ LLM（每 1s Ollama）→ AI_DecisionBridge 映射+校验 ─┐
 
 ## 7. 已知预留/未接
 
-- **Stun 状态**：就位无触发源（未来接眩晕/受控效果）
 - **P2HintBubble**：独立场景存在但无调用方（气泡走 Dialogic）
-- **P2 自愈**：P2 受击扣 HP 但无治疗自身的手段（治疗目标是玩家）
 
 ## 8. 住宅管理与出击
 
-> 选档时按 [新版养成、存档与装备槽](P2_SKILL_SYSTEM.md#2-养成存档与装备槽) 迁移。旧档只重置 Yui 技能、分支和装配，保留星星余额与出击资格。
+> 选档时按 [新版养成、存档与装备槽](P2_SKILL_SYSTEM.md#2-养成存档与装备槽) 迁移。只有 Companion.version 低于 2 的旧档会重置 Yui 技能、分支和装配。v2 只清理旧挡伤并按购买记录退星，保留其他技能、方案和已获永久装备槽。
 
 - [住宅装配控制器](scripts/companions/P2LoadoutController.cs) 挂在 Stage_home 的 CompanionLoadoutController。Executor 引用该实例的 AI_Executor，HomeInteraction 引用对应的 CompanionManagement。默认从 HomeInteraction.Rules 取养成规则，独立场景也可指定 Progression。进入场景、选档和管理面板保存关闭后通过 ApplyRunLoadout 装配，不调用 BeginRun，也不加载酒店会话。切档重置独立场景的冷却和复活次数，同档调整方案保留两者。
 - 驻点房间内，AllowCommandsWhileStationed 与 AllowSkillsWhileStationed 分别控制接令与施放。任务、飞行、治疗圈接近及生效期间让出驻点移动，返岗后才恢复管理提醒。ReturnAfterTask 默认开启，普通任务结束后等待 ReturnDelay（默认 2 秒）再返回。前往到点后持续待命，直到指令被替换。主动召回跳过等待，即使关闭自动返岗也会生效。任务绑定实际房间与 Marker2D，换房或锚点卸载时取消。

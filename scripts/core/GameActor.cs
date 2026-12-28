@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using Kuros.Systems.FSM;
 using Kuros.Systems.Loot;
 using Kuros.Core.Effects;
@@ -12,6 +13,29 @@ namespace Kuros.Core
 	[GlobalClass]
 	public partial class GameActor : CharacterBody2D
 	{
+		// 分开脚底层，让同点复用的玩家残影仍可互穿，同时挡住敌人投影。两层都不用于伤害或索敌。
+		internal const uint EnemyReplicaBodyLayer = 1u << 24;
+		internal const uint ReplicaBodyMask = (1u << 23) | EnemyReplicaBodyLayer;
+
+		// 两类投影只接受自己的移动。零速时跳过引擎的重叠恢复，防止被持续顶着挪动。
+		protected void MoveReplicaBody()
+		{
+			if (Velocity.IsZeroApprox()) return;
+			// 瞬移或形态变化导致脚底已交叠时，只允许按自身速度向外或沿边脱离。
+			var overlap = MoveAndCollide(Vector2.Zero, true, .001f, true);
+			if (overlap?.GetCollider() is not GameActor intruder)
+			{
+				MoveAndSlide();
+				return;
+			}
+			var normal = overlap.GetNormal();
+			if (Velocity.Dot(normal) < 0) Velocity = Velocity.Slide(normal);
+			if (Velocity.IsZeroApprox()) return;
+			AddCollisionExceptionWith(intruder);
+			try { MoveAndSlide(); }
+			finally { RemoveCollisionExceptionWith(intruder); }
+		}
+
 		public event Action<int, int>? HealthChanged;
 		/// <summary>
 		/// 实际受到伤害后触发（已扣血）。参数为实际伤害值。
@@ -22,6 +46,8 @@ namespace Kuros.Core
 		/// 供按目标订阅的伤害检测系统使用（如受伤打断的伤害类型过滤）——无 attacker 门控，环境伤害同样触发。
 		/// </summary>
 		public event Action<int, Events.DamageSource, GameActor?>? DamageTakenDetailed;
+		/// <summary>出手者的命中通知。通过格挡与免疫后立即发出，不等待目标的合并扣血窗口。</summary>
+		internal event Action<GameActor, Events.DamageSource>? AttackAccepted;
 		/// <summary>
 		/// 任意 GameActor 受到伤害时触发的全局静态事件。
 		/// 参数：victim（受击方）, attacker（攻击方，可为 null）, damage（实际伤害）
@@ -110,8 +136,11 @@ namespace Kuros.Core
 		public Node2D? ResolveSpineSprite()
 		{
 			if (VisualGroup != null)
-				return IsInstanceValid(VisualGroup) && IsAncestorOf(VisualGroup)
-					? VisualGroup.ResolveSpineSprite() : null;
+			{
+				if (!IsInstanceValid(VisualGroup) || !IsAncestorOf(VisualGroup)) return null;
+				var spine = VisualGroup.ResolveSpineSprite();
+				return spine != null && IsAncestorOf(spine) ? spine : null;
+			}
 
 			return GetNodeOrNull<Node2D>("SpineCharacter") ?? GetNodeOrNull<Node2D>("SpineSprite");
 		}
@@ -139,6 +168,8 @@ namespace Kuros.Core
 		public float AttackTimer { get; set; } = 0.0f;
 		public bool FacingRight { get; protected set; } = true;
 		public event Func<DamageEventArgs, bool>? DamageIntercepted;
+		// 格挡和减伤完成后才尝试消耗保命效果。成功时不创建伤害段，也不触发攻击命中。
+		internal event Func<bool>? BeforeDamageAccepted;
 		public AnimationPlayer? AnimPlayer => _animationPlayer;
 		
 		/// <summary>
@@ -168,11 +199,21 @@ namespace Kuros.Core
 
 		// 伤害合并窗口状态：窗口内多段伤害累计，到期统一结算
 		private int _pendingDamageTotal = 0;
-		private GameActor? _pendingAttacker;
-		private Vector2? _pendingOrigin;
-		private Events.DamageSource _pendingSource;
+		private List<DamagePart>? _pendingParts;
 		private float _damageMergeTimer = 0f;
-		private bool _hasPendingDamage = false;
+
+		// 接受时固定归属。投影回收后仍保留出手者 ID，不能把主人冒充为攻击者。
+		internal virtual bool CreditsPlayerKill => this is SamplePlayer;
+
+		public readonly record struct DamagePart(int Amount, Events.DamageSource Source, ulong AttackerId, bool PlayerCredit)
+		{
+			private readonly GameActor? _actor;
+			internal DamagePart(int amount, Events.DamageSource source, GameActor? actor)
+				: this(amount, source, IsInstanceValid(actor) ? actor!.GetInstanceId() : 0, actor?.CreditsPlayerKill == true)
+				=> _actor = actor;
+			public GameActor? Attacker => IsInstanceValid(_actor) ? _actor : null;
+		}
+		public event Action<DamagePart>? ContributionResolved;
 
 		public bool IsDeathSequenceActive => _deathStarted && !_deathFinalized;
 		public bool IsDead => _deathFinalized;
@@ -458,7 +499,7 @@ namespace Kuros.Core
 			if (AttackTimer > 0) AttackTimer -= (float)delta;
 
 			// 伤害合并窗口到期：统一结算累计伤害（每帧递减计时器，窗口结束只结算一次；
-			// 首段即时结算也会启动窗口计时，故按计时器而非 _hasPendingDamage 判断）
+			// 首段即时结算也会启动窗口计时，故按计时器判断）
 			if (_damageMergeTimer > 0f)
 			{
 				_damageMergeTimer -= (float)delta;
@@ -511,6 +552,10 @@ namespace Kuros.Core
 			// 4) 目标原点
 			return GlobalPosition;
 		}
+
+		// 穿过无实体角色时不消耗攻击。与暂时无敌、伤害免疫及拦截分开判断。
+		public virtual bool AcceptsAttackContact => true;
+		internal Area2D? CombatHitArea => ResolvePreferredHitArea();
 
 		protected virtual Area2D? ResolvePreferredHitArea()
 		{
@@ -581,11 +626,15 @@ namespace Kuros.Core
 		{
 			if (damage <= 0 || IsDead || IsDeathSequenceActive) return;
 			_lastDamageTakenAtMs = Time.GetTicksMsec();
-			ApplyPendingDamage(damage, null, null, Events.DamageSource.EnvironmentalFall, suppressHit: true);
+			ApplyPendingDamage(damage, new DamagePart(damage, Events.DamageSource.EnvironmentalFall, null), suppressHit: true);
 		}
 
 		// 免疫和格挡判定通过后立即通知，不等待合并窗口结算。
 		protected virtual void OnDamageAccepted() { }
+
+		// 同时供投手已经退场的独立攻击使用，保持取整与溢出保护一致。
+		internal static int ScaleOutgoingDamage(int damage, float multiplier)
+			=> multiplier == 1f ? damage : (int)Math.Min(int.MaxValue, Math.Round(damage * (double)multiplier));
 
 		public virtual bool TakeDamage(int damage, Vector2? attackOrigin = null, GameActor? attacker = null, Events.DamageSource damageSource = Events.DamageSource.DirectAttack, bool bypassMergeWindow = false)
 		{
@@ -605,8 +654,14 @@ namespace Kuros.Core
 			// 放在这里而不是各攻击特效里——多数敌人的伤害写在**特效**上（BoomDmgEffect / 弹幕 / DoT…），
 			// 攻击者只知道系数（SampleEnemy.OutgoingDamageMultiplier），受击侧是唯一必经点。
 			// 防溢出：ComputerAAnnihilationEffect 之类会用 int.MaxValue 打伤害，直接整数乘会翻负。
-			if (attacker is SampleEnemy enemyAttacker && enemyAttacker.OutgoingDamageMultiplier != 1f)
-				damage = (int)Math.Min((double)int.MaxValue, Math.Round(damage * (double)enemyAttacker.OutgoingDamageMultiplier));
+			if (attacker is SampleEnemy enemyAttacker)
+			{
+				float multiplier = enemyAttacker.OutgoingDamageMultiplier;
+				if (enemyAttacker.CombatProfile is { DamageMultiplier: not 1f } profile && this != attacker
+					&& DamageDispatcher.GetFaction(this) == TargetableFactions.Enemy && profile.Allows(this))
+					multiplier *= profile.DamageMultiplier;
+				damage = ScaleOutgoingDamage(damage, multiplier);
+			}
 
 #if DEBUG
 			if (TestInvincible) return false;
@@ -639,113 +694,117 @@ namespace Kuros.Core
 				}
 			}
 
+			if (damage > 0 && BeforeDamageAccepted != null)
+				foreach (Func<bool> avoid in BeforeDamageAccepted.GetInvocationList())
+					if (avoid()) return false;
+
 			if (damageSource == Events.DamageSource.MeleeContact) damageSource = Events.DamageSource.DirectAttack;
 			// 保持实时更新"最近受击时刻"，AI 的受击判断（GetSecondsSinceLastDamageTaken）不因合并延迟而失真
 			_lastDamageTakenAtMs = Time.GetTicksMsec();
 
-			// 伤害合并窗口：窗口内多段伤害累计，到期统一结算（扣血/通知/日志/闪白/Hit 状态/事件只执行一次）。
-			// 首段伤害立即结算（即时反馈，飘字/击退/受击动画零延迟），同时启动窗口，
-			// 窗口内到达的后续段合并到窗口到期统一结算（性能热点仍被压住）。
-			if (damage > 0) OnDamageAccepted();
+			// 只合并血量与表现。每段的实际来源、出手者与受益资格独立保留。
+			if (damage > 0)
+			{
+				OnDamageAccepted();
+				attacker?.AttackAccepted?.Invoke(this, damageSource);
+			}
+			var part = new DamagePart(damage, damageSource, attacker);
 			if (DamageMergeWindow > 0f && !bypassMergeWindow)
 			{
-				if (_damageMergeTimer <= 0f)
+				if (_damageMergeTimer > 0f)
 				{
-					// 首段（窗口未激活）：立即结算并启动合并窗口
-					_damageMergeTimer = DamageMergeWindow;
-					ApplyPendingDamage(damage, attackOrigin, attacker, damageSource);
+					_pendingDamageTotal = (int)Math.Min(int.MaxValue, (long)_pendingDamageTotal + damage);
+					(_pendingParts ??= new()).Add(part);
+					if (_pendingDamageTotal >= CurrentHealth) FlushPendingDamage();
 					return true;
 				}
-
-				// 后续段：进入合并窗口，到期统一结算（避免多段伤害逐段放大副作用开销）
-				_pendingDamageTotal += damage;
-				_pendingAttacker ??= attacker;
-				_pendingOrigin ??= attackOrigin;
-				_pendingSource = damageSource;
-				_hasPendingDamage = true;
-
-				// 累计已达致死量 → 立即结算，避免死亡反馈延迟
-				if (CurrentHealth - _pendingDamageTotal <= 0)
-				{
-					FlushPendingDamage();
-				}
-				return true;
+				_damageMergeTimer = DamageMergeWindow;
 			}
-
-			ApplyPendingDamage(damage, attackOrigin, attacker, damageSource);
+			ApplyPendingDamage(damage, part);
 			return true;
 		}
 
-		/// <summary>合并窗口到期（或致死预检）时统一结算累计伤害：只走一次扣血与全部副作用。
-		/// 合并结算不重复闪白/受击动画——首段已即时反馈（窗口内任意 N 段伤害视觉上只反馈一次）。</summary>
+		private void ClearDamageWindow()
+		{
+			_pendingParts = null;
+			_pendingDamageTotal = 0;
+			_damageMergeTimer = 0f;
+		}
+
 		private void FlushPendingDamage()
 		{
-			if (!_hasPendingDamage) return;
-
+			if (_pendingParts is not { Count: > 0 } parts) return;
 			int total = _pendingDamageTotal;
-			var attacker = _pendingAttacker;
-			var origin = _pendingOrigin;
-			var source = _pendingSource;
-
-			_hasPendingDamage = false;
-			_pendingDamageTotal = 0;
-			_pendingAttacker = null;
-			_pendingOrigin = null;
-			_damageMergeTimer = 0f;
-
-			ApplyPendingDamage(total, origin, attacker, source, isMergedSettlement: true);
+			// 回调之前分离这一批，嵌套触发的攻击不能改写当前记录。
+			ClearDamageWindow();
+			ApplyPendingDamage(total, parts[^1], parts);
 		}
 
 		protected virtual int ResolveLethalDamage() => 0;
 
-		/// <summary>实际扣血与全部副作用（原 TakeDamage 扣血后的部分，合并窗口内仅执行一次）。
-		/// isMergedSettlement = 合并窗口到期结算：只扣血/通知/事件，不重复闪白与受击动画——
-		/// 首段伤害已即时反馈（否则区域伤害+流血首伤等窗口内多段会连续两次闪白/Hit）。</summary>
-        private void ApplyPendingDamage(int damage, Vector2? attackOrigin, GameActor? attacker, Events.DamageSource damageSource, bool isMergedSettlement = false, bool suppressHit = false)
+		/// <summary>首段立即反馈，合并结算不重复闪白与受击动画。累计致死由越过零血的最后一段归属。</summary>
+		private void ApplyPendingDamage(int damage, DamagePart last, List<DamagePart>? parts = null, bool suppressHit = false)
 		{
 			if (IsDowned) return;
+			bool isMergedSettlement = parts != null;
 			CurrentHealth -= damage;
 			CurrentHealth = Mathf.Max(CurrentHealth, 0);
 			// 经过免伤与伤害合并后，在血量通知和死亡状态之前裁决。
 			if (CurrentHealth == 0) CurrentHealth = Mathf.Clamp(ResolveLethalDamage(), 0, MaxHealth);
 			if (IsDowned)
 			{
-				_hasPendingDamage = false;
-				_pendingDamageTotal = 0;
-				_pendingAttacker = null;
-				_pendingOrigin = null;
-				_damageMergeTimer = 0;
+				ClearDamageWindow();
 				_hasKnockRequest = false;
 				ClearStunAfterHit();
 			}
 			NotifyHealthChanged();
 			DamageTaken?.Invoke(damage);
-			DamageTakenDetailed?.Invoke(damage, damageSource, attacker);
-			AnyDamageTaken?.Invoke(this, attacker, damage);
-
-			//GameLogger.Info(nameof(GameActor), $"{Name} took {damage} damage! Health: {CurrentHealth}");
+			if (parts == null) NotifyPart(last);
+			else foreach (var part in parts) NotifyPart(part);
+			AnyDamageTaken?.Invoke(this, last.Attacker, damage);
 
 			if (!isMergedSettlement)
 				FlashDamageEffect();
 
 			// 受击反馈先行：致死伤害同样进入 Hit，由 Hit 状态播完后仰动画与击退位移，而不是被死亡跳过
-            if (!IsDowned && !isMergedSettlement && !suppressHit)
+            // 普通 Hit 会取消当前招式，必须先按命中时的阶段裁决打断。打断成功时由招式接管受击。
+            bool interrupted = false;
+            if (CurrentHealth > 0 && !IsDowned && !suppressHit)
+            {
+                if (parts == null) interrupted = last.Attacker is { } actor && TryInterruptAttack(actor, last.Source);
+                else foreach (var part in parts)
+                    if (part.Attacker is { } source && TryInterruptAttack(source, part.Source)) { interrupted = true; break; }
+            }
+            if (!interrupted && !IsDowned && !isMergedSettlement && !suppressHit)
                 TryEnterHitState(damage);
 
 			if (CurrentHealth <= 0 && !IsDowned)
 			{
 				// 受击反馈尚未走完（已进入/正处于 Hit）→ Dying 推迟到 Hit 结束时由 TryEnterDeferredDeath 接手；
 				// 死亡标记仍在 Die() 内立即置位，IsDeadOrDying 的全部语义（免伤/停手/清场判定）与原先一致
-				DefeatedByPlayer = attacker is SamplePlayer;
+				DefeatedByPlayer = last.PlayerCredit;
+				ClearDamageWindow();
 				_dyingDeferred = StateMachine?.CurrentState?.Name == "Hit" && StateMachine.HasState("Dying");
 				Die();
 			}
 
-			if (attacker != null)
-			{
-				Events.DamageEventBus.Publish(attacker, this, damage, damageSource);
-			}
+			if (parts == null) PublishPart(last);
+			else foreach (var part in parts) PublishPart(part);
 		}
+
+		private void NotifyPart(DamagePart part)
+		{
+			DamageTakenDetailed?.Invoke(part.Amount, part.Source, part.Attacker);
+			ContributionResolved?.Invoke(part);
+		}
+
+		private void PublishPart(DamagePart part)
+		{
+			if (part.Attacker is { } attacker)
+				Events.DamageEventBus.Publish(attacker, this, part.Amount, part.Source);
+		}
+
+		protected virtual bool TryInterruptAttack(GameActor attacker, Events.DamageSource source) => false;
 
 		/// <summary>
 		/// 进入受击状态（受击动画 + 击退请求消费入口）。致死伤害同样调用——受击表现完整播放，
@@ -837,7 +896,7 @@ namespace Kuros.Core
 			AnyDamageTaken?.Invoke(victim, attacker, damage);
 		}
 
-		protected bool DefeatedByPlayer { get; private set; }
+		protected internal bool DefeatedByPlayer { get; private set; }
 
 		protected virtual void Die()
 		{
@@ -862,11 +921,7 @@ namespace Kuros.Core
 		{
 			if (_deathStarted || _deathFinalized || IsQueuedForDeletion()) return;
 			_suppressDeathLoot = !dropLoot;
-			_hasPendingDamage = false;
-			_pendingDamageTotal = 0;
-			_pendingAttacker = null;
-			_pendingOrigin = null;
-			_damageMergeTimer = 0;
+			ClearDamageWindow();
 			_dyingDeferred = false;
 			_hasKnockRequest = false;
 			Velocity = Vector2.Zero;

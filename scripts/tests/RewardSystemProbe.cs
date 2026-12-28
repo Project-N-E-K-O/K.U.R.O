@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Threading.Tasks;
 using Godot;
 using Kuros.Environments;
@@ -125,14 +124,15 @@ public partial class ChallengeRoomProbe
                 config.CombatChallengeWeight=kind==ChallengeKind.Combat?1:0;config.PuzzleChallengeWeight=kind==ChallengeKind.Puzzle?1:0;
                 var plan=generator.CreatePlan(config);
                 Check(plan?.GridLayout!=null,"formal hotel grid planner produces a concrete subtype plan");
-                var challenges=plan!.GridLayout!.MainRouteDefinitions.Where(d=>d.RoomType==RoomType.Challenge).ToArray();
-                Check(challenges.Length>=2 && challenges.All(d=>d.ChallengeKind==kind),"formal grid main route uses configured subtype despite scene-count imbalance");
-                Check(challenges.All(d=>plan.RoomPaths.Contains(d.ScenePath)),"previewed concrete challenge scenes are retained in plan load paths");
+                var challenges=plan!.GridLayout!.PlannedMiddleRooms.Where(d=>d.RoomType==RoomType.Challenge).ToArray();
+                Check(challenges.Length>=2 && challenges.All(d=>d.ChallengeKind==kind),"formal grid meets the floor minimum and uses the configured subtype despite scene-count imbalance");
+                Check(challenges.All(d=>plan.RoomPaths.Contains(d.ScenePath)),"main and branch challenge scenes are retained in plan load paths");
+                Check(plan.RoomTypes.SequenceEqual(plan.GridLayout.MainRouteDefinitions.Select(d=>d.RoomType)),"only main-route rooms appear in the grid preview");
             }
             config.CombatChallengeWeight=config.PuzzleChallengeWeight=0;
             config.MiddleRoomRules[0].MinCount=0;
             var withoutChallenges=generator.CreatePlan(config);
-            Check(withoutChallenges!=null && !withoutChallenges.RoomTypes.Contains(RoomType.Challenge),"disabled challenge subtypes are excluded before room-type planning");
+            Check(withoutChallenges?.GridLayout!=null && withoutChallenges.GridLayout.PlannedMiddleRooms.All(d=>d.RoomType!=RoomType.Challenge),"disabled challenge subtypes are excluded before room-type planning");
             var room=GD.Load<PackedScene>("res://scenes/newlevels/C_challenge_01.tscn").Instantiate<Node2D>();
             ChallengeRoomSelection.ConfigureContext(room,config.ChallengeSettings);
             Check(room.GetNode<ChallengeRoomController>("Challenge").Settings.DifficultyTier==4

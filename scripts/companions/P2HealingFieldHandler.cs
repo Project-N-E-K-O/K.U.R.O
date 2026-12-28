@@ -13,6 +13,7 @@ public partial class P2HealingFieldHandler : P2SupportSkillHandler
     [Export(PropertyHint.Range, "1,500,1")] public float ArrivalDistance { get; set; } = 65;
     [Export(PropertyHint.Range, "1,1000,1")] public float Radius { get; set; } = 220;
     [Export(PropertyHint.Range, "0.1,1,0.01")] public float DepthRatio { get; set; } = 1;
+    internal float EffectiveDepthRatio => Mathf.Clamp(DepthRatio, .1f, 1);
     [Export(PropertyHint.Range, "0,1500,1,or_greater")] public float HoverHeight { get; set; }
     [Export(PropertyHint.Range, "0.01,2,0.01")] public float LiftSeconds { get; set; } = .35f;
     [Export(PropertyHint.Range, "0.1,1,0.01")] public float ShadowScale { get; set; } = .65f;
@@ -26,11 +27,18 @@ public partial class P2HealingFieldHandler : P2SupportSkillHandler
     internal bool NeedsField(P2SupportExecutor executor) =>
         !executor.HasHealingField && executor.Player.CurrentHealth > 0 &&
         (long)executor.Player.CurrentHealth * ThresholdDivisor < executor.Player.MaxHealth &&
-        executor.Actor.Tasks is not { Active: true } && executor.Actor.Flight == null &&
-        executor.Actor.Guard == null;
+        executor.Actor.Flight == null;
 
-    internal override bool Automatic(P2SupportExecutor executor) => NeedsField(executor) &&
-        executor.Actor.GlobalPosition.DistanceTo(executor.Player.GlobalPosition) <= ArrivalDistance;
+    internal override bool Automatic(P2SupportExecutor executor)
+    {
+        if (!NeedsField(executor)) return false;
+        var actor = executor.Actor;
+        var delta = executor.Player.GlobalPosition - actor.GlobalPosition;
+        // 待命时按实际治疗范围开圈，自由行动时仍先贴近玩家。
+        if (actor.Tasks is { Active: true })
+            return actor.CanSupportAtStandby && ShieldEllipse.Contains(delta, Radius, EffectiveDepthRatio);
+        return delta.Length() <= ArrivalDistance;
+    }
 
     internal override bool Apply(P2SupportExecutor executor, P2SkillChoice choice, out string detail)
     {
@@ -45,12 +53,7 @@ internal partial class P2HealingField : Node2D
 {
     internal float Radius;
     internal float DepthRatio;
-    internal bool Contains(Vector2 point)
-    {
-        var delta = point - GlobalPosition;
-        delta.Y /= DepthRatio;
-        return delta.LengthSquared() <= Radius * Radius;
-    }
+    internal bool Contains(Vector2 point) => ShieldEllipse.Contains(point - GlobalPosition, Radius, DepthRatio);
 }
 
 public partial class P2SupportExecutor
@@ -67,7 +70,7 @@ public partial class P2SupportExecutor
 
     internal bool ShouldFollowForHealing()
     {
-        if (_player == null || Actor.Player != _player) return false;
+        if (_player == null || Actor.Player != _player || Actor.Tasks is { Active: true }) return false;
         if (HasHealingField) return InRoom(Player);
         foreach (var skill in _slots)
             if (skill?.Handler is P2HealingFieldHandler field && GetSupportSkillCooldownRemainingSeconds(skill) <= 0
@@ -77,7 +80,7 @@ public partial class P2SupportExecutor
 
     internal void BeginField(P2HealingFieldHandler settings, P2SupportSkillDefinition skill)
     {
-        var field = new P2HealingField { Radius = settings.Radius, DepthRatio = Mathf.Clamp(settings.DepthRatio, .1f, 1) };
+        var field = new P2HealingField { Radius = settings.Radius, DepthRatio = settings.EffectiveDepthRatio };
         Actor.AddChild(field);
         _healingField = field;
         // 圈随同伴移动，抵消父级缩放，保持显示半径与世界距离判定一致。

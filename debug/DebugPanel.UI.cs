@@ -226,7 +226,7 @@ public partial class DebugPanel
         _cards.Clear(); _floors.Clear();
         if (BuildSelectionManager.Instance is { } b)
             for (int i=0;i<b.EffectPool.Count;i++)
-                if (b.EffectPool[i] is { } effect) _cards.AddItem(effect.DisplayName+" · "+effect.EffectId,i);
+                if (b.EffectPool[i] is { IsOrdinary: true } effect) _cards.AddItem(effect.DisplayName+" · "+effect.EffectId,i);
         if (Session is { } s)
             for (int i=0;i<s.AllConfigs.Count;i++)
                 if (s.AllConfigs[i] is { } stage) _floors.AddItem(stage.StageId+" · "+stage.DisplayName,i);

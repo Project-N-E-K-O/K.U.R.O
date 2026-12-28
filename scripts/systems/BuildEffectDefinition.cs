@@ -4,10 +4,8 @@ using Kuros.Actors.Enemies.Attacks;
 
 namespace Kuros.Systems
 {
-    /// <summary>
-    /// 构筑效果定义（三选一弹窗中的可选项）。
-    /// </summary>
-    public enum BuildRarity { Common, Rare, Epic, Core }
+    // 出击记录以整数保存，已有值不能重排。
+    public enum BuildRarity { Common = 0, Rare = 1, Epic = 2, Core = 3, Black = 4 }
 
     [GlobalClass]
     public partial class BuildEffectDefinition : Resource
@@ -19,6 +17,9 @@ namespace Kuros.Systems
 
         [ExportGroup("Build Class")]
         [Export] public string BuildClass { get; set; } = string.Empty;
+        /// <summary>黑卡的来源专用卡 ID。BuildClass 仍是实际使用此卡的核心。</summary>
+        [Export] public string BlackSourceCardId { get; set; } = string.Empty;
+        public bool IsOrdinary => Rarity is BuildRarity.Common or BuildRarity.Rare or BuildRarity.Epic;
 
         [ExportGroup("Rarity")]
         [Export] public BuildRarity Rarity { get; set; } = BuildRarity.Common;
@@ -82,7 +83,7 @@ namespace Kuros.Systems
         {
             get
             {
-                if (EffectEntries == null || EffectEntries.Count == 0) return null;
+                if (!IsOrdinary || EffectEntries == null || EffectEntries.Count == 0) return null;
                 return EffectEntries[0]?.Scene?.ResourcePath;
             }
         }

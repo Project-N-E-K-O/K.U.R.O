@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=8 format=3 uid="uid://c6tav175hu2ei"]
+
+[ext_resource type="Script" uid="uid://b4tcdtjy6u7ee" path="res://scripts/items/attributes/ItemAttributeEntry.cs" id="1_eymif"]
+[ext_resource type="PackedScene" uid="uid://bi7guxtti6ocl" path="res://resources/effects/HeavyCarrySlowEffect.tscn" id="carry_slow"]
+[ext_resource type="Script" uid="uid://bv0es4osw3x0r" path="res://scripts/items/effects/ItemEffectEntry.cs" id="effect"]
+[ext_resource type="Resource" path="res://resources/audio/materials/Yui.tres" id="furnitureaudio"]
+[ext_resource type="Texture2D" uid="uid://casaexun5c8dv" path="res://assets/p2/P2.png" id="icon"]
+[ext_resource type="Script" uid="uid://dfgtff7mly02w" path="res://scripts/items/ItemDefinition.cs" id="item"]
+
+[sub_resource type="Resource" id="carry"]
+script = ExtResource("effect")
+Trigger = 1
+EffectScene = ExtResource("carry_slow")
+
+[resource]
+script = ExtResource("item")
+ItemId = "Furniture_Yui"
+DisplayName = "Yui"
+Description = "投出 Yui 撞击敌人。落地后 Yui 会短暂眩晕，也可以直接放下她。"
+Icon = ExtResource("icon")
+HoldScenePath = "res://resources/effects/Furniture_Yui_Hold.tscn"
+HoldInheritsAnchorFacing = true
+Category = "Furniture"
+Tags = Array[String](["tag_throw", "furniture", "tier_1"])
+MaxStackSize = 1
+EffectEntries = Array[ExtResource("effect")]([SubResource("carry")])
+IsThrowable = true
+ThrowStartOffset = Vector2(0, -250)
+ThrowParabolicDuration = 0.0
+ThrowParabolicPeakHeight = 100.0
+ThrowHorizontalDistance = 0.0
+ThrowParabolicLandingYOffset = 250.0
+ThrowZIndex = 2
+ThrowTier = 1
+FurnitureAudio = ExtResource("furnitureaudio")
+WorldScenePath = "res://scenes/items/Furniture_Yui.tscn"

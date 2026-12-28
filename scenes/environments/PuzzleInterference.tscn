@@ -1,0 +1,80 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/environments/PuzzleInterference.cs" id="interference"]
+[ext_resource type="Script" uid="uid://dmqu7phxi8gbi" path="res://scripts/managers/BattleArena.cs" id="arena"]
+[ext_resource type="Script" uid="uid://orymlwdqv2xq" path="res://scripts/controllers/WaveSpawnManager.cs" id="waves"]
+[ext_resource type="Script" uid="uid://d4besm4khxgx2" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry"]
+[ext_resource type="Script" uid="uid://b3iq6dm2pc5y0" path="res://scripts/controllers/EnemySpawnManager.cs" id="spawner"]
+[ext_resource type="PackedScene" uid="uid://byi2utn347fwu" path="res://scenes/actors/characters/Enemy_Normal_guard1.tscn" id="guard"]
+[ext_resource type="PackedScene" uid="uid://eh14o5h1x2oo" path="res://scenes/actors/etc/WarmingC.tscn" id="warning"]
+
+[sub_resource type="RectangleShape2D" id="entry_shape"]
+size = Vector2(5060, 2060)
+
+[sub_resource type="RectangleShape2D" id="arena_shape"]
+resource_local_to_scene = true
+size = Vector2(5750, 3250)
+
+[sub_resource type="Resource" id="interference_wave"]
+script = ExtResource("wave_entry")
+WaveName = "Interference"
+SpawnerPaths = Array[NodePath]([NodePath("../West"), NodePath("../East")])
+
+[node name="PuzzleInterference" type="Node2D" node_paths=PackedStringArray("Entry", "Waves", "Arena")]
+y_sort_enabled = true
+script = ExtResource("interference")
+Entry = NodePath("Entry")
+Waves = NodePath("Waves")
+Arena = NodePath("Arena")
+
+[node name="Entry" type="Area2D" parent="."]
+position = Vector2(0, 180)
+collision_layer = 0
+collision_mask = 4
+monitoring = false
+monitorable = false
+
+[node name="Shape" type="CollisionShape2D" parent="Entry"]
+shape = SubResource("entry_shape")
+
+[node name="Arena" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 0
+monitorable = false
+script = ExtResource("arena")
+ArenaSize = Vector2(5750, 3250)
+BoundaryCollisionLayer = 6
+BoundaryCollisionMask = 6
+BoundaryThickness = 200.0
+BlockedWarningScene = ExtResource("warning")
+ManualTriggerMode = true
+EnemyDetectionMask = 0
+TriggerDurationSeconds = 0.0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Arena"]
+shape = SubResource("arena_shape")
+
+[node name="Waves" type="Node2D" parent="."]
+script = ExtResource("waves")
+WavePaths = Array[ExtResource("wave_entry")]([SubResource("interference_wave")])
+PollInterval = 0.1
+LogWaveEvents = false
+
+[node name="West" type="Node2D" parent="."]
+position = Vector2(-900, 850)
+script = ExtResource("spawner")
+EnemyScene = ExtResource("guard")
+EnableTrigger = false
+FaceRightOnSpawn = true
+EnableSmartSpawnPlacement = false
+SpawnAreaExtents = Vector2(0, 0)
+EnemyAppearDelay = 0.6
+
+[node name="East" type="Node2D" parent="."]
+position = Vector2(900, 850)
+script = ExtResource("spawner")
+EnemyScene = ExtResource("guard")
+EnableTrigger = false
+EnableSmartSpawnPlacement = false
+SpawnAreaExtents = Vector2(0, 0)
+EnemyAppearDelay = 0.6

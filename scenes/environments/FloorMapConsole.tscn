@@ -1,0 +1,59 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/companions/FloorMapConsole.cs" id="control"]
+[ext_resource type="Texture2D" uid="uid://ukqku36q526l" path="res://assets/environments/scene_1_home/房间2控制台.png" id="panel"]
+[ext_resource type="Shader" path="res://shaders/materials/sprite_outline.gdshader" id="outline"]
+[ext_resource type="Texture2D" path="res://assets/environments/影子.png" id="shadow"]
+[ext_resource type="Shader" path="res://shaders/materials/shadow.gdshader" id="soft"]
+
+[sub_resource type="ShaderMaterial" id="Highlight"]
+shader = ExtResource("outline")
+shader_parameter/outline_color = Color(1, 1, 1, 1)
+shader_parameter/outline_size = 14.0
+shader_parameter/preserve_fill = false
+
+[sub_resource type="ShaderMaterial" id="Shadow"]
+shader = ExtResource("soft")
+shader_parameter/softness = 0.5
+shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
+
+[sub_resource type="RectangleShape2D" id="Footprint"]
+size = Vector2(440, 168)
+
+[node name="FloorMapConsole" type="Node2D" node_paths=PackedStringArray("ActionPoint", "HighlightReceiver", "Outline")]
+z_index = 2
+script = ExtResource("control")
+Mode = 1
+ActionPoint = NodePath("Operator")
+HighlightReceiver = NodePath(".")
+AimRadius = 246.0
+Reach = 42.0
+Outline = NodePath("Highlight")
+
+
+[node name="Shadow" type="Sprite2D" parent="."]
+material = SubResource("Shadow")
+position = Vector2(0, 96)
+scale = Vector2(9, 5)
+texture = ExtResource("shadow")
+
+[node name="Highlight" type="Sprite2D" parent="."]
+visible = false
+material = SubResource("Highlight")
+scale = Vector2(0.75, 0.75)
+texture = ExtResource("panel")
+
+[node name="Panel" type="Sprite2D" parent="."]
+scale = Vector2(0.75, 0.75)
+texture = ExtResource("panel")
+
+[node name="Body" type="StaticBody2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+collision_mask = 0
+
+[node name="Base" type="CollisionShape2D" parent="Body"]
+position = Vector2(0, 75)
+shape = SubResource("Footprint")
+
+[node name="Operator" type="Marker2D" parent="."]
+position = Vector2(0, 260)

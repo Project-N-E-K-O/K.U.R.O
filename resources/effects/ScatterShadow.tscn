@@ -1,0 +1,38 @@
+[gd_scene load_steps=6 format=3 uid="uid://c5ty7raeqfxs4"]
+
+[ext_resource type="Script" uid="uid://dixo3vy7mmfrx" path="res://scripts/fx/InkScorch.cs" id="1_trace"]
+[ext_resource type="Shader" uid="uid://w5bocn3bahbp" path="res://shaders/fx/scatter_shadow.gdshader" id="2_brush"]
+
+[sub_resource type="ShaderMaterial" id="Shadow"]
+shader = ExtResource("2_brush")
+shader_parameter/original_line = false
+shader_parameter/tip_length = 0.350000016625
+shader_parameter/seed = 618175
+shader_parameter/ground_tilt = 30.000001425
+shader_parameter/opacity = 1.0
+shader_parameter/core_radius = 0.350000016625
+shader_parameter/ray_strength = 1.0
+shader_parameter/ray_width = 1.50000005821046
+shader_parameter/dry_tip = 0.150000007125
+shader_parameter/stroke_count = 7
+shader_parameter/length_range = Vector2(0.59, 0.99)
+shader_parameter/angle_jitter = 0.98
+
+[sub_resource type="Gradient" id="White"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1)
+
+[sub_resource type="GradientTexture2D" id="DrawArea"]
+gradient = SubResource("White")
+width = 16
+height = 16
+
+[node name="ScatterShadow" type="Sprite2D"]
+z_index = 1
+z_as_relative = false
+material = SubResource("Shadow")
+scale = Vector2(40, 40)
+texture = SubResource("DrawArea")
+script = ExtResource("1_trace")
+FadeInDuration = 0.05
+HoldDuration = 3.0
+FadeOutDuration = 1.0

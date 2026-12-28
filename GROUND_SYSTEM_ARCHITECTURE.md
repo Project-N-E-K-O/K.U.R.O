@@ -11,15 +11,49 @@ GroundContactSensor → FallPhysics（统一空间查询、替身生成）
     │    └─ EnemyFallController → 状态/攻击免疫、Fall 状态、死亡与掉落
     └─ GroundObjectController → 物品、武器、地面特效
 
-FallMovingPlatform → 唯一承载位移入口
+FallMovingPlatform（移动承托面） / TransBelt（固定地板输送）
+    ↓ PlatformCarryPhysics（站立资格、每帧去重、位移分发）
     ├─ 玩家/敌人：MoveAndCollide
     ├─ IPlatformPassenger 物品：扫掠及根/内部刚体同步
-    └─ 固定附着特效：GroundObjectController.ApplyPlatformDisplacement
+    └─ 地面特效（平台固定附着或带面按锚点输送）：GroundObjectController.ApplyPlatformDisplacement
 ```
 
 GroundContactSensor 是运行时内部子组件，不要求手工挂载。注册表仅用于按对象查找传感器，不遍历全场。相同物理帧、相同地面坐标复用查询结果；移动后重新查询。结果包含黄区、深坑、承托是否有效、选中的承托区域及移动平台。多个平台重叠时确定性选择实例 ID 较小者。
 
 FallDetectionGate 负责黄色区域激活、离开休眠及出生/传送/动态区域加载后的补查。玩家、敌人、物品和特效统一自动创建只监听黄区的 Area2D 脚底探针，碰撞层为 0、Monitorable=false，不影响攻击和身体碰撞，无需手工添加节点。远处探针每物理帧只同步地面坐标，不做精确红绿查询。黄色范围需完整覆盖红区并留出速度缓冲；由身体边缘进入改为脚底进入激活，关卡应保留足够外围距离。缺少黄色区域时，直接出生红区仍有补查兜底。
+
+## 深坑与平台的场景归属
+
+- 关卡定制的深坑直接在房间里编辑。[F_c1](scenes/levels/F_c1.tscn) 的本地 `FallRegion` 保存黄区、红区、回退点和地面导航障碍。调整坑形时同步核对红区与导航障碍的轮廓，确保黄区覆盖红区并留出缓冲，回退点位于黄区内的安全岸面。
+- [F_a1](scenes/levels/F_a1.tscn) 的两条坑直接由房间持有。`FallRegion_F_a1` 与旋转 180° 的 `FallRegion_F_a2` 分别保存黄区、红区、回退点和导航障碍。两个方向的碰撞形状可独立调整，随房间的 `up` 动画一起移动。原回退点距红区边缘 50，两个区域的 `SafeDistance` 设为 40，保留 10 的余量。该参数同时影响安全位置采样和回岸判定。
+- [FallRegion.tscn](scenes/environments/FallRegion.tscn) 是不带平台的矩形深坑模板。红黄碰撞形状按实例独立。由过场动态生成和回收的 [F_begin 环形坑](scenes/environments/FallRegion_F_begin.tscn) 仍使用独立场景。
+- 房间按需摆放[移动平台](scenes/environments/FallMovingPlatformA.tscn)，每个实例单独配置起点、`TravelOffset` 和 `Speed`。平台自带绿色承托区和独立导航面。F_c1 将两台平台放在与深坑同级的 `MovingPlatforms` 下，二者共同跟随房间变换。分组名仅用于编辑。
+- [PlayerFallTest](scenes/tests/PlayerFallTest.tscn) 使用自己的坑形、回退点和平台摆放。改动正式关卡后应在实际房间验证落点和通路。
+- [限时过坑](scenes/newlevels/C_challenge_04.tscn) 在一处本地深坑上布置五台平台。含 B 或 C 的组合错开起始相位，含 C 的组合只保留第 2、4 台，详见[难度组合](CHALLENGE_ROOM_SYSTEM.md#图-3-的难度组合)。[双台接力](scenes/newlevels/C_challenge_06.tscn) 在同一房间配置两套独立的坑与回退点，拉杆随各自平台移动。按 F6 运行[挑战房统一试玩](scenes/tests/ChallengeRoomPreview.tscn)，在房型菜单中切换「限时过坑」与「双台接力」即可检查两种布局。
+
+### 手绘开合坑
+
+[InkTrapdoor.tscn](scenes/environments/InkTrapdoor.tscn) 继承 `FallRegion`，自带检测区、危险区和回岸点。可直接拖入房间。脚本只绘制黑色，未着墨处透出原场景。运行时关闭状态完全透明。
+
+![大堂地板上的五个开坑阶段](docs/puzzle-layouts/ink-trapdoor-stages.png)
+
+- 用 `PitSize` 设置以原点为中心的宽和高。笔迹、红区及黄区随尺寸更新。每个实例有独立碰撞形状，无需缩放节点。
+- `ActivationPadding` 依次为黄区向左、上、右、下的扩展量。`ReturnOffset` 从左边中点起算，默认向左 300。调整后确认回岸点在黄区内的可站立地面上，并满足 `SafeDistance`。额外的回岸点由所在房间配置到 `FallbackMarkerPaths`。
+- 编辑器拖动 `PreviewProgress` 查看收起（0）、完整外框（0.35）、两侧落笔（0.5）、中线接合（0.64）、上下展开（0.78）和全黑（1）。预览值不参与运行。用 `StrokeWidth` 和 `FrameIrregularity` 调节笔宽与手绘起伏。
+- 房间调用 `Open()` 开坑，也可勾选 `OpenOnReady` 入场自动展开。到达全黑时 `IsOpen` 为真，危险层生效。调用 `Close()` 立即撤掉危险层，再反向收笔。重复同向调用不会重播，中途换向从当前进度继续。`OpenSeconds` 和 `CloseSeconds` 默认分别为 0.36 秒和 0.24 秒。
+- 坠落沿用脚底检测、承托和免疫规则。`FallDuration` 继承 `FallRegion` 默认的 3 秒，与玩家 `fall` 片长相同，按 1 倍速播放。缩短该值会同时加快坠落动画和提前回岸。调整地板开合速度使用 `OpenSeconds` 和 `CloseSeconds`。
+- `FallRegion.PlayerFallVisualZOffset` 只调整本区玩家坠落替身的根节点层级，默认 0，保留原片的下沉轨道。F 场景 Part2 召唤坑用 `GroundZIndex = 1` 将墨迹画在地板与角色之间，替身偏移 +4，防止地板和墨迹遮住坠落动画。选招和开坑前都检查整块坑面和回岸通道，避开墙、原有深坑与平台。合坑后保留黄区和回岸点直到本次坠落结算。
+- 开合坑默认 `DamageRatio = 0.1`，`UseSafeHistory` 关闭。玩家回岸时按结算时最大生命值的 10% 扣血一次，向上取整。只触发开坑但未坠落不会扣血。触发条件和何时合坑由房间决定，参见[行李安检](scenes/newlevels/B_challenge_luggage.tscn)。
+
+### F_begin 环形坑与过场
+
+迁移难度为中等，建议保留当前独立场景。坑形只有一个黄区、四块红区和两个回退点。动画轨道没有直接引用深坑，关键在于保持以下时序。
+
+1. [F_begin](scenes/levels/F_begin.tscn) 入场时没有坑。[第二段过场](resources/cutscene/F_begin_2_intro.tres) 启动 `rail_move_in` 后立即并行生成深坑和其他效果。坑取 `LiftingPlatform` 当时的世界坐标，挂到 `CutsceneManager` 的父节点，之后不会跟随平台移动。跳过入场仍生成一次。
+2. 当前到站触发器 `CutsceneTrigger3` 使用[第四段过场](resources/cutscene/F_begin_4_intro.tres)。黑幕步骤启动后，`EffectDespawnStep` 清理已登记的生成物，包括环形坑。跳过同样清理。换层时按 `cutscene_spawned` 组回收。
+3. 若需在房间内直接编辑，可将坑放在房间根下，初始禁用全部红黄碰撞形状。在 `rail_move_in` 与并行效果组之间用可配置节点引用定位、启用并登记该区域，移除原生成项。保留到站时整组释放的行为。单纯隐藏节点仍有碰撞，仅关闭形状又保留区域可能导致[坠落中的玩家](scripts/actors/heroes/PlayerFallController.cs)持续重试回岸。若需要同一房间实例多次播放，还需支持重新创建该区域。
+
+验证迁移时应覆盖正常播放和跳过、进场前无坑、战斗中四边与中央、两个回退点、重复触发、坠落途中到站以及换层重进。
 
 ## 统一组件配置
 
@@ -45,9 +79,15 @@ GroundEffectController 已更名为 GroundObjectController，保留脚本 UID、
 
 ## 承载与附着
 
+移动平台与[传送带](PLATFORM_CARRY_USAGE.md#固定传送带)共用 `PlatformCarryPhysics.CanStand` 和 `ApplyMotion`。移动平台按绿色承托面选定站立者，传送带按同房间的脚底点或特效锚点和独立区域选定对象。优先级依次为移动平台（-100）、传送带（-90）、角色输入（默认 0）。同一对象每个物理帧只接受一次承载，主动移动仍由角色状态机处理。
+
+角色或家具重挂时，`GroundContactSensor` 与 `FallDetectionGate` 在每次入树时恢复登记、清除旧采样并补查。探针和信号连接只创建一次。
+
 玩家、敌人和 world_items 由平台按现有分组筛选，要求实际脚下承托属于当前平台。物品的碰撞、内部刚体同步继续由自身 IPlatformPassenger 实现。GroundObjectController 不再对物品另加一条固定附着路径，避免重复携带。平台的分类开关和排除组仍然有效，物品组件的 FollowPlatformEnabled/Grounded 也会过滤承载。
 
-普通特效通过组件登记到平台本地附着集合。平台统一执行实际位移并按 PlatformTarget 去重；组件只实施整体平移，已继承父平台变换时不再叠加。不再订阅 WorldDisplaced 自行移动。固定地面特效不会被之后经过的平台吸附；可显式重新绑定。固定附着平台失效时解除绑定、刷新地面，在深坑无承托时坠落；不会自动吸附其他平台。
+普通特效通过组件登记到平台本地附着集合。平台统一执行实际位移并按 PlatformTarget 去重。组件只实施整体平移，已继承父平台变换时不再叠加。固定地面特效不会被之后经过的平台吸附，可显式重新绑定。固定附着平台失效时解除绑定、刷新地面，在深坑无承托时坠落。
+
+传送带通过 `world_items` 分别筛选家具和武器，等待掉落动画和滑行结束。特效由 `GroundObjectController` 登记到 `ground_effect_controllers`，按 `PlatformGroundPosition` 每帧判断是否在带面内。只有已落地、允许跟随且未附着的特效可被输送。首次自动绑定优先于带面输送，平台停靠时也保留绑定。特效若按绝对坐标计算自身轨迹，须把承载位移同步到轨迹基准，参见 `ECoreAttackEffect`。
 
 活体角色仍要求至少一个实际身体形状有效；禁用身体的 Boss 不承载。Dying 尸体允许身体碰撞停用，但必须具备启用的 FallController、初始化时有有效身体形状、可见且尚未坠落。尸体直接按平台世界位移平移。无身体物品不受此限制。CanRidePlatform 与 CanFall 独立：滑行物品不携带但仍坠落；家具和投掷武器的飞行、回弹、散落未稳及等待归还阶段均排除地面坠落。已拾取或正在销毁的对象不重复触发。
 
@@ -90,11 +130,21 @@ Animation_item 已精简为 7 节点、fall/RESET 两条动画。旧 FallAnimati
 
 ## JarAssistAttack 导航圆形采样（2026-11-05）
 
-Cannon 和 MachineGun 不再使用固定 Marker 决定协助罐子落点。以 Active 生成时敌人根节点世界位置 + SpawnCenterOffset 为圆心，在 SpawnRadius 内按面积均匀随机采样。使用该敌人 NavigationAgent2D 的导航地图与导航层，要求候选点位于启用的导航面内，且从敌人投影到导航面的位置能够寻路到达。
+### 协助罐屏外提示
+
+Cannon 和 MachineGun 的 `JarAssistAttack.IndicatorScene` 共用 [AssistJarIndicator.tscn](resources/effects/AssistJarIndicator.tscn)。原 `IndicatorIcon` 已移到该场景的 `Icon`。在根节点调节 `TargetAnchor`、`IconSize`、`GaugeScale`、`EdgeInset` 和 `FrameIrregularity`。手绘强度为 0 时使用规则轮廓。
+
+生成罐子时记录本次协助总时长，外圈读取攻击维护的剩余比例。罐子入镜时仅隐藏表盘，出屏后继续显示当前进度。协助完成、失败、取消或攻击卸载时随追踪层清理。缺少提示场景不阻断协助结算。使用渲染器运行 `--fixed-fps 60 --script res://scripts/tests/AssistJarIndicatorProbe.gd` 可检查两种炮台的进度和清理。
+
+### 落点采样
+
+[左翼 Cannon](F_ROGUEAI_ENCOUNTER.md) 的首轮齐射使用房间配置的 `CannonSalvoTargets.AssistJar`。仅在首次起手时调用 `JarAssistAttack.TryAssistAt`，沿用同房检查、唯一组、充能计时和冷却。缺少该锚点时跳过首轮伴随投放。移动锚点时需确认玩家能在带上打到罐子。
+
+Cannon 和 MachineGun 常规选招仍使用导航采样。以 Active 生成时敌人根节点世界位置 + SpawnCenterOffset 为圆心，在 SpawnRadius 内按面积均匀随机采样。使用该敌人 NavigationAgent2D 的导航地图与导航层，要求候选点位于启用的导航面内，且从敌人投影到导航面的位置能够寻路到达。
 
 | 字段 | 默认值与作用 |
 | --- | --- |
-| SpawnRadius | 1800，世界单位，不随敌人缩放 |
+| SpawnRadius | 3000，世界单位，不随敌人缩放 |
 | SpawnCenterOffset | (0,0)，圆心相对敌人根的世界偏移 |
 | NavigationAgentPath | NavigationAgent2D，相对敌人根解析 |
 | SpawnSampleAttempts | 48，单次最多重试，运行时限制 1~256 |

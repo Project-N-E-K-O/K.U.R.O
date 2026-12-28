@@ -118,7 +118,7 @@ namespace Kuros.Actors.Enemies.Animation
 
                     if (skillAttack != null && !skillAttack.IsDashFinished)
                     {
-                        PlayLoopIfNeeded("Skill", SkillAnimation, SkillMixDuration);
+                        PlayLoopIfNeeded("Skill", SkillAnimation, SkillMixDuration, attackLoop: true);
                         return;
                     }
 

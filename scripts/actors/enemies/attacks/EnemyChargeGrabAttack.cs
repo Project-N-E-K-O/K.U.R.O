@@ -1,5 +1,7 @@
 using Godot;
 using Kuros.Core;
+using Kuros.Core.Effects;
+using Kuros.Actors.Enemies.States;
 using Kuros.Actors.Heroes.States;
 
 namespace Kuros.Actors.Enemies.Attacks
@@ -67,8 +69,10 @@ namespace Kuros.Actors.Enemies.Attacks
 		private float _snapshotTimer = 0f;
 		private bool _waitingForSnapshot = false;
 		private bool _pendingSkill3Finisher;
-		private bool _grabFrozenDisplacementOriginal = true;
-		private bool _hasGrabFrozenDisplacementOverride;
+		private PlayerFrozenState? _grabState;
+		private GameActor? _heldEnemy;
+		private FreezeEffect? _holdEffect;
+		private AttackContext? _holdContext;
 
 		public bool IsEvaluatingEscape => _isEvaluatingEscape;
 		public bool IsDashing => _isDashing;
@@ -88,7 +92,7 @@ namespace Kuros.Actors.Enemies.Attacks
             _controller = GetParent() as EnemyAttackController;
 
             _detectionArea = TriggerArea;
-            if (_detectionArea != null)
+            if (_detectionArea != null && Enemy.CombatProfile == null)
             {
 				_detectionArea.Monitoring = true;
                 _detectionArea.BodyEntered += OnDetectionAreaBodyEntered;
@@ -100,6 +104,9 @@ namespace Kuros.Actors.Enemies.Attacks
 
         public override void _ExitTree()
         {
+            // 直接卸载不会经过死亡或收招，须解开仍在场的玩家。
+            ReleaseEnemy();
+            ReleasePlayer();
             if (_detectionArea != null)
             {
 				var entered = new Callable(this, MethodName.OnDetectionAreaBodyEntered);
@@ -120,7 +127,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
         protected override bool CanStartCore()
         {
-			if (Enemy == null || Enemy.PlayerTarget == null) return false;
+			if (Enemy?.CombatTarget == null) return false;
 			if (IsRunning || IsOnCooldown) return false;
 			if (Enemy.AttackTimer > 0) return false;
 			if (_postAttackCooldown > 0f)
@@ -179,7 +186,7 @@ namespace Kuros.Actors.Enemies.Attacks
         {
 			if (Enemy == null) return;
 			_isDashing = true;
-			Enemy.Velocity = _dashDirection * DashSpeed;
+			Enemy.Velocity = _dashDirection * (DashSpeed * ActionRate);
 
 			if (RequireAnimationHitTrigger)
 			{
@@ -187,7 +194,10 @@ namespace Kuros.Actors.Enemies.Attacks
 			}
         }
 
-		private bool HasActiveGrab => _grabbedPlayer != null || _isEvaluatingEscape;
+        internal bool HasActiveGrab => _heldEnemy != null || _grabbedPlayer != null || _isEvaluatingEscape;
+
+        // 抓住后由受控方的冻结时长决定释放时刻，循环动画和命中频率与之同速。
+        public override float ActionRate => HasActiveGrab ? 1f : base.ActionRate;
 
         protected override void OnRecoveryStarted()
         {
@@ -253,7 +263,7 @@ namespace Kuros.Actors.Enemies.Attacks
 			// 快照延迟计时
 			if (_waitingForSnapshot)
 			{
-				_snapshotTimer -= (float)delta;
+				_snapshotTimer -= (float)delta * ActionRate;
 				if (_snapshotTimer <= 0f)
 				{
 					_waitingForSnapshot = false;
@@ -262,12 +272,25 @@ namespace Kuros.Actors.Enemies.Attacks
 				return; 
 			}
 
+			if (_heldEnemy != null && !IsEnemyHeld())
+			{
+				ReleaseEnemy();
+				_animationHitReady = false;
+				_pendingSkill3Finisher = true;
+			}
+
 			if (_isEvaluatingEscape && _grabbedPlayer != null)
 			{
+				if (!IsEnemyActionable() || !AttackContext.Live(_grabbedPlayer)
+					|| !IsInstanceValid(_grabState) || !_grabState!.IsGrabbedBy(this))
+				{
+					Cancel();
+					return;
+				}
 				_escapeTimer -= (float)delta;
 				UpdateEscapeSequence(_grabbedPlayer, delta);
 
-				if (_escapeTimer <= 0f)
+				if (_isEvaluatingEscape && _escapeTimer <= 0f)
 				{
 					ResolveEscape(false);
 				}
@@ -314,30 +337,11 @@ namespace Kuros.Actors.Enemies.Attacks
 
 		protected void ResolveEscape(bool escaped)
 		{
-			if (_grabbedPlayer == null)
-			{
-				_isEvaluatingEscape = false;
-				return;
-			}
-
-			_isEvaluatingEscape = false;
-
 			var player = _grabbedPlayer;
-
-			if (!escaped)
-			{
-				ReleasePlayer();
-        }
-			else
-			{
-				ReleasePlayer();
-			}
-
-			if (player != null)
-			{
-				GrantPlayerInvincibilityAfterEscape(player, escaped);
-				OnEscapeSequenceFinished(player, escaped);
-			}
+			if (player == null) return;
+			ReleasePlayer(escaped);
+			if (!IsRunning || !AttackContext.Live(player)) return;
+			GrantPlayerInvincibilityAfterEscape(player, escaped);
 
 			// 抓到后进入挣脱，判定结束（成功/失败）都进入 skill3 收尾；伤害由 hit 帧事件结算。
 			_pendingSkill3Finisher = true;
@@ -375,10 +379,10 @@ namespace Kuros.Actors.Enemies.Attacks
 			Vector2 dashStart = Enemy.GlobalPosition;
 			Vector2 recordedTarget;
 
-			if (Enemy.PlayerTarget != null)
+			if (Enemy.CombatTarget != null)
 			{
 				// Snapshot player position only once at dash start; no realtime retargeting during dash.
-				recordedTarget = Enemy.PlayerTarget.GlobalPosition;
+				recordedTarget = Enemy.AimPosition;
 			}
 			else
 			{
@@ -422,8 +426,9 @@ namespace Kuros.Actors.Enemies.Attacks
         {
 			if (Enemy == null) return false;
 
+            if (Enemy.CombatProfile != null) return TryGrabEnemy();
             var player = Enemy.PlayerTarget;
-			if (player == null)
+			if (!AttackContext.Live(player))
 			{
 				return false;
 			}
@@ -448,9 +453,12 @@ namespace Kuros.Actors.Enemies.Attacks
 				return false;
 			}
 
-			_grabbedPlayer = player;
-            ApplyFrozenState(player);
 			_playerInsideDetection = false;
+			var frozen = player.StateMachine?.GetNodeOrNull<PlayerFrozenState>("Frozen");
+			if (frozen == null || !frozen.TryBeginGrab(this, AppliedFrozenDuration)) return false;
+			_grabbedPlayer = player;
+			_grabState = frozen;
+			player.TreeExiting += OnGrabbedPlayerExiting;
 
 			_isEvaluatingEscape = true;
 			_escapeTimer = EscapeWindowSeconds > 0f ? EscapeWindowSeconds : AppliedFrozenDuration;
@@ -462,47 +470,102 @@ namespace Kuros.Actors.Enemies.Attacks
 			return true;
         }
 
+		// 只抓本次接触的战斗目标。身体、警戒区和同处伤害区的其他角色均不代替受击区。
+		private static bool Touches(AttackContext context, GameActor target, Area2D? area)
+		{
+			foreach (var actor in context.TargetsInArea(area))
+				if (actor == target) return true;
+			return false;
+		}
+
+		private bool TryGrabEnemy()
+		{
+			if (Enemy.CombatTarget is not GameActor target || AttackContext.Capture(Enemy) is not { } context
+				|| !Touches(context, target, AttackArea)) return false;
+
+			if (AppliedFrozenDuration > 0 && !target.ActiveImmunities.HasFlag(ImmunityFlags.Stun)
+				&& target.StateMachine?.HasState("Frozen") == true && target.EffectController is { } effects
+				// 独立计时的眩晕由 Frozen → Hit → Frozen 自行续计，不能用可撤销的抓取覆盖。
+				&& (target.StateMachine.CurrentState is not EnemyFrozenState || effects.GetEffect<FreezeEffect>() != null))
+			{
+				var hold = new FreezeEffect
+				{
+					Duration = AppliedFrozenDuration, ResumePreviousState = false,
+					ManageAttackCooldown = false, IsBuff = false
+				};
+				target.ApplyEffect(hold);
+				if (effects.GetEffect(hold.EffectId) == hold)
+				{
+					if (target.StateMachine.CurrentState?.Name == "Frozen")
+					{
+						_heldEnemy = target;
+						_holdEffect = hold;
+						_holdContext = context;
+						_animationHitReady = RequireAnimationHitTrigger;
+						return true;
+					}
+					effects.RemoveEffect(hold);
+				}
+				else hold.Free();
+			}
+
+			// 免控或已有独立眩晕时只结算原有冲撞，不开启循环命中或玩家挣脱。
+			if (Touches(context, target, DamageArea))
+				ResolveDeploymentContact(context, target, GetDamage(), DamageArea!.GlobalPosition, _dashDirection);
+			return false;
+		}
+
+		private bool IsEnemyHeld() => AttackContext.Live(_heldEnemy) && _holdContext is { IsCancelled: false }
+			&& _holdContext.Allows(_heldEnemy) && IsInstanceValid(_holdEffect) && !_holdEffect!.IsQueuedForDeletion()
+			&& _heldEnemy.EffectController?.GetEffect(_holdEffect.EffectId) == _holdEffect
+			&& !_heldEnemy.ActiveImmunities.HasFlag(ImmunityFlags.Stun) && _heldEnemy.CanBeAffected(_holdEffect);
+
+		private void ReleaseEnemy()
+		{
+			var target = _heldEnemy;
+			var hold = _holdEffect;
+			_heldEnemy = null;
+			_holdEffect = null;
+			_holdContext = null;
+			if (IsInstanceValid(target) && IsInstanceValid(hold) && IsInstanceValid(target!.EffectController))
+				target.EffectController!.RemoveEffect(hold!);
+		}
+
         private bool IsPlayerInsideGrabZone(SamplePlayer player)
         {
             return player.IsHitByArea(AttackArea);
         }
 
-        private void ApplyFrozenState(SamplePlayer player)
-        {
-            var frozenState = player.StateMachine?.GetNodeOrNull<PlayerFrozenState>("Frozen");
-            if (frozenState != null)
-            {
-				_grabFrozenDisplacementOriginal = frozenState.AllowExternalDisplacementWhileFrozen;
-				_hasGrabFrozenDisplacementOverride = true;
-				frozenState.AllowExternalDisplacementWhileFrozen = false;
-                frozenState.FrozenDuration = AppliedFrozenDuration;
-				frozenState.BeginExternalHold();
-            player.StateMachine?.ChangeState("Frozen");
-			}
-        }
-
-		private void ReleasePlayer()
+		private void OnGrabbedPlayerExiting()
 		{
-			if (_grabbedPlayer == null) return;
+			if (IsRunning) Cancel();
+			else ReleasePlayer();
+		}
 
-			var frozenState = _grabbedPlayer.StateMachine?.GetNodeOrNull<PlayerFrozenState>("Frozen");
-			if (frozenState != null)
-			{
-				frozenState.EndExternalHold();
-				if (_hasGrabFrozenDisplacementOverride)
-				{
-					frozenState.AllowExternalDisplacementWhileFrozen = _grabFrozenDisplacementOriginal;
-				}
-			}
-			_hasGrabFrozenDisplacementOverride = false;
-
+		private void ReleasePlayer(bool escaped = false)
+		{
+			var player = _grabbedPlayer;
+			var frozen = _grabState;
 			_grabbedPlayer = null;
+			_grabState = null;
+			_isEvaluatingEscape = false;
+			_escapeTimer = 0f;
+			if (player == null) return;
 
-			// 交由 OnAttackFinished 统一进入冷却，避免在释放瞬间切状态打断动画。
+			if (IsInstanceValid(player)) player.TreeExiting -= OnGrabbedPlayerExiting;
+			OnEscapeSequenceFinished(player, escaped);
+			if (IsInstanceValid(frozen) && frozen!.IsGrabbedBy(this))
+				frozen.EndExternalHold();
 		}
 
 		protected override void OnAnimationHit()
 		{
+			if (Enemy?.CombatProfile != null)
+			{
+				if (IsEnemyHeld() && Touches(_holdContext!, _heldEnemy!, DamageArea))
+					ResolveDeploymentContact(_holdContext!, _heldEnemy!, GetDamage(), DamageArea!.GlobalPosition, _dashDirection);
+				return;
+			}
 			if (AttackArea != null) ApplyAttackAreaMaskOverride(AttackArea);
 			DealDamage(DamageArea!);
 
@@ -554,7 +617,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
         private void OnDetectionAreaBodyEntered(Node body)
         {
-            if (Enemy == null || body != Enemy.PlayerTarget) return;
+            if (Enemy == null || Enemy.Distracted || body != Enemy.PlayerTarget) return;
 
 			_playerInsideDetection = true;
 
@@ -563,17 +626,17 @@ namespace Kuros.Actors.Enemies.Attacks
 
 		private void OnDetectionAreaBodyExited(Node body)
 		{
-			if (Enemy == null || body != Enemy.PlayerTarget) return;
+			if (Enemy == null || Enemy.Distracted || body != Enemy.PlayerTarget) return;
 			_playerInsideDetection = false;
 		}
 
 		private void UpdateDetectionTracking()
 		{
-			if (_detectionArea == null || Enemy?.PlayerTarget == null) return;
+			if (_detectionArea == null || Enemy?.CombatTarget == null) return;
 			if (HasActiveGrab) return;
 		if (_postAttackCooldown > 0f) return;
 
-			bool overlaps = _detectionArea.OverlapsBody(Enemy.PlayerTarget);
+			bool overlaps = Enemy.TargetBodyOverlaps(_detectionArea);
 			if (overlaps)
 			{
 				_playerInsideDetection = true;
@@ -616,7 +679,9 @@ namespace Kuros.Actors.Enemies.Attacks
 			ClearFurnitureAhead();
 			UpdateDashTravelProgress();
 
-			if (_canAttemptGrab && Enemy.PlayerTarget != null && IsPlayerInsideGrabZone(Enemy.PlayerTarget))
+			if (_canAttemptGrab && (Enemy.CombatProfile != null
+                ? Enemy.CombatTarget is GameActor target && AttackContext.Capture(Enemy) is { } context && Touches(context, target, AttackArea)
+                : Enemy.PlayerTarget != null && IsPlayerInsideGrabZone(Enemy.PlayerTarget)))
 			{
 				FinishDash(forceGrab: true);
 				return;
@@ -631,14 +696,10 @@ namespace Kuros.Actors.Enemies.Attacks
 				return;
 			}
 
-			float maxStep = DashSpeed * (float)delta;
-			if (toTarget.LengthSquared() <= maxStep * maxStep)
-			{
-				FinishDash();
-				return;
-			}
-
-			Enemy.Velocity = _dashDirection * DashSpeed;
+			// 快照距离沿用原速推导。MoveAndSlide 用物理步长，末步按实际剩余距离限速。
+			float speed = DashSpeed * ActionRate;
+			if (delta > 0) speed = Mathf.Min(speed, projected / (float)delta);
+			Enemy.Velocity = _dashDirection * speed;
 		}
 
 		private void ClearFurnitureAhead()
@@ -668,7 +729,7 @@ namespace Kuros.Actors.Enemies.Attacks
 				_canAttemptGrab = true;
 				if (!TryExecuteGrab())
 				{
-					// 强制收尾时若未抓到玩家，保持在攻击流程内，交由 OnAttackFinished 统一进入冷却。
+					// 强制收尾时若未抓到玩家，保持在攻击流程内，交由 OnAttackCompleted 进入冷却。
 					_pendingSkill3Finisher = true;
 				}
 				return;
@@ -725,49 +786,37 @@ namespace Kuros.Actors.Enemies.Attacks
 
 		private void AbortActiveGrabDueToEnemyDeath()
 		{
-			if (_grabbedPlayer != null)
+			if (IsRunning) Cancel(clearCooldown: true);
+			else if (HasActiveGrab)
 			{
-				var player = _grabbedPlayer;
+				ReleaseEnemy();
 				ReleasePlayer();
-				OnEscapeSequenceFinished(player, escaped: false);
-			}
-
-			_isEvaluatingEscape = false;
-			_escapeTimer = 0f;
-			_isDashing = false;
-			_waitingForSnapshot = false;
-			_snapshotTimer = 0f;
-			_playerInsideDetection = false;
-			_pendingSkill3Finisher = false;
-			_skipRecoveryGrab = false;
-			_animationHitReady = false;
-
-			if (IsRunning)
-			{
-				Cancel(clearCooldown: true);
 			}
 		}
 
 		protected override void OnAttackFinished()
 		{
 			base.OnAttackFinished();
+			ReleaseEnemy();
+			ReleasePlayer();
+			_waitingForSnapshot = false;
+			_snapshotTimer = 0f;
+			_pendingSkill3Finisher = false;
+			_animationHitReady = false;
 			// 清冲刺状态与残留速度：dash 中被打断（眩晕/冰冻）会跳过 Recovery，
 			// _isDashing 残留 true 会让 _PhysicsProcess 在后续攻击期间每帧写入 dash 速度
 			_isDashing = false;
 			if (Enemy != null)
 				Enemy.Velocity = Vector2.Zero;
 			_playerInsideDetection = false;
-			if (!IsEnemyAlive())
-			{
-				_skipRecoveryGrab = false;
-				return;
-			}
-
-			if (_grabbedPlayer == null && _postAttackCooldown <= 0f)
-			{
-				StartPostCooldown();
-			}
 			_skipRecoveryGrab = false;
-    }
-}
+		}
+
+		protected override void OnAttackCompleted()
+		{
+			base.OnAttackCompleted();
+			if (IsEnemyAlive() && _postAttackCooldown <= 0f)
+				StartPostCooldown();
+		}
+	}
 }

@@ -1,10 +1,11 @@
-[gd_resource type="Resource" script_class="ItemDefinition" load_steps=7 format=3 uid="uid://b7ehmydlvlir3"]
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=8 format=3 uid="uid://b7ehmydlvlir3"]
 
 [ext_resource type="Script" uid="uid://b4tcdtjy6u7ee" path="res://scripts/items/attributes/ItemAttributeEntry.cs" id="1_23lp3"]
 [ext_resource type="Script" uid="uid://bv0es4osw3x0r" path="res://scripts/items/effects/ItemEffectEntry.cs" id="2_23lp3"]
 [ext_resource type="Texture2D" uid="uid://c5sebjgcu2ugl" path="res://assets/weapons/开瓶器.png" id="3_23lp3"]
 [ext_resource type="Resource" uid="uid://lat1vftxgu7e" path="res://resources/items/skills/WeaponSkill_Stab_Corkscrew.tres" id="4_23lp3"]
 [ext_resource type="Script" uid="uid://dfgtff7mly02w" path="res://scripts/items/ItemDefinition.cs" id="5_cnv46"]
+[ext_resource type="Resource" path="res://resources/audio/weapon/profiles/Corkscrew.tres" id="weaponaudio"]
 
 [sub_resource type="Resource" id="Attribute_AttackPower"]
 script = ExtResource("1_23lp3")
@@ -26,4 +27,5 @@ UnpickedLifetime = 20.0
 ThrowStartOffset = Vector2(0, -250)
 ThrowParabolicPeakHeight = 100.0
 ThrowParabolicLandingYOffset = 250.0
+WeaponAudio = ExtResource("weaponaudio")
 WorldScenePath = "uid://d0x0oxhsokka0"

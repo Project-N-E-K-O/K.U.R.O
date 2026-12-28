@@ -5,6 +5,7 @@ using Kuros.Core;
 using Kuros.Core.Effects;
 using Kuros.Core.Events;
 using Kuros.Fx;
+using Kuros.Scenes;
 
 namespace Kuros.Builds.Throw
 {
@@ -31,6 +32,8 @@ namespace Kuros.Builds.Throw
 
         /// <summary>单次脉冲对单敌伤害(与层无关)。</summary>
         [Export(PropertyHint.Range, "1,100,1")] public float Damage { get; set; } = 10f;
+        /// <summary>局部查询角色身体和受击区，最终仍按角色原点与波前的关系判定。</summary>
+        [Export(PropertyHint.Layers2DPhysics)] public uint TargetCollisionMask { get; set; } = 1u | 2u;
         /// <summary>每块脉冲间隔(秒)。</summary>
         [Export(PropertyHint.Range, "0.2,5,0.1")] public float PulseInterval { get; set; } = 1f;
         /// <summary>扩散波前沿从中心走到最大半径的耗时(须与视觉环 Duration 一致,伤害随环扫出)。</summary>
@@ -66,16 +69,22 @@ namespace Kuros.Builds.Throw
             ? TierValues[Mathf.Clamp(_tier, 1, TierValues.Length) - 1]
             : 0f;
 
+        private bool Active => IsInsideTree() && !IsQueuedForDeletion() && AttackContext.Live(Actor);
+
         protected override void OnTick(double delta)
         {
-            if (Actor == null || TierValues.Length == 0) return;
+            if (!Active || TierValues.Length == 0)
+            {
+                _sweeps.Clear();
+                _pieceTimers.Clear();
+                if (IsInstanceValid(_debugOverlay)) _debugOverlay!.Regions.Clear();
+                return;
+            }
             float dt = (float)delta;
 
             foreach (Node piece in GetTree().GetNodesInGroup(ThrowCoreEffect.ThrowCoreFurnitureGroup))
             {
-                if (piece == null || !GodotObject.IsInstanceValid(piece) || !piece.IsInsideTree())
-                    continue;
-                if (piece is not Node2D piece2D) continue;
+                if (piece is not Node2D piece2D || !AttackContext.SameRoom(Actor, piece2D)) continue;
 
                 if (!_pieceTimers.TryGetValue(piece, out float timer))
                 {
@@ -94,6 +103,7 @@ namespace Kuros.Builds.Throw
 
             UpdateSweeps(dt);
 
+            if (!Active) return;
             UpdateDebugOverlay();
 
             // 惰性清理:块销毁/拾取(离树)/长按清场后移除悬挂键(每 2s 一次,避免每帧分配)
@@ -103,7 +113,8 @@ namespace Kuros.Builds.Throw
                 _pruneTimer = 0f;
                 foreach (Node key in new List<Node>(_pieceTimers.Keys))
                 {
-                    if (key == null || !GodotObject.IsInstanceValid(key) || !key.IsInsideTree())
+                    if (key is not Node2D piece || !AttackContext.SameRoom(Actor, piece)
+                        || !piece.IsInGroup(ThrowCoreEffect.ThrowCoreFurnitureGroup))
                         _pieceTimers.Remove(key);
                 }
             }
@@ -112,14 +123,18 @@ namespace Kuros.Builds.Throw
         /// <summary>一次脉冲:在块当前位置生成扩散环视觉,并登记一个扩散波(伤害沿前沿扫出)。</summary>
         private void StartSweep(Node2D piece)
         {
-            SpawnPulseVisual(piece);
+            // 发射后不再依赖原件存活，也不能在玩家换房后把旧波带到新房间。
+            if (!RoomScope2D.TryResolveMember(piece, out var room)) return;
             _sweeps.Add(new PulseSweep
             {
+                Room = room,
+                World = piece.GetWorld2D(),
                 Origin = piece.GlobalPosition,
                 Radius = CurrentRadius,
                 Age = 0f,
                 Hit = new HashSet<ulong>(),
             });
+            SpawnPulseVisual(piece);
         }
 
         private void UpdateSweeps(float dt)
@@ -129,35 +144,49 @@ namespace Kuros.Builds.Throw
             for (int i = _sweeps.Count - 1; i >= 0; i--)
             {
                 PulseSweep sweep = _sweeps[i];
+                if (!Active || !AttackContext.InRoom(Actor, sweep.World, sweep.Room))
+                {
+                    _sweeps.RemoveAt(i);
+                    continue;
+                }
                 sweep.Age += dt;
 
-                float front = sweep.Radius * FrontFraction(sweep.Age / Mathf.Max(PulseSpreadSeconds, 0.01f));
+                bool complete = sweep.Age >= PulseSpreadSeconds;
+                float front = complete ? sweep.Radius
+                    : sweep.Radius * FrontFraction(sweep.Age / Mathf.Max(PulseSpreadSeconds, 0.01f));
                 DamageEnemiesInside(sweep, front);
 
-                if (sweep.Age >= PulseSpreadSeconds)
-                {
-                    // 环走完:对仍处于最终半径内、尚未被扫到的敌人补结算(如中途走入圈内的)
-                    DamageEnemiesInside(sweep, sweep.Radius);
-                    _sweeps.RemoveAt(i);
-                }
-                else
-                {
-                    _sweeps[i] = sweep;
-                }
+                if (complete) _sweeps.RemoveAt(i);
+                else _sweeps[i] = sweep;
             }
         }
 
         /// <summary>对区域内未命中敌人造成一次伤害(与视觉前沿位置同步,每敌每波至多一次)。</summary>
         private void DamageEnemiesInside(PulseSweep sweep, float insideRadius)
         {
-            foreach (Node node in GetTree().GetNodesInGroup("enemies"))
+            if (insideRadius <= 0f || TargetCollisionMask == 0) return;
+            using var bounds = new CircleShape2D { Radius = insideRadius };
+            using var query = new PhysicsShapeQueryParameters2D
             {
-                if (node is not GameActor enemy
-                    || !GodotObject.IsInstanceValid(enemy)
-                    || enemy.IsDeadOrDying)
-                    continue;
-                if (sweep.Hit.Contains(enemy.GetInstanceId())) continue;
-                if (!IsInsideRegion(sweep.Origin, enemy.GlobalPosition, insideRadius)) continue;
+                Shape = bounds,
+                Transform = new Transform2D(0f, sweep.Origin),
+                CollisionMask = TargetCollisionMask,
+                CollideWithAreas = true,
+                CollideWithBodies = true,
+            };
+            foreach (var result in sweep.World.DirectSpaceState.IntersectShape(query, 256))
+            {
+                if (!Active) return;
+                if (result["collider"].As<Node>() is not { } collider || !IsInstanceValid(collider)
+                    || !collider.IsInsideTree() || collider.IsQueuedForDeletion()) continue;
+                if (DamageDispatcher.ResolveDamageReceiver(collider, TargetableFactions.Enemy, TargetCollisionMask)
+                    is not GameActor enemy || !AttackContext.Live(enemy) || enemy == Actor
+                    || (collider != enemy && collider != enemy.CombatHitArea)
+                    || DamageDispatcher.GetFaction(enemy) != TargetableFactions.Enemy
+                    || sweep.Hit.Contains(enemy.GetInstanceId())
+                    || !IsInsideRegion(sweep.Origin, enemy.GlobalPosition, insideRadius)
+                    || !AttackContext.InRoom(enemy, sweep.World, sweep.Room)
+                    || !AttackContext.SameRoom(Actor, enemy) || !enemy.CanBeAffected(null)) continue;
 
                 sweep.Hit.Add(enemy.GetInstanceId());
                 DamageDispatcher.DealDamage(enemy, Damage, sweep.Origin, Actor, DamageSource.AreaEffect,
@@ -211,7 +240,7 @@ namespace Kuros.Builds.Throw
                 _debugOverlay.Regions.Clear();
                 foreach (Node piece in GetTree().GetNodesInGroup(ThrowCoreEffect.ThrowCoreFurnitureGroup))
                 {
-                    if (piece is not Node2D piece2D || !IsInstanceValid(piece2D) || !piece2D.IsInsideTree())
+                    if (piece is not Node2D piece2D || !AttackContext.SameRoom(Actor, piece2D))
                         continue;
                     _debugOverlay.Regions.Add((_debugOverlay.ToLocal(piece2D.GlobalPosition),
                         CurrentRadius, DamageShape, VerticalHeightFactor));
@@ -254,19 +283,16 @@ namespace Kuros.Builds.Throw
                 ring.Duration = PulseSpreadSeconds; // 视觉走完时长 = 伤害扫完时长
             }
 
-            if (piece.GetParent() is Node parent)
-                parent.AddChild(visual);
-            else
-            {
-                visual.QueueFree();
-                return;
-            }
-            visual.GlobalPosition = piece.GlobalPosition;
+            if (piece.GetParent() is Node parent && !parent.IsQueuedForDeletion())
+                DestructionVisuals.PlaceAndAdd(visual, parent, piece.GlobalPosition);
+            else visual.Free();
         }
 
         /// <summary>一次进行中的扩散波(每块每脉冲一个;块位置在触发瞬间定格,视觉与伤害同源)。</summary>
         private struct PulseSweep
         {
+            public World2D World;
+            public RoomScope2D? Room;
             public Vector2 Origin;
             public float Radius;
             public float Age;

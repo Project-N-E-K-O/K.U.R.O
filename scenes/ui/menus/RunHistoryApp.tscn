@@ -1,10 +1,61 @@
-[gd_scene load_steps=4 format=3 uid="uid://c8wgqwbhgjv45"]
+[gd_scene load_steps=17 format=3 uid="uid://c8wgqwbhgjv45"]
 
+[ext_resource type="PackedScene" path="res://scenes/ui/components/DesktopAppFrame.tscn" id="1_frame"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/history_folder.png" id="2_icon"]
 [ext_resource type="Script" path="res://scripts/ui/RunHistoryApp.cs" id="3_history"]
 [ext_resource type="PackedScene" path="res://scenes/ui/windows/BuildCardList.tscn" id="4_cards"]
 [ext_resource type="Texture2D" uid="uid://cx8mvmvrwdlkj" path="res://assets/ui/金币.png" id="5_gold"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/history_list.png" id="6_list"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/history_build.png" id="7_build"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/history_stats.png" id="8_stats"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/window_rule.png" id="9_rule"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/menu_controls.png" id="skin"]
 
-[node name="RunHistoryApp" type="Control"]
+[sub_resource type="AtlasTexture" id="Stats"]
+atlas = ExtResource("8_stats")
+region = Rect2(0, 0, 1101, 1604)
+filter_clip = true
+
+[sub_resource type="StyleBoxTexture" id="Box_History"]
+content_margin_left = 16.0
+content_margin_top = 18.0
+content_margin_right = 16.0
+content_margin_bottom = 18.0
+texture = ExtResource("6_list")
+
+[sub_resource type="StyleBoxTexture" id="Box_Build"]
+content_margin_left = 24.0
+content_margin_top = 18.0
+content_margin_right = 24.0
+content_margin_bottom = 18.0
+texture = ExtResource("7_build")
+
+[sub_resource type="StyleBoxTexture" id="Box_Stats"]
+content_margin_left = 24.0
+content_margin_top = 18.0
+content_margin_right = 24.0
+content_margin_bottom = 18.0
+texture = SubResource("Stats")
+
+[sub_resource type="StyleBoxTexture" id="Rule"]
+content_margin_top = 2.0
+content_margin_bottom = 2.0
+texture = ExtResource("9_rule")
+
+[sub_resource type="StyleBoxTexture" id="Card"]
+content_margin_left = 16.0
+content_margin_top = 16.0
+content_margin_right = 16.0
+content_margin_bottom = 16.0
+texture = ExtResource("skin")
+region_rect = Rect2(4, 64, 124, 36)
+texture_margin_left = 11.0
+texture_margin_top = 11.0
+texture_margin_right = 11.0
+texture_margin_bottom = 11.0
+modulate_color = Color(1.02, 1.035, 1.06, 0.68)
+
+[node name="RunHistoryApp" type="Control" node_paths=PackedStringArray("Frame")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -12,175 +63,191 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("3_history")
+Frame = NodePath("Frame")
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="Frame" parent="." instance=ExtResource("1_frame")]
+layout_mode = 1
+AppIcon = ExtResource("2_icon")
+AppTitle = "记录"
+
+[node name="Columns" type="HBoxContainer" parent="Frame"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_left = 22.0
+offset_top = 101.0
+offset_right = -22.0
+offset_bottom = -98.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 2
-color = Color(0.1, 0.1, 0.15, 1)
-
-[node name="Panel" type="PanelContainer" parent="."]
-layout_mode = 1
-anchors_preset = -1
-anchor_left = 0.025
-anchor_top = 0.05
-anchor_right = 0.975
-anchor_bottom = 0.95
-
-[node name="Content" type="VBoxContainer" parent="Panel"]
-layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="Header" type="HBoxContainer" parent="Panel/Content"]
-layout_mode = 2
-
-[node name="Title" type="Label" parent="Panel/Content/Header"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 34
-text = "通关记录"
-
-[node name="CloseButton" type="Button" parent="Panel/Content/Header"]
-custom_minimum_size = Vector2(52, 52)
-layout_mode = 2
-tooltip_text = "关闭通关记录"
-accessibility_name = "关闭通关记录"
-theme_override_font_sizes/font_size = 30
-text = "×"
-
-[node name="Columns" type="HBoxContainer" parent="Panel/Content"]
-layout_mode = 2
-size_flags_vertical = 3
 theme_override_constants/separation = 14
 
-[node name="History" type="PanelContainer" parent="Panel/Content/Columns"]
-custom_minimum_size = Vector2(272, 0)
+[node name="History" type="PanelContainer" parent="Frame/Columns"]
+theme_override_styles/panel = SubResource("Box_History")
+custom_minimum_size = Vector2(328, 0)
 layout_mode = 2
 
-[node name="Body" type="VBoxContainer" parent="Panel/Content/Columns/History"]
+[node name="Body" type="VBoxContainer" parent="Frame/Columns/History"]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="Title" type="Label" parent="Panel/Content/Columns/History/Body"]
+[node name="Title" type="Label" parent="Frame/Columns/History/Body"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 24
+theme_type_variation = &"MenuHeading"
+theme_override_font_sizes/font_size = 27
 text = "历史记录"
 
-[node name="Scroll" type="ScrollContainer" parent="Panel/Content/Columns/History/Body"]
+[node name="Separator" type="HSeparator" parent="Frame/Columns/History/Body"]
+layout_mode = 2
+theme_override_styles/separator = SubResource("Rule")
+
+[node name="Scroll" type="ScrollContainer" parent="Frame/Columns/History/Body"]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
+follow_focus = true
 
-[node name="Entries" type="VBoxContainer" parent="Panel/Content/Columns/History/Body/Scroll"]
+[node name="Entries" type="VBoxContainer" parent="Frame/Columns/History/Body/Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="Pages" type="HBoxContainer" parent="Panel/Content/Columns/History/Body"]
+[node name="Pages" type="HBoxContainer" parent="Frame/Columns/History/Body"]
 layout_mode = 2
 alignment = 1
 
-[node name="Previous" type="Button" parent="Panel/Content/Columns/History/Body/Pages"]
+[node name="Previous" type="Button" parent="Frame/Columns/History/Body/Pages"]
 layout_mode = 2
+theme_override_font_sizes/font_size = 18
 text = "上一页"
 
-[node name="PageLabel" type="Label" parent="Panel/Content/Columns/History/Body/Pages"]
+[node name="PageLabel" type="Label" parent="Frame/Columns/History/Body/Pages"]
 layout_mode = 2
+size_flags_horizontal = 3
+horizontal_alignment = 1
 
-[node name="Next" type="Button" parent="Panel/Content/Columns/History/Body/Pages"]
+[node name="Next" type="Button" parent="Frame/Columns/History/Body/Pages"]
 layout_mode = 2
+theme_override_font_sizes/font_size = 18
 text = "下一页"
 
-[node name="Build" type="PanelContainer" parent="Panel/Content/Columns"]
+[node name="Build" type="PanelContainer" parent="Frame/Columns"]
+theme_override_styles/panel = SubResource("Box_Build")
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="Body" type="VBoxContainer" parent="Panel/Content/Columns/Build"]
+[node name="Body" type="VBoxContainer" parent="Frame/Columns/Build"]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="Title" type="Label" parent="Panel/Content/Columns/Build/Body"]
+[node name="Title" type="Label" parent="Frame/Columns/Build/Body"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 24
+theme_type_variation = &"MenuHeading"
+theme_override_font_sizes/font_size = 27
 text = "本轮构筑"
 
-[node name="BuildCardList" parent="Panel/Content/Columns/Build/Body" instance=ExtResource("4_cards")]
+[node name="Separator" type="HSeparator" parent="Frame/Columns/Build/Body"]
+layout_mode = 2
+theme_override_styles/separator = SubResource("Rule")
+
+[node name="BuildCardList" parent="Frame/Columns/Build/Body" instance=ExtResource("4_cards")]
+layout_mode = 2
+CardPanel = SubResource("Card")
+
+[node name="Stats" type="PanelContainer" parent="Frame/Columns"]
+theme_override_styles/panel = SubResource("Box_Stats")
+custom_minimum_size = Vector2(450, 0)
 layout_mode = 2
 
-[node name="Stats" type="PanelContainer" parent="Panel/Content/Columns"]
-custom_minimum_size = Vector2(380, 0)
+[node name="Body" type="VBoxContainer" parent="Frame/Columns/Stats"]
 layout_mode = 2
+theme_override_constants/separation = 14
 
-[node name="Scroll" type="ScrollContainer" parent="Panel/Content/Columns/Stats"]
+[node name="Title" type="Label" parent="Frame/Columns/Stats/Body"]
 layout_mode = 2
+theme_type_variation = &"MenuHeading"
+theme_override_font_sizes/font_size = 27
+text = "结算详情"
+
+[node name="Separator" type="HSeparator" parent="Frame/Columns/Stats/Body"]
+layout_mode = 2
+theme_override_styles/separator = SubResource("Rule")
+
+[node name="Scroll" type="ScrollContainer" parent="Frame/Columns/Stats/Body"]
+layout_mode = 2
+size_flags_vertical = 3
 horizontal_scroll_mode = 0
+follow_focus = true
 
-[node name="Sections" type="VBoxContainer" parent="Panel/Content/Columns/Stats/Scroll"]
+[node name="Sections" type="VBoxContainer" parent="Frame/Columns/Stats/Body/Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 16
+theme_override_constants/separation = 22
 
-[node name="Result" type="Label" parent="Panel/Content/Columns/Stats/Scroll/Sections"]
+[node name="Result" type="Label" parent="Frame/Columns/Stats/Body/Scroll/Sections"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 26
+theme_type_variation = &"MenuHeading"
+theme_override_font_sizes/font_size = 30
 
-[node name="Elapsed" type="HBoxContainer" parent="Panel/Content/Columns/Stats/Scroll/Sections"]
+[node name="Elapsed" type="HBoxContainer" parent="Frame/Columns/Stats/Body/Scroll/Sections"]
 layout_mode = 2
 
-[node name="Name" type="Label" parent="Panel/Content/Columns/Stats/Scroll/Sections/Elapsed"]
+[node name="Name" type="Label" parent="Frame/Columns/Stats/Body/Scroll/Sections/Elapsed"]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "本轮用时"
 
-[node name="Value" type="Label" parent="Panel/Content/Columns/Stats/Scroll/Sections/Elapsed"]
+[node name="Value" type="Label" parent="Frame/Columns/Stats/Body/Scroll/Sections/Elapsed"]
+layout_mode = 2
+theme_type_variation = &"MenuHeading"
+theme_override_font_sizes/font_size = 23
+
+[node name="Best" type="HBoxContainer" parent="Frame/Columns/Stats/Body/Scroll/Sections"]
 layout_mode = 2
 
-[node name="Best" type="HBoxContainer" parent="Panel/Content/Columns/Stats/Scroll/Sections"]
-layout_mode = 2
-
-[node name="Name" type="Label" parent="Panel/Content/Columns/Stats/Scroll/Sections/Best"]
+[node name="Name" type="Label" parent="Frame/Columns/Stats/Body/Scroll/Sections/Best"]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "最佳通关用时"
 
-[node name="Value" type="Label" parent="Panel/Content/Columns/Stats/Scroll/Sections/Best"]
+[node name="Value" type="Label" parent="Frame/Columns/Stats/Body/Scroll/Sections/Best"]
+layout_mode = 2
+theme_type_variation = &"MenuHeading"
+theme_override_font_sizes/font_size = 23
+
+[node name="ItemsSeparator" type="HSeparator" parent="Frame/Columns/Stats/Body/Scroll/Sections"]
 layout_mode = 2
 
-[node name="ItemsSeparator" type="HSeparator" parent="Panel/Content/Columns/Stats/Scroll/Sections"]
+[node name="ItemTitle" type="Label" parent="Frame/Columns/Stats/Body/Scroll/Sections"]
 layout_mode = 2
-
-[node name="ItemTitle" type="Label" parent="Panel/Content/Columns/Stats/Scroll/Sections"]
-layout_mode = 2
+theme_type_variation = &"MenuHeading"
 theme_override_font_sizes/font_size = 24
 text = "获得道具"
 
-[node name="Items" type="HFlowContainer" parent="Panel/Content/Columns/Stats/Scroll/Sections"]
+[node name="Items" type="HFlowContainer" parent="Frame/Columns/Stats/Body/Scroll/Sections"]
 layout_mode = 2
-theme_override_constants/h_separation = 12
+theme_override_constants/h_separation = 22
 theme_override_constants/v_separation = 12
 
-[node name="GoldSeparator" type="HSeparator" parent="Panel/Content/Columns/Stats/Scroll/Sections"]
+[node name="GoldSeparator" type="HSeparator" parent="Frame/Columns/Stats/Body/Scroll/Sections"]
 layout_mode = 2
 
-[node name="Gold" type="HBoxContainer" parent="Panel/Content/Columns/Stats/Scroll/Sections"]
+[node name="Gold" type="HBoxContainer" parent="Frame/Columns/Stats/Body/Scroll/Sections"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Coin" type="TextureRect" parent="Panel/Content/Columns/Stats/Scroll/Sections/Gold"]
+[node name="Coin" type="TextureRect" parent="Frame/Columns/Stats/Body/Scroll/Sections/Gold"]
 custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 texture = ExtResource("5_gold")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Name" type="Label" parent="Panel/Content/Columns/Stats/Scroll/Sections/Gold"]
+[node name="Name" type="Label" parent="Frame/Columns/Stats/Body/Scroll/Sections/Gold"]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "获得金币"
 
-[node name="Value" type="Label" parent="Panel/Content/Columns/Stats/Scroll/Sections/Gold"]
+[node name="Value" type="Label" parent="Frame/Columns/Stats/Body/Scroll/Sections/Gold"]
 layout_mode = 2

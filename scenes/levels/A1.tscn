@@ -220,6 +220,7 @@ script = ExtResource("1_lightreveal")
 DarkLayerPath = NodePath("Sprite2D")
 SpotGroups = Array[Array]([[NodePath("Spot1"), NodePath("Spot2")], [NodePath("Spot9"), NodePath("Spot10")], [NodePath("Spot3"), NodePath("Spot4")], [NodePath("Spot5"), NodePath("Spot6")], [NodePath("Spot11"), NodePath("Spot12")], [NodePath("Spot7"), NodePath("Spot8")]])
 TriggerAreaPath = NodePath("../LightTrigger")
+DepthRatio = 0.7
 PreheatRadius = 40.0
 PreheatSoftness = 40.0
 SpotRadius = 100.0

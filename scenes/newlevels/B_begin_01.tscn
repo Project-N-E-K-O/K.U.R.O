@@ -1,4 +1,4 @@
-[gd_scene load_steps=53 format=3 uid="uid://c0mjm26y8vm8w"]
+[gd_scene load_steps=54 format=3 uid="uid://c0mjm26y8vm8w"]
 
 [ext_resource type="Script" uid="uid://cra7y7mt0x1j8" path="res://scripts/managers/CameraZoneArea.cs" id="1_1oi7n"]
 [ext_resource type="Texture2D" uid="uid://brjaqxel52a2o" path="res://assets/BuildIcon/icon.svg" id="1_ukjk4"]
@@ -36,6 +36,7 @@
 [ext_resource type="Resource" uid="uid://j5frdbob2k6q" path="res://resources/loot/Enemy_SpecialDrops.tres" id="32_dqiq0"]
 [ext_resource type="PackedScene" uid="uid://bya6to34ex05t" path="res://scenes/actors/npc/Dialogic_Interaction.tscn" id="33_adsfp"]
 [ext_resource type="PackedScene" uid="uid://bm5ryerrw6s32" path="res://resources/effects/EnemyDetectAttackEffect.tscn" id="34_qbjjk"]
+[ext_resource type="Material" uid="uid://ch3nw4x6yhov4" path="res://shaders/materials/floors/B_grid.tres" id="floor_material"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_av3q5"]
 size = Vector2(2000, 2000)
@@ -281,13 +282,23 @@ shape = SubResource("RectangleShape2D_7fi66")
 
 [node name="Floor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 position = Vector2(2875, 0)
 texture = ExtResource("6_ukjk4")
 
-[node name="Carpet" type="Sprite2D" parent="Environments"]
-position = Vector2(2875, 350)
-scale = Vector2(1.3, 1.2)
+[node name="Carpet2" type="Sprite2D" parent="Environments"]
+z_index = -11
+position = Vector2(2875, 0)
+scale = Vector2(1.35, 0.7)
 texture = ExtResource("7_ltf3o")
+region_enabled = true
+region_rect = Rect2(0, 0, 4250, 723)
+
+[node name="Carpet" type="Sprite2D" parent="Environments/Carpet2"]
+position = Vector2(0, 730)
+texture = ExtResource("7_ltf3o")
+region_enabled = true
+region_rect = Rect2(0, 123, 4250, 736)
 
 [node name="FixedWalls" type="Node2D" parent="."]
 y_sort_enabled = true

@@ -1,13 +1,33 @@
-[gd_scene load_steps=4 format=3 uid="uid://dyk2ejmi1nfyh"]
+[gd_scene load_steps=7 format=3 uid="uid://dyk2ejmi1nfyh"]
 
+[ext_resource type="Shader" uid="uid://8j5jyu7f76pe" path="res://shaders/materials/paper_cut_outline.gdshader" id="1_c3tlw"]
 [ext_resource type="Texture2D" uid="uid://we603302caaj" path="res://assets/ui/charging_panel.svg" id="1_panel"]
-[ext_resource type="Shader" uid="uid://bwd4koyrkuflm" path="res://shaders/ui/charging_panel.gdshader" id="2_charging"]
+[ext_resource type="Texture2D" uid="uid://dpaedwsaacise" path="res://assets/effect/noise/noise_combined.png" id="2_sjblp"]
+[ext_resource type="FontFile" uid="uid://c5ndcyxwtktv1" path="res://assets/fonts/TsangerYuMoW04.ttf" id="4_0ih38"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_charging"]
-shader = ExtResource("2_charging")
-shader_parameter/sweep_period = 1.0000000074506001
-shader_parameter/sweep_strength = 0.5
-shader_parameter/pulse_strength = 0.2999999932944
+shader = ExtResource("1_c3tlw")
+shader_parameter/outline_width = 0.0
+shader_parameter/outline_tint = Color(0, 0, 0, 1)
+shader_parameter/atlas_region_pos = Vector2(0, 0)
+shader_parameter/atlas_region_size = Vector2(1, 1)
+shader_parameter/draw_size = Vector2(1, 1)
+shader_parameter/scale = Vector2(1, 1)
+shader_parameter/strength = 1.5
+shader_parameter/fps = 10.0
+shader_parameter/noise = ExtResource("2_sjblp")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_c3tlw"]
+shader = ExtResource("1_c3tlw")
+shader_parameter/outline_width = 0.0010000000475
+shader_parameter/outline_tint = Color(1, 0, 0, 1)
+shader_parameter/atlas_region_pos = Vector2(0, 0)
+shader_parameter/atlas_region_size = Vector2(1, 1)
+shader_parameter/draw_size = Vector2(1, 1)
+shader_parameter/scale = Vector2(1, 1)
+shader_parameter/strength = 1.0
+shader_parameter/fps = 10.0
+shader_parameter/noise = ExtResource("2_sjblp")
 
 [node name="JarAssistChargingHud" type="Node2D"]
 z_index = 10
@@ -18,11 +38,13 @@ position = Vector2(0, -310)
 texture = ExtResource("1_panel")
 
 [node name="ChargingLabel" type="Label" parent="."]
+material = SubResource("ShaderMaterial_c3tlw")
 offset_left = -240.0
-offset_top = -358.0
+offset_top = -350.0
 offset_right = 232.0
-offset_bottom = -270.0
+offset_bottom = -262.0
 theme_override_colors/font_color = Color(0.78, 0.96, 0.43, 1)
+theme_override_fonts/font = ExtResource("4_0ih38")
 theme_override_font_sizes/font_size = 64
 text = "CHARGING"
 horizontal_alignment = 1

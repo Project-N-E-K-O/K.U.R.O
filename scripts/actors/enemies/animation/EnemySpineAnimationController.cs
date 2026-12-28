@@ -30,6 +30,11 @@ namespace Kuros.Actors.Enemies.Animation
 
 		protected SampleEnemy? Enemy { get; private set; }
 
+		// 只在启动动作时给本次 Spine 轨道传速。混合时间使用游戏秒，按同一倍率压缩。
+		// 待机、移动、抓住后的循环和受击停帧独立播放，不把攻速写到整具骨架上。
+		private float ActionRate => Enemy?.StateMachine?.CurrentState is EnemyAttackState attack
+			? attack.CurrentActionRate : 1f;
+
 		// GDScript Helper
 		private Node _spineHelper = null!;
 		protected string _currentKey = string.Empty;
@@ -151,7 +156,8 @@ namespace Kuros.Actors.Enemies.Animation
 
 		protected bool PlayOnce(string animationName, float mixDuration = 0.5f, float timeScale = 1f, string? followUpAnimation = null)
 		{
-			if (!PlayInternal(animationName, SpineAnimationPlaybackMode.Once, mixDuration, timeScale))
+			float rate = ActionRate;
+			if (!PlayInternal(animationName, SpineAnimationPlaybackMode.Once, mixDuration / rate, timeScale * rate))
 			{
 				return false;
 			}
@@ -214,7 +220,8 @@ namespace Kuros.Actors.Enemies.Animation
 			Node targetRoot = Owner ?? (Node?)Enemy ?? this;
 			try
 			{
-				var result = _spineHelper.Call("play_partial_loop_animation", targetRoot, animationName, loopStart, loopEnd, mixDuration, timeScale);
+				float rate = ActionRate;
+				var result = _spineHelper.Call("play_partial_loop_animation", targetRoot, animationName, loopStart, loopEnd, mixDuration / rate, timeScale * rate);
 				return result.AsBool();
 			}
 			catch (Exception ex)
@@ -234,7 +241,8 @@ namespace Kuros.Actors.Enemies.Animation
 			Node targetRoot = Owner ?? (Node?)Enemy ?? this;
 			try
 			{
-				var result = _spineHelper.Call("play_partial_once_animation", targetRoot, animationName, partStart, partEnd, mixDuration, timeScale);
+				float rate = ActionRate;
+				var result = _spineHelper.Call("play_partial_once_animation", targetRoot, animationName, partStart, partEnd, mixDuration / rate, timeScale * rate);
 				return result.AsBool();
 			}
 			catch (Exception ex)
@@ -300,7 +308,7 @@ namespace Kuros.Actors.Enemies.Animation
 		/// <summary>
 		/// 循环播放动画，仅在 key 或模式变化时才重新发起播放。
 		/// </summary>
-		protected void PlayLoopIfNeeded(string key, string animationName, float mixDuration, float timeScale = 1f)
+		protected void PlayLoopIfNeeded(string key, string animationName, float mixDuration, float timeScale = 1f, bool attackLoop = false)
 		{
 			if (string.IsNullOrEmpty(animationName))
 				return;
@@ -308,7 +316,8 @@ namespace Kuros.Actors.Enemies.Animation
 			if (_currentKey == key && _currentMode == SpineAnimationPlaybackMode.Loop)
 				return;
 
-			if (PlayLoop(animationName, mixDuration, timeScale))
+			float rate = attackLoop ? ActionRate : 1f;
+			if (PlayLoop(animationName, mixDuration / rate, timeScale * rate))
 			{
 				_currentKey = key;
 				_currentMode = SpineAnimationPlaybackMode.Loop;
@@ -343,7 +352,7 @@ namespace Kuros.Actors.Enemies.Animation
 
 			if (loopEnd <= loopStart)
 			{
-				PlayLoopIfNeeded(key, animationName, mixDuration, timeScale);
+				PlayLoopIfNeeded(key, animationName, mixDuration, timeScale, attackLoop: true);
 				return;
 			}
 
@@ -408,7 +417,8 @@ namespace Kuros.Actors.Enemies.Animation
 			Node targetRoot = Owner ?? (Node?)Enemy ?? this;
 			try
 			{
-				var result = _spineHelper.Call("play_partial_once_animation_hold_end", targetRoot, animationName, partStart, partEnd, mixDuration, timeScale);
+				float rate = ActionRate;
+				var result = _spineHelper.Call("play_partial_once_animation_hold_end", targetRoot, animationName, partStart, partEnd, mixDuration / rate, timeScale * rate);
 				return result.AsBool();
 			}
 			catch (Exception ex)

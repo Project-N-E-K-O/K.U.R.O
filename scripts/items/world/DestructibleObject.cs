@@ -218,9 +218,12 @@ namespace Kuros.Items.World
 				CallDeferred(MethodName.EnableCollision);
 		}
 
+		protected virtual bool CanEnableCollision(StaticBody2D body) => true;
+
 		private void EnableCollision()
 		{
-			if (_staticBody == null || !IsInstanceValid(_staticBody)) return;
+			if (_isDestroying || IsQueuedForDeletion() || !IsInsideTree()
+				|| _staticBody == null || !IsInstanceValid(_staticBody) || !CanEnableCollision(_staticBody)) return;
 			_staticBody.CollisionLayer = _originalCollisionLayer;
 			_staticBody.CollisionMask = _originalCollisionMask;
 			if (NavigationRebakeCoordinator.HasNavigationSourceGeometry(this))

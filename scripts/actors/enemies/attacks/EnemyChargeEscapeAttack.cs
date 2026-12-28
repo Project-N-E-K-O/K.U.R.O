@@ -63,7 +63,8 @@ namespace Kuros.Actors.Enemies.Attacks
                 _rightCount++;
             }
 
-			_escapeHud?.UpdateSequence(_leftCount, _rightCount, EscapeTimerRemaining);
+			if (IsInstanceValid(_escapeHud))
+				_escapeHud!.UpdateSequence(_leftCount, _rightCount, EscapeTimerRemaining);
 
 			if (_leftCount >= RequiredLeftInputs && _rightCount >= RequiredRightInputs)
 			{
@@ -78,21 +79,8 @@ namespace Kuros.Actors.Enemies.Attacks
 			_leftCount = 0;
 			_rightCount = 0;
 			_areEscapeCountersCleared = true;
-			_escapeHud?.HideSequence();
+			if (IsInstanceValid(_escapeHud)) _escapeHud!.HideSequence();
 			_escapeHud = null;
-		}
-
-		protected override void OnAttackFinished()
-		{
-			base.OnAttackFinished();
-			if (!IsEvaluatingEscape)
-			{
-				_leftCount = 0;
-				_rightCount = 0;
-				_areEscapeCountersCleared = true;
-				_escapeHud?.HideSequence();
-				_escapeHud = null;
-			}
 		}
 
 		private EscapeHUD? ResolveEscapeHud(SamplePlayer player)

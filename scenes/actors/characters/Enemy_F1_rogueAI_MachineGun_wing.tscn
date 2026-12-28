@@ -1,0 +1,33 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/actors/characters/Enemy_F1_rogueAI_MachineGun.tscn" id="base"]
+
+[sub_resource type="CircleShape2D" id="guard_reach"]
+radius = 13500.0
+
+[node name="Enemy_F1_rogueAI_MachineGun" instance=ExtResource("base")]
+GuardWing = true
+ReturnToFarEnd = true
+GuardAdvance = 1600.0
+
+[node name="WingDetection" type="CollisionShape2D" parent="Sprite2D/ControllerDetectionArea"]
+shape = SubResource("guard_reach")
+disabled = true
+
+[node name="WingDetection" type="CollisionShape2D" parent="Sprite2D/AttackDetectionArea"]
+shape = SubResource("guard_reach")
+disabled = true
+
+[node name="WingDetection" type="CollisionShape2D" parent="Sprite2D/AttackArea"]
+shape = SubResource("guard_reach")
+disabled = true
+
+[node name="AttackController" parent="StateMachine/Attack" index="0" node_paths=PackedStringArray("WingDetectionShapes")]
+WingDetectionShapes = [NodePath("../../../Sprite2D/ControllerDetectionArea/WingDetection"), NodePath("../../../Sprite2D/AttackDetectionArea/WingDetection"), NodePath("../../../Sprite2D/AttackArea/WingDetection")]
+
+[node name="SimpleMeleeAttack" parent="StateMachine/Attack/AttackController" index="0"]
+ShotSpeed = 2400.0
+
+[node name="SimpleMeleeAttackPro" parent="StateMachine/Attack/AttackController" index="2"]
+ShotSpeed = 2400.0
+HeavyFire = true

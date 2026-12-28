@@ -1,0 +1,13 @@
+[gd_scene load_steps=5 format=3 uid="uid://bl0k3b4jfk0b1"]
+
+[ext_resource type="Script" uid="uid://br06afwtgldo7" path="res://scripts/fx/InkBlast.cs" id="1_script"]
+[ext_resource type="Shader" uid="uid://cxuuvdbpwikur" path="res://shaders/fx/ink_blast_flare.gdshader" id="2_flare"]
+[ext_resource type="Shader" uid="uid://x60i5p8iah0d" path="res://shaders/fx/ink_blast_puff.gdshader" id="3_puff"]
+[ext_resource type="Texture2D" uid="uid://b0uillxiewvkh" path="res://assets/effect/AttackEffect/ink_blast/contour.png" id="4_contour"]
+
+[node name="InkBlast" type="Node2D"]
+script = ExtResource("1_script")
+Duration = 5.0
+FlareShader = ExtResource("2_flare")
+SmokeShader = ExtResource("3_puff")
+Contour = ExtResource("4_contour")

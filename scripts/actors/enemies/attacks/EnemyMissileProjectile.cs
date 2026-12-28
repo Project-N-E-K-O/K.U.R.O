@@ -1,20 +1,24 @@
 using System;
 using Godot;
+using Kuros.Core;
 using Kuros.Effects;
+using Kuros.Fx;
 
 namespace Kuros.Actors.Enemies.Attacks
 {
     /// <summary>
-    /// 导弹投掷物：垂直上升 → 瞬移至玩家X → 翻转 → 下坠到玩家位置快照。
+    /// 导弹投掷物：垂直上升 → 瞬移至目标X → 翻转 → 下坠到目标位置快照。
     ///
     /// 阶段：
     ///   0. Rise — 从起点垂直上升 RiseHeight 像素
-    ///   1. Fall — 瞬移到目标 X、翻转 Sprite、垂直下坠到玩家快照位置
+    ///   1. Fall — 瞬移到目标 X、翻转 Sprite、垂直下坠到目标快照位置
     ///
-    /// 玩家位置在 _Ready() 时快照（与 EnemyWaiterAThrowProjectile 一致）。
+    /// 行动目标位置在 _Ready() 时快照（与 EnemyThrowProjectile 一致）。
     /// </summary>
-    public partial class EnemyMissileProjectile : Node2D
+    public partial class EnemyMissileProjectile : Node2D, IAttackContextReceiver
     {
+        public GameActor? Attacker { get; set; }
+        public AttackContext? AttackContext { get; set; }
         [ExportCategory("Movement")]
         [Export(PropertyHint.Range, "100,3000,10")] public float RiseHeight { get; set; } = 600f;
         /// <summary>上升阶段时长（秒）。</summary>
@@ -45,8 +49,15 @@ namespace Kuros.Actors.Enemies.Attacks
 
         public override void _Ready()
         {
-            var player = GetTree().GetFirstNodeInGroup("player") as Node2D;
-            _targetPos = player?.GlobalPosition ?? Vector2.Zero;
+            if (AttackContext == null && Attacker is SampleEnemy enemy)
+                AttackContext = AttackContext.Capture(enemy);
+            if (AttackContext?.ResolveTarget() is not { } target)
+            {
+                SetPhysicsProcess(false);
+                QueueFree();
+                return;
+            }
+            _targetPos = target.GlobalPosition;
 
             if (SpritePath != null && !SpritePath.IsEmpty)
                 _sprite = GetNodeOrNull<Sprite2D>(SpritePath);
@@ -59,6 +70,11 @@ namespace Kuros.Actors.Enemies.Attacks
 
         public override void _PhysicsProcess(double delta)
         {
+            if (AttackContext?.IsCancelled == true || EnemyAttackLifetime.IsCancelled(this))
+            {
+                QueueFree();
+                return;
+            }
             if (!_launched)
             {
                 _startPos = GlobalPosition;
@@ -119,6 +135,11 @@ namespace Kuros.Actors.Enemies.Attacks
         private void OnArrived()
         {
             SetPhysicsProcess(false);
+            if (IsQueuedForDeletion() || AttackContext is { } context && (context.IsCancelled || !context.Contains(this)))
+            {
+                QueueFree();
+                return;
+            }
 
             foreach (var entry in ImpactEffects)
             {
@@ -128,11 +149,13 @@ namespace Kuros.Actors.Enemies.Attacks
                     // 与 EnemyAttackTemplate.SpawnSingleEffect 同套路：实例化 → AttackEffectEntry.ApplyOverrides 重载属性
                     var fx = entry.Scene!.Instantiate();
                     entry.ApplyOverrides(fx);
-                    GetParent()?.AddChild(fx);
+                    if (!AttackContext.TryBind(fx, Attacker, AttackContext)) { fx.Free(); continue; }
+                    EnemyAttackLifetime.Inherit(fx, this);
                     if (fx is Node2D fx2d)
-                        fx2d.GlobalPosition = GlobalPosition;
+                        DestructionVisuals.PlaceAndAdd(fx2d, GetParent(), GlobalPosition);
                     else
                     {
+                        GetParent().AddChild(fx);
                         foreach (var child in fx.GetChildren())
                         {
                             if (child is Node2D child2D)
@@ -149,13 +172,14 @@ namespace Kuros.Actors.Enemies.Attacks
                 }
             }
 
-            _landingIndicator?.QueueFree();
             QueueFree();
         }
 
         public override void _ExitTree()
         {
-            _landingIndicator?.QueueFree();
+            if (IsInstanceValid(_landingIndicator) && !_landingIndicator!.IsQueuedForDeletion())
+                _landingIndicator.QueueFree();
+            _landingIndicator = null;
             base._ExitTree();
         }
 
@@ -164,6 +188,7 @@ namespace Kuros.Actors.Enemies.Attacks
             if (LandingIndicatorPrefab == null) return;
 
             var indicator = LandingIndicatorPrefab.Instantiate<Node>();
+            EnemyAttackLifetime.Inherit(indicator, this);
             _landingIndicator = indicator;
             GetParent()?.AddChild(indicator);
             if (indicator is Node2D indicator2D)

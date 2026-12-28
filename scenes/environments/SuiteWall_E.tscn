@@ -1,0 +1,62 @@
+[gd_scene load_steps=6 format=3 uid="uid://sx0tdugx1xhc"]
+
+[ext_resource type="Texture2D" path="res://assets/environments/scene_5_hotel/墙面.png" id="panel"]
+[ext_resource type="Texture2D" path="res://assets/environments/scene_5_hotel/金属装饰条.png" id="trim"]
+[ext_resource type="PackedScene" uid="uid://d0qfsmupujbjm" path="res://scenes/environments/SuiteWindow_E.tscn" id="window"]
+[ext_resource type="PackedScene" path="res://scenes/environments/Sconce_E.tscn" id="lamp"]
+[ext_resource type="Texture2D" path="res://assets/environments/scene_5_hotel/门.png" id="crest"]
+
+[node name="SuiteWall_E" type="Node2D"]
+z_index = -1
+
+[node name="WallAnchor" type="Marker2D" parent="."]
+
+[node name="Wainscot" type="Sprite2D" parent="."]
+position = Vector2(0, 0)
+scale = Vector2(1.128, 1.18)
+texture = ExtResource("panel")
+self_modulate = Color(0.95, 0.857, 0.7, 1)
+
+[node name="WestPillar" type="Sprite2D" parent="."]
+position = Vector2(-1280, 0)
+scale = Vector2(1, 1.14)
+texture = ExtResource("trim")
+
+[node name="WestLamp" parent="." instance=ExtResource("lamp")]
+position = Vector2(-2450, 0)
+scale = Vector2(1.05, 1.15)
+
+[node name="WestInlay" type="Line2D" parent="."]
+position = Vector2(-1875, -40)
+points = PackedVector2Array(-405, 0, 405, 0)
+width = 9.0
+default_color = Color(0.98, 0.82, 0.54, 1)
+
+[node name="WestCrest" type="Polygon2D" parent="."]
+position = Vector2(-1875, -40)
+texture = ExtResource("crest")
+polygon = PackedVector2Array(124, 0, 122, 22, 117, 42, 107, 62, 95, 80, 80, 95, 62, 107, 42, 117, 22, 122, 0, 124, -22, 122, -42, 117, -62, 107, -80, 95, -95, 80, -107, 62, -117, 42, -122, 22, -124, 0, -122, -22, -117, -42, -107, -62, -95, -80, -80, -95, -62, -107, -42, -117, -22, -122, 0, -124, 22, -122, 42, -117, 62, -107, 80, -95, 95, -80, 107, -62, 117, -42, 122, -22)
+uv = PackedVector2Array(416, 463, 414, 485, 409, 505, 399, 525, 387, 543, 372, 558, 354, 570, 334, 580, 314, 585, 292, 587, 270, 585, 250, 580, 230, 570, 212, 558, 197, 543, 185, 525, 175, 505, 170, 485, 168, 463, 170, 441, 175, 421, 185, 401, 197, 383, 212, 368, 230, 356, 250, 346, 270, 341, 292, 339, 314, 341, 334, 346, 354, 356, 372, 368, 387, 383, 399, 401, 409, 421, 414, 441)
+
+[node name="EastPillar" type="Sprite2D" parent="."]
+position = Vector2(1280, 0)
+scale = Vector2(1, 1.14)
+texture = ExtResource("trim")
+
+[node name="EastLamp" parent="." instance=ExtResource("lamp")]
+position = Vector2(2450, 0)
+scale = Vector2(1.05, 1.15)
+
+[node name="EastInlay" type="Line2D" parent="."]
+position = Vector2(1875, -40)
+points = PackedVector2Array(-405, 0, 405, 0)
+width = 9.0
+default_color = Color(0.98, 0.82, 0.54, 1)
+
+[node name="EastCrest" type="Polygon2D" parent="."]
+position = Vector2(1875, -40)
+texture = ExtResource("crest")
+polygon = PackedVector2Array(124, 0, 122, 22, 117, 42, 107, 62, 95, 80, 80, 95, 62, 107, 42, 117, 22, 122, 0, 124, -22, 122, -42, 117, -62, 107, -80, 95, -95, 80, -107, 62, -117, 42, -122, 22, -124, 0, -122, -22, -117, -42, -107, -62, -95, -80, -80, -95, -62, -107, -42, -117, -22, -122, 0, -124, 22, -122, 42, -117, 62, -107, 80, -95, 95, -80, 107, -62, 117, -42, 122, -22)
+uv = PackedVector2Array(416, 463, 414, 485, 409, 505, 399, 525, 387, 543, 372, 558, 354, 570, 334, 580, 314, 585, 292, 587, 270, 585, 250, 580, 230, 570, 212, 558, 197, 543, 185, 525, 175, 505, 170, 485, 168, 463, 170, 441, 175, 421, 185, 401, 197, 383, 212, 368, 230, 356, 250, 346, 270, 341, 292, 339, 314, 341, 334, 346, 354, 356, 372, 368, 387, 383, 399, 401, 409, 421, 414, 441)
+
+[node name="Window" parent="." instance=ExtResource("window")]

@@ -64,8 +64,7 @@ namespace Kuros.Actors.Heroes.States
 			}
 
 			// 检查是否转换到 IdleHolding（持握可投掷物品）
-			var selectedStack = Player.InventoryComponent?.GetSelectedQuickBarStack();
-			if (selectedStack != null && !selectedStack.IsEmpty && selectedStack.Item.IsThrowable && !selectedStack.IsThrowOnCooldown)
+			if (IsHoldingThrowable())
 			{
 				ChangeState("IdleHolding");
 				return;
@@ -93,15 +92,9 @@ namespace Kuros.Actors.Heroes.States
 				return;
 			}
 
-			if (WasActionShortPressed("take_up"))
-			{
-				ChangeState("PickUp");
-				return;
-			}
-			
 			// Apply friction/stop
 			Actor.Velocity = Actor.Velocity.MoveToward(Vector2.Zero, Actor.MovementBaseSpeed * 2 * (float)delta);
-			Actor.MoveAndSlide();
+			Player.MoveFromInput();
 			Actor.ClampPositionToScreen();
 		}
 	}

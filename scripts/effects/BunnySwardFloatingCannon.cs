@@ -145,7 +145,7 @@ namespace Kuros.Effects
             var nearestEnemy = FindNearestEnemy();
             if (nearestEnemy != null)
             {
-                RotateToward(GetEnemyAimCenter(nearestEnemy) + new Vector2(0f, -_beamHitOffsetY));
+                RotateToward(AttackContext.AimCenter(nearestEnemy) + new Vector2(0f, -_beamHitOffsetY));
             }
 
             // 定时开火（有目标时才发射）
@@ -161,13 +161,12 @@ namespace Kuros.Effects
         private void PlayScanlineAnim(bool reverse, float duration, Action onDone)
         {
             if (_outlineMat == null || _spriteMat == null) return;
-            var tree = GetTree();
-            if (tree == null) return;
+            if (!IsInsideTree()) return;
 
             SetScanlinePos(0f);
             SetReverseScan(reverse);
 
-            var tween = tree.CreateTween();
+            var tween = CreateTween();
             tween.SetParallel(true);
             tween.TweenMethod(Callable.From<float>(pos =>
             {
@@ -208,7 +207,7 @@ namespace Kuros.Effects
         private void RotateToward(Vector2 target)
         {
             var direction = target - GetGlobalPos();
-            Set("rotation", direction.Angle());
+            Set("global_rotation", direction.Angle());
 
             if (_outline == null && HasNode("outline"))
                 _outline = GetNode<Sprite2D>("outline");
@@ -231,29 +230,19 @@ namespace Kuros.Effects
             return offset;
         }
 
-        /// <summary>在检测范围内查找最近的存活敌人（enemies 组，跳过无效/已死亡）。</summary>
+        /// <summary>选择持有者所在房间内，距炮台最近的合法敌人。</summary>
         private GameActor? FindNearestEnemy()
         {
-            var tree = GetTree();
-            if (tree == null) return null;
+            if (!AttackContext.Live(Actor)) return null;
 
             GameActor? nearest = null;
             float nearestDistSq = float.MaxValue;
             var myPos = GetGlobalPos();
-            float rangeSq = DetectionRange * DetectionRange;
-
-            foreach (var node in tree.GetNodesInGroup("enemies"))
+            foreach (var enemy in AttackContext.EnemiesInRadius(Actor, myPos, DetectionRange))
             {
-                if (node is not GameActor enemy || !IsInstanceValid(enemy) || enemy.IsDeadOrDying)
-                    continue;
-
-                // 常态免疫目标（CanBeAffected=false）不参与瞄准与开火判定：朝它们打只会空放
                 if (!enemy.CanBeAffected(null)) continue;
 
-                float distSq = myPos.DistanceSquaredTo(enemy.GlobalPosition);
-                if (distSq > rangeSq)
-                    continue;
-
+                float distSq = myPos.DistanceSquaredTo(AttackContext.AimCenter(enemy));
                 if (distSq < nearestDistSq)
                 {
                     nearestDistSq = distSq;
@@ -267,7 +256,12 @@ namespace Kuros.Effects
         /// <summary>发射激光：在发射点实例化 LaserEffect，继承发射点位置/旋转，攻击者归属设为角色。</summary>
         private void FireLaser()
         {
-            if (LaserEffect == null || _laserSpawnPoint == null) return;
+            if (LaserEffect == null || _laserSpawnPoint == null || !AttackContext.Live(Actor)
+                || GetTree()?.CurrentScene is not { } scene || scene.IsQueuedForDeletion()) return;
+
+            // 和持有者共用 Y 排序空间，光束独立于炮台运动。未开启排序的场景沿用场景根。
+            var parent = Actor.GetParent() is CanvasItem { YSortEnabled: true } world ? world : scene;
+            if (parent.IsQueuedForDeletion()) return;
 
             var laser = LaserEffect.Instantiate<Node2D>();
             if (laser == null) return;
@@ -276,22 +270,10 @@ namespace Kuros.Effects
             if (laser is LaserBeamPlayerWeapon weaponLaser)
                 weaponLaser.Attacker = Actor;
 
-            // 挂到场景（静态）：判定带（BeamHitArea）是地面判定层，跟随挂载对象移动会破坏
-            // 视觉/判定分离（视觉在炮口上方、判定固定地面）
-            GetTree()?.CurrentScene?.AddChild(laser);
-            laser.GlobalPosition = _laserSpawnPoint.GlobalPosition;
-            laser.GlobalRotation = _laserSpawnPoint.GlobalRotation;
-        }
-
-        /// <summary>敌人瞄准中心：优先取 HitArea 的碰撞形状中心（命中判定更准），依次回退。</summary>
-        private static Vector2 GetEnemyAimCenter(Node2D enemy)
-        {
-            var hitArea = enemy.GetNodeOrNull<Area2D>("HitArea")
-                ?? enemy.FindChild("HitArea", recursive: true, owned: false) as Area2D;
-            var hitShape = hitArea?.GetNodeOrNull<CollisionShape2D>("CollisionShape2D");
-            return hitShape?.GlobalPosition
-                ?? hitArea?.GlobalPosition
-                ?? enemy.GlobalPosition;
+            // 使用炮口的世界姿态，保留光束自身的尺寸，避免排序容器的缩放再次作用于射程。
+            var pose = new Transform2D(_laserSpawnPoint.GlobalRotation, laser.Scale, laser.Skew, _laserSpawnPoint.GlobalPosition);
+            parent.AddChild(laser);
+            laser.GlobalTransform = pose;
         }
 
         /// <summary>读取自身全局位置（通过 Godot 属性访问，兼容 Reparent 后的位置语义）。</summary>

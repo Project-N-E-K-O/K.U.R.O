@@ -73,6 +73,25 @@ public partial class ChallengeRoomProbe
         Check(_player.TestMove(_player.GlobalTransform, center - _player.GlobalPosition),
             "disabling admission explicitly preserves immediate two-way blocking");
         legacy.QueueFree(); await Frames(4);
+        var rotated = new Node2D { Position = new Vector2(800, -1300), Rotation = .42f, Scale = Vector2.One * 1.4f };
+        host.AddChild(rotated);
+        var shifted = new BattleArena { Name = "OffsetGuard", Position = new Vector2(260, 80), Rotation = .13f,
+            ArenaSize = new Vector2(900, 470), BoundaryCollisionLayer = 6, BoundaryCollisionMask = 6,
+            BoundaryThickness = 40, EnemyDetectionMask = 0 };
+        rotated.AddChild(shifted);
+        _player.GlobalPosition = shifted.ToGlobal(Vector2.Right * 610);
+        shifted.SetForceLock(true); shifted.TriggerBattleOnce(0);
+        await Frames(4);
+        _player.MoveAndCollide(shifted.GlobalPosition - _player.GlobalPosition);
+        await Frames(4);
+        Check(_player.GlobalPosition.DistanceTo(shifted.GlobalPosition) < 1 &&
+              !_player.TestMove(_player.GlobalTransform, shifted.ToGlobal(Vector2.Right * 335) - _player.GlobalPosition) &&
+              _player.TestMove(_player.GlobalTransform, shifted.ToGlobal(Vector2.Down * 370) - _player.GlobalPosition),
+            "admission and walls match offset, rotated and scaled arenas on both axes");
+        var escape = shifted.ToGlobal(Vector2.Down * 370) - _player.GlobalPosition;
+        rotated.QueueFree(); await Frames(4);
+        Check(!_player.TestMove(_player.GlobalTransform, escape) && _player.GetCollisionExceptions().Count == 0,
+            "unloading a locked arena removes its transformed walls and exceptions");
         _player.CollisionMask = originalMask;
         _player.GlobalPosition = new Vector2(-30000, -30000);
         host.QueueFree(); await Frames(6);

@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="PuzzleDifficultyProfile" load_steps=6 format=3 uid="uid://dfn82hfmcsgk2"]
+
+[ext_resource type="Script" uid="uid://bdwc77rb5mxig" path="res://scripts/systems/puzzles/PuzzleModifier.cs" id="modifier"]
+[ext_resource type="Script" uid="uid://uhaydow5sgtq" path="res://scripts/systems/puzzles/PuzzleDifficultyProfile.cs" id="profile"]
+
+[sub_resource type="Resource" id="ExtraLever"]
+resource_name = "A 北侧加杆"
+script = ExtResource("modifier")
+Id = "A"
+
+[sub_resource type="Resource" id="ShorterWindow"]
+resource_name = "B 缩短回弹计时"
+script = ExtResource("modifier")
+Id = "B"
+Variable = 1
+Value = 4.0
+
+[sub_resource type="Resource" id="ExtraLever2"]
+resource_name = "C 南侧加杆"
+script = ExtResource("modifier")
+Id = "C"
+Variable = 6
+
+[resource]
+script = ExtResource("profile")
+Modifiers = Array[ExtResource("modifier")]([SubResource("ExtraLever"), SubResource("ShorterWindow"), SubResource("ExtraLever2")])

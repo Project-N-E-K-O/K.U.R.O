@@ -134,7 +134,7 @@ animations = [{
 "speed": 25.0
 }]
 
-[node name="EmojiBoom" type="Node2D"]
+[node name="EmojiBoom" type="Node2D" node_paths=PackedStringArray("FuseAnimation")]
 z_index = 2
 z_as_relative = false
 y_sort_enabled = true
@@ -149,11 +149,12 @@ BoomSceneOverrides = Dictionary[String, Variant]({
 })
 BoomDmgOverrides = Dictionary[String, Variant]({
 "Damage": 60.0,
-"KnockBackDistance": 100.0,
+"KnockbackDistance": 100.0,
 "KnockbackDuration": 0.3,
 "Radius": 300.0
 })
 Duration = 1.3
+FuseAnimation = NodePath("Sprite")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="."]
 sprite_frames = SubResource("SpriteFrames_3r03d")

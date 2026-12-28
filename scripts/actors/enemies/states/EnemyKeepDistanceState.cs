@@ -50,7 +50,11 @@ namespace Kuros.Actors.Enemies.States
 			if (Enemy == null || !GodotObject.IsInstanceValid(Enemy))
 				return;
 
-			if (Player == null) return;
+			if (Enemy.CombatTarget is not { } target)
+			{
+				if (Enemy.CombatProfile != null) ChangeState("Idle");
+				return;
+			}
 
 			// 仅计时结束退出，Hit/Dying 由 GameActor 自动处理
 			_timer -= (float)delta;
@@ -69,7 +73,7 @@ namespace Kuros.Actors.Enemies.States
 			}
 
 			// 始终背对玩家，避免墙角速度突变导致翻转抽搐
-			Vector2 toPlayer = Enemy.AimPosition - Enemy.GlobalPosition;
+			Vector2 toPlayer = target.GlobalPosition - Enemy.GlobalPosition;
 			if (FlipFacing && Mathf.Abs(toPlayer.X) > 0.1f)
 				Enemy.FlipFacing(toPlayer.X < 0);
 
@@ -85,7 +89,7 @@ namespace Kuros.Actors.Enemies.States
 
 			Enemy.Velocity = _fleeDirection * speed;
 
-			Enemy.MoveAndSlide();
+			Enemy.MoveEnemy();
 			Enemy.ClampPositionToScreen();
 		}
 
@@ -130,6 +134,9 @@ namespace Kuros.Actors.Enemies.States
 			);
 
 			query.CollisionMask = Enemy.CollisionMask;
+			// 独立的避障射线不会继承友军身体的碰撞例外。
+			if (Enemy.CombatProfile is { SolidReplica: false, Beneficiary: var owner } && IsInstanceValid(owner))
+				query.Exclude = new() { owner.GetRid() };
 
 			var result = Enemy.GetWorld2D().DirectSpaceState.IntersectRay(query);
 			return result.Count == 0;

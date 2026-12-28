@@ -22,7 +22,7 @@ namespace Kuros.Effects
         protected override void OnApply()
         {
             base.OnApply();
-            if (Actor == null)
+            if (!AttackContext.Live(Actor))
             {
                 Controller?.RemoveEffect(this);
                 return;
@@ -32,15 +32,28 @@ namespace Kuros.Effects
             var direction = Actor.FacingRight ? Vector2.Right : Vector2.Left;
             var target = start + direction * TeleportDistance;
 
+            if (!Kuros.Scenes.RoomScope2D.TryResolveMember(Actor, out var room)
+                || room != null && !room.Contains(target))
+            {
+                Controller.RemoveEffect(this);
+                return;
+            }
+
             var originalLayer = Actor.CollisionLayer;
             var originalMask = Actor.CollisionMask;
 
             Actor.CollisionLayer = 0;
             Actor.CollisionMask = 0;
-            Actor.GlobalPosition = target;
-            DamageEnemiesAlongPath(start, target);
-            Actor.CollisionLayer = originalLayer;
-            Actor.CollisionMask = originalMask;
+            try
+            {
+                Actor.GlobalPosition = target;
+                DamageEnemiesAlongPath(start, target);
+            }
+            finally
+            {
+                Actor.CollisionLayer = originalLayer;
+                Actor.CollisionMask = originalMask;
+            }
 
             Controller?.RemoveEffect(this);
         }
@@ -48,19 +61,18 @@ namespace Kuros.Effects
         private void DamageEnemiesAlongPath(Vector2 start, Vector2 end)
         {
             if (Actor == null) return;
-            var tree = Actor.GetTree();
-            if (tree == null) return;
-
-            foreach (var node in tree.GetNodesInGroup("enemies"))
+            using var path = new CapsuleShape2D
             {
-                if (node is not GameActor enemy || enemy == Actor)
-                {
-                    continue;
-                }
-
+                Radius = DamagePathRadius, Height = start.DistanceTo(end) + 2 * DamagePathRadius
+            };
+            var at = new Transform2D((end - start).Angle() + Mathf.Pi / 2, (start + end) / 2);
+            foreach (var enemy in AttackContext.EnemiesInShape(Actor, path, at))
+            {
+                if (enemy == Actor || !AttackContext.Live(Actor) || !AttackContext.SameRoom(Actor, enemy)) continue;
                 if (DistanceToSegment(enemy.GlobalPosition, start, end) <= DamagePathRadius)
                 {
-                    enemy.TakeDamage(Damage, Actor.GlobalPosition, Actor);
+                    DamageDispatcher.DealDamage(enemy, Damage, end, Actor, Kuros.Core.Events.DamageSource.DirectAttack,
+                        TargetableFactions.Enemy);
                 }
             }
         }

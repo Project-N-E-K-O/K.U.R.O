@@ -2,7 +2,7 @@ using Godot;
 
 namespace Kuros.UI;
 
-/// <summary>镂空字形的黑色遮罩。鼠标图形由线条绘制，不额外维护贴图。</summary>
+/// <summary>按键字形，默认用黑色作为镂空遮罩。鼠标图形由线条绘制，不额外维护贴图。</summary>
 [Tool]
 public partial class KeyHintGlyph : Control
 {
@@ -13,6 +13,7 @@ public partial class KeyHintGlyph : Control
     public string KeyText { get; set; } = "E";
     public Font GlyphFont { get; set; } = null!;
     public int FontSize { get; set; } = 32;
+    public Color Ink { get; set; } = Colors.Black;
     public int MouseButtonIndex { get; set; }
     /// <summary>额外镂空描边相对于字形字号的比例；0 保留字体原始笔画。</summary>
     public float GlyphStrokeRatio { get; set; } = DefaultStrokeRatio;
@@ -28,8 +29,8 @@ public partial class KeyHintGlyph : Control
             int outlinePixels = Mathf.Max(0, Mathf.RoundToInt(FontSize * strokeRatio));
             if (outlinePixels > 0)
                 DrawStringOutline(GlyphFont, baseline, KeyText, HorizontalAlignment.Left, -1, FontSize,
-                    outlinePixels, Colors.Black);
-            DrawString(GlyphFont, baseline, KeyText, HorizontalAlignment.Left, -1, FontSize, Colors.Black);
+                    outlinePixels, Ink);
+            DrawString(GlyphFont, baseline, KeyText, HorizontalAlignment.Left, -1, FontSize, Ink);
             return;
         }
         Vector2 center = Size * .5f;
@@ -47,9 +48,9 @@ public partial class KeyHintGlyph : Control
             : Mathf.Lerp(1, 1.63f, (strokeRatio - DefaultStrokeRatio) / (MaxStrokeRatio - DefaultStrokeRatio));
         float outlineWidth = Mathf.Max(1, Size.Y * .035f * strokeScale);
         float dividerWidth = Mathf.Max(1, Size.Y / 30f * strokeScale);
-        DrawPolyline(outline, Colors.Black, outlineWidth, true);
-        DrawLine(center + new Vector2(0, -h), center + new Vector2(0, 0), Colors.Black, dividerWidth, true);
-        DrawLine(center + new Vector2(-w, 0), center + new Vector2(w, 0), Colors.Black, dividerWidth, true);
+        DrawPolyline(outline, Ink, outlineWidth, true);
+        DrawLine(center + new Vector2(0, -h), center + new Vector2(0, 0), Ink, dividerWidth, true);
+        DrawLine(center + new Vector2(-w, 0), center + new Vector2(w, 0), Ink, dividerWidth, true);
         if (MouseButtonIndex is 1 or 2)
         {
             float sign = MouseButtonIndex == 1 ? -1 : 1;
@@ -57,8 +58,8 @@ public partial class KeyHintGlyph : Control
             float gap = Size.Y / 30f, inset = Size.Y / 15f;
             DrawColoredPolygon(new[] { center + new Vector2(sign * gap, -h + inset),
                 center + new Vector2(sign * (w - inset), -h * .55f),
-                center + new Vector2(sign * (w - inset * .75f), -inset), center + new Vector2(sign * gap, -inset) }, Colors.Black);
+                center + new Vector2(sign * (w - inset * .75f), -inset), center + new Vector2(sign * gap, -inset) }, Ink);
         }
-        else DrawCircle(center + new Vector2(0, -h * .48f), Size.Y * .055f, Colors.Black);
+        else DrawCircle(center + new Vector2(0, -h * .48f), Size.Y * .055f, Ink);
     }
 }

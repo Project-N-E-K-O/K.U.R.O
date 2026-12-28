@@ -20,6 +20,8 @@ public partial class CompanionInteractable2D : Node2D
     /// <summary>可选的 Dialogic 接令台词标签，留空时使用动作默认台词。</summary>
     [Export] public string OrderHint { get; set; } = "";
     [Export] public bool ResumeHoldAfterStun { get; set; }
+    /// <summary>移动机关可允许同伴在持续操作时跟随操作点。相距超过 Reach 仍会松手。</summary>
+    [Export] public bool FollowWhileHolding { get; set; }
 
     [Signal] public delegate void ActivatedEventHandler(P2CompanionController actor);
     [Signal] public delegate void ReleasedEventHandler(P2CompanionController actor);
@@ -47,6 +49,9 @@ public partial class CompanionInteractable2D : Node2D
         EmitSignal(SignalName.Activated, actor);
         return true;
     }
+
+    // 只在本次持续操作的目标、操作者、房间与距离均通过复核后推进。
+    internal virtual void TickHold(P2CompanionController actor, float delta) { }
 
     internal void Release(P2CompanionController actor)
     {

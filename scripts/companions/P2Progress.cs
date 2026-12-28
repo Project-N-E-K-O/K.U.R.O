@@ -13,8 +13,7 @@ internal sealed class P2Progress
     internal const int SlotCount = 3;
     internal int Slots => SlotCount;
     private const int Version = 2;
-    internal static bool NeedsMigration(GameSaveData data) =>
-        data.Companion.GetValueOrDefault("version", 0).AsInt32() < Version;
+    internal bool NeedsMigration { get; private set; }
 
     internal int PermanentSlots { get; private set; }
     private readonly Dictionary<string,string> _branches = new();
@@ -38,8 +37,10 @@ internal sealed class P2Progress
     internal static P2Progress Read(GameSaveData data)
     {
         var raw = data.Companion;
-        bool legacy = NeedsMigration(data);
+        int version = raw.GetValueOrDefault("version", 0).AsInt32();
+        bool legacy = version < Version;
         var result = new P2Progress {
+            NeedsMigration = legacy,
             Balance = Math.Max(0, raw.GetValueOrDefault("points", 0).AsInt32()),
             Selected = legacy ? 0 : Math.Max(0, raw.GetValueOrDefault("preset", 0).AsInt32()),
             CanBuy = data.HasCompletedRun
@@ -51,6 +52,7 @@ internal sealed class P2Progress
             ReadMap("branches", result._branches);
             ReadMap("forms", result._forms);
             ReadMap("loadout", result._loadout);
+            if (version == 2) result.NeedsMigration = result.RetireGuard();
         }
 #if DEBUG
         // 调试发星可早于首次出击。读档和住宅交易都要识别，花完后仍可免费切换强化方向。
@@ -65,6 +67,33 @@ internal sealed class P2Progress
             foreach (var pair in entry.AsGodotDictionary())
                 output[pair.Key.AsString()] = pair.Value.AsString();
         }
+    }
+
+    // v2 曾出售挡伤。仅按历史购买记录退星，所有方案共用一份购买记录。
+    private bool RetireGuard()
+    {
+        const string id = "support_guard";
+        const int basePrice = 2, branchPrice = 4;
+        bool purchased = Unlocked.Remove(id);
+        if (purchased)
+        {
+            Credit(basePrice);
+            if (_branches.ContainsKey(BranchKey(id, "boost"))) Credit(branchPrice);
+            if (_branches.ContainsKey(BranchKey(id, "quick"))) Credit(branchPrice);
+        }
+
+        bool changed = purchased;
+        string prefix = BranchKey(id, "");
+        foreach (string key in _branches.Keys)
+            if (key.StartsWith(prefix, StringComparison.Ordinal)) changed |= _branches.Remove(key);
+        foreach (string key in _forms.Keys)
+        {
+            int slash = key.IndexOf('/');
+            if (slash >= 0 && key.AsSpan(slash + 1).SequenceEqual(id)) changed |= _forms.Remove(key);
+        }
+        foreach (var (slot, skill) in _loadout)
+            if (skill == id) changed |= _loadout.Remove(slot);
+        return changed;
     }
 
     internal Map Encode() => new() {

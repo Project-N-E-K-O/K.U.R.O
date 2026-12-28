@@ -9,14 +9,15 @@ public partial class ChallengeRoomProbe
 {
     private async Task SpawnVariantRules()
     {
-        var room=GD.Load<PackedScene>("res://scenes/newlevels/C_challenge_03.tscn").Instantiate<Node2D>();
+        var room=GD.Load<PackedScene>("res://scenes/tests/BarrageCorridorFixture.tscn").Instantiate<Node2D>();
         var manager=room.GetNode<EnemySpawnManager>("EnemySpawnManager_BaseWave1_type1");
         room.RemoveChild(manager);room.Free();
         var variants=manager.EnemyVariants;
-        Check(variants.Count==2 && variants.All(v=>v.Scene!=null && v.Overrides.Count==1
-            && v.Overrides[0].TargetPath.IsEmpty && v.Overrides[0].Property=="Speed" && v.Overrides[0].Value.AsDouble()==0),
-            "both authored challenge 03 candidates independently override root Speed to zero");
-        Check(!ReferenceEquals(variants[0].Overrides[0],variants[1].Overrides[0]),
+        Check(variants.Count==2 && variants.All(v=>v.Scene!=null
+            && v.Overrides.Single(o => o.TargetPath.IsEmpty && o.Property=="Speed").ResolveValue().AsDouble()==0
+            && v.Overrides.Single(o => o.TargetPath.IsEmpty && o.Property=="ScoreValue").ResolveValue().AsDouble()==0),
+            "both barrage fixture candidates independently override root Speed to zero");
+        Check(!variants[0].Overrides.Intersect(variants[1].Overrides).Any(),
             "the two candidates retain independently editable override resources");
         Check(manager.GetConfiguredEnemyScenes().SequenceEqual(variants.Select(v=>v.Scene!)),
             "challenge eligibility sees the same variant-only enemy pool as spawning");
@@ -30,11 +31,12 @@ public partial class ChallengeRoomProbe
         manager.EnemyAppearDelay=0;manager.EnableSmartSpawnPlacement=false;
         _world.AddChild(manager);
         var enemies=new List<GameActor>();
+        int[] sourceSpeeds = { 200, 250 }; // WaiterA、Guard3
         for(int i=0;i<variants.Count;i++)
         {
             var variant=variants[i];var baseline=variant.Scene!.Instantiate<GameActor>();
             float original=baseline.Speed;baseline.Free();
-            Check(original==250,$"candidate {i+1} source scene retains Speed=250");
+            Check(original==sourceSpeeds[i],$"candidate {i+1} source scene retains Speed={sourceSpeeds[i]}");
             var enemy=(GameActor)manager.SpawnEnemy(variant.Scene,new Vector2(15000+i*2000,12000),i,variant.Overrides.ToArray())!;
             enemies.Add(enemy);
             Check(enemy.IsNodeReady() && enemy.Speed==0,$"candidate {i+1} has Speed=0 after its actual _Ready");
@@ -46,10 +48,10 @@ public partial class ChallengeRoomProbe
         Check(await manager.SpawnForWaveAsync() && enemies.Count==manager.SpawnCount && enemies.All(e=>e.Speed==0),
             "the authored random simultaneous wave applies overrides to every spawned enemy");
         foreach(var enemy in enemies)enemy.QueueFree();await Frames(4);
-        foreach(var variant in variants)
+        for(int i=0;i<variants.Count;i++)
         {
-            var unchanged=variant.Scene!.Instantiate<GameActor>();
-            Check(unchanged.Speed==250,"spawning overrides does not mutate the original packed scene");unchanged.Free();
+            var unchanged=variants[i].Scene!.Instantiate<GameActor>();
+            Check(unchanged.Speed==sourceSpeeds[i],"spawning overrides does not mutate the original packed scene");unchanged.Free();
         }
         manager.QueueFree();await Frames(4);
 

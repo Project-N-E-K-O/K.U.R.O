@@ -1,5 +1,6 @@
 using Godot;
 using Godot.Collections;
+using Kuros.Actors.Enemies.States;
 using Kuros.Core.Effects;
 
 public partial class EnemyChaseMovement : Node
@@ -70,10 +71,12 @@ public partial class EnemyChaseMovement : Node
 
 	public override void _ExitTree()
 	{
-		if (NavAgent != null)
+		if (IsInstanceValid(NavAgent))
 		{
 			NavAgent.VelocityComputed -= OnVelocityComputed;
 		}
+		NavAgent = null;
+		_hasSafeVelocity = false;
 
 		if (Enemy != null && Enemy.HasMeta(MovementMetaKey))
 		{
@@ -92,6 +95,8 @@ public partial class EnemyChaseMovement : Node
 			}
 		}
 
+		// Reparent 也会退树。再次入树时重建移动组件登记和导航回调，避免重复退订。
+		RequestReady();
 		base._ExitTree();
 	}
 
@@ -101,6 +106,8 @@ public partial class EnemyChaseMovement : Node
 		if (Enemy.StateMachine == null) return;
 
 		if (Enemy.HasMeta("__keep_distance_active")) return;
+		// 攻击状态已在 ProcessTemplateAttack 内执行移动和边界限制，追击组件不再减速或重复移动。
+		if (Enemy.StateMachine.CurrentState is EnemyAttackState) return;
 
 		// CloseIn 期间导航保持在线:CloseIn 状态只标记加速/计时/到达判定,移动寻路全走本组件
 		// (meta 只用于让 chase 在 CloseIn 期间忽略"进入攻击范围即停"并提速,CloseIn 结束自动恢复)
@@ -110,12 +117,19 @@ public partial class EnemyChaseMovement : Node
 		if (IsBlocked(currentState))
 		{
 			Enemy.Velocity = Enemy.Velocity.MoveToward(Vector2.Zero, Enemy.Speed * (float)delta);
-			Enemy.MoveAndSlide();
+			Enemy.MoveEnemy();
 			return;
 		}
 
 		if (Enemy.IsPlayerWithinDetectionRange())
 		{
+			// 部署也可能是无移动能力的站桩射手，不能依赖移动方向才能转向目标。
+			if (Enemy.CombatProfile != null && Enemy.CombatTarget is { } target)
+			{
+				float dx = target.GlobalPosition.X - Enemy.GlobalPosition.X;
+				if (!Mathf.IsZeroApprox(dx)) Enemy.FlipFacing(dx > 0f);
+			}
+
 			// CloseIn 期间无视"进入攻击范围即停",一路冲向 GetApproachTarget(贴身点);否则维持原停点规则
 			if (!Enemy.IsPlayerInAttackRange() || closeInActive)
 			{
@@ -152,7 +166,7 @@ public partial class EnemyChaseMovement : Node
 					Enemy.Velocity = desiredVelocity;
 				}
 
-				if (Mathf.Abs(desiredVelocity.X) > 0.1f)
+				if (Enemy.CombatProfile == null && Mathf.Abs(desiredVelocity.X) > 0.1f)
 					Enemy.FlipFacing(desiredVelocity.X > 0);
 			}
 			else
@@ -170,16 +184,13 @@ public partial class EnemyChaseMovement : Node
 			Enemy.Velocity = Enemy.Velocity.MoveToward(Vector2.Zero, Enemy.Speed * 2 * (float)delta);
 		}
 
-		Enemy.MoveAndSlide();
+		Enemy.MoveEnemy();
 		Enemy.ClampPositionToScreen();
 	}
 
 	protected virtual Vector2 GetMoveDirection()
 	{
-		var player = Enemy?.PlayerTarget;
-		bool hasNav = NavAgent != null;
-
-		if (hasNav && Enemy != null && player != null)
+		if (NavAgent != null && Enemy?.CombatTarget != null)
 		{
 			Vector2 approachTarget = Enemy.GetApproachTarget();
 			if (NavAgent.TargetPosition.DistanceSquaredTo(approachTarget) > 100f)

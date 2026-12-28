@@ -1,5 +1,6 @@
-[gd_scene load_steps=11 format=3 uid="uid://bxymkx3ekrxh0"]
+[gd_scene load_steps=12 format=3 uid="uid://bxymkx3ekrxh0"]
 
+[ext_resource type="Script" uid="uid://gf6brq2akpmn" path="res://scripts/core/SpineVisualGroup.cs" id="visual_group"]
 [ext_resource type="Shader" uid="uid://b4jsv7id6l412" path="res://shaders/materials/sparkling_star.gdshader" id="1_star"]
 [ext_resource type="Texture2D" uid="uid://dabxdflvss2xs" path="res://assets/art/godot_icon.png" id="2_icon"]
 [ext_resource type="Script" uid="uid://7eqi67orbtoa" path="res://scripts/fx/EnemyFallVisual.cs" id="5_script"]
@@ -351,12 +352,13 @@ _data = {
 &"fall": SubResource("Animation_fall")
 }
 
-[node name="AnimationEnemy" type="Node2D"]
+[node name="AnimationEnemy" type="Node2D" node_paths=PackedStringArray("VisualGroup")]
 visible = false
 z_index = 2
 y_sort_enabled = true
 script = ExtResource("5_script")
 Catalog = ExtResource("6_catalog")
+VisualGroup = NodePath("Position/VisualGroup")
 
 [node name="effect" type="Node2D" parent="."]
 visible = false
@@ -375,54 +377,13 @@ texture = ExtResource("2_icon")
 [node name="Position" type="Node2D" parent="."]
 visible = false
 
-[node name="OutlineLayer" type="Node2D" parent="Position"]
-show_behind_parent = true
+[node name="VisualGroup" type="CanvasGroup" parent="Position" node_paths=PackedStringArray("SpineSprite")]
 position = Vector2(0, 180)
 scale = Vector2(0.33, 0.33)
+script = ExtResource("visual_group")
+SpineSprite = NodePath("SpineSprite")
 
-[node name="OutlineSpineSprite_Left" type="SpineSprite" parent="Position/OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(-20, 0)
-skeleton_data_res = ExtResource("7_defaultskel")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 0.99
-
-[node name="OutlineSpineSprite_Right" type="SpineSprite" parent="Position/OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(20, 0)
-skeleton_data_res = ExtResource("7_defaultskel")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 0.99
-
-[node name="OutlineSpineSprite_Up" type="SpineSprite" parent="Position/OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(0, -20)
-skeleton_data_res = ExtResource("7_defaultskel")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 0.99
-
-[node name="OutlineSpineSprite_Down" type="SpineSprite" parent="Position/OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(0, 20)
-skeleton_data_res = ExtResource("7_defaultskel")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 0.99
-
-[node name="SpineSprite" type="SpineSprite" parent="Position"]
-position = Vector2(0, 180)
-scale = Vector2(0.33, 0.33)
+[node name="SpineSprite" type="SpineSprite" parent="Position/VisualGroup"]
 skeleton_data_res = ExtResource("7_defaultskel")
 preview_skin = "Default"
 preview_animation = "-- Empty --"

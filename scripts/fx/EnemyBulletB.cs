@@ -4,7 +4,7 @@ using Kuros.Core;
 namespace Kuros.Fx;
 
 /// <summary>水平锁向飞弹，伤害查询覆盖每个物理帧的飞行路径，停止后保留视觉拖尾。</summary>
-public partial class EnemyBulletB : Node2D, IFacingDirectional, IAttackerProvider
+public partial class EnemyBulletB : Node2D, IFacingDirectional, IAttackContextReceiver
 {
     [ExportGroup("Movement")]
     [Export(PropertyHint.Range, "50,12000,10")] public float Speed { get; set; } = 5500f;
@@ -17,6 +17,7 @@ public partial class EnemyBulletB : Node2D, IFacingDirectional, IAttackerProvide
     [Export(PropertyHint.Range, "0,85,0.5")] public float MaxVerticalTiltDegrees { get; set; } = 7.5f;
     [Export(PropertyHint.Range, "1,12000,1")] public float AimRange { get; set; } = 3000f;
     public GameActor? Attacker { get; set; }
+    public AttackContext? AttackContext { get; set; }
 
     private EnemyBulletBVisual _visual = null!;
     private LaserBeamBDamage _damage = null!;
@@ -31,10 +32,24 @@ public partial class EnemyBulletB : Node2D, IFacingDirectional, IAttackerProvide
         _visual = GetNode<EnemyBulletBVisual>("Visual");
         _damage = GetNode<LaserBeamBDamage>("AttackArea");
         _visual.Hide();
+        if (AttackContext == null && Attacker is SampleEnemy enemy)
+            AttackContext = AttackContext.Capture(enemy);
+        if (AttackContext is { } context)
+        {
+            Attacker = context.Attacker;
+            _damage.ConfigureAttack(context);
+        }
+        else if (Attacker is SampleEnemy { CombatProfile: not null }) QueueFree();
     }
 
     public override void _PhysicsProcess(double delta)
     {
+        if (IsQueuedForDeletion() || EnemyAttackLifetime.IsCancelled(this) ||
+            AttackContext is { IsRestricted: true } context && (context.IsCancelled || !context.Contains(this)))
+        {
+            QueueFree();
+            return;
+        }
         float dt = (float)delta;
         if (_stopped)
         {
@@ -53,17 +68,18 @@ public partial class EnemyBulletB : Node2D, IFacingDirectional, IAttackerProvide
         }
 
         float stepTime = Mathf.Min(dt, Mathf.Max(Duration - _elapsed, 0f));
-        Vector2 desiredVelocity = Vector2.FromAngle(ResolveAimAngle()) * Speed;
+        // 锁定失效时继续沿已发射的轨迹飞行，不从碰撞带改选其他目标。
+        Vector2 desiredVelocity = AttackContext is { IsRestricted: true } active && active.ResolveTarget() == null
+            ? _velocity : Vector2.FromAngle(ResolveAimAngle()) * Speed;
         float steer = 1f - Mathf.Pow(1f - Mathf.Clamp(DragFactor, 0f, 1f), stepTime * 60f);
         _velocity = _velocity.Lerp(desiredVelocity, steer);
         Vector2 direction = _velocity.Normalized();
         float distance = _velocity.Length() * stepTime;
         Vector2 origin = GlobalPosition;
 
-        float reach = _damage.FindStopDistance(origin, direction, distance, Attacker);
-        bool hit = _damage.ApplyHit(origin, direction, reach, Attacker);
+        bool hit = _damage.Sweep(origin, direction, distance, Attacker, out float reach);
         _damage.UpdateGeometry(origin, direction.Angle(), reach, !hit && stepTime > 0f);
-        GlobalPosition += direction * (hit ? reach : distance);
+        GlobalPosition += direction * reach;
         _visual.SetDirection(direction);
         _visual.Advance(stepTime, true);
         _elapsed += stepTime;

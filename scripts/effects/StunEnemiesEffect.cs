@@ -14,46 +14,93 @@ namespace Kuros.Effects
     /// 多投掷（如多个烟雾弹）各自独立眩晕区域。
     /// </summary>
     [GlobalClass]
-    public partial class StunEnemiesEffect : Node2D
+    public partial class StunEnemiesEffect : Node2D, Kuros.Fx.IAttackerProvider
     {
+        public GameActor? Attacker { get; set; }
+        private WorldAttackRoom _room;
         private const uint EnemiesLayerMask = 2u;
 
         [Export(PropertyHint.Range, "0,600,0.1")] public float Duration { get; set; } = 5.0f;
 
         private Area2D? _area;
-        private readonly HashSet<GameActor> _stunnedEnemies = new();
-        private bool _cleaned = false;
+        private readonly Dictionary<GameActor, FreezeEffect> _applied = new();
+        private readonly HashSet<GameActor> _present = new();
+        private readonly List<GameActor> _leaving = new();
         private float _elapsed;
-        // 每个实例唯一前缀，便于精确移除 FreezeEffect
-        private string _idPrefix = "";
+
 
         public override void _Ready()
         {
-            _idPrefix = $"area_stun_{GetInstanceId()}";
-
+            _room = new WorldAttackRoom(this, Attacker);
             _area = GetNodeOrNull<Area2D>("Area2D");
-            if (_area == null)
-            {
-                return;
-            }
-
+            if (_area == null) { QueueFree(); return; }
             _area.CollisionMask = EnemiesLayerMask;
             _area.Monitoring = true;
-            _area.BodyEntered += OnBodyEntered;
-            _area.BodyExited += OnBodyExited;
-
-            // 等物理帧同步后扫描已在范围内的敌人（根已定位到投掷落点）
-            CallDeferred(MethodName.InitialScan);
         }
 
+        // 复用 Area2D 的物理重叠结果。预热实例禁用处理，不触发命中。
+        // 圈内目标也会改变房间、免疫和潜行状态，不能只在进入信号触发时判断。
         public override void _Process(double delta)
         {
             _elapsed += (float)delta;
-            if (Duration > 0f && _elapsed >= Duration)
+            if (IsQueuedForDeletion() || !IsInstanceValid(_area) || Duration > 0f && _elapsed >= Duration)
             {
                 Cleanup();
                 QueueFree();
+                return;
             }
+
+            _present.Clear();
+            foreach (var body in _area!.GetOverlappingBodies())
+            {
+                if (body is not GameActor enemy || !AttackContext.Live(enemy) || !enemy.IsInGroup("enemies")
+                    || !_room.Allows(this, enemy) || enemy.ActiveImmunities.HasFlag(ImmunityFlags.Stun)
+                    || enemy.EffectController is not { } controller) continue;
+
+                if (_applied.TryGetValue(enemy, out var current)
+                    && IsInstanceValid(current) && !current.IsQueuedForDeletion()
+                    && controller.GetEffect(current.EffectId) == current)
+                {
+                    if (enemy.CanBeAffected(current)) _present.Add(enemy);
+                    continue;
+                }
+
+                var freeze = new FreezeEffect
+                {
+                    EffectId = $"area_stun_{GetInstanceId()}_{enemy.GetInstanceId()}",
+                    Duration = Duration > 0f ? Duration - _elapsed : 0f,
+                    ResumePreviousState = false
+                };
+                enemy.ApplyEffect(freeze);
+                if (controller.GetEffect(freeze.EffectId) != freeze)
+                {
+                    freeze.Free();
+                    continue;
+                }
+                _applied[enemy] = freeze;
+                _present.Add(enemy);
+            }
+
+            _leaving.Clear();
+            foreach (var enemy in _applied.Keys)
+                if (!_present.Contains(enemy)) _leaving.Add(enemy);
+            foreach (var enemy in _leaving) Release(enemy);
+        }
+
+        private void Release(GameActor enemy)
+        {
+            if (!_applied.Remove(enemy, out var freeze) || !IsInstanceValid(enemy)
+                || !IsInstanceValid(freeze) || !IsInstanceValid(enemy.EffectController)) return;
+            enemy.EffectController!.RemoveEffect(freeze);
+        }
+
+        private void Cleanup()
+        {
+            _leaving.Clear();
+            _leaving.AddRange(_applied.Keys);
+            foreach (var enemy in _leaving) Release(enemy);
+            _leaving.Clear();
+            _present.Clear();
         }
 
         public override void _ExitTree()
@@ -62,96 +109,5 @@ namespace Kuros.Effects
             base._ExitTree();
         }
 
-        private void InitialScan()
-        {
-            if (_area == null || !IsInstanceValid(_area)) return;
-
-            // GetOverlappingBodies() 依赖物理帧，移动 Area2D 后立刻调用结果为空。
-            // 改用直接空间查询，立即得到落点处的所有敌人。
-            var shapeNode = _area.GetNodeOrNull<CollisionShape2D>("CollisionShape2D");
-            if (shapeNode?.Shape == null) return;
-
-            var spaceState = _area.GetWorld2D().DirectSpaceState;
-            if (spaceState == null) return;
-
-            Vector2 center = _area.GlobalPosition;
-            var queryParams = new PhysicsShapeQueryParameters2D
-            {
-                Shape = shapeNode.Shape,
-                Transform = new Transform2D(0f, center),
-                CollisionMask = EnemiesLayerMask,
-                CollideWithBodies = true,
-                CollideWithAreas = false
-            };
-
-            foreach (var result in spaceState.IntersectShape(queryParams))
-            {
-                if (!result.TryGetValue("collider", out var colliderVar)) continue;
-                if (colliderVar.As<GodotObject>() is GameActor enemy)
-                    StunEnemy(enemy);
-            }
-        }
-
-        private void OnBodyEntered(Node2D body)
-        {
-            if (body is GameActor enemy)
-                StunEnemy(enemy);
-        }
-
-        private void OnBodyExited(Node2D body)
-        {
-            if (_cleaned) return;
-            if (body is GameActor enemy)
-                UnstunEnemy(enemy);
-        }
-
-        private void UnstunEnemy(GameActor enemy)
-        {
-            if (_cleaned) return;
-            if (!_stunnedEnemies.Contains(enemy)) return;
-            _stunnedEnemies.Remove(enemy);
-            enemy.RemoveEffect($"{_idPrefix}_{enemy.GetInstanceId()}");
-            enemy.FrozenStateRemainingTime = 0f;
-        }
-
-        private void StunEnemy(GameActor enemy)
-        {
-            if (_cleaned) return;
-            if (!IsInstanceValid(enemy)) return;
-            if (_stunnedEnemies.Contains(enemy)) return;
-            if (enemy.ActiveImmunities.HasFlag(Kuros.Core.ImmunityFlags.Stun)) return;
-
-            _stunnedEnemies.Add(enemy);
-            var freeze = new FreezeEffect
-            {
-                Duration = this.Duration,   // 与区域眩晕效果同步倒计时
-                EffectId = $"{_idPrefix}_{enemy.GetInstanceId()}"
-            };
-            enemy.ApplyEffect(freeze);
-        }
-
-        private void Cleanup()
-        {
-            if (_cleaned) return;
-            _cleaned = true;
-
-            if (_area != null && IsInstanceValid(_area))
-            {
-                _area.BodyEntered -= OnBodyEntered;
-                _area.BodyExited -= OnBodyExited;
-            }
-
-            foreach (var enemy in _stunnedEnemies)
-            {
-                if (!IsInstanceValid(enemy)) continue;
-
-                // 移除应用的 FreezeEffect
-                enemy.RemoveEffect($"{_idPrefix}_{enemy.GetInstanceId()}");
-
-                // 清空残留的 Frozen 状态恢复时长，防止后续 Hit 状态错误恢复 Frozen
-                enemy.FrozenStateRemainingTime = 0f;
-            }
-            _stunnedEnemies.Clear();
-        }
     }
 }

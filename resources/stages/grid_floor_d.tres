@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="GridFloorConfig" load_steps=10 format=3 uid="uid://c65httowl1enp"]
+
+[ext_resource type="Script" uid="uid://dyya75hdwfgq8" path="res://scripts/systems/stage/GridFloorConfig.cs" id="1_grid"]
+[ext_resource type="Resource" uid="uid://beqtkyypkbvon" path="res://resources/stages/hidden_room_TypeA.tres" id="2_hidden"]
+[ext_resource type="PackedScene" uid="uid://b3icg7y2jonp4" path="res://scenes/levels/roomA_sample.tscn" id="base"]
+[ext_resource type="PackedScene" uid="uid://d2xq8kwhhnoui" path="res://scenes/levels/roomB_sample.tscn" id="horizontal"]
+[ext_resource type="Script" uid="uid://cg00fv45vee5d" path="res://scripts/systems/stage/GridLargeRoomRule.cs" id="large_rule"]
+[ext_resource type="PackedScene" path="res://scenes/levels/roomC_sample.tscn" id="vertical"]
+[ext_resource type="Resource" uid="uid://s8h8agtmabgp" path="res://resources/stages/floor_d_wall_set.tres" id="walls"]
+
+[sub_resource type="Resource" id="Rule_horizontal"]
+script = ExtResource("large_rule")
+Template = ExtResource("horizontal")
+
+[sub_resource type="Resource" id="Rule_vertical"]
+script = ExtResource("large_rule")
+Template = ExtResource("vertical")
+
+[resource]
+script = ExtResource("1_grid")
+LayoutMode = 1
+BranchLargeRoomMode = 1
+RoomTemplates = Array[PackedScene]([ExtResource("base"), ExtResource("horizontal"), ExtResource("vertical")])
+LargeRoomRules = Array[ExtResource("large_rule")]([SubResource("Rule_horizontal"), SubResource("Rule_vertical")])
+FloorWallSet = ExtResource("walls")
+HiddenRooms = ExtResource("2_hidden")
+RandomBlockedMin = 12
+RandomBlockedMax = 15
+MainRouteRoomCount = 7
+EastWestWallMaxOpenModules = 1
+NorthSouthWallMaxOpenModules = 1

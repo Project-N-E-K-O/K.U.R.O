@@ -1,4 +1,4 @@
-[gd_scene load_steps=40 format=3 uid="uid://s3cnkjonxobq"]
+[gd_scene load_steps=41 format=3 uid="uid://s3cnkjonxobq"]
 
 [ext_resource type="Script" path="res://scripts/systems/challenges/ChallengeAdjustment.cs" id="intrusion"]
 [ext_resource type="Resource" path="res://resources/companions/skills/Ease.tres" id="ease"]
@@ -38,6 +38,7 @@
 [ext_resource type="PackedScene" uid="uid://dqrmlh3reek3f" path="res://scenes/items/Furniture_B_garbageCanA.tscn" id="arcade_bin"]
 [ext_resource type="PackedScene" path="res://scenes/items/Furniture_C_arcadeMachineB_bwd.tscn" id="arcade_b_back"]
 [ext_resource type="PackedScene" uid="uid://dsfadn8x6iwkh" path="res://scenes/items/Furniture_B_plantA.tscn" id="arcade_plant"]
+[ext_resource type="Material" path="res://shaders/materials/floors/C_diamond_b.tres" id="floor_material"]
 
 [sub_resource type="Resource" id="Wave1"]
 script = ExtResource("24_khvdb")
@@ -101,6 +102,7 @@ position = Vector2(0, 150)
 
 [node name="floor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 texture = ExtResource("2_ymava")
 script = ExtResource("3_3260p")
 NorthExteriorTexture = ExtResource("4_ywdkg")

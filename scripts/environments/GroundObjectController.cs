@@ -4,12 +4,13 @@ using Kuros.Fx;
 namespace Kuros.Environments;
 
 /// <summary>
-/// 物品、武器和地面特效的统一接入：物品按脚下承载，特效固定附着，共用地面检测。
+/// 物品、武器和地面特效共用地面检测。特效可固定附着于移动平台，未附着时按锚点随传送带移动。
 /// 跟随与坠落默认开启；物品生命周期自动限制资格，普通特效飞行时需设置 Grounded=false。
 /// </summary>
 [GlobalClass]
 public partial class GroundObjectController : Node, IPlatformPassenger
 {
+    internal const string EffectGroup = "ground_effect_controllers";
     [Signal] public delegate void FallStartedEventHandler();
     /// <summary>相对于本组件的效果根节点路径；默认父节点。整体移动视觉与伤害区域。</summary>
     [Export] public NodePath TargetPath { get; set; } = new("..");
@@ -48,6 +49,9 @@ public partial class GroundObjectController : Node, IPlatformPassenger
         : _target is IPlatformPassenger passenger ? passenger.PlatformGroundPosition : _target!.GlobalPosition) + GroundOffset;
     public bool CanRidePlatform => HasTarget && !IsFalling && Grounded && FollowPlatformEnabled && _target!.CanProcess()
         && (_target is not IPlatformPassenger passenger || passenger.CanRidePlatform);
+    // 传送带早于首次自动绑定执行。已附着或本帧要附着的特效由平台接管，即使平台停靠也不滑走。
+    internal bool CanRideBelt => CanRidePlatform && BoundPlatform == null
+        && (_attempted || !AutoBindOnFirstPhysicsFrame || _sensor.SampleNow().Platform == null);
 
     public override void _Ready()
     {
@@ -58,6 +62,8 @@ public partial class GroundObjectController : Node, IPlatformPassenger
         _sensor = new GroundContactSensor { Name = "GroundSensor" };
         _sensor.Configure(_target, () => PlatformGroundPosition, _ => UpdateProcessing());
         AddChild(_sensor);
+        // 物品由 world_items 枚举。特效登记组件，以支持任意 TargetPath 和地面锚点。
+        if (_target is not IPlatformPassenger) AddToGroup(EffectGroup);
         UpdateProcessing();
     }
 

@@ -1,0 +1,52 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" uid="uid://dxjqksef0olgx" path="res://scenes/environments/homeTable.tscn" id="table"]
+[ext_resource type="Script" path="res://scripts/environments/BlackCardTable.cs" id="controller"]
+
+[node name="BlackCardTable" instance=ExtResource("table")]
+z_index = 2
+script = ExtResource("controller")
+RoomCameraZonePath = NodePath("")
+
+[node name="ProtocolTransfer" type="Node2D" parent="Outline/Screen/ScreenBounds" index="3"]
+
+[node name="LowerTrace" type="Line2D" parent="Outline/Screen/ScreenBounds/ProtocolTransfer"]
+points = PackedVector2Array(-104, 68, -46, 68, 22, 0)
+width = 18.0
+default_color = Color(0.32, 0.72, 0.76, 1)
+joint_mode = 2
+antialiased = true
+
+[node name="UpperTrace" type="Line2D" parent="Outline/Screen/ScreenBounds/ProtocolTransfer"]
+points = PackedVector2Array(-104, -68, -46, -68, 22, 0, 90, 0)
+width = 18.0
+default_color = Color(0.4, 0.94, 0.85, 1)
+joint_mode = 2
+antialiased = true
+
+[node name="UpperSource" type="Polygon2D" parent="Outline/Screen/ScreenBounds/ProtocolTransfer"]
+position = Vector2(-104, -68)
+color = Color(0.4, 0.94, 0.85, 1)
+antialiased = true
+polygon = PackedVector2Array(26, 0, 23, 13, 13, 23, 0, 26, -13, 23, -23, 13, -26, 0, -23, -13, -13, -23, 0, -26, 13, -23, 23, -13)
+
+[node name="LowerSource" type="Polygon2D" parent="Outline/Screen/ScreenBounds/ProtocolTransfer"]
+position = Vector2(-104, 68)
+color = Color(0.59, 0.82, 0.87, 1)
+antialiased = true
+polygon = PackedVector2Array(26, 0, 23, 13, 13, 23, 0, 26, -13, 23, -23, 13, -26, 0, -23, -13, -13, -23, 0, -26, 13, -23, 23, -13)
+
+[node name="Destination" type="Polygon2D" parent="Outline/Screen/ScreenBounds/ProtocolTransfer"]
+position = Vector2(90, 0)
+color = Color(0.48, 1, 0.87, 1)
+antialiased = true
+polygon = PackedVector2Array(40, 0, 37, 15, 28, 28, 15, 37, 0, 40, -15, 37, -28, 28, -37, 15, -40, 0, -37, -15, -28, -28, -15, -37, 0, -40, 15, -37, 28, -28, 37, -15)
+
+[node name="Center" type="Polygon2D" parent="Outline/Screen/ScreenBounds/ProtocolTransfer/Destination"]
+color = Color(0.06, 0.13, 0.22, 1)
+antialiased = true
+polygon = PackedVector2Array(26, 0, 23, 13, 13, 23, 0, 26, -13, 23, -23, 13, -26, 0, -23, -13, -13, -23, 0, -26, 13, -23, 23, -13)
+
+[node name="HintLabel" parent="." index="7"]
+offset_top = -675.0
+offset_bottom = -515.0

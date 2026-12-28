@@ -67,12 +67,13 @@ namespace Kuros.Scenes
                 _excludePlayTime = !stage.IsInGroup(ExcludePlayTimeGroup);
                 if (_excludePlayTime) stage.AddToGroup(ExcludePlayTimeGroup);
             }
-            if (!_returningByTaxi && _entryDesktop == null) return;
+            bool arrival = _returningByTaxi || _entryDesktop != null;
+            if (!arrival && SaveManager.Instance?.CurrentGameData == null) return;
 
             if (_returningByTaxi) root.RemoveMeta(ChangeSceneStep.HomeTaxiReturnMeta);
             _generator = stage.GetNode<StageGeneratorManager>("StageGeneratorManager");
             _generator.StageGenerated += OnStageGenerated;
-            _generator.StageGenerationFailed += OnStageGenerationFailed;
+            if (arrival) _generator.StageGenerationFailed += OnStageGenerationFailed;
         }
 
         public override void _ExitTree()
@@ -84,6 +85,9 @@ namespace Kuros.Scenes
         private void OnStageGenerated()
         {
             DisconnectGenerator();
+            // 住宅生成成功才收信，提前创建的桌面会通过 InboxChanged 刷新。
+            if (SaveManager.Instance is { CurrentGameData: not null } saves && !saves.DeliverHomeMail())
+                GD.PushWarning("[Home] 住宅邮件未能保存，下次回家重试。");
             if (IsInstanceValid(_entryDesktop))
             {
                 // 等待 BattleScene 的延迟初始化载入存档和 HUD，桌面覆盖层继续保留。

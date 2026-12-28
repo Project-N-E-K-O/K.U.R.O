@@ -28,6 +28,32 @@ namespace Kuros.Actors.Enemies.Attacks
 
 		public override void Initialize(SampleEnemy enemy)
 		{
+			if (enemy.CombatProfile != null)
+			{
+				// 仅使用本体自带的发射点。场景关卡的机关锚点不能成为部署效果的落点。
+				foreach (var child in GetChildren())
+				{
+					if (child is not EnemyAttackTemplate attack) continue;
+					var effects = new Godot.Collections.Array<AttackEffectEntry>();
+					foreach (var entry in attack.Effects)
+					{
+						if (entry == null) continue;
+						var localPaths = System.Array.FindAll(entry.SpawnMarkerPaths, path =>
+						{
+							var marker = attack.GetNodeOrNull<Marker2D>(path) ?? enemy.GetNodeOrNull<Marker2D>(path);
+							return marker != null && enemy.IsAncestorOf(marker);
+						});
+						if (localPaths.Length == entry.SpawnMarkerPaths.Length) effects.Add(entry);
+						else
+						{
+							var local = (AttackEffectEntry)entry.Duplicate();
+							local.SpawnMarkerPaths = localPaths;
+							effects.Add(local);
+						}
+					}
+					attack.Effects = effects;
+				}
+			}
 			base.Initialize(enemy);
 			_empower = enemy.GetNodeOrNull<EnemyEmpowerController>("EmpowerController");
 		}

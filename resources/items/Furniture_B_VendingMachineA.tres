@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ItemDefinition" load_steps=14 format=3 uid="uid://dypy3u0lqr5ca"]
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=15 format=3 uid="uid://dypy3u0lqr5ca"]
 
 [ext_resource type="Script" uid="uid://b4tcdtjy6u7ee" path="res://scripts/items/attributes/ItemAttributeEntry.cs" id="1_0pigg"]
 [ext_resource type="Script" uid="uid://bv0es4osw3x0r" path="res://scripts/items/effects/ItemEffectEntry.cs" id="2_qsi71"]
@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" uid="uid://ciwlpetibguab" path="res://shaders/destroy_somke.tscn" id="4_v7bbq"]
 [ext_resource type="PackedScene" uid="uid://cmh3bnabinwi0" path="res://resources/effects/CameraShakeEffect.tscn" id="5_gcwx5"]
 [ext_resource type="PackedScene" uid="uid://br2ookaynqrjk" path="res://resources/effects/HealItemA.tscn" id="6_4avql"]
+[ext_resource type="Resource" path="res://resources/audio/materials/Vending.tres" id="material_audio"]
 
 [sub_resource type="Resource" id="Resource_0pigg"]
 script = ExtResource("1_0pigg")
@@ -62,4 +63,5 @@ ThrowParabolicPeakHeight = 100.0
 ThrowHorizontalDistance = 0.0
 ThrowParabolicLandingYOffset = 250.0
 ThrowTier = 2
+FurnitureAudio = ExtResource("material_audio")
 WorldScenePath = "uid://c5bi1g6rymvgo"

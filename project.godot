@@ -34,6 +34,7 @@ GameMemoryService="*res://scripts/systems/memory/GameMemoryService.cs"
 ParticleEffectWarmer="res://scenes/managers/ParticleEffectWarmer.tscn"
 EnemyStageWarmer="res://scenes/managers/EnemyStageWarmer.tscn"
 #EnemyStageWarmer="res://scenes/managers/EnemyStageWarmer.tscn"
+AudioManager="*res://scenes/managers/AudioManager.tscn"
 
 [dialogic]
 
@@ -111,7 +112,7 @@ version_control/autoload_on_startup=true
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/csv-data-importer/plugin.cfg", "res://addons/dialogic/plugin.cfg")
+enabled=PackedStringArray("res://addons/csv-data-importer/plugin.cfg", "res://addons/dialogic/plugin.cfg", "res://addons/grid-room-wall-preview/plugin.cfg")
 
 [global_group]
 
@@ -283,6 +284,7 @@ quickbar_next={
 
 [kuro]
 
+effects/furniture_throw="res://resources/effects/FurnitureThrowFx.tscn"
 logging/enable_file_logging=true
 
 [layer_names]
@@ -296,6 +298,9 @@ logging/enable_file_logging=true
 2d_physics/layer_20="FallSupport"
 2d_physics/layer_21="BattleExitGate"
 2d_physics/layer_22="CompanionCoinCollector"
+2d_physics/layer_23="PassThroughFeedback"
+2d_physics/layer_24="ReplicaBody"
+2d_physics/layer_25="EnemyReplicaBody"
 
 [navigation]
 

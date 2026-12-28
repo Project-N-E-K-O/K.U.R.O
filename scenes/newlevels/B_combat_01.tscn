@@ -1,4 +1,4 @@
-[gd_scene load_steps=27 format=3 uid="uid://d0afmr6y7xefl"]
+[gd_scene load_steps=28 format=3 uid="uid://d0afmr6y7xefl"]
 
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_5chm5"]
 [ext_resource type="Script" uid="uid://dmqu7phxi8gbi" path="res://scripts/managers/BattleArena.cs" id="2_pk0p1"]
@@ -22,6 +22,7 @@
 [ext_resource type="PackedScene" uid="uid://0anrcfm2pnsd" path="res://scenes/items/Furniture_B_luggageCartA.tscn" id="19_v3o61"]
 [ext_resource type="PackedScene" uid="uid://kwbg3wy7rik" path="res://scenes/items/Furniture_B_chairA.tscn" id="20_likfi"]
 [ext_resource type="PackedScene" uid="uid://o3wponugixfj" path="res://scenes/items/Furniture_B_chairA_fwd.tscn" id="21_e2v0n"]
+[ext_resource type="Material" uid="uid://ch3nw4x6yhov4" path="res://shaders/materials/floors/B_grid.tres" id="floor_material"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_tma6a"]
 size = Vector2(5000, 2200)
@@ -57,7 +58,6 @@ BoundaryThickness = 200.0
 BlockedWarningScene = ExtResource("3_5chm5")
 EnemyDetectionMask = 2
 TriggerArea = NodePath("../WaveSpawnManager/TriggerArea")
-ShowDebugOverlayInGame = true
 DebugLineWidth = 8.0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="BattleArena"]
@@ -114,7 +114,7 @@ DebugLineWidth = 8.0
 
 [node name="HiddenEntrances" type="Node2D" parent="."]
 y_sort_enabled = true
-position = Vector2(300, 200)
+position = Vector2(0, 80)
 
 [node name="TeleportAnchor" type="Marker2D" parent="HiddenEntrances"]
 y_sort_enabled = true
@@ -127,14 +127,21 @@ position = Vector2(0, 150)
 
 [node name="Floor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 texture = ExtResource("15_vpp47")
 
 [node name="Carpet" type="Sprite2D" parent="Environments"]
-position = Vector2(0, 350)
-scale = Vector2(1.3, 1.2)
+z_index = -11
+scale = Vector2(1.35, 0.7)
 texture = ExtResource("9_d6mqy")
 region_enabled = true
-region_rect = Rect2(0, 1, 4250, 854)
+region_rect = Rect2(0, 0, 4250, 723)
+
+[node name="Carpet" type="Sprite2D" parent="Environments/Carpet"]
+position = Vector2(0, 730)
+texture = ExtResource("9_d6mqy")
+region_enabled = true
+region_rect = Rect2(0, 123, 4250, 736)
 
 [node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
 navigation_polygon = SubResource("NavigationPolygon_ilowa")

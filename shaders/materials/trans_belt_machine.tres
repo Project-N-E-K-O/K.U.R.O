@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3 uid="uid://cf0ekifmqebiy"]
+
+[ext_resource type="Shader" uid="uid://2nsspwkeh6lf" path="res://shaders/materials/trans_belt_machine.gdshader" id="1_shader"]
+
+[resource]
+resource_local_to_scene = true
+shader = ExtResource("1_shader")
+shader_parameter/drive = Vector4(-1, 1, 0, 0)
+shader_parameter/intake_ports = Vector2(0, 0)
+shader_parameter/mouth_a = Vector4(0.5, 1, 0, 1)
+shader_parameter/mouth_b = Vector4(1, 0.6, 1, 0)
+shader_parameter/vibration_px = 4.0
+shader_parameter/vibration_hz = 8.0
+shader_parameter/bulge_px = 100.0
+shader_parameter/dispense_bulge_px = 115.0
+shader_parameter/pinch = 0.48
+shader_parameter/mouth_width = 0.38

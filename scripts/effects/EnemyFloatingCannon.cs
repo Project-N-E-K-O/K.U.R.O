@@ -60,6 +60,7 @@ namespace Kuros.Effects
         private Sprite2D? _outline;              // 轮廓 Sprite2D（瞄准旋转时按方向翻转用）
         private CircleShape2D? _scanShape;       // IntersectShape 查询形状（DetectionRange 圆）
         private GameActor? _currentTarget;       // 当前锁定的目标（扫描节流刷新）
+        private AttackContext? _source;
         private float _fireTimer;                // 开火计时器
         private float _scanTimer;                // 目标扫描节流计时器
         private float _hoverClock;               // 浮动相位时钟
@@ -68,6 +69,8 @@ namespace Kuros.Effects
 
         public override void _Ready()
         {
+            if (Attacker is SampleEnemy { CombatProfile: not null }) { QueueFree(); return; }
+            if (Attacker is SampleEnemy enemy) _source = AttackContext.Capture(enemy);
             _laserSpawnPoint = GetNodeOrNull<Marker2D>("Marker2D");
             var outlineNode = GetNodeOrNull<Sprite2D>("outline");
             _outline = outlineNode;
@@ -86,7 +89,7 @@ namespace Kuros.Effects
         public override void _Process(double delta)
         {
             float dt = (float)delta;
-            if (_despawning) return;
+            if (_despawning || IsQueuedForDeletion() || EnemyAttackLifetime.IsCancelled(this)) return;
 
             _lifeElapsed += dt;
             _hoverClock += dt;
@@ -113,15 +116,15 @@ namespace Kuros.Effects
             }
 
             // 有目标时旋转瞄准
-            if (_currentTarget != null && IsInstanceValid(_currentTarget))
-                RotateToward(GetAimCenter(_currentTarget));
+            if (!CanTrack(_currentTarget)) _currentTarget = null;
+            if (_currentTarget != null) RotateToward(AttackContext.AimCenter(_currentTarget));
 
             // 定时开火（有目标时才发射）
             _fireTimer -= dt;
             if (_fireTimer <= 0f && _currentTarget != null && IsInstanceValid(_currentTarget))
             {
                 _fireTimer = Mathf.Max(0.1f, FireInterval);
-                FireLaser();
+                FireLaser(_currentTarget);
             }
         }
 
@@ -150,7 +153,7 @@ namespace Kuros.Effects
             var world = GetWorld2D();
             if (world == null) return null;
 
-            var query = new PhysicsShapeQueryParameters2D
+            using var query = new PhysicsShapeQueryParameters2D
             {
                 Shape = _scanShape,
                 Transform = new Transform2D(0f, GlobalPosition),
@@ -164,11 +167,9 @@ namespace Kuros.Effects
             foreach (var result in world.DirectSpaceState.IntersectShape(query))
             {
                 if (!result.TryGetValue("collider", out var colliderVar)) continue;
-                var collider = colliderVar.As<GodotObject>();
-                var actor = (collider as GameActor)
-                    ?? ((collider as Node)?.Owner as GameActor);
-                if (actor == null || !IsInstanceValid(actor) || actor.IsDeadOrDying) continue;
-                if (DamageDispatcher.BelongsToActor(actor, Attacker)) continue;
+                if (colliderVar.As<Node>() is not { } collider || !IsInstanceValid(collider)
+                    || DamageDispatcher.ResolveDamageReceiver(collider, TargetableFactions.All) is not GameActor actor
+                    || collider is Area2D && collider != actor.CombatHitArea || !CanTrack(actor)) continue;
 
                 float distSq = GlobalPosition.DistanceSquaredTo(actor.GlobalPosition);
                 if (distSq < nearestDistSq)
@@ -181,8 +182,12 @@ namespace Kuros.Effects
             return nearest;
         }
 
-        /// <summary>发射激光：按 LaserEntry（场景 + 属性重载）实例化；攻击者归属继承本炮台。</summary>
-        private void FireLaser()
+        private bool CanTrack(GameActor? target) => AttackContext.Live(target)
+            && target != Attacker && target.CanBeAffected(null)
+            && BeamContact.InRoom(_source, Attacker, target);
+
+        /// <summary>炮弹继承发射来源与清场标记，并锁定本炮台选中的目标。</summary>
+        private void FireLaser(GameActor target)
         {
             var scene = LaserEntry?.Scene;
             if (scene == null || _laserSpawnPoint == null) return;
@@ -192,14 +197,14 @@ namespace Kuros.Effects
 
             LaserEntry?.ApplyOverrides(laser);
 
-            if (laser is IAttackerProvider provider)
-                provider.Attacker = Attacker;
+            if (!AttackContext.TryBind(laser, Attacker, _source)) { laser.Free(); return; }
+            if (laser is LaserBeamUltimate missile) missile.SetTrackingTarget(target, _source);
+            EnemyAttackLifetime.Inherit(laser, this);
 
-            Node? effectParent = LaserEntry?.SpawnToWorld == true
-                ? GetTree()?.GetFirstNodeInGroup("player")?.GetParent()
-                : null;
+            Node? effectParent = LaserEntry?.SpawnToWorld == true ? target.GetParent() : null;
             effectParent ??= GetTree()?.CurrentScene;
-            effectParent?.AddChild(laser);
+            if (effectParent == null || effectParent.IsQueuedForDeletion()) { laser.Free(); return; }
+            effectParent.AddChild(laser);
             laser.GlobalPosition = _laserSpawnPoint.GlobalPosition;
             // 注意：不设置根 GlobalRotation。
             // 候选激光场景（laser_beam_ultimate / laser_beamA）均为自瞄准模型：
@@ -236,28 +241,16 @@ namespace Kuros.Effects
             }
         }
 
-        /// <summary>瞄准中心：优先取 HitArea 的碰撞形状中心（与伤害判定一致，不随视觉锚点偏移）。</summary>
-        private static Vector2 GetAimCenter(Node2D actor)
-        {
-            var hitArea = actor.GetNodeOrNull<Area2D>("HitArea")
-                ?? actor.FindChild("HitArea", recursive: true, owned: false) as Area2D;
-            var hitShape = hitArea?.GetNodeOrNull<CollisionShape2D>("CollisionShape2D");
-            return hitShape?.GlobalPosition
-                ?? hitArea?.GlobalPosition
-                ?? actor.GlobalPosition;
-        }
-
         /// <summary>播放 scanline 着色器动画：参数 0 → 1 扫过（reverse=false 入场 / true 退场），结束后回调。</summary>
         private void PlayScanlineAnim(bool reverse, float duration, Action onDone)
         {
             if (_outlineMat == null && _spriteMat == null) { onDone(); return; }
-            var tree = GetTree();
-            if (tree == null) { onDone(); return; }
+            if (!IsInsideTree()) { onDone(); return; }
 
             SetReverseScan(reverse);
             SetScanlinePos(0f);
 
-            var tween = tree.CreateTween();
+            var tween = CreateTween();
             tween.TweenMethod(Callable.From<float>(pos =>
             {
                 if (_outlineMat != null && IsInstanceValid(_outlineMat))

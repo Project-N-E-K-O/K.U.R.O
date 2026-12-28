@@ -1,11 +1,14 @@
 using System;
+using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using Godot;
+using Kuros.Builds.Throw;
 using Kuros.Core;
 using Kuros.Fx;
 using Kuros.Items;
 using Kuros.Items.World;
+using Kuros.Systems;
 
 /// <summary>使用真实家具/武器场景，回归近距离直击、贯穿扫描和实际落点的击退请求。</summary>
 public partial class ThrowKnockbackProbe : Node2D
@@ -43,6 +46,15 @@ public partial class ThrowKnockbackProbe : Node2D
                 }
             }
             await ForcedMovementGate(paths[0]);
+            await FlightFeedback(paths[0], 1, stop: true);
+            await FlightFeedback(paths[1], -1, stop: false);
+            await FlightFeedback(paths[0], 1, stop: true, enabled: false);
+            await BarrierFeedback(paths[0]);
+            await ContactTierSnapshot();
+            await AfterimageFeedback("res://scenes/items/Furniture_B_garbageCanA.tscn", 1);
+            await AfterimageFeedback("res://scenes/items/Furniture_A_chairOfficeA.tscn", 2);
+            await AfterimageFeedback("res://scenes/items/Furniture_B_garbageCanA.tscn", 3);
+            await TrailSources();
             await ToSignal(GetTree().CreateTimer(1.5),SceneTreeTimer.SignalName.Timeout);
             GD.Print($"[ThrowKnockbackProbe] COMPLETE {_checks} checks");GetTree().Quit();
         }
@@ -100,6 +112,220 @@ public partial class ThrowKnockbackProbe : Node2D
         Invoke(item,"TryDealImpactDamage",actor,new Vector2(impactX,500));
         CheckRequest(actor,impactX==0?direction:Mathf.Sign(impactX),$"{item.Name} direct target={direction*targetX} speed={impactX} ownerFacesRight={owner.FacingRight}");
         fixture.QueueFree();await Frame();
+    }
+
+    private async Task FlightFeedback(string path, float direction, bool stop, bool enabled = true)
+    {
+        var (fixture, item, _) = Fixture(path, direction);
+        fixture.Transform = new Transform2D(.23f, new Vector2(320, 180));
+        item.Name = "RenamedProjectile";
+        item.ThrowFeedbackEnabled = enabled;
+        item.StopOnHit = stop;
+        item.BounceAfterStop = true;
+        item.ApplyThrowImpulse(Vector2.Right * (direction * 400));
+        var trail = item.GetChildren().OfType<FurnitureThrowFx>().SingleOrDefault();
+        Check(enabled ? trail is { Emitting: true, SampleCount: 1 } : trail == null, "throw starts only the configured trail");
+        // 残影按位移采样，第一帧可能还没有越过间距。
+        for (int step = 0; step < 6 && (step == 0 || trail?.SampleCount < 2); step++)
+            item._PhysicsProcess(1.0 / 60);
+        var body = item.GetNode<RigidBody2D>(item.RigidBodyPath);
+        var area = item.GetNode<Area2D>(item.HitboxAreaPath);
+        var target = Actor(fixture, fixture.ToLocal(area.GlobalPosition), true);
+        var hit = target.GetNode<Area2D>("HitArea");
+        // 实际投出后，在同一物理步内模拟重复区域通知。
+        area.EmitSignal(Area2D.SignalName.AreaEntered, hit);
+        area.EmitSignal(Area2D.SignalName.AreaEntered, hit);
+        CheckRequest(target, direction, $"flight stop={stop} feedback={enabled}");
+        var burst = fixture.GetChildren().OfType<ThrowContactFx>().SingleOrDefault();
+        if (enabled)
+        {
+            Check(trail!.SampleCount > 1 && trail.Emitting == !stop, "only piercing keeps sampling after contact");
+            Check(burst != null && (burst.GlobalPosition.X - body.GlobalPosition.X) * direction > 0
+                && Mathf.Abs(burst.GlobalPosition.Y - body.GlobalPosition.Y) < Mathf.Abs(burst.GlobalPosition.Y - area.GlobalPosition.Y)
+                && burst.GlobalTransform.X.Normalized().Dot(Vector2.Left * direction) > .9f,
+                "one contact burst at the leading visual edge, not the projected hitbox");
+            if (!stop)
+            {
+                var second = GD.Load<PackedScene>(path).Instantiate<RigidBodyWorldItemEntity>();
+                second.ItemDefinition = item.ItemDefinition;
+                second.LastDroppedBy = item.LastDroppedBy;
+                fixture.AddChild(second);
+                second.ApplyThrowImpulse(Vector2.Left * (direction * 400));
+                var other = second.GetChildren().OfType<FurnitureThrowFx>().Single();
+                item._PhysicsProcess(item.ItemDefinition!.GetEffectiveThrowDuration(item.Modifiers));
+                Check(!trail.Emitting && fixture.GetChildren().OfType<ThrowContactFx>().Single() == burst,
+                    "natural landing ends trail without an extra contact");
+                Check(other.Emitting && other.SampleCount == 1, "landing leaves a sibling throw independent");
+            }
+        }
+        else Check(burst == null, "disabled feedback still deals damage without a burst");
+        fixture.QueueFree(); await Frame();
+    }
+
+    private async Task AfterimageFeedback(string path, int tier)
+    {
+        var (fixture, item, _) = Fixture(path, 1);
+        fixture.Transform = new Transform2D(.23f, new Vector2(.8f, 1.2f), 0, new Vector2(320, 180));
+        var source = item.GetNode<Sprite2D>(item.HitFlashSpritePath);
+        source.FlipH = true;
+        item.Modifiers = ThrowableModifiers.None with { TierShift = tier - item.ItemDefinition!.ThrowTier };
+        item.StopOnHit = true;
+        item.ApplyThrowImpulse(Vector2.Right * 400);
+        item.Modifiers = ThrowableModifiers.None with { TierShift = tier == 1 ? 2 : 0 };
+        var trail = item.GetChildren().OfType<FurnitureThrowFx>().Single();
+        var profile = trail.ActiveProfile ?? throw new InvalidOperationException($"Missing afterimage profile for {item.Name}");
+        Check(trail.UsingAfterimages && profile.MaxCount == tier + 1,
+            $"tier {tier} selects its own afterimage profile at launch");
+        var first = trail.GetChildren().OfType<Sprite2D>().Single(s => s.Visible);
+        var pose = source.GlobalTransform;
+        Check(first.Texture == source.Texture && first.FlipH && first.Material == null
+            && first.GetChildCount() == 0 && first.GlobalTransform.IsEqualApprox(pose),
+            $"{item.Name} copies only the transformed visual and shares its texture");
+
+        // 父级移动、主体翻转后，历史残影仍停在原来的世界位置。
+        source.FlipH = false;
+        fixture.Position += Vector2.Down;
+        var body = item.GetNode<RigidBody2D>(item.RigidBodyPath);
+        for (int i = 0; i < profile.MaxCount; i++)
+        {
+            body.GlobalPosition += Vector2.Right * (profile.Spacing + 1);
+            trail.Sample(profile.Lifetime / (profile.MaxCount + 2));
+            if (i == 0)
+                Check(first.FlipH && first.GlobalTransform.IsEqualApprox(pose), "earlier pose stays in world space");
+        }
+        Check(trail.SampleCount == tier + 1 && trail.GetChildren().OfType<Sprite2D>().Count() == tier + 1,
+            $"tier {tier} keeps its launch cap and reuses sprites after a build change");
+        var area = item.GetNode<Area2D>(item.HitboxAreaPath);
+        var target = Actor(fixture, fixture.ToLocal(area.GlobalPosition), true);
+        area.EmitSignal(Area2D.SignalName.AreaEntered, target.GetNode<Area2D>("HitArea"));
+        float Brightest() => trail.GetChildren().OfType<Sprite2D>().Where(s => s.Visible)
+            .Max(s => s.SelfModulate.A * s.Modulate.A * trail.Modulate.A);
+        float before = Brightest();
+        trail._PhysicsProcess(profile.Lifetime * .25);
+        Check(!trail.Emitting && Brightest() < before, "stopping contact fades existing afterimages");
+        trail._PhysicsProcess(profile.Lifetime);
+        Check(trail.SampleCount == 0 && !trail.GetChildren().OfType<Sprite2D>().Any(s => s.Visible),
+            "expired afterimages no longer render during bounce");
+        fixture.QueueFree();
+        await Frame();
+    }
+
+    private async Task TrailSources()
+    {
+        var (fixture, item, _) = Fixture("res://scenes/items/Furniture_D_drone.tscn", 1);
+        var animated = (AnimatedSprite2D)item.ThrowVisualAnchor!;
+        animated.Pause();
+        animated.Frame = 0;
+        item.ApplyThrowImpulse(Vector2.Right * 400);
+        var trail = item.GetChildren().OfType<FurnitureThrowFx>().Single();
+        var first = trail.GetChildren().OfType<Sprite2D>().Single();
+        animated.Frame = 1;
+        var body = item.GetNode<RigidBody2D>(item.RigidBodyPath);
+        body.GlobalPosition += Vector2.Right * (trail.ActiveProfile!.Spacing + 1);
+        trail.Sample(.01);
+        var second = trail.GetChildren().OfType<Sprite2D>().Last();
+        Check(first.Texture == animated.SpriteFrames!.GetFrameTexture(animated.Animation, 0)
+            && second.Texture == animated.SpriteFrames.GetFrameTexture(animated.Animation, 1)
+            && first != second && second.Offset == animated.Offset && second.GetChildCount() == 0,
+            "animated furniture freezes each sampled frame without the animated overlay");
+        animated.Free();
+        body.GlobalPosition += Vector2.Right * (trail.ActiveProfile.Spacing + 1);
+        trail.Sample(.01);
+        Check(!trail.UsingAfterimages && !first.Visible && !second.Visible
+            && trail.Ribbons.All(line => line.GetPointCount() == 1), "a lost visual falls back to ribbons");
+        fixture.Free();
+
+        var (other, chair, _) = Fixture("res://scenes/items/Furniture_A_chairOfficeA.tscn", -1);
+        var preset = GD.Load<PackedScene>("res://resources/effects/FurnitureThrowFx.tscn").Instantiate<FurnitureThrowFx>();
+        preset.TrailMode = FurnitureThrowFx.TrailStyle.Ribbons;
+        chair.ThrowFeedbackOverride = new PackedScene();
+        Check(chair.ThrowFeedbackOverride.Pack(preset) == Error.Ok, "pack a per-item ribbon preset");
+        preset.Free();
+        chair.ApplyThrowImpulse(Vector2.Left * 400);
+        chair._PhysicsProcess(1.0 / 60);
+        var lines = chair.GetChildren().OfType<FurnitureThrowFx>().Single();
+        Check(!lines.UsingAfterimages && lines.Emitting && lines.Ribbons.All(line => line.GetPointCount() == 2)
+            && !lines.GetChildren().OfType<Sprite2D>().Any(), "a ribbon override retains its authored lines");
+        other.Free();
+        await Frame();
+    }
+
+    private async Task ContactTierSnapshot()
+    {
+        static ThrowableModifiers Build(string id)
+        {
+            var card = GD.Load<BuildEffectDefinition>($"res://resources/builds/{id}.tres");
+            var effect = (ThrowTierShiftEffect)card.EffectEntries.Single().InstantiateEffect()!;
+            try { return effect.ModifyThrowableModifiers(ThrowableModifiers.None); }
+            finally { effect.Free(); }
+        }
+
+        var (fixture, item, _) = Fixture("res://scenes/items/Furniture_A_cubeB.tscn", 1);
+        var area = item.GetNode<Area2D>(item.HitboxAreaPath);
+        var light = Build("BuildThrow_B_001");
+        var heavy = Build("BuildThrow_B_002");
+        ThrowContactFx Launch(ThrowableModifiers mods, ThrowableModifiers after, ThrowableTier expected)
+        {
+            int before = fixture.GetChildren().OfType<ThrowContactFx>().Count();
+            item.Modifiers = mods;
+            item.ApplyThrowImpulse(Vector2.Right * 400);
+            var trail = item.GetChildren().OfType<FurnitureThrowFx>().Last();
+            Check(!trail.UsingAfterimages && trail.Emitting && !trail.GetChildren().OfType<Sprite2D>().Any(),
+                "shader-based cube uses ribbons without displaying its placeholder texture");
+            item.Modifiers = after; // 出手后切换，穿透的每次命中仍应使用同一个快照。
+            for (int i = 0; i < 2; i++)
+            {
+                var target = Actor(fixture, fixture.ToLocal(area.GlobalPosition), true);
+                area.EmitSignal(Area2D.SignalName.AreaEntered, target.GetNode<Area2D>("HitArea"));
+            }
+            var hits = fixture.GetChildren().OfType<ThrowContactFx>().Skip(before).ToArray();
+            Check(hits.Length == 2 && hits.All(hit => hit.ResolvedTier == expected),
+                $"both piercing contacts retain the launch tier {expected}");
+            return hits[0];
+        }
+
+        var small = Launch(light, heavy, ThrowableTier.Small);
+        var large = Launch(heavy, ThrowableModifiers.None, ThrowableTier.Large);
+        var medium = Launch(ThrowableModifiers.None, light, ThrowableTier.Medium);
+        static bool Stronger(ThrowContactFx a, ThrowContactFx b) =>
+            a.GlobalTransform.X.Length() > b.GlobalTransform.X.Length() && a.RayCount > b.RayCount
+            && a.ParticleCount > b.ParticleCount && a.FlashDuration > b.FlashDuration;
+        Check(Stronger(large, medium) && Stronger(medium, small),
+            "the same furniture scales contact size, rays, splinters and flash time with its effective tier");
+        float baseScale = small.GlobalTransform.X.Length();
+        Check(Mathf.IsEqualApprox(medium.GlobalTransform.X.Length(), baseScale * 1.2f)
+            && Mathf.IsEqualApprox(large.GlobalTransform.X.Length(), baseScale * 1.5f),
+            "contact core, strokes and splinters scale by 1 / 1.2 / 1.5");
+        Check(small.RimMinorRadius > 0 && small.RimMajorRadius > small.RimMinorRadius
+            && Mathf.IsEqualApprox(small.RimMinorRadius, medium.RimMinorRadius)
+            && Mathf.IsEqualApprox(small.RimMinorRadius, large.RimMinorRadius)
+            && small.RimMajorRadius < medium.RimMajorRadius && medium.RimMajorRadius < large.RimMajorRadius
+            && small.RimWidth < medium.RimWidth && medium.RimWidth < large.RimWidth,
+            "elliptical rim grows along the contact surface and thickens without deepening");
+        fixture.QueueFree();
+        await Frame();
+    }
+
+    private async Task BarrierFeedback(string path)
+    {
+        var (fixture, item, _) = Fixture(path, 1);
+        var barrier = new DestructibleObject { ReceiveFromDirections = 0, ScanlineEnabled = false };
+        var hit = new Area2D { Name = "HitArea" };
+        barrier.AddChild(hit);
+        fixture.AddChild(barrier);
+        item.StopOnHit = true;
+        item.ApplyThrowImpulse(Vector2.Right * 400);
+        var area = item.GetNode<Area2D>(item.HitboxAreaPath);
+        barrier.GlobalPosition = area.GlobalPosition;
+        area.EmitSignal(Area2D.SignalName.AreaEntered, hit);
+        Check(item.InThrowFlight && barrier.CurrentHP == barrier.MaxHP && !fixture.GetChildren().OfType<ThrowContactFx>().Any(),
+            "a directional barrier that lets the throw through produces no contact");
+        barrier.ReceiveFromDirections = 2; // 接受向右的投掷。
+        area.EmitSignal(Area2D.SignalName.AreaEntered, hit);
+        Check(!item.InThrowFlight && barrier.CurrentHP < barrier.MaxHP && fixture.GetChildren().OfType<ThrowContactFx>().Count() == 1,
+            "a blocking destructible receives damage and one contact");
+        fixture.QueueFree();
+        await Frame();
     }
 
     private async Task Scan(string path,float direction,bool landing)

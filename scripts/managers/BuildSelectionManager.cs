@@ -6,6 +6,7 @@ using Kuros.Actors.Heroes;
 using Kuros.Builds.BuildCore;
 using Kuros.Core.Effects;
 using Kuros.Systems;
+using Kuros.Systems.Rewards;
 using Kuros.UI;
 
 namespace Kuros.Managers
@@ -28,6 +29,10 @@ namespace Kuros.Managers
 
         [ExportGroup("Effect Pool")]
         [Export] public Godot.Collections.Array<BuildEffectDefinition> EffectPool { get; set; } = new();
+
+        [ExportGroup("Black Cards")]
+        [Export] public Godot.Collections.Array<BuildEffectDefinition> BlackCardPool { get; set; } = new();
+        [Export] public CurrencyRewardDefinition? BlackCardCompensation { get; set; }
 
         [ExportGroup("Rarity")]
         /// <summary>稀有度权重倍率。Key: "Common"/"Rare"/"Epic"，默认 Common=3, Rare=1, Epic=0.3。</summary>
@@ -103,6 +108,7 @@ namespace Kuros.Managers
 
         public override void _ExitTree()
         {
+            ResetBlackCards();
             if (IsInstanceValid(_activeWindow)) _activeWindow!.CloseWindow(immediate:true);
             ResetRewardState();
             UnbindPlayer();
@@ -112,6 +118,7 @@ namespace Kuros.Managers
 
         public override void _Process(double delta)
         {
+            if (_blackSession != null && !IsCurrentBlackSession(_blackSession)) _blackSession.Close();
             UpdateRewardFloor();
             if (_boundPlayer == null || !IsInstanceValid(_boundPlayer))
                 TryBindPlayer();
@@ -126,7 +133,7 @@ namespace Kuros.Managers
                 TriggerSelection();
                 return _isSelectionActive;
             }
-            if (index >= EffectPool.Count || EffectPool[index] is not { } effect || player.EffectController == null) return false;
+            if (index >= EffectPool.Count || EffectPool[index] is not { IsOrdinary: true } effect || player.EffectController == null) return false;
             ApplyEffectBonuses(effect);
             return true;
         }
@@ -176,6 +183,7 @@ namespace Kuros.Managers
             if (_activeWindow != null && IsInstanceValid(_activeWindow))
                 _activeWindow.CloseWindow(immediate: true);
             _activeWindow = null;
+            ResetBlackCards();
             ResetRewardState();
             RemoveCore();
             UnbindPlayer();
@@ -217,6 +225,7 @@ namespace Kuros.Managers
 
         public event Action<BuildCoreDefinition?,ActorEffect?>? CoreChanged;
         private ActorEffect? _coreInstance;
+        private ReplicaCoreEffect.RunState? _replicaState;
         private bool _changingCore;
 
         internal bool CanEquipCore(SamplePlayer player, BuildCoreDefinition core)
@@ -256,12 +265,19 @@ namespace Kuros.Managers
                 if (!player.CanBeAffected(effect)) { effect.Free(); return false; }
                 if (IsInstanceValid(_coreInstance) && controller.GetEffect(_coreInstance!.EffectId) == _coreInstance)
                     controller.RemoveEffect(_coreInstance);
+                if (effect is ReplicaCoreEffect restored && _replicaState != null)
+                {
+                    if (!changed) restored.State = _replicaState;
+                    else restored.State.ScanSavings = _replicaState.ScanSavings;
+                }
                 controller.AddEffect(effect);
                 if (controller.GetEffect(core.CoreId) != effect) return false;
+                if (effect is ReplicaCoreEffect replica) _replicaState = replica.State;
                 _coreInstance = effect;
                 _selectedCoreId = core.CoreId;
                 _coreSelected = true;
                 SetPlayerCoreClass(core.BuildClass);
+                RestoreBlackCards(player, core.BuildClass);
                 CoreChanged?.Invoke(core, effect);
                 if (changed) CheckAndTriggerSelection(player.Score);
                 return true;
@@ -275,6 +291,7 @@ namespace Kuros.Managers
                 _boundPlayer!.EffectController is { } controller && IsInstanceValid(controller))
                 controller.RemoveEffect(_coreInstance!);
             _coreInstance = null;
+            _replicaState = null;
             _coreSelected = false;
             _selectedCoreId = null;
             _playerCoreClass = null;
@@ -300,6 +317,7 @@ namespace Kuros.Managers
         /// <summary>重置所有构筑状态（新游戏开始时调用）。</summary>
         public void ResetBuildState()
         {
+            ResetBlackCards();
             ResetRewardState();
             RemoveCore();
             _pickRecords.Clear();
@@ -359,7 +377,7 @@ namespace Kuros.Managers
 
         private void ApplyEffectBonuses(BuildEffectDefinition effect)
         {
-            if (_boundPlayer?.EffectController == null) return;
+            if (!effect.IsOrdinary || _boundPlayer?.EffectController == null) return;
 
             string effectId = effect.EffectId;
             if (string.IsNullOrWhiteSpace(effectId)) return;
@@ -379,7 +397,7 @@ namespace Kuros.Managers
                 if (!hasOpposite && effect.Direction != 0)
                 {
                     var d = FindEffectById(r.EffectId);
-                    if (d?.Direction != 0 && d.Direction != effect.Direction)
+                    if (d is { Direction: not 0 } && d.Direction != effect.Direction)
                         hasOpposite = true;
                 }
             }
@@ -483,7 +501,7 @@ namespace Kuros.Managers
                 int stacks = record.Stacks;
 
                 var definition = FindEffectById(effectId);
-                if (definition == null) continue;
+                if (definition is not { IsOrdinary: true }) continue;
 
                 for (int s = 0; s < stacks; s++)
                 {
@@ -519,6 +537,11 @@ namespace Kuros.Managers
         public BuildEffectDefinition? FindEffectById(string effectId)
         {
             foreach (var effect in EffectPool)
+            {
+                if (effect?.EffectId == effectId)
+                    return effect;
+            }
+            foreach (var effect in BlackCardPool)
             {
                 if (effect?.EffectId == effectId)
                     return effect;

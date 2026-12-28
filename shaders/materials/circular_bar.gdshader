@@ -25,6 +25,13 @@ uniform float segment_spacing:hint_range(0., 1.) = 0.05;
 uniform float segment_angle:hint_range(0., 1.) = 0.;
 uniform int segment_count = 3;
 
+// 进度环自行绘制颜色。只继承画布透明度，不采样占位纹理的透明通道。
+varying float canvas_alpha;
+
+void vertex() {
+	canvas_alpha = COLOR.a;
+}
+
 mat2 tex_rotate(float _angle){
 	return mat2(vec2(cos(_angle), -sin(_angle)), vec2(sin(_angle), cos(_angle)));
 }
@@ -97,4 +104,5 @@ void fragment(){
 		}
 		COLOR.a = background;
 	}
+	COLOR.a *= canvas_alpha;
 }

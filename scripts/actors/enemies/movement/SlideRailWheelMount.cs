@@ -82,6 +82,7 @@ public partial class SlideRailWheelMount : SlideRailMount
 			_hitArea.CollisionMask |= TargetCollisionMask;
 
 		_hitArea.BodyEntered += OnBodyEntered;
+		_hitArea.CollisionMask = DamageDispatcher.IncludeFeedback(_hitArea.CollisionMask, TargetableFactions);
 		_hitArea.AreaEntered += OnAreaEntered;
 		_hitArea.BodyExited += OnBodyExited;
 		_hitArea.AreaExited += OnAreaExited;
@@ -111,6 +112,11 @@ public partial class SlideRailWheelMount : SlideRailMount
 
 	private void OnAreaEntered(Area2D area)
 	{
+		if (DamageDispatcher.ResolveDamageReceiver(area, TargetableFactions) is IPassThroughHitReceiver { FeedbackArea: not null })
+		{
+			TryContact(area);
+			return;
+		}
 		// 只认目标的受击判定区（HitArea），避免敌人的攻击判定区之类误触发
 		if ((string)area.Name != "HitArea") return;
 
@@ -161,7 +167,8 @@ public partial class SlideRailWheelMount : SlideRailMount
 			// bypassDirectionCheck：接触伤害是"全方位区域效果"，不该被方向性屏障的方向限制挡掉。
 			// 接触体原样传入：家具的 StaticBody2D 会被管线沿父链走到根的 TakeDamage 通道。
 			dealt = DamageDispatcher.DealDamage(hitNode, ContactDamage, _hitArea!.GlobalPosition, attacker,
-				DamageSource.AreaEffect, TargetableFactions, false, null, dir, true);
+				DamageSource.AreaEffect, TargetableFactions, false, null, dir, true,
+				impact: new(dir, KnockbackDistance, KnockbackDuration));
 		}
 
 		// 击退：只对角色生效（家具是被撞碎的，不会被"击退"）。
@@ -308,7 +315,8 @@ public partial class SlideRailWheelMount : SlideRailMount
 
 	private static bool IsLiveMachine(GameActor? machine)
 		=> machine != null && GodotObject.IsInstanceValid(machine)
-			&& !machine.IsDead && !machine.IsDeathSequenceActive;
+			&& !machine.IsDead && !machine.IsDeathSequenceActive
+			&& machine is not Kuros.Actors.Enemies.EnemyF1RogueAITurret { HasLiveContact: false };
 
 	/// <summary>伤害来源：显式 AttackerPath &gt; 挂在本轨 Mount 下的机械（第一条 GameActor 子节点）。
 	/// 只在 <see cref="HasLiveMachine"/> 放行后才调用，所以这里的警告只会在"机械恰好在这次结算前一刻消失"时出现。</summary>

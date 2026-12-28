@@ -1,4 +1,6 @@
 using Godot;
+using System.Collections.Generic;
+using Kuros.Core;
 
 namespace Kuros.Fx
 {
@@ -244,6 +246,21 @@ namespace Kuros.Fx
 		protected bool IsDamageWindowOpen
 			=> _beamPhaseElapsed >= GrowDuration
 			&& _beamPhaseElapsed < GrowDuration + Mathf.Max(BeamDuration, MinDamageWindowSeconds);
+
+		// 单发光束按当帧生长后的形状查询。重叠缓存仍是上一物理帧的长度，可能漏掉射程末端。
+		private PhysicsShapeQueryParameters2D? _bandQuery;
+		protected IEnumerable<Node> CurrentBandColliders(TargetableFactions factions)
+		{
+			if (_hitArea is not { Monitoring: true, CollisionMask: not 0 }
+				|| _hitShape is not { Disabled: false, Shape: { } shape } || _currentLength <= 0f) yield break;
+			_bandQuery ??= new() { CollideWithAreas = true, CollideWithBodies = true };
+			_bandQuery.Shape = shape;
+			_bandQuery.Transform = _hitShape.GlobalTransform;
+			_bandQuery.CollisionMask = DamageDispatcher.IncludeFeedback(_hitArea.CollisionMask, factions);
+			foreach (var hit in GetWorld2D().DirectSpaceState.IntersectShape(_bandQuery, 256))
+				if (hit["collider"].As<Node>() is { } collider && GodotObject.IsInstanceValid(collider)
+					&& !collider.IsQueuedForDeletion()) yield return collider;
+		}
 
 		/// <summary>光束长度/宽度动画 + 判定带同步扩展。</summary>
 		protected virtual void UpdateBeam()

@@ -10,21 +10,18 @@ signal effect_triggered(animation_name: String, event_time: float)
 var _current_animation_name: String = ""
 var _hit_sequence: int = 0
 
-# 描边精灵（OutlineSpineSprite*，主精灵的视觉镜像）不处理动画事件：
-# 主精灵 + 4 描边共 5 个 SpineController 实例，若不跳过会导致 hit 事件被处理 5 次
-# （5 倍日志噪音、各自 _hit_sequence 从 0 计数、重复 emit 信号）
-var _is_outline: bool = false
+## 可选的背部挂点。与网格保持同一 Z 层，使装备也参与 CanvasGroup 合成。
+@export var back_attachment: Node2D
 
 func _ready() -> void:
+	# Spine 会在挂点之前生成网格。按绘制顺序将背部挂点置底，手持挂点仍在前面。
+	if back_attachment and back_attachment.get_parent() == self:
+		move_child(back_attachment, 0)
 	# 在初始化時連結 Spine 原生的事件信號
 	self.animation_event.connect(_on_animation_event)
-	_is_outline = name.begins_with("OutlineSpineSprite")
 
 ## 處理 Spine 事件
 func _on_animation_event(_sprite: SpineSprite, _anim_state: SpineAnimationState, track_entry: SpineTrackEntry, event: SpineEvent):
-	if _is_outline:
-		return
-
 	var event_name = event.get_data().get_event_name()
 	var anim_name = track_entry.get_animation().get_name()
 

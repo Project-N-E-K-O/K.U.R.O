@@ -1,0 +1,58 @@
+[gd_scene load_steps=9 format=3 uid="uid://ioxt8k1lnsxw"]
+
+[ext_resource type="Script" uid="uid://cm7dk5j4ywg1u" path="res://scripts/environments/TransBelt.cs" id="1_belt"]
+[ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="2_lmlcc"]
+[ext_resource type="Texture2D" uid="uid://bnyle2ach3exk" path="res://assets/objects/trans_belt_machine/trans_belt_fwd.png" id="2_surface"]
+[ext_resource type="Shader" uid="uid://4dv0gikwsa5d" path="res://shaders/materials/trans_belt.gdshader" id="3_marks"]
+[ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="3_qpyrj"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_643w6"]
+shader = ExtResource("2_lmlcc")
+shader_parameter/softness = 0.4
+shader_parameter/alpha = 0.5
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
+
+[sub_resource type="ShaderMaterial" id="Material_belt"]
+resource_local_to_scene = true
+shader = ExtResource("3_marks")
+shader_parameter/surface_rect = Vector4(80, 76, 940, 164)
+shader_parameter/flow = Vector4(1, 0, 0, 192)
+shader_parameter/seam_width = 10.0
+shader_parameter/seam_color = Color(0.038397167, 0.038397167, 0.03839716, 1)
+shader_parameter/highlight_width = 5.0
+shader_parameter/highlight_color = Color(1, 1, 1, 0.08)
+
+[sub_resource type="RectangleShape2D" id="Rectangle_belt"]
+resource_local_to_scene = true
+size = Vector2(1050, 250)
+
+[node name="trans_belt_fwd" type="Node2D" node_paths=PackedStringArray("BeltArea", "Surface")]
+script = ExtResource("1_belt")
+BeltArea = NodePath("BeltArea")
+Surface = NodePath("Sprite2D")
+Direction = Vector2(1, 0)
+Speed = 500.0
+SeamWidth = 10.0
+SeamColor = Color(0.038397167, 0.038397167, 0.03839716, 1)
+HighlightWidth = 5.0
+
+[node name="Shadow" type="Sprite2D" parent="."]
+material = SubResource("ShaderMaterial_643w6")
+position = Vector2(0, 80)
+scale = Vector2(18, 5)
+texture = ExtResource("3_qpyrj")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+z_as_relative = false
+y_sort_enabled = true
+material = SubResource("Material_belt")
+position = Vector2(0, 42)
+texture = ExtResource("2_surface")
+
+[node name="BeltArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 0
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="BeltArea"]
+shape = SubResource("Rectangle_belt")

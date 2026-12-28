@@ -4,6 +4,7 @@ using Godot;
 using Godot.Collections;
 using Kuros.Actors.Enemies.Attacks;
 using Kuros.Actors.Heroes;
+using Kuros.Audio;
 using Kuros.Core;
 using Kuros.Core.Effects;
 using Kuros.Core.Events;
@@ -242,6 +243,7 @@ namespace Kuros.Actors.Heroes.Attacks
         };
         private AttackHitboxDebugDrawer? _hitboxDebugDrawer;
         private int _currentHitStep = 1;  // 记录当前 Spine 动画段数（1-based）
+        private ItemDefinition? _swingWeapon;
         private readonly HashSet<int> _resolvedHitSteps = new();  // 本次攻击已结算的 hit 段（同段不重复结算——方向切换动画变体不产生额外伤害）
         private PlayerInventoryComponent? _inventoryComponent;
         private uint _cachedAttackAreaMask;
@@ -729,6 +731,9 @@ namespace Kuros.Actors.Heroes.Attacks
 
             // 提前解析当前武器技能，以便应用 timing 覆盖（冲刺攻击优先技能 Dash 阶段配置）
             _activeWeaponSkill = Player.WeaponSkillController?.GetPrimarySkillDefinition();
+            // 与本次技能一起锁定音色，挥击中途换槽不改变尚未出手的段落。
+            _swingWeapon = _inventoryComponent?.GetCurrentWeaponDefinition();
+            _currentHitStep = 1; // 零预热的非 Spine 攻击可能在 OnAttackStarted 前就执行首段。
             _activeFallImmunities = (_resolvedDashAttack
                 ? _activeWeaponSkill?.DashAttackFallImmunities
                 : _activeWeaponSkill?.AttackFallImmunities) ?? WeaponAttackFallPhases.None;
@@ -766,6 +771,7 @@ namespace Kuros.Actors.Heroes.Attacks
             _spineHitWindowActive = false;
             _spineAttackAnimationName = string.Empty;
             _activeWeaponSkill = null;
+            _swingWeapon = null;
             _activeFallImmunities = WeaponAttackFallPhases.None;
             _pendingSkipWarmupStart = -1f;
 
@@ -939,7 +945,6 @@ namespace Kuros.Actors.Heroes.Attacks
             _spineAttackAnimationName = _resolvedAnimationName;
             // 在播放动画前就启用 Spine 事件窗口，防止动画的第一个 hit 事件被错过
             _spineHitWindowActive = ShouldUseSpineHitEvents();
-            _currentHitStep = 1;  // 重置段数计数器
             CurrentAttackHitStep = 1;  // 重置静态段数
             CurrentAttackRoundId++;  // 新攻击回合：连击/段数效果按此隔离回合
             _resolvedHitSteps.Clear();  // 新攻击回合：hit 段去重重置（每攻击每段最多一次伤害）
@@ -1469,6 +1474,7 @@ namespace Kuros.Actors.Heroes.Attacks
             {
                 case AttackPhase.Idle:
                     _phaseTimer = 0f;
+                    _swingWeapon = null;
                     _hitWindowActive = false;
                     _spineHitWindowActive = false;
                     _spineAttackAnimationName = string.Empty;
@@ -1534,6 +1540,9 @@ namespace Kuros.Actors.Heroes.Attacks
 
             // 命中帧：Spine hit 事件（OnSpineHitReceived）与非 Spine 回退路径都汇聚到此处，
             // 作为 OnAnimationHit 时机的生成点（多段攻击每段命中各生成一次）
+            if (AudioManager.Instance is { } audio &&
+                audio.Weapons?.ResolveSwing(_swingWeapon, _currentHitStep) is { } cue)
+                audio.PlayAt(cue, Player);
             SpawnSkillFx(EffectSpawnTiming.OnAnimationHit);
 
             float originalDamage = Player.AttackDamage;
@@ -1845,18 +1854,13 @@ namespace Kuros.Actors.Heroes.Attacks
         /// </summary>
         private void ApplyEquipEffectsFromWeapon(ItemDefinition weapon)
         {
-            if (weapon?.EffectEntries == null || Player?.EffectController == null)
+            if (weapon == null || Player?.EffectController == null)
             {
                 return;
             }
 
-            foreach (var effectEntry in weapon.EffectEntries)
+            foreach (var effectEntry in weapon.GetEffectEntries(ItemEffectTrigger.OnEquip))
             {
-                if (effectEntry.Trigger != ItemEffectTrigger.OnEquip)
-                {
-                    continue;
-                }
-
                 var effect = effectEntry.InstantiateEffect();
                 if (effect != null)
                 {

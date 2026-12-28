@@ -1,6 +1,6 @@
 [gd_scene load_steps=5 format=3 uid="uid://bxgdthwh67px6"]
 
-[ext_resource type="Texture2D" uid="uid://b7npsyqtwnlq8" path="res://assets/environments/star-svgrepo-com (1)@0.1x.png" id="1_57k3e"]
+[ext_resource type="Texture2D" uid="uid://b7npsyqtwnlq8" path="res://assets/environments/star.png" id="1_57k3e"]
 
 [sub_resource type="Gradient" id="Gradient_slnuo"]
 offsets = PackedFloat32Array(0.20064725, 0.59546924)

@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://c5rpbllt7xi1b" path="res://scripts/environments/RogueAIBumper.cs" id="1_rsry7"]
 [ext_resource type="Shader" uid="uid://caxdo713k5kug" path="res://shaders/materials/sparkling.gdshader" id="2_360qt"]
 [ext_resource type="Script" uid="uid://elxwhcec5gcr" path="res://scripts/environments/DestructibleStage.cs" id="2_ohvy7"]
-[ext_resource type="Texture2D" uid="uid://c1pip8niu1usv" path="res://assets/objects/RogueAI前挡板.png" id="3_ohvy7"]
+[ext_resource type="Texture2D" uid="uid://c1pip8niu1usv" path="res://assets/objects/rogueAI_bumper/RogueAI前挡板.png" id="3_ohvy7"]
 
 [sub_resource type="Resource" id="Resource_0o47q"]
 script = ExtResource("2_ohvy7")

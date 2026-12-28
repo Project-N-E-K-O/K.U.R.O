@@ -9,7 +9,7 @@ namespace Kuros.Fx
     /// 在 _Ready 首帧根据 Direction + Distance 计算落点，沿正弦抛物线飞行，
     /// 到达落点或命中后自毁。无需外部调用方设置落点。
     /// </summary>
-    public partial class ParabolicProjectile : Node2D
+    public partial class ParabolicProjectile : Node2D, IAttackerProvider
     {
         [ExportCategory("Trajectory")]
         /// <summary>飞行方向（单位向量）。外部可在 AddChild 前覆盖。</summary>
@@ -45,7 +45,7 @@ namespace Kuros.Fx
         private bool _launched;
         private bool _hasHit;
         private Area2D? _hitbox;
-        private GameActor? _attacker;
+        public GameActor? Attacker { get; set; }
 
         public override void _Ready()
         {
@@ -55,10 +55,10 @@ namespace Kuros.Fx
             if (_hitbox != null)
             {
                 _hitbox.BodyEntered += OnHitboxBodyEntered;
+                _hitbox.CollisionMask = DamageDispatcher.IncludeFeedback(_hitbox.CollisionMask, TargetableFactions);
                 _hitbox.AreaEntered += OnHitboxAreaEntered;
             }
 
-            ResolveAttacker();
             SetPhysicsProcess(true);
         }
 
@@ -98,10 +98,10 @@ namespace Kuros.Fx
         private void OnHitboxBodyEntered(Node body)
         {
             if (_hasHit) return;
-            if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(body, _attacker)) return;
+            if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(body, Attacker)) return;
 
-            bool dealt = DamageDispatcher.DealDamage(body, Damage, GlobalPosition, _attacker,
-                DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, _hitbox, Direction);
+            bool dealt = DamageDispatcher.DealDamage(body, Damage, GlobalPosition, Attacker,
+                DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, _hitbox, Direction, impact: Impact());
             if (!dealt) return;
 
             if (body is GameActor actor)
@@ -114,14 +114,13 @@ namespace Kuros.Fx
         private void OnHitboxAreaEntered(Area2D area)
         {
             if (_hasHit) return;
-            var target = area.Owner ?? area;
-            if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(target, _attacker)) return;
+            if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(area, Attacker)) return;
 
-            bool dealt = DamageDispatcher.DealDamage(target, Damage, GlobalPosition, _attacker,
-                DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, _hitbox, Direction);
+            bool dealt = DamageDispatcher.DealDamage(area, Damage, GlobalPosition, Attacker,
+                DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, _hitbox, Direction, impact: Impact());
             if (!dealt) return;
 
-            if (area.Owner is GameActor actor)
+            if (DamageDispatcher.ResolveDamageReceiver(area, TargetableFactions) is GameActor actor)
                 ApplyKnockback(actor);
 
             _hasHit = true;
@@ -131,32 +130,13 @@ namespace Kuros.Fx
         /// <summary>
         /// 沿飞行方向施加击退速度。方向为零时回退到 Vector2.Right。
         /// </summary>
+        private PassThroughImpact Impact() => new(Direction.LengthSquared() < 0.01f ? Vector2.Right : Direction.Normalized(),
+            KnockbackDistance, KnockbackDuration);
+
         private void ApplyKnockback(GameActor actor)
         {
-            if (KnockbackDistance <= 0f) return;
-
-            Vector2 dir = Direction;
-            if (dir.LengthSquared() < 0.01f)
-                dir = Vector2.Right;
-
-            actor.ApplyKnockbackDisplacement(dir.Normalized(), KnockbackDistance, KnockbackDuration);
-        }
-
-        /// <summary>
-        /// 从父节点查找 enemies 组的 GameActor 作为攻击来源，用于 DealDamage 的阵营过滤。
-        /// </summary>
-        private void ResolveAttacker()
-        {
-            var parent = GetParent();
-            if (parent == null) return;
-            foreach (var child in parent.GetChildren())
-            {
-                if (child.IsInGroup("enemies") && child is GameActor ga)
-                {
-                    _attacker = ga;
-                    break;
-                }
-            }
+            if (KnockbackDistance > 0f)
+                actor.ApplyKnockbackDisplacement(Impact().Direction, KnockbackDistance, KnockbackDuration);
         }
     }
 }

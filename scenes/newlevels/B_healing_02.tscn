@@ -1,6 +1,7 @@
-[gd_scene load_steps=18 format=3 uid="uid://bhr3v806p1t5c"]
+[gd_scene load_steps=20 format=3 uid="uid://bhr3v806p1t5c"]
 
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_content"]
+[ext_resource type="PackedScene" path="res://scenes/environments/FloorMapConsole.tscn" id="map_console"]
 [ext_resource type="Texture2D" uid="uid://bkmcmiqapkghv" path="res://assets/environments/scene_2_hotel/地板new.png" id="2_floor"]
 [ext_resource type="Texture2D" uid="uid://dw2alagwosewh" path="res://assets/environments/scene_2_hotel/地毯.png" id="3_carpet"]
 [ext_resource type="Script" uid="uid://6kgychoa52xv" path="res://scripts/scenes/HiddenPortalAnchor.cs" id="4_anchor"]
@@ -16,6 +17,7 @@
 [ext_resource type="PackedScene" uid="uid://bkswj210r68h2" path="res://scenes/items/Furniture_B_sofaA_bwd.tscn" id="14_sofa_bwd"]
 [ext_resource type="PackedScene" uid="uid://bkbhucnxqiys2" path="res://scenes/items/Furniture_B_CounterB.tscn" id="15_counter"]
 [ext_resource type="PackedScene" uid="uid://0anrcfm2pnsd" path="res://scenes/items/Furniture_B_luggageCartA.tscn" id="16_luggage"]
+[ext_resource type="Material" path="res://shaders/materials/floors/B_grid.tres" id="floor_material"]
 
 [sub_resource type="NavigationPolygon" id="NavigationPolygon_room"]
 vertices = PackedVector2Array(-2300, -650, 2300, -650, 2300, 1250, -2300, 1250)
@@ -24,10 +26,14 @@ outlines = Array[PackedVector2Array]([PackedVector2Array(-2404, -707, 2404, -707
 source_geometry_mode = 2
 agent_radius = 80.0
 
-[node name="B_healing_02" type="Node2D"]
+[node name="B_healing_02" type="Node2D" node_paths=PackedStringArray("MapConsole")]
 y_sort_enabled = true
 script = ExtResource("1_content")
 HiddenPortalAnchors = [NodePath("HiddenEntrances/TeleportAnchor")]
+MapConsole = NodePath("FloorMapConsole")
+
+[node name="FloorMapConsole" parent="." instance=ExtResource("map_console")]
+position = Vector2(1150, -540)
 
 [node name="HiddenEntrances" type="Node2D" parent="."]
 y_sort_enabled = true
@@ -44,6 +50,7 @@ position = Vector2(0, 150)
 
 [node name="Floor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 texture = ExtResource("2_floor")
 
 [node name="Carpet" type="Sprite2D" parent="Environments"]

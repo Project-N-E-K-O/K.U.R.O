@@ -261,8 +261,10 @@ position = Vector2(-100, 100)
 shape = SubResource("RectangleShape2D_6k5yh")
 debug_color = Color(0, 1, 0, 0.41960785)
 
-[node name="OverloadRoom" type="Node2D" parent="." groups=["overload_room"]]
+[node name="OverloadRoom" type="Node2D" parent="." node_paths=PackedStringArray("RoomBounds", "JarAnchor") groups=["overload_room"]]
 script = ExtResource("overload_room")
+RoomBounds = NodePath("../AreaSize/CollisionShape2D")
+JarAnchor = NodePath("../JarSpawnPoint")
 
 [node name="SweepLeft" type="Marker2D" parent="OverloadRoom"]
 position = Vector2(-3000, 0)

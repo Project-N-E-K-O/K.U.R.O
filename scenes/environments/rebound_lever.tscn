@@ -1,46 +1,103 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=17 format=3 uid="uid://brxvayfhitaii"]
 
-[ext_resource type="Script" path="res://scripts/environments/ReboundLever.cs" id="1_lever"]
-[ext_resource type="Script" path="res://scripts/environments/ReboundLeverVisual.cs" id="2_art"]
-[ext_resource type="Script" path="res://scripts/companions/CompanionInteractable2D.cs" id="3_handle"]
-[ext_resource type="PackedScene" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="4_hint"]
-[ext_resource type="AudioStream" path="res://assets/audio/lever_last_second.wav" id="5_tone"]
+[ext_resource type="Script" uid="uid://fi2ijfoe5p5h" path="res://scripts/environments/ReboundLever.cs" id="1_lever"]
+[ext_resource type="Script" uid="uid://ysuxbkjv02ks" path="res://scripts/environments/ReboundLeverVisual.cs" id="2_art"]
+[ext_resource type="Script" uid="uid://cclcs6kcq35ca" path="res://scripts/companions/CompanionInteractable2D.cs" id="3_handle"]
+[ext_resource type="PackedScene" uid="uid://c827qhlnkfo6p" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="4_hint"]
+[ext_resource type="AudioStream" uid="uid://c4yvnpl1jakrq" path="res://assets/audio/lever_last_second.wav" id="5_tone"]
+[ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="6_f50yu"]
+[ext_resource type="Resource" path="res://resources/audio/LeverWarning.tres" id="6_warning"]
+[ext_resource type="Script" uid="uid://dq0vqwi52hgyp" path="res://scripts/utils/ProximityOutlineHighlight.cs" id="6_y06h7"]
+[ext_resource type="Texture2D" uid="uid://cd3qtqjbxv27f" path="res://assets/objects/lever/lever_button.png" id="7_base"]
+[ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="7_v0tkv"]
+[ext_resource type="Texture2D" uid="uid://d1gsdct67fvuf" path="res://assets/objects/lever/lever.png" id="8_arm"]
+[ext_resource type="Shader" uid="uid://cbgetm31j7xs0" path="res://shaders/materials/rebound_lever.gdshader" id="9_state"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_y06h7"]
+shader = ExtResource("6_f50yu")
+shader_parameter/softness = 0.5
+shader_parameter/alpha = 0.35
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
+
+[sub_resource type="ShaderMaterial" id="Material_lever"]
+resource_local_to_scene = true
+shader = ExtResource("9_state")
+shader_parameter/active_window = false
+shader_parameter/outline_color = Color(1, 1, 1, 0)
+shader_parameter/outline_size = Vector2(36, 36)
 
 [sub_resource type="CircleShape2D" id="Circle_lever"]
 radius = 260.0
 
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_f50yu"]
+size = Vector2(300, 180)
+
 [node name="ReboundLever" type="Node2D" node_paths=PackedStringArray("CompanionHandle", "WarningSound")]
 script = ExtResource("1_lever")
 CompanionHandle = NodePath("CompanionHandle")
+WarningCue = ExtResource("6_warning")
 WarningSound = NodePath("WarningSound")
 
 [node name="WarningSound" type="AudioStreamPlayer2D" parent="."]
 stream = ExtResource("5_tone")
 volume_db = -6.0
 max_distance = 4400.0
+bus = &"Combat"
 
-[node name="Visual" type="Node2D" parent="."]
+[node name="Visual" type="Node2D" parent="." node_paths=PackedStringArray("Arm", "Base")]
+scale = Vector2(0.33, 0.33)
 script = ExtResource("2_art")
+Arm = NodePath("Arm")
+Base = NodePath("Base")
+TravelDegrees = 107.0
+
+[node name="OutlineEffect" type="Node" parent="Visual"]
+script = ExtResource("6_y06h7")
+DetectionAreaPath = NodePath("../../InteractArea")
+OutlineSpritePath = NodePath("../Base")
+
+[node name="Shadow" type="Sprite2D" parent="Visual"]
+material = SubResource("ShaderMaterial_y06h7")
+position = Vector2(0, 220)
+scale = Vector2(20, 15)
+texture = ExtResource("7_v0tkv")
+
+[node name="Base" type="Sprite2D" parent="Visual"]
+z_index = 2
+y_sort_enabled = true
+material = SubResource("Material_lever")
+texture = ExtResource("7_base")
+offset = Vector2(0, -140)
+
+[node name="Arm" type="Sprite2D" parent="Visual"]
+z_index = 2
+y_sort_enabled = true
+scale = Vector2(0.9999999, 0.9999999)
+texture = ExtResource("8_arm")
+offset = Vector2(0, -140)
+
+[node name="CompanionStand" type="Marker2D" parent="Visual/Arm"]
+position = Vector2(-351.51517, -490.90912)
+scale = Vector2(3.0303032, 3.0303032)
 
 [node name="InteractArea" type="Area2D" parent="."]
+visible = false
 collision_layer = 0
 collision_mask = 4
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="InteractArea"]
 shape = SubResource("Circle_lever")
 
-[node name="CompanionStand" type="Marker2D" parent="."]
-position = Vector2(-196, 0)
-
 [node name="CompanionHandle" type="Node2D" parent="." node_paths=PackedStringArray("ActionPoint", "HighlightReceiver")]
 position = Vector2(0, -130)
 script = ExtResource("3_handle")
 Mode = 1
-ActionPoint = NodePath("../CompanionStand")
-HighlightReceiver = NodePath("../Visual")
+ActionPoint = NodePath("../Visual/Arm/CompanionStand")
+HighlightReceiver = NodePath("../Visual/OutlineEffect")
 AimRadius = 210.0
-OrderHint = "order_lever"
 Reach = 50.0
+OrderHint = "order_lever"
+FollowWhileHolding = true
 
 [node name="HintLabel" type="Label" parent="."]
 z_index = 10
@@ -57,4 +114,9 @@ layout_mode = 1
 pivot_offset = Vector2(480, 60)
 ActionName = "interact"
 KeySize = 120.0
-GlyphFillAlpha = 100
+
+[node name="StaticBody2D" type="StaticBody2D" parent="." groups=["flight_passable", "navigation_polygon_source_geometry_group"]]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D"]
+position = Vector2(0, 29.745)
+shape = SubResource("RectangleShape2D_f50yu")

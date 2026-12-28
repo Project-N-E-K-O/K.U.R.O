@@ -149,7 +149,7 @@ public partial class DestroySmokeProbe : Node2D
                     && fx.GetNode<GpuParticles2D>("LargeSmoke").Amount == smokeCounts[i],
                     $"实际家具{i+1}自动读取原始ThrowTier，构筑修饰不改变表现档位");
             }
-            var wallRoot = GD.Load<PackedScene>("res://scenes/environments/HorIntWall_C_Destroyable.tscn").Instantiate<Node2D>();
+            var wallRoot = GD.Load<PackedScene>("res://scenes/environments/HorIntWalll_Normal_Destroyable.tscn").Instantiate<Node2D>();
             world.AddChild(wallRoot);
             var wall = wallRoot.GetNode<DestructibleWall>("DestructibleWall");
             int beforeWall = world.GetChildren().OfType<DestroySmokeEffect>().Count();

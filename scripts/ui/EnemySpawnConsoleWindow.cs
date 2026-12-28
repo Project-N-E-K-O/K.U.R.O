@@ -11,6 +11,7 @@ namespace Kuros.UI
     {
         public Dictionary<int, int> Requests { get; set; } = new();
         public bool DisableAI { get; set; }
+        public bool Friendly { get; set; }
     }
 
     /// <summary>
@@ -25,18 +26,20 @@ namespace Kuros.UI
         [Export] public Button? ConfirmButton { get; private set; }
         [Export] public VBoxContainer? EnemyListContainer { get; private set; }
         [Export] public CheckBox? DisableAICheckBox { get; private set; }
+        [Export] public CheckBox? FriendlyCheckBox { get; private set; }
+        [Export] public Label? ValidationLabel { get; private set; }
         [Export] public Button? KillAllEnemiesButton { get; private set; }
 
         [ExportCategory("Spawn Settings")]
         /// <summary>最大敌人生成总数（所有敌人的数量和不能超过此值，0表示无限制）。</summary>
         [Export(PropertyHint.Range, "0,1000,1")] public int MaxEnemyCount { get; set; } = 0;
 
-        /// <summary>
-        /// 玩家点击"确认生成"后触发。
-        /// 发送敌人数量请求和生成配置（AI/掉落选项）。
-        /// </summary>
-        public event Action<EnemySpawnConfig>? SpawnConfirmed;
-
+        // UIManager 会复用同一个窗口，回调只属于当前打开它的控制台。
+        private Node? _consoleOwner;
+        private Action<EnemySpawnConfig>? _onConfirmed;
+        private Action? _onClear;
+        private Func<PackedScene, bool>? _supportsFriendly;
+        private Kuros.Managers.PauseManager? _pause;
         private bool _isOpen = false;
 
         /// <summary>
@@ -44,16 +47,17 @@ namespace Kuros.UI
         /// </summary>
         public bool IsOpen => _isOpen;
 
-        private readonly List<SpinBox> _spinBoxes = new();
-        private List<PackedScene> _enemyScenes = new();
-        private Area2D? _testArea;  // TestArea 的引用
+        private readonly List<(int Index, PackedScene Scene, SpinBox Count)> _rows = new();
 
         public override void _Ready()
         {
             base._Ready();
             ProcessMode = ProcessModeEnum.Always;
-            CacheNodes();
-            ConnectButtons();
+            if (CloseButton != null) CloseButton.Pressed += CloseWindow;
+            if (CancelButton != null) CancelButton.Pressed += CloseWindow;
+            if (ConfirmButton != null) ConfirmButton.Pressed += OnConfirmPressed;
+            if (KillAllEnemiesButton != null) KillAllEnemiesButton.Pressed += OnClearPressed;
+            if (FriendlyCheckBox != null) FriendlyCheckBox.Toggled += OnFriendlyToggled;
             Visible = false;
             SetProcessInput(false);
             SetProcessUnhandledInput(false);
@@ -94,7 +98,7 @@ namespace Kuros.UI
         }
 
         /// <summary>
-        /// 尝试处理关闭窗口的输入（ESC键或物品栏键）
+        /// 通过取消或返回动作关闭窗口。
         /// </summary>
         /// <param name="event">输入事件</param>
         /// <param name="useAcceptEvent">是否调用AcceptEvent</param>
@@ -108,15 +112,11 @@ namespace Kuros.UI
                 return false;
             }
 
-            bool isEscKey = @event.IsActionPressed("ui_cancel") ||
-                (@event is InputEventKey keyEvent && keyEvent.Pressed && keyEvent.Keycode == Key.Escape);
-
-            if (isEscKey)
+            if (@event.IsActionPressed("ui_cancel") || @event.IsActionPressed("Return"))
             {
                 CloseWindow();
                 if (useSetInputAsHandled) GetViewport().SetInputAsHandled();
                 if (useAcceptEvent) AcceptEvent();
-                GD.Print($"[EnemySpawnConsoleWindow] ESC 键按下，窗口关闭");
                 return true;
             }
             return false;
@@ -127,25 +127,39 @@ namespace Kuros.UI
         /// <summary>
         /// 以给定的敌人场景列表填充列表并显示窗口。
         /// </summary>
-        public void ShowWindow(List<PackedScene> scenes)
+        public void ShowWindow(List<PackedScene> scenes, Node owner, Action<EnemySpawnConfig> onConfirmed,
+            Action onClear, Func<PackedScene, bool> supportsFriendly)
         {
-            if (_isOpen) return;
+            if (!IsInstanceValid(owner) || !owner.IsInsideTree() || owner.IsQueuedForDeletion()) return;
+            if (_isOpen && _consoleOwner == owner) return;
+            CloseWindow();
 
-            _enemyScenes = scenes;
-            PopulateEnemyList();
+            _consoleOwner = owner;
+            _consoleOwner.TreeExiting += CloseWindow;
+            _onConfirmed = onConfirmed;
+            _onClear = onClear;
+            _supportsFriendly = supportsFriendly;
+            FriendlyCheckBox?.SetPressedNoSignal(false);
+            PopulateEnemyList(scenes);
+            _isOpen = true;
+            if (!ValidateSelection()) return;
             Visible = true;
             ProcessMode = ProcessModeEnum.Always;
             SetProcessInput(true);
             SetProcessUnhandledInput(true);
-            _isOpen = true;
-            
-            // 请求暂停游戏（参考 SkillDetailWindow）
-            if (Kuros.Managers.PauseManager.Instance != null)
-            {
-                Kuros.Managers.PauseManager.Instance.PushPause();
-            }
-            
-            GD.Print($"[EnemySpawnConsoleWindow] 窗口打开，游戏已暂停");
+            _pause = Kuros.Managers.PauseManager.Instance;
+            if (IsInstanceValid(_pause)) _pause!.PushPause();
+        }
+
+        public void CloseFor(Node owner)
+        {
+            if (_consoleOwner == owner) CloseWindow();
+        }
+
+        public override void _ExitTree()
+        {
+            CloseWindow();
+            base._ExitTree();
         }
 
         /// <summary>
@@ -155,69 +169,34 @@ namespace Kuros.UI
         {
             if (!_isOpen) return;
 
+            _isOpen = false;
+            if (IsInstanceValid(_consoleOwner)) _consoleOwner!.TreeExiting -= CloseWindow;
+            _consoleOwner = null;
+            _onConfirmed = null;
+            _onClear = null;
+            _supportsFriendly = null;
+            _rows.Clear();
+            if (IsInstanceValid(_pause)) _pause!.PopPause();
+            _pause = null;
             Visible = false;
             SetProcessInput(false);
             SetProcessUnhandledInput(false);
-            _isOpen = false;
-            
-            // 取消暂停请求（参考 SkillDetailWindow）
-            if (Kuros.Managers.PauseManager.Instance != null)
-            {
-                Kuros.Managers.PauseManager.Instance.PopPause();
-            }
-            
-            GD.Print($"[EnemySpawnConsoleWindow] 窗口关闭，游戏已恢复");
-        }
-
-        /// <summary>
-        /// 设置 TestArea 的引用（供 EnemySpawnConsole 调用）。
-        /// </summary>
-        public void SetTestArea(Area2D? testArea)
-        {
-            _testArea = testArea;
-        }
-
-        // ── 初始化 ────────────────────────────────────────────────
-
-        private void CacheNodes()
-        {
-            CloseButton   ??= GetNodeOrNull<Button>("MainPanel/Header/CloseButton");
-            CancelButton  ??= GetNodeOrNull<Button>("MainPanel/Footer/CancelButton");
-            ConfirmButton ??= GetNodeOrNull<Button>("MainPanel/Footer/ConfirmButton");
-            EnemyListContainer ??= GetNodeOrNull<VBoxContainer>(
-                "MainPanel/Body/EnemyListScroll/EnemyListContainer");
-            DisableAICheckBox ??= GetNodeOrNull<CheckBox>("MainPanel/Footer/DisableAICheckBox");
-            KillAllEnemiesButton ??= GetNodeOrNull<Button>("MainPanel/Footer/KillAllEnemiesButton");
-        }
-
-        private void ConnectButtons()
-        {
-            ConnectButton(CloseButton,   nameof(CloseWindow));
-            ConnectButton(CancelButton,  nameof(CloseWindow));
-            ConnectButton(ConfirmButton, nameof(OnConfirmPressed));
-            ConnectButton(KillAllEnemiesButton, nameof(OnKillAllEnemiesPressed));
-        }
-
-        private void ConnectButton(Button? button, string methodName)
-        {
-            if (button == null) return;
-            var callable = new Callable(this, methodName);
-            if (!button.IsConnected(Button.SignalName.Pressed, callable))
-                button.Connect(Button.SignalName.Pressed, callable);
         }
 
         // ── 列表填充 ──────────────────────────────────────────────
 
-        private void PopulateEnemyList()
+        private void PopulateEnemyList(List<PackedScene> scenes)
         {
             if (EnemyListContainer == null) return;
 
             // 清空旧行
             foreach (Node child in EnemyListContainer.GetChildren())
+            {
+                EnemyListContainer.RemoveChild(child);
                 child.QueueFree();
-            _spinBoxes.Clear();
+            }
 
-            if (_enemyScenes.Count == 0)
+            if (scenes.Count == 0)
             {
                 var emptyLabel = new Label();
                 emptyLabel.Text = "暂无数据";
@@ -227,9 +206,9 @@ namespace Kuros.UI
                 return;
             }
 
-            for (int i = 0; i < _enemyScenes.Count; i++)
+            for (int i = 0; i < scenes.Count; i++)
             {
-                var scene = _enemyScenes[i];
+                var scene = scenes[i];
                 if (scene == null) continue;
 
                 var row = BuildEnemyRow(scene, i);
@@ -256,9 +235,9 @@ namespace Kuros.UI
             nameLabel.VerticalAlignment = VerticalAlignment.Center;
             nameLabel.AddThemeFontSizeOverride("font_size", 18);
 
-            // "数量:" 标签
+            // 数量标签
             var countLabel = new Label();
-            countLabel.Text = "数量:";
+            countLabel.Text = "数量";
             countLabel.VerticalAlignment = VerticalAlignment.Center;
             countLabel.AddThemeFontSizeOverride("font_size", 16);
 
@@ -281,7 +260,7 @@ namespace Kuros.UI
             row.AddChild(countLabel);
             row.AddChild(spinBox);
 
-            _spinBoxes.Add(spinBox);
+            _rows.Add((index, scene, spinBox));
             return row;
         }
 
@@ -293,91 +272,88 @@ namespace Kuros.UI
         /// </summary>
         private void OnSpinBoxValueChanged(SpinBox changedSpinBox)
         {
-            if (MaxEnemyCount <= 0)
-                return; // 无限制
-
-            int totalCount = 0;
-            for (int i = 0; i < _spinBoxes.Count; i++)
+            if (!_isOpen) return;
+            if (MaxEnemyCount > 0)
             {
-                totalCount += (int)_spinBoxes[i].Value;
+                int total = 0;
+                foreach (var row in _rows) total += (int)row.Count.Value;
+                if (total > MaxEnemyCount)
+                {
+                    changedSpinBox.Value = Mathf.Max(0, (int)changedSpinBox.Value - (total - MaxEnemyCount));
+                    return; // 回退值会再次触发 ValueChanged
+                }
+            }
+            ValidateSelection();
+        }
+
+        private void OnFriendlyToggled(bool _) => ValidateSelection();
+
+        private bool HasActiveOwner => IsInstanceValid(_consoleOwner) && _consoleOwner!.IsInsideTree()
+            && !_consoleOwner.IsQueuedForDeletion();
+
+        private bool ValidateSelection()
+        {
+            if (!_isOpen) return false;
+            if (!HasActiveOwner)
+            {
+                CloseWindow();
+                return false;
             }
 
-            if (totalCount > MaxEnemyCount)
+            // 只查询数量为正的型号。切换友军或更改数量都保留已经填写的选择。
+            var unsupported = new List<string>();
+            if (FriendlyCheckBox?.ButtonPressed == true)
             {
-                // 超过限制，回退当前SpinBox的值
-                int excess = totalCount - MaxEnemyCount;
-                int currentValue = (int)changedSpinBox.Value;
-                changedSpinBox.Value = Mathf.Max(0, currentValue - excess);
+                foreach (var row in _rows)
+                {
+                    if (row.Count.Value <= 0 || _supportsFriendly?.Invoke(row.Scene) == true) continue;
+                    unsupported.Add(GetEnemyDisplayName(row.Scene));
+                }
             }
+
+            bool valid = unsupported.Count == 0;
+            if (ValidationLabel != null)
+            {
+                ValidationLabel.Text = valid ? string.Empty
+                    : $"{string.Join("、", unsupported)} 暂不支持作为友军。请将这些型号的数量改为 0，或取消勾选「友军」。";
+                ValidationLabel.Visible = !valid;
+            }
+            if (ConfirmButton != null) ConfirmButton.Disabled = !valid;
+            return valid;
         }
 
         // ── 确认生成 ──────────────────────────────────────────────
 
         private void OnConfirmPressed()
         {
-            var requests = new Dictionary<int, int>();
-            int totalCount = 0;
-            for (int i = 0; i < _spinBoxes.Count; i++)
+            if (!ValidateSelection()) return;
+            var config = new EnemySpawnConfig
             {
-                int count = (int)_spinBoxes[i].Value;
-                if (count > 0)
-                {
-                    requests[i] = count;
-                    totalCount += count;
-                }
+                DisableAI = DisableAICheckBox?.ButtonPressed ?? false,
+                Friendly = FriendlyCheckBox?.ButtonPressed ?? false
+            };
+            int total = 0;
+            foreach (var row in _rows)
+            {
+                int count = (int)row.Count.Value;
+                if (count <= 0) continue;
+                config.Requests[row.Index] = count;
+                total += count;
             }
 
-            // 验证总数是否超过最大值
-            if (MaxEnemyCount > 0 && totalCount > MaxEnemyCount)
-            {
-                GD.PushWarning($"[EnemySpawnConsoleWindow] Total enemy count ({totalCount}) exceeds maximum ({MaxEnemyCount}). Spawn cancelled.");
-                return;
-            }
-
-            if (requests.Count > 0)
-            {
-                var config = new EnemySpawnConfig
-                {
-                    Requests = requests,
-                    DisableAI = DisableAICheckBox?.ButtonPressed ?? false
-                };
-                SpawnConfirmed?.Invoke(config);
-            }
-
+            if (MaxEnemyCount > 0 && total > MaxEnemyCount) return;
+            var confirm = _onConfirmed;
             CloseWindow();
+            if (total > 0) confirm?.Invoke(config);
         }
 
-        /// <summary>
-        /// 消灭 TestArea 内的所有敌人。
-        /// </summary>
-        private void OnKillAllEnemiesPressed()
+        private void OnClearPressed()
         {
-            if (_testArea == null || !GodotObject.IsInstanceValid(_testArea))
-            {
-                GD.PushWarning("[EnemySpawnConsoleWindow] TestArea not available, cannot kill enemies");
-                return;
-            }
-
-            var enemies = GetTree().GetNodesInGroup("enemies");
-            int killCount = 0;
-            foreach (var enemyNode in enemies)
-            {
-                if (!GodotObject.IsInstanceValid(enemyNode)) continue;
-
-                if (enemyNode is Kuros.Core.GameActor gameActor)
-                {
-                    // 统一走 KillForced()——免疫解除策略由敌人自身实现（如 netAdmin 先眩晕再伤害）
-                    gameActor.KillForced();
-                    killCount++;
-                }
-                else if (enemyNode is Node2D node2D)
-                {
-                    node2D.QueueFree();
-                    killCount++;
-                }
-            }
-
-            GD.Print($"[EnemySpawnConsoleWindow] Killed {killCount} enemies");
+            if (!_isOpen) return;
+            if (HasActiveOwner)
+                _onClear?.Invoke();
+            else
+                CloseWindow();
         }
 
         // ── 工具方法 ──────────────────────────────────────────────
@@ -385,6 +361,12 @@ namespace Kuros.UI
         private static string GetEnemyDisplayName(PackedScene scene)
         {
             var path = scene.ResourcePath;
+            if (string.IsNullOrEmpty(path))
+            {
+                if (!string.IsNullOrWhiteSpace(scene.ResourceName)) return scene.ResourceName;
+                var state = scene.GetState();
+                return state.GetNodeCount() > 0 ? state.GetNodeName(0).ToString() : "未命名型号";
+            }
             var lastSlash = path.LastIndexOf('/');
             var fileName = lastSlash >= 0 ? path[(lastSlash + 1)..] : path;
             var dot = fileName.LastIndexOf('.');

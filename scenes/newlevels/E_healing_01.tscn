@@ -1,0 +1,86 @@
+[gd_scene load_steps=15 format=3 uid="uid://cly36fhbgwum7"]
+
+[ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="content"]
+[ext_resource type="Script" uid="uid://cko7j0qjy4k82" path="res://scripts/scenes/GridWallVisual.cs" id="wall_type"]
+[ext_resource type="Resource" uid="uid://b7y7x2cahtbsl" path="res://resources/stages/e_hall_north_partition.tres" id="north_partition"]
+[ext_resource type="Script" uid="uid://6kgychoa52xv" path="res://scripts/scenes/HiddenPortalAnchor.cs" id="anchor"]
+[ext_resource type="Texture2D" uid="uid://digwf6obqsawj" path="res://assets/environments/scene_5_hotel/floor_typeA.png" id="12_jqnii"]
+[ext_resource type="Texture2D" uid="uid://dqfx20ffuiuaa" path="res://assets/environments/scene_5_hotel/地毯.png" id="13_4ukyu"]
+[ext_resource type="PackedScene" uid="uid://cp5tjncqrpph2" path="res://scenes/environments/HallFootlights_E.tscn" id="lights"]
+[ext_resource type="PackedScene" uid="uid://c777iljtwbejv" path="res://scenes/environments/fountainA.tscn" id="spring"]
+[ext_resource type="PackedScene" uid="uid://bb4y5pphn78cc" path="res://scenes/items/Furniture_E_plantB.tscn" id="plant"]
+[ext_resource type="PackedScene" uid="uid://de5p3deu3oubn" path="res://scenes/items/Furniture_D_waterMachineA.tscn" id="water"]
+[ext_resource type="PackedScene" uid="uid://dqrmlh3reek3f" path="res://scenes/items/Furniture_B_garbageCanA.tscn" id="bin"]
+[ext_resource type="PackedScene" path="res://scenes/environments/FloorMapConsole.tscn" id="map"]
+[ext_resource type="PackedScene" uid="uid://dsfadn8x6iwkh" path="res://scenes/items/Furniture_B_plantA.tscn" id="fern"]
+[ext_resource type="PackedScene" uid="uid://bkswj210r68h2" path="res://scenes/items/Furniture_B_sofaA_bwd.tscn" id="sb"]
+
+[node name="E_healing_01" type="Node2D" node_paths=PackedStringArray("MapConsole")]
+editor_description = "主干喷泉休息廊"
+y_sort_enabled = true
+script = ExtResource("content")
+WallVisuals = Array[ExtResource("wall_type")]([ExtResource("north_partition")])
+HiddenPortalAnchors = [NodePath("HiddenEntrances/TeleportAnchor")]
+MapConsole = NodePath("FloorMapConsole")
+
+[node name="HiddenEntrances" type="Node2D" parent="."]
+y_sort_enabled = true
+position = Vector2(1770, -423)
+
+[node name="TeleportAnchor" type="Marker2D" parent="HiddenEntrances"]
+y_sort_enabled = true
+script = ExtResource("anchor")
+
+[node name="ArrivalPoint" type="Marker2D" parent="HiddenEntrances/TeleportAnchor"]
+position = Vector2(0, 150)
+
+[node name="Environments" type="Node2D" parent="."]
+
+[node name="Floor" type="Sprite2D" parent="Environments"]
+z_index = -11
+texture = ExtResource("12_jqnii")
+
+[node name="Carpet" type="Sprite2D" parent="Environments"]
+z_index = -10
+position = Vector2(0, 246)
+scale = Vector2(1.151, 0.815)
+texture = ExtResource("13_4ukyu")
+region_enabled = true
+region_rect = Rect2(65, 0, 5000, 1038)
+
+[node name="Carpet2" type="Sprite2D" parent="Environments"]
+z_index = -10
+position = Vector2(0, 229)
+rotation = 1.5707964
+scale = Vector2(0.41, 1.48)
+texture = ExtResource("13_4ukyu")
+
+[node name="Footlights" parent="Environments" instance=ExtResource("lights")]
+position = Vector2(0, 1024)
+
+[node name="fountainA" parent="." instance=ExtResource("spring")]
+position = Vector2(0, 200)
+
+[node name="Furniture_E_plantB" parent="." instance=ExtResource("plant")]
+position = Vector2(-1030, -506)
+
+[node name="Furniture_E_plantB_2" parent="." instance=ExtResource("plant")]
+position = Vector2(1030, -506)
+
+[node name="Furniture_D_waterMachineA" parent="." instance=ExtResource("water")]
+position = Vector2(-2075, -433)
+
+[node name="Furniture_B_garbageCanA" parent="." instance=ExtResource("bin")]
+position = Vector2(-1770, -416)
+
+[node name="FloorMapConsole" parent="." instance=ExtResource("map")]
+position = Vector2(1200, 480)
+
+[node name="Furniture_B_plantA" parent="." instance=ExtResource("fern")]
+position = Vector2(1720, 985)
+
+[node name="Furniture_B_plantA_2" parent="." instance=ExtResource("fern")]
+position = Vector2(2090, 985)
+
+[node name="Furniture_B_sofaA_bwd" parent="." instance=ExtResource("sb")]
+position = Vector2(-1280, 790)

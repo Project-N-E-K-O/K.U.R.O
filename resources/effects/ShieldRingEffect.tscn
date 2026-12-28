@@ -7,7 +7,7 @@
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_ring"]
 shader = ExtResource("1_wlahh")
-shader_parameter/Color_Shield = Color(0.45, 0.85, 1, 1)
+shader_parameter/Color_Shield = Color(0.4509804, 0.8509804, 1, 0.39215687)
 shader_parameter/Step = 0.70000003325
 shader_parameter/Speed = Vector3(0.2, 0, 0)
 shader_parameter/ShieldTexture = ExtResource("2_wlahh")

@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://cwfaqw4bmf0m" path="res://scripts/ui/EnemySpawnConsoleWindow.cs" id="1_esp_window_script"]
 
-[node name="EnemySpawnConsoleWindow" type="Control"]
+[node name="EnemySpawnConsoleWindow" type="Control" node_paths=PackedStringArray("CloseButton", "CancelButton", "ConfirmButton", "EnemyListContainer", "DisableAICheckBox", "FriendlyCheckBox", "ValidationLabel", "KillAllEnemiesButton")]
 visible = false
 layout_mode = 3
 anchors_preset = 15
@@ -11,6 +11,14 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_esp_window_script")
+CloseButton = NodePath("MainPanel/Header/CloseButton")
+CancelButton = NodePath("MainPanel/Footer/CancelButton")
+ConfirmButton = NodePath("MainPanel/Footer/ConfirmButton")
+EnemyListContainer = NodePath("MainPanel/Body/EnemyListScroll/EnemyListContainer")
+DisableAICheckBox = NodePath("MainPanel/Footer/DisableAICheckBox")
+FriendlyCheckBox = NodePath("MainPanel/Footer/FriendlyCheckBox")
+ValidationLabel = NodePath("MainPanel/Body/ValidationLabel")
+KillAllEnemiesButton = NodePath("MainPanel/Footer/KillAllEnemiesButton")
 MaxEnemyCount = 12
 
 [node name="Background" type="ColorRect" parent="."]
@@ -70,19 +78,18 @@ offset_right = -8.0
 offset_bottom = 58.0
 grow_horizontal = 2
 
-[node name="Body" type="MarginContainer" parent="MainPanel"]
+[node name="Body" type="VBoxContainer" parent="MainPanel"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = 58.0
-offset_bottom = -62.0
+offset_left = 12.0
+offset_top = 66.0
+offset_right = -12.0
+offset_bottom = -70.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 8
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 8
+theme_override_constants/separation = 8
 
 [node name="EnemyListScroll" type="ScrollContainer" parent="MainPanel/Body"]
 layout_mode = 2
@@ -93,6 +100,13 @@ size_flags_vertical = 3
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 14
+
+[node name="ValidationLabel" type="Label" parent="MainPanel/Body"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.77, 0.44, 1)
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3
 
 [node name="Footer" type="HBoxContainer" parent="MainPanel"]
 layout_mode = 1
@@ -112,6 +126,19 @@ theme_override_constants/separation = 8
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "暂停AI"
+
+[node name="FriendlyCheckBox" type="CheckBox" parent="MainPanel/Footer"]
+layout_mode = 2
+tooltip_text = "将本次选中的所有单位生成为友军"
+theme_override_colors/font_color = Color(0.43, 0.95, 0.61, 1)
+theme_override_colors/font_hover_color = Color(0.68, 1, 0.77, 1)
+theme_override_colors/font_focus_color = Color(0.68, 1, 0.77, 1)
+theme_override_colors/font_pressed_color = Color(0.43, 0.95, 0.61, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.68, 1, 0.77, 1)
+theme_override_colors/checkbox_checked_color = Color(0.43, 0.95, 0.61, 1)
+theme_override_colors/checkbox_unchecked_color = Color(0.43, 0.95, 0.61, 1)
+theme_override_font_sizes/font_size = 16
+text = "友军"
 
 [node name="KillAllEnemiesButton" type="Button" parent="MainPanel/Footer"]
 custom_minimum_size = Vector2(120, 38)

@@ -1,0 +1,490 @@
+[gd_scene load_steps=49 format=3 uid="uid://cg53gymttw82q"]
+
+[ext_resource type="Resource" uid="uid://b06fjiu5600l5" path="res://resources/items/Weapon_Throw_Boomerang.tres" id="boomerang"]
+[ext_resource type="Script" uid="uid://chnce6rs60aob" path="res://scripts/companions/NekoTaskBridge.cs" id="bridge"]
+[ext_resource type="PackedScene" uid="uid://cgjrdwkemgrcy" path="res://scenes/actors/characters/P2.tscn" id="companion"]
+[ext_resource type="Texture2D" uid="uid://dltdv5y6eqawb" path="res://assets/environments/scene_3_hotel/地面A.png" id="floor"]
+[ext_resource type="Material" uid="uid://c8nd0iiw0fd24" path="res://shaders/materials/floors/C_diamond_a.tres" id="floor_material"]
+[ext_resource type="FontFile" uid="uid://c5ndcyxwtktv1" path="res://assets/fonts/TsangerYuMoW04.ttf" id="font"]
+[ext_resource type="PackedScene" uid="uid://d2xq8kwhhnoui" path="res://scenes/levels/roomB_sample.tscn" id="horizontal"]
+[ext_resource type="PackedScene" path="res://scenes/levels/roomA_sample.tscn" id="square"]
+[ext_resource type="PackedScene" path="res://scenes/newlevels/B_challenge_luggage.tscn" id="luggage"]
+[ext_resource type="PackedScene" uid="uid://bch4lng4v5d6q" path="res://scenes/newlevels/B_challenge_04.tscn" id="lobby_levers"]
+[ext_resource type="Texture2D" uid="uid://c1d3dyryhax10" path="res://assets/environments/scene_2_hotel/墙面_东墙_窗帘立体.png" id="lobby_side"]
+[ext_resource type="PackedScene" uid="uid://unrh4y63unbe" path="res://scenes/environments/HorExtWall_B.tscn" id="lobby_wall"]
+[ext_resource type="PackedScene" path="res://scenes/newlevels/C_challenge_05.tscn" id="multi"]
+[ext_resource type="PackedScene" uid="uid://c04r3mgx7s47m" path="res://scenes/newlevels/C_challenge_music.tscn" id="music"]
+[ext_resource type="Texture2D" uid="uid://cgw7csa67dgn4" path="res://assets/environments/scene_4_hotel/floor2.png" id="office_floor"]
+[ext_resource type="Material" path="res://shaders/materials/floors/D_grid.tres" id="office_material"]
+[ext_resource type="PackedScene" uid="uid://c5abl2na5665u" path="res://scenes/environments/HorExtWall_D.tscn" id="office_wall"]
+[ext_resource type="Script" uid="uid://uulf7oypt2l8" path="res://scripts/tests/ChallengeRoomOption.cs" id="option"]
+[ext_resource type="PackedScene" uid="uid://isuapp6vwbd3" path="res://scenes/newlevels/C_challenge_04.tscn" id="pit"]
+[ext_resource type="PackedScene" uid="uid://bch4lng3uak4p" path="res://scenes/newlevels/B_challenge_03.tscn" id="plates"]
+[ext_resource type="PackedScene" uid="uid://ufprfd4r8ijj" path="res://scenes/actors/characters/main_character.tscn" id="player"]
+[ext_resource type="Script" uid="uid://3u6h11jpl2nm" path="res://scripts/tests/ChallengeRoomPreview.cs" id="preview"]
+[ext_resource type="PackedScene" path="res://scenes/newlevels/D_challenge_rail.tscn" id="rail"]
+[ext_resource type="PackedScene" uid="uid://lykyu1uwxgs4" path="res://scenes/newlevels/C_challenge_03.tscn" id="red"]
+[ext_resource type="PackedScene" path="res://scenes/newlevels/C_challenge_06.tscn" id="relay"]
+[ext_resource type="PackedScene" uid="uid://cgl3abfm3iw1g" path="res://scenes/newlevels/D_challenge_rotor.tscn" id="rotor"]
+[ext_resource type="Texture2D" uid="uid://dt5cinfyfj6kj" path="res://assets/environments/scene_3_hotel/墙壁A_完整_东墙.png" id="side"]
+[ext_resource type="PackedScene" path="res://scenes/tests/SingleLeverFixture.tscn" id="single"]
+[ext_resource type="Script" uid="uid://hsrw405jrxrf" path="res://scripts/companions/NekoLocalSocket.cs" id="socket"]
+[ext_resource type="PackedScene" path="res://scenes/levels/roomC_sample.tscn" id="vertical"]
+[ext_resource type="PackedScene" uid="uid://dye10t8wa1fi8" path="res://scenes/environments/HorExtWall_C.tscn" id="window"]
+
+[sub_resource type="Resource" id="Searchlight"]
+script = ExtResource("option")
+Title = "01    红灯潜行"
+Instruction = "避开光斑，打开走廊中央的宝箱"
+RoomScene = ExtResource("red")
+EntrancePath = NodePath("WestShelter")
+PlayerStart = Vector2(-5200, 330)
+CompanionStart = Vector2(-5430, 265)
+Zoom = 0.43
+ScopePath = NodePath("Scope")
+
+[sub_resource type="Resource" id="Rotor"]
+script = ExtResource("option")
+Kind = 5
+Title = "02    办公区旋转追踪"
+Instruction = "红灯带会造成伤害和击退。沿外圈绕到蓝色宝箱台，或用家具挡杆、让 Yui 破解"
+RoomScene = ExtResource("rotor")
+PlayerStart = Vector2(-1750, 180)
+CompanionStart = Vector2(-2080, 440)
+CompanionOffset = Vector2(340, -335)
+Zoom = 0.335
+Smoothing = 16.0
+CombatCamera = true
+ScopePath = NodePath("Scope")
+NorthWall = ExtResource("office_wall")
+ExitSize = Vector2(850, 650)
+ExitTexture = ExtResource("office_floor")
+ExitMaterial = ExtResource("office_material")
+WallThickness = 200.0
+NorthInset = 535.0
+NorthWallY = -1430.0
+ExitMargin = 420.0
+
+[sub_resource type="Resource" id="Crossing"]
+script = ExtResource("option")
+Kind = 1
+Title = "03    限时过坑"
+Instruction = "压下北侧拉杆，趁平台靠拢跑到南侧开箱"
+RoomScene = ExtResource("pit")
+PlayerStart = Vector2(0, -2100)
+CompanionStart = Vector2(-350, -2060)
+Zoom = 0.315
+Smoothing = 12.0
+Template = ExtResource("vertical")
+NorthWall = ExtResource("window")
+SideWall = ExtResource("side")
+
+[sub_resource type="Resource" id="Plates"]
+script = ExtResource("option")
+Kind = 6
+Title = "04    大堂压力踏板"
+Instruction = "搬椅子或让 Yui 驻守，同时压住全部踏板后开箱"
+RoomScene = ExtResource("plates")
+PlayerStart = Vector2(0, 1220)
+CompanionStart = Vector2(-780, 1140)
+CompanionOffset = Vector2(340, -335)
+Zoom = 0.29
+Smoothing = 16.0
+CombatCamera = true
+Template = ExtResource("horizontal")
+NorthWall = ExtResource("lobby_wall")
+SideWall = ExtResource("lobby_side")
+
+[sub_resource type="Resource" id="LobbyLevers"]
+script = ExtResource("option")
+Kind = 9
+Title = "05    大堂同步拉杆"
+Instruction = "从右上角起步，压杆换向。可让 Yui 持杆"
+RoomScene = ExtResource("lobby_levers")
+PlayerStart = Vector2(1250, -760)
+CompanionStart = Vector2(1480, -720)
+CompanionOffset = Vector2(580, -125)
+Zoom = 0.225
+FixedCamera = true
+CameraCenter = Vector2(0, 180)
+Template = ExtResource("vertical")
+NorthWall = ExtResource("lobby_wall")
+SideWall = ExtResource("lobby_side")
+
+[sub_resource type="Resource" id="Relay"]
+script = ExtResource("option")
+Kind = 3
+Title = "06    双台接力"
+Instruction = "登台压杆，趁两杆同时生效回中央开箱。可让 Yui 持续压住一杆"
+RoomScene = ExtResource("relay")
+PlayerStart = Vector2(-4660, 375)
+CompanionStart = Vector2(-4870, 610)
+Zoom = 0.27
+Smoothing = 12.0
+Template = ExtResource("horizontal")
+NorthWall = ExtResource("window")
+SideWall = ExtResource("side")
+
+[sub_resource type="Resource" id="Luggage"]
+script = ExtResource("option")
+Kind = 10
+Title = "B 限定    行李安检"
+Instruction = "让 Yui 或家具压住踏板，换向后避开红光去开箱"
+RoomScene = ExtResource("luggage")
+PlayerStart = Vector2(-1780, 930)
+CompanionStart = Vector2(-2120, 1040)
+CompanionOffset = Vector2(-285, -130)
+Zoom = 0.33
+FixedCamera = true
+CameraCenter = Vector2(0, 0)
+Template = ExtResource("square")
+NorthWall = ExtResource("lobby_wall")
+SideWall = ExtResource("lobby_side")
+
+[sub_resource type="Resource" id="MusicCode"]
+script = ExtResource("option")
+Kind = 7
+Title = "C 限定    乐器密码"
+Instruction = "按 1～4 号顺序数各舞台的乐器，在中央宝箱输入四位密码"
+RoomScene = ExtResource("music")
+PlayerStart = Vector2(0, -1120)
+CompanionStart = Vector2(-280, -1320)
+Zoom = 0.32
+Smoothing = 12.0
+Template = ExtResource("vertical")
+NorthWall = ExtResource("window")
+SideWall = ExtResource("side")
+
+[sub_resource type="Resource" id="Rail"]
+script = ExtResource("option")
+Kind = 8
+Title = "办公区    轨道靶场"
+Instruction = "贴近隔断，预判敌人位置向右投椅。也可让 Yui 带你飞过去，落地近战"
+RoomScene = ExtResource("rail")
+PlayerStart = Vector2(-80, 1140)
+CompanionStart = Vector2(-430, 910)
+CompanionOffset = Vector2(340, -335)
+TrialWeapon = ExtResource("boomerang")
+Zoom = 0.335
+Smoothing = 16.0
+CombatCamera = true
+ScopePath = NodePath("Scope")
+ExitSize = Vector2(850, 650)
+ExitTexture = ExtResource("office_floor")
+ExitMaterial = ExtResource("office_material")
+WallThickness = 200.0
+NorthInset = 535.0
+ExitMargin = 420.0
+
+[sub_resource type="Resource" id="MultiLever"]
+script = ExtResource("option")
+Kind = 2
+Title = "多杆难度原型"
+Instruction = "让所有拉杆同时生效，再去开箱。可让 Yui 持续压住一杆"
+RoomScene = ExtResource("multi")
+PlayerStart = Vector2(0, 1490)
+CompanionStart = Vector2(-340, 1155)
+CompanionOffset = Vector2(340, -335)
+Zoom = 0.335
+Smoothing = 16.0
+CombatCamera = true
+ScopePath = NodePath("Scope")
+NorthWall = ExtResource("window")
+ExitSize = Vector2(850, 650)
+ExitTexture = ExtResource("floor")
+ExitMaterial = ExtResource("floor_material")
+WallThickness = 200.0
+NorthInset = 535.0
+NorthWallY = -1430.0
+ExitMargin = 420.0
+
+[sub_resource type="Resource" id="SingleLever"]
+script = ExtResource("option")
+Kind = 4
+Title = "单杆测试"
+Instruction = "在拉杆回正前开箱，或指挥 Yui 持续压杆"
+RoomScene = ExtResource("single")
+PlayerStart = Vector2(-1860, -358)
+CompanionStart = Vector2(-2110, -225)
+Zoom = 0.47
+FixedCamera = true
+CameraCenter = Vector2(-810, -105)
+Template = ExtResource("vertical")
+NorthWall = ExtResource("window")
+SideWall = ExtResource("side")
+
+[sub_resource type="StyleBoxFlat" id="Hover"]
+content_margin_left = 14.0
+content_margin_top = 9.0
+content_margin_right = 14.0
+content_margin_bottom = 9.0
+bg_color = Color(0.31, 0.353, 0.44, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="Button"]
+content_margin_left = 14.0
+content_margin_top = 9.0
+content_margin_right = 14.0
+content_margin_bottom = 9.0
+bg_color = Color(0.224, 0.235, 0.316, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="Selector"]
+content_margin_left = 20.0
+content_margin_top = 10.0
+content_margin_right = 36.0
+content_margin_bottom = 10.0
+bg_color = Color(0.224, 0.235, 0.316, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="Panel"]
+content_margin_left = 26.0
+content_margin_top = 15.0
+content_margin_right = 26.0
+content_margin_bottom = 15.0
+bg_color = Color(0.11, 0.092, 0.14, 0.945)
+corner_radius_top_left = 20
+corner_radius_top_right = 20
+corner_radius_bottom_right = 20
+corner_radius_bottom_left = 20
+shadow_color = Color(0, 0, 0, 0.15)
+shadow_size = 6
+
+[sub_resource type="Theme" id="Hud"]
+default_font = ExtResource("font")
+default_font_size = 24
+Button/styles/hover = SubResource("Hover")
+Button/styles/hover_pressed = SubResource("Hover")
+Button/styles/normal = SubResource("Button")
+Button/styles/pressed = SubResource("Hover")
+OptionButton/styles/hover = SubResource("Hover")
+OptionButton/styles/normal = SubResource("Selector")
+OptionButton/styles/pressed = SubResource("Hover")
+PanelContainer/styles/panel = SubResource("Panel")
+PopupMenu/constants/v_separation = 16
+PopupMenu/styles/panel = SubResource("Panel")
+
+[sub_resource type="StyleBoxFlat" id="Restart"]
+content_margin_left = 22.0
+content_margin_top = 10.0
+content_margin_right = 22.0
+content_margin_bottom = 10.0
+bg_color = Color(0.99, 0.809, 0.48, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[node name="ChallengeRoomPreview" type="Node2D" node_paths=PackedStringArray("Bridge", "Socket", "Hud", "RoomSelector", "Selector", "Overview", "ZoomSlider", "ZoomValue", "ZoomReset", "Cracking", "Restart", "Status", "Details", "Hint", "Keys", "LightTools", "Picker", "GaugePreview")]
+process_priority = 5
+script = ExtResource("preview")
+Rooms = Array[ExtResource("option")]([SubResource("Searchlight"), SubResource("Rotor"), SubResource("Crossing"), SubResource("Plates"), SubResource("LobbyLevers"), SubResource("Relay"), SubResource("Luggage"), SubResource("MusicCode"), SubResource("Rail"), SubResource("MultiLever"), SubResource("SingleLever")])
+PlayerScene = ExtResource("player")
+CompanionScene = ExtResource("companion")
+Bridge = NodePath("Neko")
+Socket = NodePath("Socket")
+Hud = NodePath("Hud")
+RoomSelector = NodePath("Hud/Header/Row/Room")
+Selector = NodePath("Hud/Header/Row/Layout")
+Overview = NodePath("Hud/Header/Row/Overview")
+ZoomSlider = NodePath("Hud/Zoom/Row/Slider")
+ZoomValue = NodePath("Hud/Zoom/Row/Value")
+ZoomReset = NodePath("Hud/Zoom/Row/Reset")
+Cracking = NodePath("Hud/Header/Row/Cracking")
+Restart = NodePath("Hud/Header/Row/Restart")
+Status = NodePath("Hud/Header/Row/Status")
+Details = NodePath("Hud/Header/Row/Details")
+Hint = NodePath("Hud/Footer/Row/Hint")
+Keys = NodePath("Hud/Footer/Row/Keys")
+LightTools = NodePath("Hud/Footer/Row/LightTools")
+Picker = NodePath("Hud/Picker")
+GaugePreview = NodePath("Hud/Footer/Row/GaugePreview")
+
+[node name="Neko" type="Node" parent="."]
+script = ExtResource("bridge")
+
+[node name="Socket" type="Node" parent="." node_paths=PackedStringArray("Bridge")]
+script = ExtResource("socket")
+Bridge = NodePath("../Neko")
+
+[node name="Background" type="CanvasLayer" parent="."]
+layer = -10
+
+[node name="Backdrop" type="ColorRect" parent="Background"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.075, 0.067, 0.114, 1)
+
+[node name="Hud" type="CanvasLayer" parent="."]
+layer = 25
+
+[node name="Picker" type="Button" parent="Hud"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+focus_mode = 0
+flat = true
+
+[node name="Header" type="PanelContainer" parent="Hud"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 32.0
+offset_top = 24.0
+offset_right = -32.0
+offset_bottom = 110.0
+grow_horizontal = 2
+theme = SubResource("Hud")
+
+[node name="Row" type="HBoxContainer" parent="Hud/Header"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Title" type="Label" parent="Hud/Header/Row"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.829, 0.52, 1)
+text = "挑战房"
+
+[node name="Room" type="OptionButton" parent="Hud/Header/Row"]
+custom_minimum_size = Vector2(252, 0)
+layout_mode = 2
+tooltip_text = "切换房型并重新开始试玩"
+focus_mode = 0
+
+[node name="Layout" type="OptionButton" parent="Hud/Header/Row"]
+custom_minimum_size = Vector2(355, 0)
+layout_mode = 2
+tooltip_text = "切换机关组合并重新开始试玩"
+focus_mode = 0
+
+[node name="Divider" type="VSeparator" parent="Hud/Header/Row"]
+layout_mode = 2
+
+[node name="Status" type="Label" parent="Hud/Header/Row"]
+layout_mode = 2
+
+[node name="Details" type="Label" parent="Hud/Header/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 21
+
+[node name="Overview" type="CheckButton" parent="Hud/Header/Row"]
+layout_mode = 2
+focus_mode = 0
+text = "全景"
+
+[node name="Cracking" type="CheckButton" parent="Hud/Header/Row"]
+layout_mode = 2
+tooltip_text = "切换 Yui 的破解技能会重新开始试玩"
+focus_mode = 0
+text = "装备破解"
+
+[node name="Restart" type="Button" parent="Hud/Header/Row"]
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.21, 0.15, 0.17, 1)
+theme_override_styles/normal = SubResource("Restart")
+theme_override_styles/pressed = SubResource("Selector")
+theme_override_styles/hover = SubResource("Hover")
+text = "重开"
+
+[node name="Zoom" type="PanelContainer" parent="Hud"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -32.0
+offset_top = 122.0
+offset_right = -32.0
+grow_horizontal = 0
+theme = SubResource("Hud")
+
+[node name="Row" type="HBoxContainer" parent="Hud/Zoom"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="Hud/Zoom/Row"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 21
+text = "缩放"
+
+[node name="Slider" type="HSlider" parent="Hud/Zoom/Row"]
+custom_minimum_size = Vector2(208, 36)
+layout_mode = 2
+tooltip_text = "拖动调整相机 Zoom，调节时退出全景"
+focus_mode = 0
+min_value = 0.05
+max_value = 1.0
+step = 0.005
+value = 0.05
+scrollable = false
+
+[node name="Value" type="Label" parent="Hud/Zoom/Row"]
+custom_minimum_size = Vector2(70, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.829, 0.52, 1)
+theme_override_font_sizes/font_size = 21
+text = "0.000"
+horizontal_alignment = 1
+
+[node name="Reset" type="Button" parent="Hud/Zoom/Row"]
+layout_mode = 2
+tooltip_text = "退出全景并恢复当前房型的默认缩放"
+focus_mode = 0
+theme_override_font_sizes/font_size = 20
+text = "复位"
+
+[node name="Footer" type="PanelContainer" parent="Hud"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_top = -24.0
+offset_bottom = -24.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme = SubResource("Hud")
+
+[node name="Row" type="HBoxContainer" parent="Hud/Footer"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 22
+
+[node name="Keys" type="Label" parent="Hud/Footer/Row"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.829, 0.52, 1)
+theme_override_font_sizes/font_size = 21
+
+[node name="Divider" type="VSeparator" parent="Hud/Footer/Row"]
+layout_mode = 2
+
+[node name="Hint" type="Label" parent="Hud/Footer/Row"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 21
+text = "选择房间开始试玩"
+
+[node name="GaugePreview" type="CheckButton" parent="Hud/Footer/Row"]
+visible = false
+layout_mode = 2
+focus_mode = 0
+text = "表盘预览"
+
+[node name="LightTools" type="HBoxContainer" parent="Hud/Footer/Row"]
+layout_mode = 2
+theme_override_constants/separation = 12

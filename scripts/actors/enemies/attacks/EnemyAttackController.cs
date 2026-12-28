@@ -14,6 +14,7 @@ namespace Kuros.Actors.Enemies.Attacks
         [Export] public bool EnableDebugLogs = false;
         private const float ControllerActiveDuration = 9999f;
         private readonly List<Entry> _entries = new();
+        private Entry? _opening;
         private EnemyAttackTemplate? _currentAttack;
         private EnemyAttackTemplate? _queuedAttack;
         private Area2D? _playerDetectionArea;
@@ -24,6 +25,23 @@ namespace Kuros.Actors.Enemies.Attacks
         private float _interAttackDelay = 0f;
         /// <summary>当前剩余的招间等待，与各子攻击独立 CD、排队超时区分。</summary>
         public float InterAttackDelayRemaining => Mathf.Max(_interAttackDelay, 0f);
+        public override float ActionRate => _currentAttack?.ActionRate ?? 1f;
+
+        // 仅在当前部署实例初始化后调用，不修改模板资源、另一控制器或角色的基础攻击参数。
+        internal void ConfigureDeployment(SampleEnemy owner, EnemyAttackTemplate? opening, float cooldownRate)
+        {
+            if (Enemy != owner || owner.CombatProfile == null) return;
+            _opening = opening == null ? null : _entries.Find(e => e.Template == opening);
+            // Initialize 可能早于部署策略。排过但没起手的普通候选重选一次，不中断运行中的攻击。
+            if (_opening != null && !IsRunning)
+            {
+                _queuedAttack = null;
+                _queuedElapsed = 0f;
+            }
+            DeploymentCooldownRate = Mathf.Clamp(cooldownRate, 0f, 1f);
+            foreach (var entry in _entries)
+                entry.Template.DeploymentCooldownRate = DeploymentCooldownRate;
+        }
 
         /// <summary>调整攻击间隔，并按比例换算正在等待的呼吸窗，避免配置变化延后一招才生效。</summary>
         public void SetMinInterAttackDelay(float seconds)
@@ -80,15 +98,16 @@ namespace Kuros.Actors.Enemies.Attacks
         {
             base.Initialize(enemy);
             _entries.Clear();
+            _opening = null;
             DisconnectDetectionSignals();
             _playerDetectionArea = ResolveArea(PlayerDetectionAreaPath);
-            if (_playerDetectionArea != null)
+            if (_playerDetectionArea != null && enemy.CombatProfile == null)
             {
                 _playerDetectionArea.BodyEntered += OnDetectionAreaBodyEntered;
                 _playerDetectionArea.BodyExited += OnDetectionAreaBodyExited;
                 _detectionSignalsConnected = true;
             }
-            else
+            else if (_playerDetectionArea == null)
             {
                 DebugLog("PlayerDetectionAreaPath did not resolve to a valid Area2D.");
             }
@@ -132,13 +151,7 @@ namespace Kuros.Actors.Enemies.Attacks
             // 全局呼吸窗（MinInterAttackDelay）尚未结束，禁止立即发起下一次攻击
             if (_interAttackDelay > 0f) return false;
 
-            var player = Enemy.PlayerTarget;
-            if (player == null) return false;
-
-            if (_playerDetectionArea != null)
-            {
-                if (Enemy.Distracted ? !Enemy.TargetOverlaps(_playerDetectionArea) : !_playerDetectionArea.OverlapsBody(player)) return false;
-            }
+            if (_playerDetectionArea != null && !Enemy.TargetBodyOverlaps(_playerDetectionArea)) return false;
 
             // 尚无排队攻击（全部CD中）或排队攻击仍在CD中，均视为不可开始
             if (_queuedAttack == null) return false;
@@ -187,6 +200,7 @@ namespace Kuros.Actors.Enemies.Attacks
                 return;
             }
 
+            _opening = null; // 首次成功起手即消费，打断和重新选敌都不会再送首招。
             OnChildAttackStarted(_currentAttack);
         }
 
@@ -239,8 +253,18 @@ namespace Kuros.Actors.Enemies.Attacks
                 entry.Template.Tick(delta);
             }
 
+            // 部署由当前目标驱动，玩家出入检测区不改变队列。失去目标时中止尚未出手的动作。
+            if (Enemy?.CombatProfile != null && Enemy.CombatTarget == null)
+            {
+                _queuedAttack = null;
+                _queuedElapsed = 0f;
+                if (IsRunning) FinishControllerAttack("TargetLost");
+                return;
+            }
+
             // 子类资格条件变化时淘汰排队项，不中断正在执行的攻击。
-            if (_queuedAttack != null && !IsAttackAllowed(_queuedAttack))
+            if (_queuedAttack != null && (!IsAttackAllowed(_queuedAttack)
+                || (_opening != null && (!_queuedAttack.CanStart() || IsFxBlockedByOwnEffects(_queuedAttack)))))
             {
                 _queuedAttack = null;
                 _queuedElapsed = 0f;
@@ -300,8 +324,10 @@ namespace Kuros.Actors.Enemies.Attacks
                 return;
             }
 
-            _currentAttack.Tick(delta);
-            if (!_currentAttack.IsRunning)
+            // 子攻击结束可同步切换状态并清空或替换当前攻击，避免重复结算。
+            var tickingAttack = _currentAttack;
+            tickingAttack.Tick(delta);
+            if (_currentAttack == tickingAttack && !tickingAttack.IsRunning)
             {
                 FinishControllerAttack("ChildFinished");
             }
@@ -329,6 +355,8 @@ namespace Kuros.Actors.Enemies.Attacks
 
         private EnemyAttackTemplate? PickAttack()
         {
+            // 首招仍经通用资格与起手检查，距离、朝向或唯一特效不允许时可立即选择其他合法招式。
+            if (_opening != null && IsAttackEligible(_opening)) return _opening.Template;
             float totalWeight = 0f;
             foreach (var entry in _entries)
             {
@@ -363,9 +391,10 @@ namespace Kuros.Actors.Enemies.Attacks
             if (!IsAttackAllowed(entry.Template)) return false;
             if (entry.Template.IsOnCooldown) return false;
             if (!entry.Template.IsPlayerInDetectionRange()) return false;
+            if (_opening != null && !entry.Template.CanStart()) return false;
 
             // 条件1：有其他敌人正在执行本攻击 → 排除（防动作重叠）
-            if (IsOtherEnemyAttacking(entry.Template.AttackName)) return false;
+            if (Enemy.CombatProfile == null && IsOtherEnemyAttacking(entry.Template.AttackName)) return false;
 
             // 条件2：场上（全局）存在本攻击的存活特效 → 排除（防特效叠加）
             return !IsFxBlockedByOwnEffects(entry.Template);
@@ -403,22 +432,6 @@ namespace Kuros.Actors.Enemies.Attacks
             {
                 if (node == Enemy) continue;
                 if (node is SampleEnemy other && other.IsAttackRunning(attackName))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        /// <summary>场上（全局）是否存在指定组的存活特效实例。</summary>
-        private bool IsFxGroupActive(string group)
-        {
-            if (string.IsNullOrEmpty(group)) return false;
-
-            foreach (Node node in GetTree().GetNodesInGroup(group))
-            {
-                if (GodotObject.IsInstanceValid(node))
                 {
                     return true;
                 }
@@ -534,12 +547,12 @@ namespace Kuros.Actors.Enemies.Attacks
             }
 
             // 强制清除时同步清除呼吸窗；否则固定用 MinInterAttackDelay 作为全局最小间隔
-            _interAttackDelay = clearControllerCooldown ? 0f : MinInterAttackDelay;
+            _interAttackDelay = clearControllerCooldown ? 0f : MinInterAttackDelay * DeploymentCooldownRate;
         }
 
 		private void DebugLogPendingAttackIfPlayerInside()
         {
-            if (_playerDetectionArea == null) return;
+            if (_playerDetectionArea == null || Enemy?.CombatProfile != null) return;
             var player = Enemy?.PlayerTarget;
             if (player == null) return;
 			if (!_playerInside || !_playerDetectionArea.OverlapsBody(player)) return;
@@ -572,6 +585,7 @@ namespace Kuros.Actors.Enemies.Attacks
             }
 
             _playerInside = true;
+            if (Enemy.Distracted) return;
 			DebugLog("Player entered detection area.");
             if (_queuedAttack == null && _currentAttack == null)
             {
@@ -594,6 +608,7 @@ namespace Kuros.Actors.Enemies.Attacks
             }
 
             _playerInside = false;
+            if (Enemy.Distracted) return;
 			DebugLog("Player left detection area.");
 
             if (_currentAttack != null)
@@ -753,6 +768,8 @@ namespace Kuros.Actors.Enemies.Attacks
 
         private bool ShouldAutoQueueAfterInterruption()
         {
+            if (Enemy?.CombatProfile != null)
+                return _playerDetectionArea != null && Enemy.TargetOverlaps(_playerDetectionArea);
             if (_playerDetectionArea == null || Enemy?.PlayerTarget == null) return false;
             if (!_playerDetectionArea.IsInsideTree()) return false;
             return Enemy.Distracted ? Enemy.TargetOverlaps(_playerDetectionArea) : _playerInside && _playerDetectionArea.OverlapsBody(Enemy.PlayerTarget);
@@ -760,7 +777,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
         private void RefreshPlayerDetectionState()
         {
-            if (_playerDetectionArea == null || Enemy?.PlayerTarget == null)
+            if (_playerDetectionArea == null || Enemy?.CombatProfile != null || Enemy?.PlayerTarget == null)
             {
                 _playerInside = false;
                 return;

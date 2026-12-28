@@ -43,6 +43,7 @@ namespace Kuros.Actors.Enemies.Attacks
         /// <summary>玩家是否在攻击盒内；缺攻击盒时回退根攻击区判定。</summary>
         private bool IsPlayerInsideAttackArea()
         {
+            if (Enemy.CombatProfile != null) return AttackArea != null && Enemy.TargetOverlaps(AttackArea);
             if (Player == null) return false;
             if (AttackArea == null) return true;
             return IsPlayerInsideArea(Player, AttackArea);
@@ -72,6 +73,8 @@ namespace Kuros.Actors.Enemies.Attacks
         /// <summary>hit 帧驱动配法：base.OnAnimationHit 刚结算完伤害（放行标记已置位），此刻补喂击退。</summary>
         protected override void OnAnimationHit()
         {
+            if (Enemy.CombatProfile == null && (Enemy.PlayerTarget is not { } player
+                || !Kuros.Core.AttackContext.SameRoom(Enemy, player))) return;
             base.OnAnimationHit();
             ApplyKnockbackIfHit();
         }
@@ -80,6 +83,7 @@ namespace Kuros.Actors.Enemies.Attacks
         /// 受击管线自行拒绝（EFFECT_STANDARD 第四条），此处不重复判断。必须在伤害结算之后调用。</summary>
         private void ApplyKnockbackIfHit()
         {
+            if (Enemy.CombatProfile != null) return;
             float distance = Mathf.Max(0f, KnockbackDistance);
             if (distance <= 0f) return;
             if (Enemy?.PlayerTarget is not SamplePlayer player) return;

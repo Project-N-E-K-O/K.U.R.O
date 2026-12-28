@@ -9,6 +9,8 @@ using Kuros.Items.Effects;
 
 namespace Kuros.Systems.Inventory
 {
+    internal enum FurnitureTransformState { Unchecked, StayFurniture, Transforming }
+
     /// <summary>
     /// 表示背包中的一组同类物品。
     /// </summary>
@@ -22,6 +24,8 @@ namespace Kuros.Systems.Inventory
         public bool IsEmpty => Quantity <= 0;
         public float ThrowCooldownRemaining { get; set; }
         public bool IsThrowOnCooldown => ThrowCooldownRemaining > 0f;
+        internal IBoundFurniture? Binding { get; init; }
+        internal Kuros.Items.World.FurnitureIssue? Issue { get; set; }
         /// <summary>运行期来源标记(跨拾取携带的生成身份,如"投掷核心件");放置出口消费后清除。</summary>
         public string? RuntimeSourceTag { get; set; }
         public string? CoreSource { get; set; }
@@ -31,6 +35,8 @@ namespace Kuros.Systems.Inventory
         /// 出手时 +1 并带到实体，落地保留/拾取时带回栈；达到卡上限后落地即销毁。
         /// 存"已用"而非"剩余"：卡上限改动时已有件无需迁移。</summary>
         public int RuntimeThrowCountUsed { get; set; }
+        /// <summary>属于单件家具。靠近判定失败后，拾取和重新生成都不能再次判定。</summary>
+        internal FurnitureTransformState TransformState { get; set; }
         private readonly Dictionary<string, float> _runtimeAttributeAdditions = new(StringComparer.OrdinalIgnoreCase);
 
         public InventoryItemStack(ItemDefinition item, int quantity)
@@ -58,6 +64,8 @@ namespace Kuros.Systems.Inventory
             CoreSource = other.CoreSource;
             RuntimeIsThrowCoreCopy = other.RuntimeIsThrowCoreCopy;
             RuntimeThrowCountUsed = other.RuntimeThrowCountUsed;
+            TransformState = other.TransformState;
+            Issue = other.Issue;
             if (other.DurabilityState != null)
             {
                 DurabilityState = new ItemDurabilityState(other.DurabilityState.Config);

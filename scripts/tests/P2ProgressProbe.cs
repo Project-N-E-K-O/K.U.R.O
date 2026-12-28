@@ -42,6 +42,7 @@ public partial class P2ProgressProbe : Node2D
             else
             {
                 Settlement();
+                GuardRetirement();
                 Purchases();
                 await EquipmentSlots();
                 await Station();
@@ -277,7 +278,8 @@ public partial class P2ProgressProbe : Node2D
         Check(skills.GetSlot(0)?.Handler is P2HealSkillHandler, "slot change loads saved healing");
         Saves.SetCurrentGameData(Saves.LoadGame(2));
         var flight = _rules.Skills.Single(o => o.Handler is P2FlightSkillHandler);
-        Check(skills.GetSlot(0) == null && Saves.EditCompanion(Data,p=>p.Unlock(_rules,flight.SkillId)
+        // 装备栏测试可能已在该存档解锁飞行支援，准备方案时不重复购买。
+        Check(skills.GetSlot(0) == null && Saves.EditCompanion(Data,p=>(p.Unlocked.ContainsKey(flight.SkillId) || p.Unlock(_rules,flight.SkillId))
             && p.Select(_rules,1) && p.Equip(_rules,2,flight.SkillId) && p.Select(_rules,0)), "prepare second preset");
         player.GlobalPosition = anchor.GlobalPosition + Vector2.Right * 140;
         await Frames(6);
@@ -676,6 +678,58 @@ public partial class P2ProgressProbe : Node2D
         GD.Print("[P2Probe] Settlement passed");
     }
 
+    private void GuardRetirement()
+    {
+        // 直接构造旧版存档，避免依赖已退役的技能资源。治疗与挡伤曾共用 boost / quick 分支名。
+        const string guard = "support_guard", heal = "support_heal";
+        var skills = new Godot.Collections.Dictionary { [heal] = "", [guard] = "" };
+        var branches = new Godot.Collections.Dictionary { ["12:support_healboost"] = "boost" };
+        var old = new GameSaveData { SlotIndex = 2, CycleCount = 1, HighScore = 987, Companion = new() {
+            ["version"] = 2, ["points"] = 17, ["preset"] = 1, ["permanent_slots"] = 1,
+            ["skills"] = skills, ["branches"] = branches,
+            ["forms"] = new Godot.Collections.Dictionary {
+                ["0/support_guard"] = "boost", ["1/support_guard"] = "quick", ["1/support_heal"] = "boost" },
+            ["loadout"] = new Godot.Collections.Dictionary {
+                ["0/1"] = guard, ["1/0"] = guard, ["1/2"] = heal, ["2/2"] = guard }
+        }};
+        Check(P2Progress.Read(old).Balance == 19, "guard base refund ignores preset selections");
+        branches["13:support_guardquick"] = "quick";
+        Check(P2Progress.Read(old).Balance == 23, "guard single branch refund");
+        branches["13:support_guardboost"] = "boost";
+        Check(Saves.SaveGame(2, old), "save v2 guard fixture");
+        var preview = Saves.LoadGame(2)!;
+        Check(P2Progress.Read(preview).NeedsMigration && preview.Companion["points"].AsInt32() == 17 &&
+            Saves.LoadGame(2)!.Companion["points"].AsInt32() == 17, "preview leaves guard save untouched");
+        preview.SlotIndex = -1;
+        Saves.SetCurrentGameData(preview);
+        Check(State.NeedsMigration && State.Balance == 27 && Data.Companion["points"].AsInt32() == 17 &&
+            Data.Companion["skills"].AsGodotDictionary().ContainsKey(guard), "failed guard migration can retry");
+        preview.SlotIndex = 2;
+        Saves.SetCurrentGameData(preview);
+        Saves.SetCurrentGameData(Saves.LoadGame(2));
+        var restored = State;
+        Check(!restored.NeedsMigration && restored.Balance == 27 && restored.Unlocked.Count == 1 &&
+            restored.Selected == 1 && restored.Form(heal) == "boost" && restored.SkillAt(2) == heal &&
+            restored.PermanentSlots == 1 && Data.HighScore == 987 && Data.HasCompletedRun,
+            "guard refund once, preserve healing branch, selected preset and player progress");
+        Check(Data.Companion["branches"].AsGodotDictionary().Count == 1 &&
+            Data.Companion["forms"].AsGodotDictionary().Count == 1 &&
+            Data.Companion["loadout"].AsGodotDictionary().Count == 1 && restored.SkillAt(0) == "" &&
+            restored.Select(_rules, 0) && restored.SkillAt(1) == "" && restored.Select(_rules, 2) && restored.SkillAt(2) == "",
+            "all guard branches, forms and equipped slots removed across presets");
+        Check(restored.Unlock(_rules, "support_shield") && restored.PermanentSlots == 1 &&
+            restored.Unlock(_rules, "support_taunt") && restored.PermanentSlots == 2,
+            "only remaining skills count toward future equipment rewards");
+        old.Companion["permanent_slots"] = 3;
+        Check(P2Progress.Read(old).PermanentSlots == 3, "already awarded permanent slots are retained");
+        skills.Remove(guard);
+        var stale = P2Progress.Read(old);
+        Check(stale.NeedsMigration && stale.Balance == 17 &&
+            !P2Progress.Read(new GameSaveData { Companion = stale.Encode() }).NeedsMigration,
+            "orphaned guard records are cleaned without a refund");
+        GD.Print("[P2Probe] Guard retirement passed");
+    }
+
     private void Purchases()
     {
         Check(Saves.NewGame(2), "migration fixture");
@@ -686,15 +740,52 @@ public partial class P2ProgressProbe : Node2D
             ["loadout"] = new Godot.Collections.Dictionary { ["2/0"] = "old" } };
         Data.SlotIndex = -1;
         Saves.SetCurrentGameData(Data);
-        Check(P2Progress.NeedsMigration(Data) && Data.Companion["preset"].AsInt32() == 2, "migration write failure keeps legacy record");
+        Check(State.NeedsMigration && Data.Companion["preset"].AsInt32() == 2, "migration write failure keeps legacy record");
         Data.SlotIndex = 2;
         Check(Saves.SaveGame(2, Data), "legacy save");
         Saves.SetCurrentGameData(Saves.LoadGame(2));
-        Check(!P2Progress.NeedsMigration(Saves.LoadGame(2)!) && State.Balance == 17 && Data.HasCompletedRun &&
+        Check(!P2Progress.Read(Saves.LoadGame(2)!).NeedsMigration && State.Balance == 17 && Data.HasCompletedRun &&
             Data.HighScore == 456 && State.Unlocked.Count == 0 && State.Selected == 0 && State.SkillAt(0) == "", "migration");
-        Check(_rules.Skills.Select(s => s.UnlockPrice).SequenceEqual(new[] { 1, 2, 2, 3, 3, 3 })
-            && _rules.Skills.SelectMany(s => s.Branches).Select(b => b.Price)
-                .SequenceEqual(new[] { 3, 3, 4, 4, 4, 4, 5, 5, 5, 5 }), "catalog and branch prices");
+        Check(_rules.Skills.Select(s => (s.SkillId, s.Branches.Count)).SequenceEqual(new[]
+            {
+                ("support_heal", 2), ("support_shield", 2), ("support_taunt", 2),
+                ("support_intrusion", 2), ("support_flight", 1), ("support_throw", 2)
+            }),
+            "catalog and branch counts");
+        // 用独立进度核对资源定价，避免调价后住宅与读档回归被旧价表挡住。
+        var catalog = P2Progress.Read(new GameSaveData { CycleCount = 1, Companion = new P2Progress().Encode() });
+        foreach (var skill in _rules.Skills)
+        {
+            catalog.Credit(skill.UnlockPrice);
+            Check(catalog.Unlock(_rules, skill.SkillId) && catalog.Balance == 0, $"unlock price {skill.SkillId}");
+            foreach (var branch in skill.Branches)
+            {
+                catalog.Credit(branch.Price);
+                Check(catalog.BuyBranch(_rules, skill.SkillId, branch.Id) && catalog.Balance == 0
+                    && catalog.Owns(skill.SkillId, branch.Id), $"branch price {skill.SkillId}/{branch.Id}");
+            }
+        }
+        var throwSkill = _rules.Skills.Single(s => s.Handler is P2ThrowSkillHandler);
+        var intrusion = _rules.Skills.Single(s => s.Handler is P2IntrusionSkillHandler);
+        Check(catalog.Form(intrusion.SkillId) == "map" && catalog.Equip(_rules, 1, intrusion.SkillId),
+            "map cracking is a separate equippable branch");
+        string throwId = throwSkill.SkillId;
+        Check(catalog.Form(throwId) == "thrown" && catalog.Equip(_rules, 0, throwId),
+            "second throw branch can be purchased and equipped");
+        var restored = P2Progress.Read(new GameSaveData { CycleCount = 1, Companion = catalog.Encode() });
+        var throwExecutor = new P2SupportExecutor();
+        throwExecutor.ApplyRunLoadout(_rules, restored);
+        Check(throwExecutor.GetSlot(1)?.Handler is P2IntrusionSkillHandler { AllowMapReveal: true, AllowChallengeRefresh: false }
+            && restored.SwitchForm(_rules, intrusion.SkillId, "boost"), "map cracking survives reload independently of refresh");
+        Check(throwExecutor.GetSlot(0) is { Handler: P2ThrownSkillHandler { Item.IsFurniture: true } } equippedThrow
+            && equippedThrow.CooldownSeconds == throwSkill.CooldownSeconds && restored.SwitchForm(_rules, throwId, "counter"),
+            "saved thrown form resolves to the companion furniture and preserves counter ownership");
+        throwExecutor.ApplyRunLoadout(_rules, restored);
+        Check(throwExecutor.GetSlot(0)?.Handler is P2ThrowSkillHandler { CounterOnly: true },
+            "switching away from thrown restores the counter handler");
+        Check(throwExecutor.GetSlot(1)?.Handler is P2IntrusionSkillHandler { AllowMapReveal: false, AllowChallengeRefresh: true },
+            "existing refresh ownership is preserved without map access");
+        throwExecutor.Free();
         var first = _rules.Skills.First().SkillId;
         Check(Saves.EditCompanion(Data,p=>p.Unlock(_rules,first) && p.Equip(_rules,2,first)), "post migration");
         Saves.SetCurrentGameData(Saves.LoadGame(2));
@@ -782,10 +873,12 @@ public partial class P2ProgressProbe : Node2D
                 && enhanced.Handler != item.Handler && enhanced.Handler switch {
                 P2ReviveSkillHandler h => HalfHealth(h),
                 P2ShieldSkillHandler s => s.Charges == 1 && s.ShockDamage == 10 && s.IdleSeconds == 5 && enhanced.CooldownSeconds == item.CooldownSeconds,
-                P2GuardSkillHandler g => g.Duration == 4.5f,
-                P2DecoySkillHandler d => d.Duration == 8 && d.FlashRadius == 600 && d.StunSeconds == 3,
+                P2DecoySkillHandler d => item.Branches[0].OverrideHandler is P2DecoySkillHandler source
+                    && Mathf.IsEqualApprox(d.Duration, source.Duration * item.Branches[0].PowerScale)
+                    && d.FlashRadius == source.FlashRadius && d.StunSeconds == source.StunSeconds,
                 P2IntrusionSkillHandler i => i.AllowChallengeRefresh,
                 P2FlightSkillHandler flight => flight.RescueOnFall,
+                P2ThrowSkillHandler throwing => throwing.CounterOnly && throwing.EvaluateLast && enhanced.CooldownSeconds == item.CooldownSeconds,
                 _ => false }, "skill enhancement");
         }
         GD.Print("[P2Probe] Purchases passed");

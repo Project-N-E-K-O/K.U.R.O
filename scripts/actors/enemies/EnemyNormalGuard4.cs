@@ -15,13 +15,15 @@ namespace Kuros.Actors.Enemies
     /// 背面 180° 被打：不拦（走正常受击 → 进 Hit，招架攻击被模板的受击打断机制接管）。
     /// origin 与 attacker 都拿不到时判不了方向 → 按"不招架"处理。
     /// </summary>
-    public partial class EnemyNormalGuard4 : SampleEnemy
+    public partial class EnemyNormalGuard4 : SampleEnemy, IAttackBlockReporter
     {
+        public override bool SupportsCombatProfile => !IsBoss;
         /// <summary>挡下后继续免伤+免击退的余量窗口（秒）。</summary>
         [Export(PropertyHint.Range, "0,2,0.05")] public float ParryGraceSeconds = 0.3f;
 
         private EnemyGuard4CounterAttack? _counter;
         private float _graceTimer;
+        public ulong BlockSequence { get; private set; }
 
         public override void _Process(double delta)
         {
@@ -32,7 +34,7 @@ namespace Kuros.Actors.Enemies
         public override bool TakeDamage(int damage, Vector2? attackOrigin = null, GameActor? attacker = null,
             DamageSource damageSource = DamageSource.DirectAttack, bool bypassMergeWindow = false)
         {
-            if (TryParry(attackOrigin, attacker))
+            if (CombatProfile == null && TryParry(attackOrigin, attacker))
                 return false;   // 免伤：不结算伤害、不进受击（攻击方据此视为未命中）
 
             return base.TakeDamage(damage, attackOrigin, attacker, damageSource, bypassMergeWindow);
@@ -57,9 +59,12 @@ namespace Kuros.Actors.Enemies
                 && counter.CurrentPhase == EnemyAttackTemplate.AttackPhase.Warmup;
             if (!inParryWindow && _graceTimer <= 0f) return false;
 
+            // 余量期同样会挡下正面来弹。发射方必须能区分本次招架与普通免伤。
+            BlockSequence++;
             if (inParryWindow)
             {
                 _graceTimer = Mathf.Max(ParryGraceSeconds, 0f);
+                CombatFeedbackEvents.ReportShieldBlock(this);
                 counter!.NotifyParried(p);
             }
             return true;

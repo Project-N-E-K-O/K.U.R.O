@@ -19,7 +19,7 @@ namespace Kuros.Actors.Enemies.Attacks
     {
         [ExportCategory("Counter Dash")]
         /// <summary>突进速度 = 基础 Speed × 倍率。</summary>
-        [Export(PropertyHint.Range, "0.1,10,0.1")] public float DashSpeedMultiplier = 2f;
+        [Export(PropertyHint.Range, "0.1,20,0.1")] public float DashSpeedMultiplier = 2f;
         /// <summary>突进持续（秒）：到时停位移，Active 由 ActiveDuration 自然收尾。</summary>
         [Export(PropertyHint.Range, "0.05,10,0.05")] public float DashDuration = 0.3f;
         /// <summary>突进期间锁朝向（翻转对齐突进方向）。</summary>

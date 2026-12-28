@@ -8,7 +8,7 @@ namespace Kuros.Actors.Enemies.Attacks
     /// 
     /// 工作原理：
     ///   - TriggerAreaPath 由父类统一检查，无需重复订阅身体信号
-    ///   - CanStartCore() 仅补充玩家引用和攻击间隔条件
+    ///   - CanStartCore() 仅补充战斗目标和攻击间隔条件
     ///   - 生效时生成投掷物 effect（通过 EffectScene 配置）
     ///   - 投掷物自身处理飞行、伤害、碰撞等逻辑
     ///   - 不使用 AttackArea hitbox，不直接调用 PerformAttackNow
@@ -19,11 +19,11 @@ namespace Kuros.Actors.Enemies.Attacks
         // 旧的 DetectionAreaPath 已并入基类。本招不结算伤害（只生成投掷物），所以不涉及 AttackArea/DamageArea。
 
         [ExportCategory("Behaviour")]
-        [Export] public bool FacePlayerOnAttack { get; set; } = true;
+        [Export] public bool FaceTargetOnAttack { get; set; } = true;
 
         protected override bool CanStartCore()
         {
-            if (Enemy == null || Enemy.PlayerTarget == null) return false;
+            if (Enemy == null || Enemy.CombatTarget == null) return false;
             if (IsRunning || IsOnCooldown) return false;
             if (Enemy.AttackTimer > 0) return false;
             // TriggerArea 的选招和起手限制由非虚公共入口统一检查。
@@ -32,10 +32,9 @@ namespace Kuros.Actors.Enemies.Attacks
 
         protected override void OnAttackStarted()
         {
-            if (FacePlayerOnAttack && Enemy != null && Enemy.PlayerTarget != null)
+            if (FaceTargetOnAttack && Enemy?.CombatTarget is { } target)
             {
-                bool playerIsRight = Enemy.AimPosition.X >= Enemy.GlobalPosition.X;
-                Enemy.FlipFacing(playerIsRight);
+                Enemy.FlipFacing(target.GlobalPosition.X >= Enemy.GlobalPosition.X);
             }
 
             base.OnAttackStarted();

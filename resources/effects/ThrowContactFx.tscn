@@ -1,0 +1,67 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/fx/ThrowContactFx.cs" id="1_contact"]
+[ext_resource type="Script" path="res://scripts/fx/ThrowContactTierProfile.cs" id="2_profile"]
+
+[sub_resource type="Resource" id="Profile_small"]
+script = ExtResource("2_profile")
+SizeScale = 1.0
+RimMajorRadiusScale = 1.0
+RimWidthScale = 1.0
+RayCountScale = 0.6
+ParticleCountScale = 0.6
+DurationScale = 0.86
+
+[sub_resource type="Resource" id="Profile_medium"]
+script = ExtResource("2_profile")
+SizeScale = 1.2
+RimMajorRadiusScale = 1.4
+RimWidthScale = 1.5
+RayCountScale = 1.0
+ParticleCountScale = 1.0
+DurationScale = 1.0
+
+[sub_resource type="Resource" id="Profile_large"]
+script = ExtResource("2_profile")
+SizeScale = 1.5
+RimMajorRadiusScale = 1.8
+RimWidthScale = 2.0
+RayCountScale = 1.4
+ParticleCountScale = 1.4
+DurationScale = 1.12
+
+[node name="ThrowContactFx" type="Node2D"]
+z_index = 1
+script = ExtResource("1_contact")
+SmallProfile = SubResource("Profile_small")
+MediumProfile = SubResource("Profile_medium")
+LargeProfile = SubResource("Profile_large")
+FlashDuration = 0.145
+FlashFadeStart = 0.42
+CoreSize = 38.0
+RimMinorRadius = 18.0
+RimMajorRadius = 105.0
+RimScaleRange = Vector2(0.75, 1.0)
+RimWidth = 8.0
+RimDegrees = 180.0
+RayCount = 5
+FanDegrees = 146.0
+RayLengths = Vector2(85, 135)
+RayInitialFraction = 0.32
+RayOffset = 11.4
+RayWidth = 16.0
+OutlineWidth = 3.0
+Light = Color(1, 0.995, 0.94, 1)
+Accent = Color(1, 0.76, 0.33, 1)
+Ink = Color(0.115, 0.105, 0.17, 0.84)
+ParticleCount = 7
+ParticleLifetime = 0.27
+ParticleFadeStart = 0.6
+ParticleSpeeds = Vector2(260, 570)
+ParticleSizes = Vector2(3, 7)
+ParticleSpread = 172.0
+Gravity = 920.0
+Spin = 8.0
+Core = PackedVector2Array(-0.48, 0, -0.09, -0.18, 0.05, -1, 0.29, -0.23, 1, 0, 0.24, 0.18, 0.04, 0.96, -0.13, 0.22)
+Stroke = PackedVector2Array(0, 0, 0.38, -0.53, 0.78, -0.35, 1, -0.08, 0.65, 0.45, 0.22, 0.28)
+Fleck = PackedVector2Array(-1.5, 0, -0.24, -0.66, 1.5, 0, 0.15, 0.64)

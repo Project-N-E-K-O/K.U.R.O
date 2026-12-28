@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="AudioCue" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/audio/AudioCue.cs" id="script"]
+[ext_resource type="AudioStream" path="res://assets/audio/cooperation/lever_press.wav" id="s0"]
+
+[resource]
+script = ExtResource("script")
+CueId = "lever.press"
+Stream = ExtResource("s0")
+VolumeDb = -8.0
+PitchJitter = 0.018
+Bus = "Combat"
+Priority = 71
+MaxSimultaneous = 3
+MaxDistance = 5200.0

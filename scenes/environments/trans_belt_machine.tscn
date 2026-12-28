@@ -1,0 +1,60 @@
+[gd_scene load_steps=11 format=3 uid="uid://cnfom5b2gu6rq"]
+
+[ext_resource type="PackedScene" path="res://scenes/environments/trans_belt_machine_port.tscn" id="1_port"]
+[ext_resource type="Texture2D" uid="uid://bsksss033x4bt" path="res://assets/objects/trans_belt_machine/trans_belt_machine.png" id="2_body"]
+[ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="2_o0mvh"]
+[ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="3_gxu51"]
+[ext_resource type="Script" uid="uid://btex161kvo05b" path="res://scripts/environments/TransBeltMachineVisual.cs" id="4_visual"]
+[ext_resource type="Material" uid="uid://cf0ekifmqebiy" path="res://shaders/materials/trans_belt_machine.tres" id="5_motion"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_lel83"]
+resource_local_to_scene = true
+size = Vector2(300, 240)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_esc70"]
+resource_local_to_scene = true
+size = Vector2(800, 220)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_jqyvy"]
+shader = ExtResource("2_o0mvh")
+shader_parameter/softness = 0.4
+shader_parameter/alpha = 0.5
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
+
+[sub_resource type="RectangleShape2D" id="Rectangle_base"]
+resource_local_to_scene = true
+size = Vector2(800, 700)
+
+[node name="trans_belt_machine" node_paths=PackedStringArray("MachineBody") instance=ExtResource("1_port")]
+MachineBody = NodePath("StaticBody2D")
+IntervalSeconds = 5.0
+ClearanceShape = SubResource("RectangleShape2D_lel83")
+
+[node name="SpawnPoint" parent="." index="0"]
+z_index = 10
+position = Vector2(0, 320)
+
+[node name="CollisionShape2D" parent="SpawnPoint/IntakeArea" index="0"]
+shape = SubResource("RectangleShape2D_esc70")
+
+[node name="Shadow" type="Sprite2D" parent="." index="1"]
+material = SubResource("ShaderMaterial_jqyvy")
+position = Vector2(0, 260)
+scale = Vector2(15, 8)
+texture = ExtResource("3_gxu51")
+
+[node name="Sprite2D" type="Sprite2D" parent="." index="2" node_paths=PackedStringArray("PortA")]
+z_index = 2
+z_as_relative = false
+y_sort_enabled = true
+material = ExtResource("5_motion")
+texture = ExtResource("2_body")
+offset = Vector2(0, -150)
+script = ExtResource("4_visual")
+PortA = NodePath("..")
+
+[node name="StaticBody2D" type="StaticBody2D" parent="." index="3" groups=["flight_passable", "navigation_polygon_source_geometry_group"]]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D" index="0"]
+position = Vector2(0, 50)
+shape = SubResource("Rectangle_base")

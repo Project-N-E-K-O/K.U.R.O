@@ -1,0 +1,17 @@
+[gd_resource type="AudioBusLayout" format=3]
+
+[resource]
+bus/1/name = &"Music"
+bus/1/send = &"Master"
+bus/2/name = &"SFX"
+bus/2/send = &"Master"
+bus/3/name = &"Voice"
+bus/3/send = &"Master"
+bus/4/name = &"UI"
+bus/4/send = &"SFX"
+bus/5/name = &"Combat"
+bus/5/send = &"SFX"
+bus/6/name = &"Ambience"
+bus/6/send = &"SFX"
+bus/7/name = &"Companion"
+bus/7/send = &"SFX"

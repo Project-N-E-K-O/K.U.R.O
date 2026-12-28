@@ -1,0 +1,81 @@
+[gd_scene load_steps=15 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/BlackCardApp.cs" id="app"]
+[ext_resource type="Theme" path="res://resources/ui/MenuTheme.tres" id="theme"]
+[ext_resource type="Shader" path="res://shaders/ui/protocol_window.gdshader" id="palette"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/window_frame.png" id="frame"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/desktop_protocol.svg" id="icon"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/window_minimize.png" id="minimize"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/window_close.png" id="close"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/settings_tab.png" id="tab"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/settings_api.png" id="plug"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/settings_gear.png" id="gear"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/window_button.png" id="button"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/window_rule.png" id="rule"]
+
+[sub_resource type="ShaderMaterial" id="FramePalette"]
+shader = ExtResource("palette")
+
+[sub_resource type="ShaderMaterial" id="RulePalette"]
+shader = ExtResource("palette")
+shader_parameter/ink = Color(0.17, 0.26, 0.31, 1)
+
+[node name="BlackCardApp" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("theme")
+script = ExtResource("app")
+AppIcon = ExtResource("icon")
+MinimizeIcon = ExtResource("minimize")
+CloseIcon = ExtResource("close")
+TabOutline = ExtResource("tab")
+ClaimIcon = ExtResource("plug")
+LoadoutIcon = ExtResource("gear")
+ConfirmTexture = ExtResource("button")
+
+[node name="Window" type="Control" parent="."]
+texture_filter = 2
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+
+[node name="Frame" type="NinePatchRect" parent="Window"]
+show_behind_parent = true
+material = SubResource("FramePalette")
+layout_mode = 0
+scale = Vector2(0.35, 0.35)
+mouse_filter = 2
+texture = ExtResource("frame")
+region_rect = Rect2(73, 36, 3943, 2246)
+patch_margin_left = 128
+patch_margin_top = 256
+patch_margin_right = 128
+patch_margin_bottom = 128
+
+[node name="FooterRule" type="TextureRect" parent="Window"]
+material = SubResource("RulePalette")
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 58.0
+offset_top = -127.0
+offset_right = -58.0
+offset_bottom = -120.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+texture = ExtResource("rule")
+expand_mode = 1

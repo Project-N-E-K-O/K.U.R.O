@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using Godot;
@@ -37,6 +38,7 @@ public partial class ThrowWallProbe : Node2D
                 "res://scenes/items/Furniture_B_CounterB.tscn", "res://scenes/weapons/Weapon_Throw_briefcase.tscn" })
                 foreach (float direction in new[] { 1f, -1f })
                     await Collisions(path, direction);
+            await Collisions("res://scenes/items/Furniture_A_cubeA.tscn", 1, contactOnly: true);
             GD.Print($"[ThrowWallProbe] COMPLETE {_checks} checks");
             GetTree().Quit();
         }
@@ -80,7 +82,7 @@ public partial class ThrowWallProbe : Node2D
         stage.Free();
     }
 
-    private async Task Collisions(string path, float direction)
+    private async Task Collisions(string path, float direction, bool contactOnly = false)
     {
         var fixture = new Node2D(); AddChild(fixture);
         var item = GD.Load<PackedScene>(path).Instantiate<RigidBodyWorldItemEntity>();
@@ -91,7 +93,7 @@ public partial class ThrowWallProbe : Node2D
         var wall = Body(fixture, "Walls", new Vector2(direction * 35, 0), new Vector2(10, 2000));
         wall.AddToGroup(ThrowWallCollision.GroupName);
         await Settle();
-        bool Hit() => (bool)Invoke(item, "CheckWallHit", Vector2.Zero, direction * 400)!;
+        bool Hit() => (bool)Invoke(item, "CheckWallHit", Vector2.Zero, direction * 400, null, null)!;
         string label = $"{item.Name} direction={direction}";
         Check(Hit(), label + " marked grid wall blocks");
         wall.Name = "RenamedBoundary";
@@ -123,19 +125,62 @@ public partial class ThrowWallProbe : Node2D
         player.Free();
 
         // 实际飞行入口，包含 StopOnHit=false；分别覆盖原有回弹和直接收尾。
+        fixture.Position = new Vector2(-380, 170);
         item.StopOnHit = false;
         item.BounceAfterStop = direction > 0;
+        if (contactOnly)
+        {
+            var preset = new FurnitureThrowFx { WallEffect = GD.Load<PackedScene>("res://resources/effects/ThrowContactFx.tscn") };
+            item.ThrowFeedbackOverride = new PackedScene();
+            Check(item.ThrowFeedbackOverride.Pack(preset) == Error.Ok && item.ThrowVisualAnchor is Sprite2D { Texture: not null },
+                label + " custom visual anchor and wall-only preset");
+            preset.Free();
+        }
+        // 两端越界，验证查墙和命中角色共用出手时已夹取的档位。
+        bool furniture = item.ItemDefinition!.IsFurniture;
+        var launchTier = direction > 0 ? ThrowableTier.Large : ThrowableTier.Small;
+        if (furniture) item.Modifiers = ThrowableModifiers.None with { TierShift = direction > 0 ? 3 : -3 };
         item.ApplyThrowImpulse(new Vector2(direction * 400, 0));
+        if (furniture) item.Modifiers = ThrowableModifiers.None;
         var rigid = item.GetNode<RigidBody2D>(item.RigidBodyPath);
         rigid.Freeze = true; // 本测试手动推进一次 _PhysicsProcess，避免引擎另行积分。
-        wall.Position = rigid.GlobalPosition + new Vector2(direction * 25, 0);
-        wall.GetNode<CollisionShape2D>("Shape").Position = Vector2.Zero;
+        wall.GlobalPosition = rigid.GlobalPosition + new Vector2(direction * 25, 0);
+        var shape = wall.GetNode<CollisionShape2D>("Shape");
+        shape.Position = Vector2.Zero;
         await Settle();
         Check(State(item, "_inFlight"), label + " throw starts in flight");
+        var trail = item.GetChildren().OfType<FurnitureThrowFx>().SingleOrDefault();
+        Check(furniture ? trail != null && trail.Emitting == !contactOnly : trail == null, label + " only configured furniture emits a trail");
+        var contact = shape.ToGlobal(Vector2.Left * (direction * ((RectangleShape2D)shape.Shape).Size.X / 2));
         item._PhysicsProcess(1.0 / 60);
         Check(!State(item, "_inFlight") && !State(item, "_impactArmed"), label + " wall ends actual flight even with StopOnHit=false");
         Check(State(item, "_bouncing") == item.BounceAfterStop, label + " existing bounce setting is preserved");
+        var burst = fixture.GetChildren().OfType<ThrowContactFx>().SingleOrDefault();
+        if (furniture)
+        {
+            Check(burst?.ResolvedTier == launchTier, label + " wall contact retains the clamped launch tier");
+            Check(!trail!.Emitting && burst != null && burst.GlobalPosition.DistanceTo(contact) < .5f
+                && burst.ZIndex > item.ZIndex
+                && burst.GlobalTransform.X.Normalized().Dot(Vector2.Left * direction) > .99f,
+                label + " wall stops trail and emits one outward burst at the surface");
+            if (item.BounceAfterStop)
+            {
+                item._PhysicsProcess(1.0 / 60);
+                Check(fixture.GetChildren().OfType<ThrowContactFx>().Single() == burst
+                    && burst!.GlobalPosition.DistanceTo(contact) < .5f, label + " bounce leaves the burst at the wall");
+            }
+            if (contactOnly)
+            {
+                item.Free();
+                Check(IsInstanceValid(burst), label + " contact outlives the item");
+                await ToSignal(GetTree().CreateTimer(Math.Max(burst!.FlashDuration, burst.ParticleLifetime)), SceneTreeTimer.SignalName.Timeout);
+                await Frame();
+                Check(!IsInstanceValid(burst), label + " contact expires on its own");
+            }
+        }
+        else Check(burst == null, label + " weapon skips furniture contact burst");
         fixture.Free(); await Frame();
+        Check(!IsInstanceValid(burst) && !IsInstanceValid(trail), label + " unloading removes throw visuals");
     }
 
     private static StaticBody2D Body(Node parent, string name, Vector2 position, Vector2 size)

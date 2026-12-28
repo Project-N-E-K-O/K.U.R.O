@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="540" viewBox="0 0 560 360">
+<rect width="560" height="360" fill="#b4d9ed"/>
+<path d="M0 29L32 0H160L0 156ZM0 184L205 0H238L0 221Z" fill="#d3ebf5"/>
+<path d="M560 187L385 360H560Z" fill="#99c4de"/>
+<g transform="rotate(-7 280 180)" stroke="#19243d" stroke-linejoin="round" stroke-linecap="round">
+<rect x="49" y="57" width="466" height="268" rx="23" fill="#7198b5" stroke="none"/>
+<rect x="44" y="46" width="466" height="268" rx="23" fill="#fff1ca" stroke-width="6"/>
+<path d="M47 73a24 24 0 0 1 24-24h414a22 22 0 0 1 22 22v53H47Z" fill="#33629a" stroke="none"/>
+<path d="M44 122h465" stroke-width="5"/>
+<g fill="none" stroke="#fff7df" stroke-width="7">
+<path d="M83 71v30m24-30L84 88l23 13m15-30v19q0 13 12 13t12-13V71m17 30V71h15q11 0 11 9 0 10-11 10h-15m12 1 14 11M219 70q-14 0-14 16t14 16 14-16-14-16Z"/>
+<path d="M267 71v30m24-30v30m-24-15h24m30-16q-14 0-14 16t14 16 14-16-14-16Zm27 1h27m-13 2v28m48-30h-22v30h22m-22-15h19m20-15v30h22" stroke-width="5.4"/>
+</g>
+<g transform="translate(66 149) scale(2.62)"><g stroke="#222332" stroke-width="2.85" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M24 16V8m-5 0h10" stroke-width="4"/>
+  <path d="M6 34q0-20 18-20 18 0 18 20Z" fill="#ffcd5f"/>
+  <path d="M12 28q2-8 9-9" stroke="#fff5c7" stroke-width="4" fill="none"/>
+  <path d="M37 31q0-3-2-7" stroke="#ed9c3d" stroke-width="3" fill="none"/>
+  <path d="M4 34h40v6H4Z" fill="#c78960"/>
+  <path d="m37 11 3-4m0 9 5-2" stroke-width="2.5"/>
+</g></g>
+<path d="M206 149v137" fill="none" stroke="#c4ab7d" stroke-width="3" stroke-dasharray="7 8"/>
+<g stroke-width="5.6" fill="none">
+<path d="M245 161q7 4 12 15 9 21 23 30m-25-26q-6 16-21 27"/>
+<path d="M309 162q-3 10-13 22m8-9v34m22-49 5 7m-19 6h32m-28 16h24m-29 17h34m-17-33v32"/>
+<path d="M365 162l7 7m-12 10h9v25l8-7m12-36-9 16m7-7h21m-16 1v38m-14-22h32"/>
+<path d="M425 165h48m-8 2v37q0 5-10 3m-26-30h21v19h-21z"/>
+</g>
+<path d="M235 238h128m-128 20h99" stroke="#bea16f" stroke-width="6"/>
+<g transform="rotate(10 439 268)" fill="none" stroke="#d95248">
+<circle cx="439" cy="268" r="45" stroke-width="6"/><circle cx="439" cy="268" r="36" stroke-width="2.8"/>
+<path d="M419 267l14 15 26-29" stroke-width="9"/>
+</g></g>
+</svg>

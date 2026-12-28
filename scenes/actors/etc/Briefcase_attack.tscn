@@ -29,6 +29,7 @@
 shader = ExtResource("3_l6vw5")
 shader_parameter/softness = 0.5
 shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_3r03d"]
 animations = [{
@@ -149,7 +150,7 @@ animations = [{
 }]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_l6vw5"]
-size = Vector2(750, 600)
+size = Vector2(650, 500)
 
 [node name="BriefcaseAttack" type="Node2D" node_paths=PackedStringArray("SpawnMarkers")]
 z_index = 2

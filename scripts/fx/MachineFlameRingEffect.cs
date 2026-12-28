@@ -44,7 +44,18 @@ namespace Kuros.Fx
         [Export(PropertyHint.Range, "0.1,5,0.1")] public float KnockbackDuration = 0.3f;
 
         /// <summary>灼烧来源（玩家），由生成方设置。</summary>
-        public GameActor? Attacker { get; set; }
+        private GameActor? _attacker;
+        private WorldAttackRoom _origin;
+        public GameActor? Attacker
+        {
+            get => _attacker;
+            set
+            {
+                _attacker = value;
+                // 热能释放在 AddChild 之后才注入玩家。
+                if (IsInsideTree()) _origin = new WorldAttackRoom(this, value);
+            }
+        }
 
         private Area2D? _contactArea;
         private CapsuleShape2D? _contactShape;
@@ -52,10 +63,11 @@ namespace Kuros.Fx
         private Vector2 _baseSpriteScale = Vector2.One;
         private float _elapsed;
         private float _currentRadius;
-        private readonly HashSet<GameActor> _hitActors = new(); // 已触发接触伤害/击退的敌人（每敌人仅一次）
+        private readonly HashSet<ulong> _hitActors = new();
 
         public override void _Ready()
         {
+            if (Attacker != null) _origin = new WorldAttackRoom(this, Attacker);
             // 接触区域：水平胶囊体（左右长、上下短，匹配透视下的椭圆视觉），尺寸跟随扩散进度
             _contactArea = new Area2D
             {
@@ -126,32 +138,31 @@ namespace Kuros.Fx
 
         private void OnBodyEntered(Node body)
         {
-            if (body is not GameActor actor) return;
-            if (DamageDispatcher.BelongsToActor(body, Attacker)) return;
-            ApplyBurn(actor);
+            if (body is GameActor actor) ApplyBurn(actor);
         }
 
         private void OnAreaEntered(Area2D area)
         {
-            if ((string)area.Name != "HitArea") return;
-
-            var actor = area.Owner as GameActor
-                ?? area.GetParent() as GameActor
-                ?? area.GetParent()?.GetParent() as GameActor;
-            if (actor == null) return;
-            if (DamageDispatcher.BelongsToActor(actor, Attacker)) return;
-            ApplyBurn(actor);
+            if (DamageDispatcher.ResolveDamageReceiver(area, TargetableFactions) is GameActor actor
+                && area == actor.CombatHitArea) ApplyBurn(actor);
         }
 
         /// <summary>对进入火焰环的敌人：首次接触触发一次直接伤害与击退，随后施加灼烧
         /// （重复施加由 DotBurnEffect 的 EffectId 刷新覆盖）。</summary>
         private void ApplyBurn(GameActor target)
         {
-            if (target.IsDeathSequenceActive || target.IsDead) return;
+            if (!AttackContext.Live(Attacker) || !AttackContext.Live(target) || !target.AcceptsAttackContact
+                || (DamageDispatcher.GetFaction(target) & TargetableFactions) == 0
+                || DamageDispatcher.BelongsToActor(target, Attacker) || !_origin.Allows(this, target)
+                || !target.CanBeAffected(null)) return;
 
-            // 首次接触：直接伤害 + 击退（每个敌人仅触发一次，离开再进入不重复）
-            if (_hitActors.Add(target))
-                DealContactDamage(target);
+            // 身体与受击区只结算一次。免伤拒绝接触伤害时不补发击退或灼烧。
+            if (!_hitActors.Add(target.GetInstanceId())) return;
+            if (ContactDamage > 0f && !DamageDispatcher.DealDamage(target, ContactDamage, GlobalPosition, Attacker,
+                    DamageSource.AreaEffect, TargetableFactions, false, requireAcceptedDamage: true)) return;
+            if (!_origin.Allows(this, target)) return;
+            if (ContactDamage > 0f) ApplyContactKnockback(target);
+            if (!AttackContext.Live(target)) return;
 
             foreach (var entry in BurnEffectEntries)
             {
@@ -159,21 +170,12 @@ namespace Kuros.Fx
                 if (entry.InstantiateEffect() is not DotBurnEffect burn) continue;
                 burn.Attacker = Attacker;
                 target.ApplyEffect(burn);
+                if (IsInstanceValid(burn) && burn.GetParent() == null) burn.Free();
             }
         }
 
-        /// <summary>接触瞬间的直接伤害（AreaEffect 来源）与击退（同 KnockbackOnAttackEffect：
-        /// 线性减速总位移 = v0×T/2，故初速度 = 2×距离/时长；ForcedMovement 免疫时跳过）。</summary>
-        private void DealContactDamage(GameActor target)
+        private void ApplyContactKnockback(GameActor target)
         {
-            if (Attacker == null) return;
-
-            if (ContactDamage > 0f)
-            {
-                DamageDispatcher.DealDamage(target, ContactDamage, GlobalPosition, Attacker,
-                    DamageSource.AreaEffect, TargetableFactions, false);
-            }
-
             if (KnockbackDistance <= 0f) return;
             if (target.ActiveImmunities.HasFlag(ImmunityFlags.ForcedMovement)) return;
 

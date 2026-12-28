@@ -132,6 +132,7 @@ namespace Kuros.Fx
 					string baseName = System.IO.Path.GetFileNameWithoutExtension(scene.ResourcePath);
 					if (!string.IsNullOrEmpty(baseName))
 						instance.Name = baseName;
+					if (isEnemy) Kuros.Core.Events.CombatFeedbackEvents.ReportSpawn(instance);
 				}
 			}
 

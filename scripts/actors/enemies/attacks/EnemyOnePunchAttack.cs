@@ -13,6 +13,7 @@ namespace Kuros.Actors.Enemies.Attacks
     public partial class EnemyOnePunchAttack : EnemyAttackTemplate
     {
         protected override bool RequiresAttackArea => true;
+        protected override Vector2 ContactDirection => _dashDirection;
         // 区域由基类统一提供：TriggerAreaPath（起手检测区；未配置 = 不做额外限制）、
         // AttackAreaPath（命中判定带）、DamageAreaPath（伤害落点；未配置不执行区域伤害）。
         // 旧的 DetectionAreaPath / OnePunchAttackAreaPath 已并入基类。
@@ -63,7 +64,7 @@ namespace Kuros.Actors.Enemies.Attacks
             _controller = GetParent() as EnemyAttackController;
 
             _detectionArea = TriggerArea;
-            if (_detectionArea != null)
+            if (_detectionArea != null && Enemy.CombatProfile == null)
             {
 				_detectionArea.Monitoring = true;
                 _detectionArea.BodyEntered += OnDetectionAreaBodyEntered;
@@ -95,7 +96,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
         protected override bool CanStartCore()
         {
-			if (Enemy == null || Enemy.PlayerTarget == null) return false;
+			if (Enemy?.CombatTarget == null) return false;
 			if (IsRunning || IsOnCooldown) return false;
 			if (Enemy.AttackTimer > 0) return false;
 			if (_postAttackCooldown > 0f)
@@ -122,7 +123,6 @@ namespace Kuros.Actors.Enemies.Attacks
 			_skipRecoveryOnePunch = false;
 			_postAttackCooldown = 0f;
 			_pendingCooldownExit = false;
-			_dashPreviousPosition = Enemy?.GlobalPosition ?? Vector2.Zero;
 			_dashDistanceTraveled = 0f;
 			_canAttemptOnePunch = MinDashDistanceBeforeSmash <= 0f;
 			PrepareDashTowardsPlayer();
@@ -152,8 +152,9 @@ namespace Kuros.Actors.Enemies.Attacks
         protected override void OnActivePhase()
         {
 			if (Enemy == null) return;
+			_dashPreviousPosition = Enemy.GlobalPosition;
 			_isDashing = true;
-			Enemy.Velocity = _dashDirection * DashSpeed;
+			Enemy.Velocity = _dashDirection * (DashSpeed * ActionRate);
         }
 
         protected override void OnRecoveryStarted()
@@ -173,6 +174,8 @@ namespace Kuros.Actors.Enemies.Attacks
 
 			if (!_dashFinalized)
 			{
+				// 状态机可能在移动后先于本节点的物理帧结束冲刺，补查最后一段。
+				UpdateDashTravelProgress();
 				FinishDash();
 			}
 
@@ -200,7 +203,7 @@ namespace Kuros.Actors.Enemies.Attacks
 			// 快照延迟计时
 			if (_waitingForSnapshot)
 			{
-				_snapshotTimer -= (float)delta;
+				_snapshotTimer -= (float)delta * ActionRate;
 				if (_snapshotTimer <= 0f)
 				{
 					_waitingForSnapshot = false;
@@ -250,7 +253,7 @@ namespace Kuros.Actors.Enemies.Attacks
 			Vector2 dashStart = Enemy.GlobalPosition;
 			Vector2 direction;
 
-			if (Enemy.PlayerTarget != null)
+			if (Enemy.CombatTarget != null)
 			{
 				// 只在冲刺开始时快照玩家方向；冲刺过程中不再追踪玩家位置点。
 				direction = Enemy.AimPosition - dashStart;
@@ -299,6 +302,12 @@ namespace Kuros.Actors.Enemies.Attacks
         {
 			if (Enemy == null) return false;
 
+            if (Enemy.CombatProfile != null)
+            {
+                bool contact = AttackArea != null && Enemy.TargetOverlaps(AttackArea);
+                DealDamage(DamageArea);
+                return contact;
+            }
             var player = Enemy.PlayerTarget;
 			if (player == null)
 			{
@@ -382,7 +391,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
         private void OnDetectionAreaBodyEntered(Node body)
         {
-            if (Enemy == null || body != Enemy.PlayerTarget) return;
+            if (Enemy == null || Enemy.Distracted || body != Enemy.PlayerTarget) return;
 
 			_playerInsideDetection = true;
 
@@ -391,16 +400,16 @@ namespace Kuros.Actors.Enemies.Attacks
 
 		private void OnDetectionAreaBodyExited(Node body)
 		{
-			if (Enemy == null || body != Enemy.PlayerTarget) return;
+			if (Enemy == null || Enemy.Distracted || body != Enemy.PlayerTarget) return;
 			_playerInsideDetection = false;
 		}
 
 		private void UpdateDetectionTracking()
 		{
-			if (_detectionArea == null || Enemy?.PlayerTarget == null) return;
+			if (_detectionArea == null || Enemy?.CombatTarget == null) return;
 			if (_postAttackCooldown > 0f) return;
 
-			bool overlaps = _detectionArea.OverlapsBody(Enemy.PlayerTarget);
+			bool overlaps = Enemy.TargetBodyOverlaps(_detectionArea);
 			if (overlaps)
 			{
 				_playerInsideDetection = true;
@@ -439,7 +448,9 @@ namespace Kuros.Actors.Enemies.Attacks
 				EnemyDashPropClearer.ClearAhead(Enemy, _dashDirection, PropClearLength, PropClearHeight);
 			UpdateDashTravelProgress();
 
-			if (_canAttemptOnePunch && Enemy.PlayerTarget != null && IsPlayerInsideOnePunchZone(Enemy.PlayerTarget))
+			if (_canAttemptOnePunch && (Enemy.CombatProfile != null
+                ? AttackArea != null && Enemy.TargetOverlaps(AttackArea)
+                : Enemy.PlayerTarget != null && IsPlayerInsideOnePunchZone(Enemy.PlayerTarget)))
 			{
 				FinishDash(forceGrab: true);
 				return;
@@ -454,14 +465,10 @@ namespace Kuros.Actors.Enemies.Attacks
 				return;
 			}
 
-			float maxStep = DashSpeed * (float)delta;
-			if (toTarget.LengthSquared() <= maxStep * maxStep)
-			{
-				FinishDash();
-				return;
-			}
-
-			Enemy.Velocity = _dashDirection * DashSpeed;
+			// 快照距离沿用原速推导。MoveAndSlide 用物理步长，末步按实际剩余距离限速。
+			float speed = DashSpeed * ActionRate;
+			if (delta > 0) speed = Mathf.Min(speed, projected / (float)delta);
+			Enemy.Velocity = _dashDirection * speed;
 		}
 
 		private void FinishDash(bool forceGrab = false)
@@ -498,16 +505,18 @@ namespace Kuros.Actors.Enemies.Attacks
 		{
 			if (Enemy == null) return;
 			Vector2 currentPosition = Enemy.GlobalPosition;
-			float moved = (_dashPreviousPosition - currentPosition).Length();
-			if (moved > 0f)
+			Vector2 motion = _dashPreviousPosition - currentPosition;
+			_dashPreviousPosition = currentPosition;
+			_dashDistanceTraveled += motion.Length();
+			if (!_canAttemptOnePunch)
 			{
-				_dashDistanceTraveled += moved;
-				_dashPreviousPosition = currentPosition;
-				if (!_canAttemptOnePunch && _dashDistanceTraveled >= MinDashDistanceBeforeSmash)
-				{
-					_canAttemptOnePunch = true;
-				}
+				float activeDistance = _dashDistanceTraveled - MinDashDistanceBeforeSmash;
+				if (activeDistance < 0f) return;
+				_canAttemptOnePunch = true;
+				motion = motion.LimitLength(activeDistance);
 			}
+			// 穿透目标不截停冲刺，沿途与终点共用一次命中记录。
+			CheckDashContacts(DamageArea, motion, _dashDirection);
 		}
 
         private void AlignFacingWithPlayer()
@@ -523,6 +532,7 @@ namespace Kuros.Actors.Enemies.Attacks
 		protected override void OnAttackFinished()
 		{
 			base.OnAttackFinished();
+			_waitingForSnapshot = false;
 			// 清冲刺状态与残留速度：dash 中被 Cancel 打断会跳过 FinishDash/Recovery
 			// （_isDashing 残留 true）——_PhysicsProcess 的 UpdateDashMovement 会在后续
 			// 攻击期间每帧写入 dash 速度（如 Guard1 近战攻击时移动）

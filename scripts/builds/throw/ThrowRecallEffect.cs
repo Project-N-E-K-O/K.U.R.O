@@ -43,7 +43,7 @@ namespace Kuros.Builds.Throw
         private void OnPieceThrown(RigidBodyWorldItemEntity entity)
         {
             if (Actor == null || !GodotObject.IsInstanceValid(entity)) return;
-            if (entity.LastDroppedBy != Actor) return;
+            if (entity.LastDroppedBy != Actor || entity.CurrentStack?.Issue != null) return;
 
             entity.KeepAfterLanding = true;
 

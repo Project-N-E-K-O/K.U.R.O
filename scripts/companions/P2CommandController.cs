@@ -17,6 +17,8 @@ public partial class P2CommandController : CanvasLayer
     [Export] public P2CompanionController Companion { get; set; } = null!;
     [Export] public P2SupportExecutor? Skills { get; set; }
     [Export] public string ActionName { get; set; } = InputActions.CompanionCommand;
+    /// <summary>前往到点后允许原地自动支援。挑战箱确认等专用驻留不使用这项授权。</summary>
+    [Export] public bool AllowStandbySupport { get; set; } = true;
     [Export(PropertyHint.Range, "0.1,1.5,0.05")] public float LongPressSeconds { get; set; } = 0.35f;
     [Export(PropertyHint.Range, "1,100,1")] public float CancelRadiusPixels { get; set; } = 32;
     [Export] public Color SelectionColor { get; set; } = new("ffe084");
@@ -190,7 +192,8 @@ public partial class P2CommandController : CanvasLayer
     private bool DispatchSelected()
     {
         if (_selectedSkill == null)
-            return _tasks.TryCommand(_recall ? P2TaskKind.Recall : P2TaskKind.HoldPosition,_point);
+            return _recall ? _tasks.TryCommand(P2TaskKind.Recall)
+                : _tasks.TryCommand(P2TaskKind.HoldPosition, _point, allowStandbySupport: AllowStandbySupport);
         var choice = Skills!.ManualChoices(_point).FirstOrDefault(c=>c.Skill==_selectedSkill && c.Confirm==null);
         return choice != null && Skills.TryManual(choice);
     }

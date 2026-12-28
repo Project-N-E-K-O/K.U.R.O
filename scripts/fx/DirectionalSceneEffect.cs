@@ -18,10 +18,23 @@ namespace Kuros.Fx
 	/// 3. 轨道路径改为 .:SpawnAtMarker / .:DestroySelf（不再需要 ..）
 	/// 4. 根 AnimationPlayer 加入 AnimationPlayers 数组，_Ready 自动同步播放
 	/// </summary>
-	public partial class DirectionalSceneEffect : Node2D, IFacingDirectional, IAttackerProvider
+	public partial class DirectionalSceneEffect : Node2D, IFacingDirectional, IAttackContextReceiver
 	{
 		/// <summary>攻击来源（AttackEffectEntry 生成链自动注入）：转发给子级 ContactDamageBarrier 墙体的接触伤害。</summary>
 		public GameActor? Attacker { get; set; }
+		public AttackContext? AttackContext { get; set; }
+
+		public override void _EnterTree()
+		{
+			// 需在墙体自己的 _Ready 打开物理碰撞前完成身份和主人例外注入。
+			if (AttackContext is not { IsRestricted: true } context) return;
+			foreach (var child in GetChildren())
+				if (child is MeetingBarrier wall)
+				{
+					wall.AttackContext = context;
+					wall.Attacker = context.Attacker;
+				}
+		}
 		[ExportGroup("Animation")]
 		/// <summary>单条指定动画：**非空则无视朝向固定播这一条**，优先于 AnimLeft/AnimRight。
 		/// 适合"只有一段表演"的场景（如 rogueAI 表演体的 leave / move_down / wake_up）——
@@ -96,6 +109,8 @@ namespace Kuros.Fx
 
 		private void SpawnEntryAtMarker(int entryIndex, Marker2D marker)
 		{
+			// 关卡的动画轨道可能投放敌人或机关，独立攻击只使用场景内已有的表现和墙体。
+			if (AttackContext is { IsRestricted: true } || EnemyAttackLifetime.IsCancelled(this)) return;
 			if (entryIndex < 0 || entryIndex >= SpawnEntries.Count) return;
 			var entry = SpawnEntries[entryIndex];
 			if (entry?.Scene == null) return;

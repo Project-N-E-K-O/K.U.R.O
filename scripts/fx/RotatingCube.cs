@@ -9,7 +9,7 @@ namespace Kuros.Fx
     /// 三层 Sprite2D 叠加渲染：FaceFill（面+二进制雨）+ Wireframe（发光线框）+ BuildMask（构建扫描线）。
     /// 生命周期：spawn 构建动画 → 直线飞行 → 超时或命中后 despawn 消解动画。
     /// </summary>
-    public partial class RotatingCube : Node2D, IFacingDirectional, IAttackerProvider
+    public partial class RotatingCube : Node2D, IFacingDirectional, IAttackContextReceiver
     {
         [ExportCategory("Movement")]
         [Export] public bool FacingRight { get; set; } = true;
@@ -73,11 +73,19 @@ namespace Kuros.Fx
         private float _despawnTimer;
         // 命中后不再造成伤害，直接销毁
         private bool _hit;
-        // 攻击来源（父节点下的敌人），用于同阵营伤害过滤
-        private GameActor? _attacker;
+        /// <summary>生成方传入的攻击来源，销毁时继续传给衍生特效。</summary>
+        public GameActor? Attacker { get; set; }
+        public AttackContext? AttackContext { get; set; }
 
         public override void _Ready()
         {
+            // 空阵营的碎片只做表现，不能因为部署授权而附带一次额外伤害。
+            if (TargetableFactions != TargetableFactions.None && AttackContext != null)
+            {
+                var self = AllowSelfDamage;
+                AttackContext.ApplyPermissions(ref TargetableFactions, ref self, directed: true);
+                AllowSelfDamage = self;
+            }
             _timer = Duration;
             _spawning = true;
             _despawning = false;
@@ -87,19 +95,24 @@ namespace Kuros.Fx
             ResolveMaterials();
 
             _attackArea = GetNodeOrNull<Area2D>("AttackArea");
-            if (_attackArea != null)
+            if (_attackArea != null && AttackContext?.IsRestricted != true)
             {
                 ApplyCollisionMaskOverride();
                 _attackArea.BodyEntered += OnAttackAreaBodyEntered;
+                _attackArea.CollisionMask = DamageDispatcher.IncludeFeedback(_attackArea.CollisionMask, TargetableFactions);
                 _attackArea.AreaEntered += OnAttackAreaAreaEntered;
             }
 
-            ResolveAttacker();
             PlaySpawnAnimation();
         }
 
         public override void _Process(double delta)
         {
+            if (AttackContext is { IsRestricted: true } context && (context.IsCancelled || !context.Contains(this)))
+            {
+                QueueFree();
+                return;
+            }
             float dt = (float)delta;
 
             // ———— 消解阶段 ————
@@ -119,6 +132,22 @@ namespace Kuros.Fx
 
             // 匀速直线飞行
             GlobalPosition += _velocity * dt;
+            if (AttackContext is { IsRestricted: true } limited)
+            {
+                if (!limited.Contains(this)) { QueueFree(); return; }
+                if (!_despawning && Damage > 0 && TargetableFactions != TargetableFactions.None)
+                {
+                    foreach (var actor in limited.TargetsInArea(_attackArea))
+                    {
+                        if (!limited.TryDamage(actor, Damage, GlobalPosition)) continue;
+                        if (AttackContext.Live(actor) && limited.Allows(actor)) ApplyKnockback(actor);
+                        _hit = true;
+                        SpawnDestroyEffect();
+                        QueueFree();
+                        return;
+                    }
+                }
+            }
 
             // 飞行计时（仅非 despawn 期间，避免重复触发 Destroy）
             if (!_despawning)
@@ -141,7 +170,7 @@ namespace Kuros.Fx
         public override void _ExitTree()
         {
             // 断开信号，防止悬空引用
-            if (_attackArea != null)
+            if (_attackArea != null && AttackContext?.IsRestricted != true)
             {
                 _attackArea.BodyEntered -= OnAttackAreaBodyEntered;
                 _attackArea.AreaEntered -= OnAttackAreaAreaEntered;
@@ -165,7 +194,7 @@ namespace Kuros.Fx
             var tree = GetTree();
             if (tree == null) return;
 
-            var tween = tree.CreateTween();
+            var tween = CreateTween();
             tween.SetParallel(true);
 
             // 构建进度 0→1：扫描线从下往上 reveal 线框 + 面，同时 alpha 淡入
@@ -203,7 +232,7 @@ namespace Kuros.Fx
                 var target = ResolveAimTarget();
                 if (target != null)
                 {
-                    Vector2 toTarget = GetAimCenter(target) - GlobalPosition;
+                    Vector2 toTarget = AttackContext.AimCenter(target) - GlobalPosition;
                     if (toTarget != Vector2.Zero)
                     {
                         // 全角度追踪：X 不取绝对值，目标在后方时也朝目标方向飞行
@@ -246,8 +275,9 @@ namespace Kuros.Fx
             var instance = DestroyEffect.Instantiate();
             if (instance is Node2D node2D)
             {
-                GetParent()?.AddChild(node2D);
-                node2D.GlobalPosition = GlobalPosition;
+                if (!AttackContext.TryBind(node2D, Attacker, AttackContext)) { node2D.Free(); return; }
+                EnemyAttackLifetime.Inherit(node2D, this);
+                DestructionVisuals.PlaceAndAdd(node2D, GetParent(), GlobalPosition);
 
                 // 将 cube 的飞行方向传递给 ParticleBurst，使其爆散方向与飞行方向一致
                 if (node2D is ParticleBurst burst && _velocity.LengthSquared() > 0.01f)
@@ -308,12 +338,13 @@ namespace Kuros.Fx
         private void OnAttackAreaBodyEntered(Node body)
         {
             if (_hit || _spawning) return;
-            if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(body, _attacker)) return;
+            if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(body, Attacker)) return;
 
             // 传 null 跳过 IsHitByArea 二次重叠检测：信号已确认碰撞，
             // 高速飞行时二次查询可能与物理状态错开导致漏伤害
-            bool dealt = DamageDispatcher.DealDamage(body, Damage, GlobalPosition, _attacker,
-                DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, null, _velocity);
+            bool dealt = DamageDispatcher.DealDamage(body, Damage, GlobalPosition, Attacker,
+                DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, null, _velocity,
+                impact: new(_velocity.Normalized(), KnockbackDistance, KnockbackDuration));
             if (!dealt)
             {
                 // 仅 AirWall（空气墙）拦截销毁，其他物理体（地面/障碍/投掷物）不拦截
@@ -341,16 +372,16 @@ namespace Kuros.Fx
         private void OnAttackAreaAreaEntered(Area2D area)
         {
             if (_hit || _spawning) return;
-            // 仅接受目标的 HitArea，避免敌人的攻击判定区等误触发
-            if ((string)area.Name != "HitArea") return;
-            var target = area.Owner ?? area;
-            if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(target, _attacker)) return;
+            if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(area, Attacker)) return;
+            var target = DamageDispatcher.ResolveDamageReceiver(area, TargetableFactions);
+            if (target == null || !DamageDispatcher.IsHitCollider(area, target, false)) return;
 
-            bool dealt = DamageDispatcher.DealDamage(target, Damage, GlobalPosition, _attacker,
-                DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, null, _velocity);
+            bool dealt = DamageDispatcher.DealDamage(area, Damage, GlobalPosition, Attacker,
+                DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, null, _velocity,
+                impact: new(_velocity.Normalized(), KnockbackDistance, KnockbackDuration));
             if (!dealt) return;
 
-            if (area.Owner is GameActor hitActor)
+            if (target is GameActor hitActor)
                 ApplyKnockback(hitActor);
 
             _hit = true;
@@ -368,37 +399,7 @@ namespace Kuros.Fx
         }
 
         /// <summary>
-        /// 显式设置的攻击来源（由生成方传入，如玩家投掷的弹幕 → 玩家）。
-        /// 直接映射 _attacker：生成方在 AddChild 之后赋值也能立即生效（_Ready 已解析过）。
-        /// </summary>
-        public GameActor? Attacker
-        {
-            get => _attacker;
-            set => _attacker = value;
-        }
-
-        /// <summary>
-        /// 在父节点的子节点中查找第一个 "enemies" 组 GameActor 作为攻击来源（无显式设置时）。
-        /// </summary>
-        private void ResolveAttacker()
-        {
-            if (_attacker != null && GodotObject.IsInstanceValid(_attacker))
-                return;
-
-            var parent = GetParent();
-            if (parent == null) return;
-            foreach (var child in parent.GetChildren())
-            {
-                if (child.IsInGroup("enemies") && child is GameActor ga)
-                {
-                    _attacker = ga;
-                    break;
-                }
-            }
-        }
-
-        /// <summary>
-        /// 按 TargetableFactions 选择瞄准目标：玩家、最近敌人，或两者中的最近者。
+        /// 出手上下文指定瞄准目标。独立的道具效果沿用资源阵营选择最近的合法对象。
         /// 跳过**常态免疫**目标（<see cref="GameActor.CanBeAffected"/> 为 false 的敌人，如 rogueAI 本体 /
         /// 磁铁臂 / netAdmin）——朝它们飞只会白跑一趟；注意只认这一道闸，无敌帧、伤害拦截（延迟损伤/护盾）
         /// 这类"伤害仍然到达"的状态**不能**当作筛选条件。
@@ -406,12 +407,14 @@ namespace Kuros.Fx
         /// </summary>
         private Node2D? ResolveAimTarget()
         {
+            if (AttackContext is { } context) return context.ResolveTarget();
             float bestDistSq = float.MaxValue;
             Node2D? best = null;
 
             if (TargetableFactions.HasFlag(TargetableFactions.Player))
             {
-                var player = GetTree().GetFirstNodeInGroup("player") as Node2D;
+                var player = Attacker is SampleEnemy enemy && IsInstanceValid(enemy)
+                    ? enemy.CombatTarget : GetTree().GetFirstNodeInGroup("player") as Node2D;
                 if (player != null && GodotObject.IsInstanceValid(player))
                 {
                     float d = player.GlobalPosition.DistanceSquaredTo(GlobalPosition);
@@ -434,18 +437,5 @@ namespace Kuros.Fx
             return best;
         }
 
-        /// <summary>
-        /// 获取目标的受击判定中心（HitArea 的 CollisionShape2D 全局位置），
-        /// 用于计算飞行方向时的垂直偏移。
-        /// </summary>
-        private static Vector2 GetAimCenter(Node2D target)
-        {
-            var hitArea = target.GetNodeOrNull<Area2D>("HitArea")
-                ?? target.FindChild("HitArea", recursive: true, owned: false) as Area2D;
-            var hitShape = hitArea?.GetNodeOrNull<CollisionShape2D>("CollisionShape2D");
-            return hitShape?.GlobalPosition
-                ?? hitArea?.GlobalPosition
-                ?? target.GlobalPosition;
-        }
     }
 }

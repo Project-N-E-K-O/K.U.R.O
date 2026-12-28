@@ -1,0 +1,59 @@
+[gd_scene load_steps=6 format=3 uid="uid://bcmcbaxo51mqj"]
+
+[ext_resource type="Texture2D" uid="uid://50c7v1pg7c7j" path="res://assets/environments/scene_4_hotel/OfficePartitionA_fwd.png" id="3_0hd2h"]
+[ext_resource type="Shader" uid="uid://sy1wcbveay3p" path="res://shaders/materials/rect_edge_fade.gdshader" id="3_nnhcj"]
+[ext_resource type="Script" uid="uid://ch3pldopfd7tr" path="res://scripts/effects/AreaSpriteFadeTrigger.cs" id="4_fade"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_0fd7n"]
+shader = ExtResource("3_nnhcj")
+shader_parameter/fade_left = 0.3999999910592
+shader_parameter/fade_right = 0.3999999910592
+shader_parameter/fade_top = 0.249999994412
+shader_parameter/fade_bottom = 0.249999994412
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_fade"]
+size = Vector2(300, 800)
+
+[node name="VerIntWall_D" type="Node2D"]
+z_index = 2
+
+[node name="ColorRect" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_0fd7n")
+offset_left = -300.0
+offset_top = -400.0
+offset_right = 300.0
+offset_bottom = 800.0
+color = Color(0, 0, 0, 1)
+
+[node name="wall" type="Sprite2D" parent="."]
+position = Vector2(0, -375)
+scale = Vector2(1, 1.2)
+texture = ExtResource("3_0hd2h")
+offset = Vector2(0, -527)
+region_enabled = true
+region_rect = Rect2(0, 0, 500, 260)
+
+[node name="Wall" type="Sprite2D" parent="wall"]
+position = Vector2(0, 245.83334)
+texture = ExtResource("3_0hd2h")
+region_enabled = true
+region_rect = Rect2(0, 28, 500, 1288)
+
+[node name="WallAnchor" type="Marker2D" parent="."]
+position = Vector2(0, 150)
+
+[node name="FadeArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 6
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="FadeArea"]
+position = Vector2(0, -600)
+shape = SubResource("RectangleShape2D_fade")
+
+[node name="FadeTrigger" type="Node" parent="."]
+script = ExtResource("4_fade")
+TriggerAreaPath = NodePath("../FadeArea")
+TargetPath = NodePath("../wall")
+ActorGroupNames = PackedStringArray("player", "enemies")
+FadedAlpha = 0.8

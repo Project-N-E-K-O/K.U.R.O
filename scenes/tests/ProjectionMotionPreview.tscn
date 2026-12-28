@@ -1,0 +1,32 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/tests/ProjectionMotionPreview.cs" id="script"]
+[ext_resource type="PackedScene" path="res://resources/effects/SearchlightProjection.tscn" id="lamp"]
+[ext_resource type="PackedScene" path="res://resources/effects/HealingArea.tscn" id="field"]
+[ext_resource type="Resource" path="res://resources/companions/skills/branches/Heal_Field.tres" id="skill"]
+[ext_resource type="Texture2D" path="res://assets/environments/scene_3_hotel/地面A.png" id="floor"]
+[ext_resource type="Material" path="res://shaders/materials/floors/C_diamond_a.tres" id="tile"]
+[ext_resource type="FontFile" path="res://assets/fonts/TsangerYuMoW04.ttf" id="font"]
+
+[node name="ProjectionMotionPreview" type="Node2D" node_paths=PackedStringArray("Lamp", "Field")]
+script = ExtResource("script")
+Lamp = NodePath("Searchlight")
+Field = NodePath("HealingArea")
+HealingBranch = ExtResource("skill")
+HudFont = ExtResource("font")
+
+[node name="Floor" type="Sprite2D" parent="."]
+z_index = -1
+self_modulate = Color(0.19, 0.24, 0.34, 1)
+material = ExtResource("tile")
+position = Vector2(960, 540)
+scale = Vector2(0.72, 0.72)
+texture = ExtResource("floor")
+
+[node name="Searchlight" parent="." instance=ExtResource("lamp")]
+position = Vector2(486, 690)
+scale = Vector2(1.1, 1.1)
+
+[node name="HealingArea" parent="." instance=ExtResource("field")]
+position = Vector2(1434, 628)
+scale = Vector2(0.9, 0.9)

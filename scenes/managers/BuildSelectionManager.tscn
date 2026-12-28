@@ -1,6 +1,7 @@
-[gd_scene load_steps=61 format=3 uid="uid://bjwnor5ufbb8r"]
+[gd_scene load_steps=82 format=3 uid="uid://bjwnor5ufbb8r"]
 
 [ext_resource type="Script" uid="uid://d3t47ery0onnl" path="res://scripts/managers/BuildSelectionManager.cs" id="1"]
+[ext_resource type="Resource" path="res://resources/rewards/Coins_10.tres" id="black_compensation"]
 [ext_resource type="Script" uid="uid://7jkau6kxuvlf" path="res://scripts/systems/ScoreThresholdCurve.cs" id="2"]
 [ext_resource type="Script" uid="uid://3bb6nng4vb53" path="res://scripts/systems/BuildEffectDefinition.cs" id="3"]
 [ext_resource type="Script" uid="uid://d15dq05a2mlxn" path="res://scripts/systems/BuildCoreDefinition.cs" id="3_core"]
@@ -20,7 +21,7 @@
 [ext_resource type="Resource" uid="uid://byggwwdffsyf8" path="res://resources/builds/BuildMachine_B_004.tres" id="21_fiv8j"]
 [ext_resource type="Resource" uid="uid://orpyd8uc48vo" path="res://resources/builds/buildcore/MachineCore.tres" id="22"]
 [ext_resource type="Resource" uid="uid://bf6fw01kvd61g" path="res://resources/builds/BuildMachine_B_005.tres" id="22_f3soq"]
-[ext_resource type="Resource" uid="uid://b5spe72g4msa6" path="res://resources/builds/buildcore/WaiterCore.tres" id="23"]
+[ext_resource type="Resource" path="res://resources/builds/buildcore/ReplicaCore.tres" id="23"]
 [ext_resource type="Resource" uid="uid://8em5dh01naf" path="res://resources/builds/BuildMachine_B_006.tres" id="23_a8dc1"]
 [ext_resource type="Resource" uid="uid://duea1v557tmn0" path="res://resources/builds/buildcore/ThrowCore.tres" id="24"]
 [ext_resource type="Resource" uid="uid://b5gta1na2nfce" path="res://resources/builds/BuildMachine_B_007.tres" id="24_qq6bi"]
@@ -59,6 +60,26 @@
 [ext_resource type="Resource" uid="uid://b4nx8kqv2mwrt" path="res://resources/builds/BuildThrow_B_008.tres" id="56_b008"]
 [ext_resource type="Resource" uid="uid://bafrepxbd1b37" path="res://resources/builds/BuildThrow_B_009.tres" id="57_b009"]
 [ext_resource type="Resource" uid="uid://4fn2rhqxbu8s" path="res://resources/builds/BuildThrow_B_010.tres" id="58_b010"]
+[ext_resource type="Resource" path="res://resources/builds/BuildReplica_A_001.tres" id="replica_a1"]
+[ext_resource type="Resource" path="res://resources/builds/BuildReplica_A_002.tres" id="replica_a2"]
+[ext_resource type="Resource" path="res://resources/builds/BuildReplica_A_003.tres" id="replica_a3"]
+[ext_resource type="Resource" path="res://resources/builds/BuildReplica_A_004.tres" id="replica_a4"]
+[ext_resource type="Resource" path="res://resources/builds/BuildReplica_A_005.tres" id="replica_a5"]
+[ext_resource type="Resource" path="res://resources/builds/BuildReplica_A_006.tres" id="replica_a6"]
+[ext_resource type="Resource" path="res://resources/builds/BuildReplica_B_001.tres" id="replica_b1"]
+[ext_resource type="Resource" path="res://resources/builds/BuildReplica_B_002.tres" id="replica_b2"]
+[ext_resource type="Resource" path="res://resources/builds/BuildReplica_B_003.tres" id="replica_b3"]
+[ext_resource type="Resource" path="res://resources/builds/BuildReplica_B_004.tres" id="replica_b4"]
+[ext_resource type="Resource" path="res://resources/builds/BuildReplica_B_005.tres" id="replica_b5"]
+[ext_resource type="Resource" path="res://resources/builds/BuildReplica_B_006.tres" id="replica_b6"]
+[ext_resource type="Resource" path="res://resources/builds/BuildReplica_B_007.tres" id="replica_b7"]
+[ext_resource type="Resource" path="res://resources/builds/BuildReplica_C_001.tres" id="replica_c1"]
+[ext_resource type="Resource" path="res://resources/builds/BuildReplica_C_002.tres" id="replica_c2"]
+[ext_resource type="Resource" path="res://resources/builds/BuildReplica_C_003.tres" id="replica_c3"]
+[ext_resource type="Resource" path="res://resources/builds/BuildReplica_C_004.tres" id="replica_c4"]
+[ext_resource type="Resource" path="res://resources/builds/BuildReplica_C_005.tres" id="replica_c5"]
+[ext_resource type="Resource" path="res://resources/builds/BuildReplica_C_006.tres" id="replica_c6"]
+[ext_resource type="Resource" path="res://resources/builds/BuildReplica_C_007.tres" id="replica_c7"]
 
 [sub_resource type="Resource" id="ThresholdCurve"]
 script = ExtResource("2")
@@ -70,8 +91,9 @@ metadata/_custom_type_script = "uid://7jkau6kxuvlf"
 [node name="BuildSelectionManager" type="Node"]
 script = ExtResource("1")
 ThresholdCurve = SubResource("ThresholdCurve")
+BlackCardCompensation = ExtResource("black_compensation")
 CorePool = Array[ExtResource("3_core")]([ExtResource("22"), ExtResource("23"), ExtResource("24")])
-EffectPool = Array[ExtResource("3")]([ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("11_51j2i"), ExtResource("12_hmd15"), ExtResource("13_f1ni1"), ExtResource("14_28q7w"), ExtResource("15_sy28j"), ExtResource("16_o8bjk"), ExtResource("17_k6o6d"), ExtResource("7"), ExtResource("8"), ExtResource("9"), ExtResource("21_fiv8j"), ExtResource("22_f3soq"), ExtResource("23_a8dc1"), ExtResource("24_qq6bi"), ExtResource("25_y7t65"), ExtResource("26_gaso4"), ExtResource("27_tqvmv"), ExtResource("28_f3soq"), ExtResource("29_qq6bi"), ExtResource("30_y7t65"), ExtResource("31_gaso4"), ExtResource("32_tqvmv"), ExtResource("33_tqvmv"), ExtResource("34_an8ih"), ExtResource("35_hia2b"), ExtResource("36_jnoys"), ExtResource("37_k2m2"), ExtResource("38_k2m3"), ExtResource("39_k2m4"), ExtResource("41_k2m6"), ExtResource("44_k2m9"), ExtResource("45_k2m10"), ExtResource("46_k2m11"), ExtResource("47_k2m12"), ExtResource("42_k2m7"), ExtResource("43_k2m8"), ExtResource("48_k2m13"), ExtResource("49_k2m14"), ExtResource("50_k2m15"), ExtResource("50_q1nqq"), ExtResource("51_fbqki"), ExtResource("52_b003"), ExtResource("53_nf4nu"), ExtResource("53_b005"), ExtResource("54_b006"), ExtResource("55_b007"), ExtResource("56_b008"), ExtResource("57_b009"), ExtResource("58_b010")])
+EffectPool = Array[ExtResource("3")]([ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("11_51j2i"), ExtResource("12_hmd15"), ExtResource("13_f1ni1"), ExtResource("14_28q7w"), ExtResource("15_sy28j"), ExtResource("16_o8bjk"), ExtResource("17_k6o6d"), ExtResource("7"), ExtResource("8"), ExtResource("9"), ExtResource("21_fiv8j"), ExtResource("22_f3soq"), ExtResource("23_a8dc1"), ExtResource("24_qq6bi"), ExtResource("25_y7t65"), ExtResource("26_gaso4"), ExtResource("27_tqvmv"), ExtResource("28_f3soq"), ExtResource("29_qq6bi"), ExtResource("30_y7t65"), ExtResource("31_gaso4"), ExtResource("32_tqvmv"), ExtResource("33_tqvmv"), ExtResource("34_an8ih"), ExtResource("35_hia2b"), ExtResource("36_jnoys"), ExtResource("37_k2m2"), ExtResource("38_k2m3"), ExtResource("39_k2m4"), ExtResource("41_k2m6"), ExtResource("44_k2m9"), ExtResource("45_k2m10"), ExtResource("46_k2m11"), ExtResource("47_k2m12"), ExtResource("42_k2m7"), ExtResource("43_k2m8"), ExtResource("48_k2m13"), ExtResource("49_k2m14"), ExtResource("50_k2m15"), ExtResource("50_q1nqq"), ExtResource("51_fbqki"), ExtResource("52_b003"), ExtResource("53_nf4nu"), ExtResource("53_b005"), ExtResource("54_b006"), ExtResource("55_b007"), ExtResource("56_b008"), ExtResource("57_b009"), ExtResource("58_b010"), ExtResource("replica_a1"), ExtResource("replica_a2"), ExtResource("replica_a3"), ExtResource("replica_a4"), ExtResource("replica_a5"), ExtResource("replica_a6"), ExtResource("replica_b1"), ExtResource("replica_b2"), ExtResource("replica_b3"), ExtResource("replica_b4"), ExtResource("replica_b5"), ExtResource("replica_b6"), ExtResource("replica_b7"), ExtResource("replica_c1"), ExtResource("replica_c2"), ExtResource("replica_c3"), ExtResource("replica_c4"), ExtResource("replica_c5"), ExtResource("replica_c6"), ExtResource("replica_c7")])
 RarityMultiplier = Dictionary[String, float]({
 "Common": 3.0,
 "Epic": 1.0,

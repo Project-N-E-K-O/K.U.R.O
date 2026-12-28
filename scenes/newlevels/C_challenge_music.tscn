@@ -1,0 +1,129 @@
+[gd_scene load_steps=15 format=3 uid="uid://c04r3mgx7s47m"]
+
+[ext_resource type="PackedScene" path="res://scenes/environments/chest_code_lock.tscn" id="access"]
+[ext_resource type="PackedScene" uid="uid://dljq0wjncyrhy" path="res://scenes/environments/reward_chest.tscn" id="chest"]
+[ext_resource type="Texture2D" uid="uid://bh8t4jl8ruovc" path="res://assets/environments/scene_3_hotel/地面B.png" id="floor"]
+[ext_resource type="Material" path="res://shaders/materials/floors/C_diamond_b.tres" id="floor_material"]
+[ext_resource type="Script" uid="uid://d1rj05i2ikhu2" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual"]
+[ext_resource type="PackedScene" path="res://scenes/environments/music_stage_number.tscn" id="number"]
+[ext_resource type="PackedScene" uid="uid://c42w3r7eih8ae" path="res://scenes/environments/InstrumentA.tscn" id="piano"]
+[ext_resource type="PackedScene" uid="uid://c5xt38o5uie7r" path="res://scenes/environments/podiumB.tscn" id="podium"]
+[ext_resource type="Texture2D" uid="uid://rdkxsi015v7m" path="res://assets/environments/scene_3_hotel/地面B_反射.png" id="reflection"]
+[ext_resource type="Script" uid="uid://cbcl35xm0jkvl" path="res://scripts/environments/MusicCodeRoom.cs" id="room"]
+[ext_resource type="PackedScene" uid="uid://dnpgia1tt6wyd" path="res://scenes/environments/InstrumentB.tscn" id="sax"]
+[ext_resource type="Script" uid="uid://b5ilcyj5sahny" path="res://scripts/environments/MusicCodeStage.cs" id="stage"]
+[ext_resource type="PackedScene" uid="uid://brw6t41ke7v3d" path="res://scenes/environments/InstrumentC.tscn" id="violin"]
+
+[sub_resource type="NavigationPolygon" id="Navigation"]
+resource_local_to_scene = true
+vertices = PackedVector2Array(-2795, -3170, -2210, -3170, -450, -3170, -205, -3170, 205, -3170, 450, -3170, 2210, -3170, 2795, -3170, -2795, -2050, -2210, -2050, -450, -2050, -205, -2050, 205, -2050, 450, -2050, 2210, -2050, 2795, -2050, -2795, -650, -2210, -650, -450, -650, -205, -650, 205, -650, 450, -650, 2210, -650, 2795, -650, -2795, -220, -2210, -220, -450, -220, -205, -220, 205, -220, 450, -220, 2210, -220, 2795, -220, -2795, 80, -2210, 80, -450, 80, -205, 80, 205, 80, 450, 80, 2210, 80, 2795, 80, -2795, 650, -2210, 650, -450, 650, -205, 650, 205, 650, 450, 650, 2210, 650, 2795, 650, -2795, 2050, -2210, 2050, -450, 2050, -205, 2050, 205, 2050, 450, 2050, 2210, 2050, 2795, 2050, -2795, 3170, -2210, 3170, -450, 3170, -205, 3170, 205, 3170, 450, 3170, 2210, 3170, 2795, 3170)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 9, 8), PackedInt32Array(1, 2, 10, 9), PackedInt32Array(2, 3, 11, 10), PackedInt32Array(3, 4, 12, 11), PackedInt32Array(4, 5, 13, 12), PackedInt32Array(5, 6, 14, 13), PackedInt32Array(6, 7, 15, 14), PackedInt32Array(8, 9, 17, 16), PackedInt32Array(10, 11, 19, 18), PackedInt32Array(11, 12, 20, 19), PackedInt32Array(12, 13, 21, 20), PackedInt32Array(14, 15, 23, 22), PackedInt32Array(16, 17, 25, 24), PackedInt32Array(17, 18, 26, 25), PackedInt32Array(18, 19, 27, 26), PackedInt32Array(19, 20, 28, 27), PackedInt32Array(20, 21, 29, 28), PackedInt32Array(21, 22, 30, 29), PackedInt32Array(22, 23, 31, 30), PackedInt32Array(24, 25, 33, 32), PackedInt32Array(25, 26, 34, 33), PackedInt32Array(26, 27, 35, 34), PackedInt32Array(28, 29, 37, 36), PackedInt32Array(29, 30, 38, 37), PackedInt32Array(30, 31, 39, 38), PackedInt32Array(32, 33, 41, 40), PackedInt32Array(33, 34, 42, 41), PackedInt32Array(34, 35, 43, 42), PackedInt32Array(35, 36, 44, 43), PackedInt32Array(36, 37, 45, 44), PackedInt32Array(37, 38, 46, 45), PackedInt32Array(38, 39, 47, 46), PackedInt32Array(40, 41, 49, 48), PackedInt32Array(42, 43, 51, 50), PackedInt32Array(43, 44, 52, 51), PackedInt32Array(44, 45, 53, 52), PackedInt32Array(46, 47, 55, 54), PackedInt32Array(48, 49, 57, 56), PackedInt32Array(49, 50, 58, 57), PackedInt32Array(50, 51, 59, 58), PackedInt32Array(51, 52, 60, 59), PackedInt32Array(52, 53, 61, 60), PackedInt32Array(53, 54, 62, 61), PackedInt32Array(54, 55, 63, 62)])
+outlines = Array[PackedVector2Array]([PackedVector2Array(-2875, -3250, 2875, -3250, 2875, 3250, -2875, 3250)])
+source_geometry_mode = 2
+agent_radius = 80.0
+
+[node name="C_challenge_music" type="Node2D" node_paths=PackedStringArray("Access", "Stages")]
+y_sort_enabled = true
+script = ExtResource("room")
+Access = NodePath("RewardChest/AccessPolicy")
+Stages = [NodePath("NorthWest"), NodePath("NorthEast"), NodePath("SouthWest"), NodePath("SouthEast")]
+Instruments = Array[PackedScene]([ExtResource("piano"), ExtResource("sax"), ExtResource("violin")])
+PianoScene = ExtResource("piano")
+Footprint = Vector2i(1, 2)
+
+[node name="Environments" type="Node2D" parent="."]
+
+[node name="NorthFloor" type="Sprite2D" parent="Environments"]
+z_index = -11
+material = ExtResource("floor_material")
+position = Vector2(0, -1625)
+texture = ExtResource("floor")
+script = ExtResource("floor_visual")
+NorthExteriorTexture = ExtResource("reflection")
+
+[node name="SouthFloor" type="Sprite2D" parent="Environments"]
+z_index = -11
+material = ExtResource("floor_material")
+position = Vector2(0, 1625)
+texture = ExtResource("floor")
+
+[node name="FloorSeam" type="Sprite2D" parent="Environments"]
+z_index = -11
+material = ExtResource("floor_material")
+position = Vector2(0, 254)
+scale = Vector2(1, -1.05)
+texture = ExtResource("floor")
+region_enabled = true
+region_rect = Rect2(0, 964, 5750, 1824)
+
+[node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+visible = false
+navigation_polygon = SubResource("Navigation")
+
+[node name="NorthWest" type="Node2D" parent="." node_paths=PackedStringArray("NumberVisual")]
+y_sort_enabled = true
+position = Vector2(-1225, -1350)
+script = ExtResource("stage")
+NumberVisual = NodePath("NumberVisual")
+
+[node name="Podium" parent="NorthWest" instance=ExtResource("podium")]
+z_index = -1
+
+[node name="NumberVisual" parent="NorthWest" instance=ExtResource("number")]
+position = Vector2(0, 690)
+Perspective = 0.2
+Thickness = 36.0
+FrameIrregularity = 0.015
+
+[node name="NorthEast" type="Node2D" parent="." node_paths=PackedStringArray("NumberVisual")]
+y_sort_enabled = true
+position = Vector2(1225, -1350)
+script = ExtResource("stage")
+NumberVisual = NodePath("NumberVisual")
+
+[node name="Podium" parent="NorthEast" instance=ExtResource("podium")]
+z_index = -1
+
+[node name="NumberVisual" parent="NorthEast" instance=ExtResource("number")]
+position = Vector2(0, 690)
+PreviewNumber = 2
+Perspective = 0.2
+Thickness = 36.0
+FrameIrregularity = 0.015
+
+[node name="SouthWest" type="Node2D" parent="." node_paths=PackedStringArray("NumberVisual")]
+y_sort_enabled = true
+position = Vector2(-1225, 1350)
+script = ExtResource("stage")
+NumberVisual = NodePath("NumberVisual")
+
+[node name="Podium" parent="SouthWest" instance=ExtResource("podium")]
+z_index = -1
+
+[node name="NumberVisual" parent="SouthWest" instance=ExtResource("number")]
+position = Vector2(0, 690)
+PreviewNumber = 3
+Perspective = 0.2
+Thickness = 36.0
+FrameIrregularity = 0.015
+
+[node name="SouthEast" type="Node2D" parent="." node_paths=PackedStringArray("NumberVisual")]
+y_sort_enabled = true
+position = Vector2(1225, 1350)
+script = ExtResource("stage")
+NumberVisual = NodePath("NumberVisual")
+
+[node name="Podium" parent="SouthEast" instance=ExtResource("podium")]
+z_index = -1
+
+[node name="NumberVisual" parent="SouthEast" instance=ExtResource("number")]
+position = Vector2(0, 690)
+PreviewNumber = 4
+Perspective = 0.2
+Thickness = 36.0
+FrameIrregularity = 0.015
+
+[node name="RewardChest" parent="." instance=ExtResource("chest")]
+AllowCompanionOpen = false
+
+[node name="AccessPolicy" parent="RewardChest" instance=ExtResource("access")]

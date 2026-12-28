@@ -9,6 +9,10 @@ namespace Kuros.Actors.Enemies.Attacks
     /// </summary>
     public partial class EnemyNormalGuard4AttackController : EnemyFatigueAttackControllerBase
     {
+        // 部署不接收来袭攻击，无法触发招架。保留主动劈砍。
+        protected override bool IsAttackAllowed(EnemyAttackTemplate attack)
+            => (Enemy.CombatProfile == null || attack is not EnemyGuard4CounterAttack) && base.IsAttackAllowed(attack);
+
         public EnemyNormalGuard4AttackController()
         {
             MeleeAttackName = "SimpleMeleeAttack";

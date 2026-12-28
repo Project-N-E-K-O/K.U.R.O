@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ItemDefinition" load_steps=12 format=3 uid="uid://gk8m663xkqb8"]
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=13 format=3 uid="uid://gk8m663xkqb8"]
 
 [ext_resource type="Script" uid="uid://b4tcdtjy6u7ee" path="res://scripts/items/attributes/ItemAttributeEntry.cs" id="1_jjxqd"]
 [ext_resource type="Script" uid="uid://bv0es4osw3x0r" path="res://scripts/items/effects/ItemEffectEntry.cs" id="2_e4fpc"]
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" uid="uid://duq7gvippbjmp" path="res://scenes/actors/etc/HitI.tscn" id="5_jjxqd"]
 [ext_resource type="Texture2D" uid="uid://c8ydht4pq6k32" path="res://assets/ui/throw_bar/方块+.png" id="6_jjxqd"]
 [ext_resource type="Script" uid="uid://dfgtff7mly02w" path="res://scripts/items/ItemDefinition.cs" id="7_4k8re"]
+[ext_resource type="Resource" path="res://resources/audio/materials/Digital.tres" id="material_audio"]
 
 [sub_resource type="Resource" id="Resource_ab7ls"]
 script = ExtResource("1_jjxqd")
@@ -57,4 +58,5 @@ ThrowParabolicPeakHeight = 100.0
 ThrowHorizontalDistance = 0.0
 ThrowParabolicLandingYOffset = 250.0
 ThrowTier = 2
+FurnitureAudio = ExtResource("material_audio")
 WorldScenePath = "uid://cdh355cck8c0d"

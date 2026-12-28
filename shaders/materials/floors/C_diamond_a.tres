@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3 uid="uid://c8nd0iiw0fd24"]
+
+[ext_resource type="Shader" uid="uid://bstofdimices7" path="res://shaders/materials/floor_tile_density.gdshader" id="1_density"]
+
+[resource]
+shader = ExtResource("1_density")
+shader_parameter/pattern_rect = Vector4(484, 923, 4798, 1834)
+shader_parameter/repeat_band_px = Vector2(178.5, 547.7)
+shader_parameter/extra_cycles = 1
+shader_parameter/base_color = Color(0.85098, 0.74902, 0.72549, 1)
+shader_parameter/contrast = 0.66
+shader_parameter/smooth_grid = false

@@ -1,0 +1,116 @@
+[gd_scene load_steps=11 format=3 uid="uid://ncg4vnpwxk3o"]
+
+[ext_resource type="Shader" uid="uid://sy1wcbveay3p" path="res://shaders/materials/rect_edge_fade.gdshader" id="1_0mmf8"]
+[ext_resource type="Texture2D" uid="uid://cyxaelsc6jetl" path="res://assets/environments/scene_4_hotel/OfficePartitionA.png" id="3_i8ub2"]
+[ext_resource type="Script" uid="uid://ch3pldopfd7tr" path="res://scripts/effects/AreaSpriteFadeTrigger.cs" id="4_fade"]
+[ext_resource type="Script" uid="uid://b0tdlxf2kkfb0" path="res://scripts/environments/RandomMarkerDecoration.cs" id="5_decor"]
+[ext_resource type="Texture2D" uid="uid://c80drmxdeq3st" path="res://assets/environments/scene_4_hotel/wall_decorationA.png" id="6_board"]
+[ext_resource type="Texture2D" uid="uid://cc1j75sxpwceg" path="res://assets/environments/scene_4_hotel/wall_decorationB.png" id="7_paper"]
+[ext_resource type="Texture2D" uid="uid://ckran0ftchh3p" path="res://assets/environments/scene_4_hotel/wall_decorationC.png" id="8_clock"]
+[ext_resource type="Script" uid="uid://cc6hvt1h2v4vd" path="res://scripts/environments/WallSeamCover.cs" id="9_seam"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ekp4v"]
+shader = ExtResource("1_0mmf8")
+shader_parameter/fade_left = 0.1499999966472
+shader_parameter/fade_right = 0.1499999966472
+shader_parameter/fade_top = 0.2999999932944
+shader_parameter/fade_bottom = 0.2999999932944
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_fade"]
+size = Vector2(1600, 400)
+
+[node name="HorIntWall_D" type="Node2D" node_paths=PackedStringArray("LeftCheck", "RightCheck", "WallFace", "LeftSeam", "RightSeam")]
+z_index = 2
+script = ExtResource("9_seam")
+LeftCheck = NodePath("SeamDetection/LeftCheck")
+RightCheck = NodePath("SeamDetection/RightCheck")
+WallFace = NodePath("Wall")
+LeftSeam = NodePath("Wall/LeftSeam")
+RightSeam = NodePath("Wall/RightSeam")
+
+[node name="SeamDetection" type="Node2D" parent="."]
+metadata/_edit_lock_ = true
+
+[node name="LeftCheck" type="Marker2D" parent="SeamDetection"]
+position = Vector2(-800, 0)
+metadata/_edit_lock_ = true
+
+[node name="RightCheck" type="Marker2D" parent="SeamDetection"]
+position = Vector2(800, 0)
+metadata/_edit_lock_ = true
+
+[node name="ColorRect" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_ekp4v")
+offset_left = -900.0
+offset_top = 200.0
+offset_right = 900.0
+offset_bottom = 300.0
+color = Color(0, 0, 0, 1)
+
+[node name="Wall" type="Sprite2D" parent="."]
+position = Vector2(15, 0)
+texture = ExtResource("3_i8ub2")
+offset = Vector2(0, -150)
+
+[node name="Decorations" type="Node2D" parent="Wall" node_paths=PackedStringArray("Slots", "Variants")]
+script = ExtResource("5_decor")
+Slots = [NodePath("Left"), NodePath("Center"), NodePath("Right")]
+Variants = [NodePath("Notice"), NodePath("Paper")]
+
+[node name="Left" type="Marker2D" parent="Wall/Decorations"]
+position = Vector2(-335, -114)
+
+[node name="Center" type="Marker2D" parent="Wall/Decorations"]
+position = Vector2(-15, -114)
+
+[node name="Right" type="Marker2D" parent="Wall/Decorations"]
+position = Vector2(305, -114)
+
+[node name="Notice" type="Sprite2D" parent="Wall/Decorations"]
+visible = false
+texture = ExtResource("6_board")
+offset = Vector2(0, -58)
+
+[node name="Paper" type="Sprite2D" parent="Wall/Decorations"]
+visible = false
+texture = ExtResource("7_paper")
+offset = Vector2(0, -58)
+
+[node name="LeftSeam" type="Marker2D" parent="Wall"]
+visible = false
+position = Vector2(-815, -75)
+
+[node name="Clock" type="Sprite2D" parent="Wall/LeftSeam"]
+scale = Vector2(0.94, 0.94)
+texture = ExtResource("8_clock")
+region_enabled = true
+region_rect = Rect2(0, 36, 411, 790)
+
+[node name="RightSeam" type="Marker2D" parent="Wall"]
+visible = false
+position = Vector2(785, -75)
+
+[node name="Clock" type="Sprite2D" parent="Wall/RightSeam"]
+scale = Vector2(0.94, 0.94)
+texture = ExtResource("8_clock")
+region_enabled = true
+region_rect = Rect2(0, 36, 411, 790)
+
+[node name="WallAnchor" type="Marker2D" parent="."]
+position = Vector2(0, -150)
+
+[node name="FadeArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 6
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="FadeArea"]
+position = Vector2(0, -150)
+shape = SubResource("RectangleShape2D_fade")
+
+[node name="FadeTrigger" type="Node" parent="."]
+script = ExtResource("4_fade")
+TriggerAreaPath = NodePath("../FadeArea")
+TargetPath = NodePath("../Wall")
+ActorGroupNames = PackedStringArray("player", "enemies")
+FadedAlpha = 0.8

@@ -53,12 +53,6 @@ namespace Kuros.Actors.Heroes.States
 				return;
 			}
 
-			if (WasActionShortPressed("take_up"))
-			{
-				ChangeState("PickUp");
-				return;
-			}
-			
 			// Apply friction/stop
 			Actor.Velocity = Actor.Velocity.MoveToward(Vector2.Zero, Actor.MovementBaseSpeed * 2 * (float)delta);
 			Actor.MoveAndSlide();

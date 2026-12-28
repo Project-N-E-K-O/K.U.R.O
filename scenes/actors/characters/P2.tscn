@@ -1,13 +1,16 @@
-[gd_scene load_steps=39 format=3 uid="uid://cgjrdwkemgrcy"]
+[gd_scene load_steps=44 format=3 uid="uid://cgjrdwkemgrcy"]
 
 [ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="2_87y7c"]
 [ext_resource type="Script" uid="uid://csll5ffp7awd5" path="res://scripts/companions/P2CompanionController.cs" id="2_p2follow"]
+[ext_resource type="Script" path="res://scripts/companions/P2CombatReaction.cs" id="combat_reaction"]
+[ext_resource type="PackedScene" path="res://resources/effects/StunStars.tscn" id="stun_stars"]
 [ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="3_74bjo"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud/P2HintBubble.tscn" id="3_p2hint_scene"]
 [ext_resource type="SpineSkeletonDataResource" uid="uid://c5bqnijir2ye0" path="res://animations/spine/Enemy_A1_yui.tres" id="4_87y7c"]
 [ext_resource type="Script" uid="uid://d0pebgaq6o2wu" path="res://scripts/companions/P2SupportBrain.cs" id="4_p2brain"]
 [ext_resource type="Script" uid="uid://bbybuyitd10jr" path="res://scripts/controllers/SpineController.gd" id="5_74bjo"]
 [ext_resource type="Script" uid="uid://bp7k64w3rc75b" path="res://scripts/controllers/ShadowGroundController.cs" id="5_iwx1h"]
+[ext_resource type="Shader" uid="uid://c8pk3bgx84cqs" path="res://shaders/materials/group_outline.gdshader" id="5_kdsuf"]
 [ext_resource type="Script" uid="uid://djnyhimlasmm7" path="res://scripts/companions/P2SupportExecutor.cs" id="5_p2executor"]
 [ext_resource type="Script" uid="uid://blw2gqa3746s4" path="res://scripts/companions/P2SupportDecisionBridge.cs" id="6_p2bridge"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud/P2DebugPanel.tscn" id="7_p2debug_scene"]
@@ -35,6 +38,7 @@
 [ext_resource type="Script" uid="uid://dpt2u0rfpvxqn" path="res://scripts/companions/P2TaskController.cs" id="tasks"]
 [ext_resource type="Script" uid="uid://bisk0pbhlq4ax" path="res://scripts/companions/states/P2CarryState.cs" id="task_carry"]
 [ext_resource type="Script" uid="uid://cw1mn55fi0yse" path="res://scripts/companions/states/P2HoldState.cs" id="task_hold"]
+[ext_resource type="Script" uid="uid://gf6brq2akpmn" path="res://scripts/core/SpineVisualGroup.cs" id="visual_group"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_v2uuc"]
 shader = ExtResource("2_87y7c")
@@ -42,20 +46,30 @@ shader_parameter/softness = 0.35
 shader_parameter/alpha = 0.2
 shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_kdsuf"]
+resource_local_to_scene = true
+shader = ExtResource("5_kdsuf")
+shader_parameter/outline_color = Color(0.02, 0.02, 0.02, 1)
+shader_parameter/outline_size = 20.0
+shader_parameter/outline_basis = Vector4(0.6430768, 0, 0, 0.6430768)
+shader_parameter/outline_samples = 12
+shader_parameter/outline_alpha_threshold = 0.0
+shader_parameter/outline_only = false
+
 [sub_resource type="CircleShape2D" id="CoinContact"]
 radius = 100.0
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_tiaay"]
 size = Vector2(300, 200)
 
-[node name="P2" type="CharacterBody2D" node_paths=PackedStringArray("Tasks", "FlightVisuals", "FlightShadow", "FlightGripPivot", "SkillHitArea")]
+[node name="P2" type="CharacterBody2D" node_paths=PackedStringArray("Tasks", "FlightVisuals", "FlightShadow", "FlightGripPivot", "VisualGroup", "CombatReaction", "SkillHitArea")]
 z_index = 2
 y_sort_enabled = true
 scale = Vector2(0.33, 0.33)
 collision_layer = 4
 script = ExtResource("2_p2follow")
 Tasks = NodePath("Tasks")
-FlightVisuals = [NodePath("SpineSprite"), NodePath("OutlineLayer")]
+FlightVisuals = [NodePath("VisualGroup")]
 FlightShadow = NodePath("Shadow")
 FlightGripPivot = NodePath("FlightGripPivot2D")
 FollowMaxDuration = 10.0
@@ -63,6 +77,8 @@ FollowSpeed = 1500.0
 FloatFrequency = 0.9
 EnableDynamicLayering = false
 FreeRoamSpeed = 500.0
+VisualGroup = NodePath("VisualGroup")
+CombatReaction = NodePath("CombatReaction")
 SkillHitArea = NodePath("HitArea")
 
 [node name="Anchor_Hint" type="Marker2D" parent="."]
@@ -81,72 +97,34 @@ texture = ExtResource("3_74bjo")
 [node name="ShadowGroundController" type="Node" parent="Shadow"]
 script = ExtResource("5_iwx1h")
 
-[node name="OutlineLayer" type="Node2D" parent="."]
-show_behind_parent = true
-scale = Vector2(0.99999994, 0.99999994)
+[node name="VisualGroup" type="CanvasGroup" parent="." node_paths=PackedStringArray("SpineSprite")]
+material = SubResource("ShaderMaterial_kdsuf")
+fit_margin = 15.0
+clear_margin = 15.0
+script = ExtResource("visual_group")
+SpineSprite = NodePath("SpineSprite")
 
-[node name="OutlineSpineSprite_Left" type="SpineSprite" parent="OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(-20, 0)
+[node name="SpineSprite" type="SpineSprite" parent="VisualGroup"]
 skeleton_data_res = ExtResource("4_87y7c")
 preview_skin = "Default"
 preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 0.99
-script = ExtResource("5_74bjo")
-
-[node name="OutlineSpineSprite_Right" type="SpineSprite" parent="OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(20, 0)
-skeleton_data_res = ExtResource("4_87y7c")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 0.99
-script = ExtResource("5_74bjo")
-
-[node name="OutlineSpineSprite_Up" type="SpineSprite" parent="OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(0, -20)
-skeleton_data_res = ExtResource("4_87y7c")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 0.99
-script = ExtResource("5_74bjo")
-
-[node name="OutlineSpineSprite_Down" type="SpineSprite" parent="OutlineLayer"]
-modulate = Color(0.02, 0.02, 0.02, 0.85)
-show_behind_parent = true
-position = Vector2(0, 20)
-skeleton_data_res = ExtResource("4_87y7c")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 0.99
-script = ExtResource("5_74bjo")
-
-[node name="SpineSprite" type="SpineSprite" parent="."]
-skeleton_data_res = ExtResource("4_87y7c")
-preview_skin = "Default"
-preview_animation = "-- Empty --"
-preview_frame = true
+preview_frame = false
 preview_time = 1.0
 script = ExtResource("5_74bjo")
 
-[node name="SpineBoneNode" type="SpineBoneNode" parent="SpineSprite"]
+[node name="SpineBoneNode" type="SpineBoneNode" parent="VisualGroup/SpineSprite"]
 show_behind_parent = true
 position = Vector2(-8.892305, -162.51942)
 rotation = 1.9540796
 scale = Vector2(0.9999999, 0.99999994)
 bone_name = "bone5"
 
-[node name="HeldVisualAnchor" type="Marker2D" parent="SpineSprite/SpineBoneNode"]
+[node name="HeldVisualAnchor" type="Marker2D" parent="VisualGroup/SpineSprite/SpineBoneNode"]
 position = Vector2(50, 0)
 rotation = -1.78
+
+[node name="StunStars" parent="VisualGroup" instance=ExtResource("stun_stars")]
+position = Vector2(0, -872)
 
 [node name="HintBubble" parent="." instance=ExtResource("3_p2hint_scene")]
 z_index = 3
@@ -189,7 +167,7 @@ script = ExtResource("16_dialogue")
 [node name="AI_WeaponCarrier" type="Node" parent="." node_paths=PackedStringArray("CarryAnchor", "HeldVisualAnchor")]
 script = ExtResource("15_weaponcarrier")
 CarryAnchor = NodePath("../Anchor_ItemDrop")
-HeldVisualAnchor = NodePath("../SpineSprite/SpineBoneNode/HeldVisualAnchor")
+HeldVisualAnchor = NodePath("../VisualGroup/SpineSprite/SpineBoneNode/HeldVisualAnchor")
 IconOffset = Vector2(0, 45)
 CarrySpeed = 500.0
 
@@ -287,9 +265,13 @@ shape = SubResource("CoinContact")
 
 [node name="HitArea" type="Area2D" parent="."]
 visible = false
+collision_layer = 4194305
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HitArea"]
 shape = SubResource("RectangleShape2D_tiaay")
+
+[node name="CombatReaction" type="Node" parent="."]
+script = ExtResource("combat_reaction")
 
 [node name="FlightGripPivot2D" type="Marker2D" parent="."]
 position = Vector2(0, -103)
@@ -320,8 +302,9 @@ script = ExtResource("12_p2action")
 script = ExtResource("13_p2hit")
 FlightCarryHitAnimation = "flight_carry_hit"
 
-[node name="Stun" type="Node" parent="StateMachine"]
+[node name="Stun" type="Node" parent="StateMachine" node_paths=PackedStringArray("StunEffect")]
 script = ExtResource("14_p2stun")
+StunEffect = NodePath("../../VisualGroup/StunStars")
 
 [node name="DebugPanel" parent="." instance=ExtResource("7_p2debug_scene")]
 layer = 0

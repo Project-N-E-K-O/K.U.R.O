@@ -1,20 +1,10 @@
-[gd_scene load_steps=44 format=3 uid="uid://lykyu1uwxgs4"]
+[gd_scene load_steps=31 format=3 uid="uid://lykyu1uwxgs4"]
 
-[ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_jvbn3"]
-[ext_resource type="PackedScene" uid="uid://eh14o5h1x2oo" path="res://scenes/actors/etc/WarmingC.tscn" id="6_3l3ev"]
-[ext_resource type="Script" uid="uid://d4besm4khxgx2" path="res://scripts/controllers/WaveSpawnEntry.cs" id="14_brrmf"]
 [ext_resource type="Texture2D" uid="uid://dltdv5y6eqawb" path="res://assets/environments/scene_3_hotel/地面A.png" id="16_gemlf"]
 [ext_resource type="Script" uid="uid://d1rj05i2ikhu2" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="17_qsk1t"]
 [ext_resource type="Texture2D" uid="uid://dbhcl6rl5ft0t" path="res://assets/environments/scene_3_hotel/地面A_反射.png" id="18_xm07d"]
-[ext_resource type="Script" uid="uid://dmqu7phxi8gbi" path="res://scripts/managers/BattleArena.cs" id="19_fs13p"]
-[ext_resource type="Script" uid="uid://csx22yh2m764s" path="res://scripts/controllers/EnemySpawnVariant.cs" id="19_kv33f"]
-[ext_resource type="Script" uid="uid://orymlwdqv2xq" path="res://scripts/controllers/WaveSpawnManager.cs" id="20_8sacb"]
-[ext_resource type="Script" uid="uid://cl1cnldp0ubcl" path="res://scripts/controllers/EnemyPropertyOverride.cs" id="20_ctop7"]
 [ext_resource type="PackedScene" uid="uid://bl4fmhr1nukci" path="res://scenes/environments/partitionA.tscn" id="20_p5aie"]
-[ext_resource type="Script" uid="uid://b3iq6dm2pc5y0" path="res://scripts/controllers/EnemySpawnManager.cs" id="21_tm3np"]
-[ext_resource type="PackedScene" uid="uid://bvps5t0s8owhw" path="res://scenes/actors/characters/Enemy_C1_waiterA.tscn" id="21_wghej"]
 [ext_resource type="Script" uid="uid://6kgychoa52xv" path="res://scripts/scenes/HiddenPortalAnchor.cs" id="23_3fa42"]
-[ext_resource type="PackedScene" uid="uid://bj81vpm6lg1b8" path="res://scenes/actors/characters/Enemy_Normal_guard3.tscn" id="25_x4i8b"]
 [ext_resource type="PackedScene" uid="uid://dljq0wjncyrhy" path="res://scenes/environments/reward_chest.tscn" id="29_7nkot"]
 [ext_resource type="PackedScene" uid="uid://c0oyd0psq7fe1" path="res://scenes/items/Furniture_B_cautionTape_fwd.tscn" id="29_ctop7"]
 [ext_resource type="PackedScene" uid="uid://ddi1sshkssyq" path="res://scenes/items/Furniture_B_cautionTape_side.tscn" id="30_3l3ev"]
@@ -27,62 +17,18 @@
 [ext_resource type="PackedScene" uid="uid://b3nchooduj32w" path="res://scenes/items/Furniture_C_arcadeMachineA_bwd.tscn" id="37_imk8g"]
 [ext_resource type="PackedScene" uid="uid://bkswj210r68h2" path="res://scenes/items/Furniture_B_sofaA_bwd.tscn" id="38_wghej"]
 [ext_resource type="PackedScene" uid="uid://3c5l27vhvwni" path="res://scenes/items/Furniture_B_sofaA.tscn" id="39_3fa42"]
-[ext_resource type="Script" uid="uid://dnlbwe45n86av" path="res://scripts/environments/RoomCompletionController.cs" id="completion"]
-[ext_resource type="Script" uid="uid://cv2lw76ay0r35" path="res://scripts/environments/CorridorGateController.cs" id="corridor_gates"]
-[ext_resource type="PackedScene" uid="uid://c6utv5iecwj8x" path="res://scenes/environments/HologramExitGate.tscn" id="hologram_gate"]
-
-[sub_resource type="RectangleShape2D" id="ArenaShape"]
-size = Vector2(11000, 2200)
-
-[sub_resource type="Resource" id="Resource_wghej"]
-script = ExtResource("14_brrmf")
-WaveName = "wave1"
-SpawnerPaths = Array[NodePath]([NodePath("../EnemySpawnManager_BaseWave1_type1"), NodePath("../EnemySpawnManager_BaseWave1_type2"), NodePath("../EnemySpawnManager_BaseWave1_type3"), NodePath("../EnemySpawnManager_BaseWave1_type4"), NodePath("../EnemySpawnManager_BaseWave1_type5"), NodePath("../EnemySpawnManager_BaseWave1_type6"), NodePath("../EnemySpawnManager_BaseWave1_type7"), NodePath("../EnemySpawnManager_BaseWave1_type8"), NodePath("../EnemySpawnManager_BaseWave1_type9"), NodePath("../EnemySpawnManager_BaseWave1_type10"), NodePath("../EnemySpawnManager_BaseWave1_type11"), NodePath("../EnemySpawnManager_BaseWave1_type12")])
-metadata/_custom_type_script = "uid://d4besm4khxgx2"
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_p5aie"]
-size = Vector2(8600, 1000)
-
-[sub_resource type="Resource" id="Override_WaiterSpeed"]
-script = ExtResource("20_ctop7")
-Property = "Speed"
-
-[sub_resource type="Resource" id="Override_WaiterScore"]
-script = ExtResource("20_ctop7")
-Property = "ScoreValue"
-
-[sub_resource type="Resource" id="Resource_3l3ev"]
-script = ExtResource("19_kv33f")
-Scene = ExtResource("21_wghej")
-Overrides = Array[ExtResource("20_ctop7")]([SubResource("Override_WaiterSpeed"), SubResource("Override_WaiterScore")])
-metadata/_custom_type_script = "uid://csx22yh2m764s"
-
-[sub_resource type="Resource" id="Override_GuardSpeed"]
-script = ExtResource("20_ctop7")
-Property = "Speed"
-
-[sub_resource type="Resource" id="Override_GuardScore"]
-script = ExtResource("20_ctop7")
-Property = "ScoreValue"
-
-[sub_resource type="Resource" id="Override_GuardThrowCd"]
-script = ExtResource("20_ctop7")
-TargetPath = NodePath("StateMachine/Attack/AttackController/ThrowAttack")
-Property = "CooldownDurationMultiplier"
-ValueKind = 1
-FloatValue = 3.0
-
-[sub_resource type="Resource" id="Override_GuardMeleeWeight"]
-script = ExtResource("20_ctop7")
-TargetPath = NodePath("StateMachine/Attack/AttackController/SimpleMeleeAttack")
-Property = "metadata/attack_weight"
-ValueKind = 1
-
-[sub_resource type="Resource" id="Resource_2t05m"]
-script = ExtResource("19_kv33f")
-Scene = ExtResource("25_x4i8b")
-Overrides = Array[ExtResource("20_ctop7")]([SubResource("Override_GuardSpeed"), SubResource("Override_GuardScore"), SubResource("Override_GuardThrowCd"), SubResource("Override_GuardMeleeWeight")])
-metadata/_custom_type_script = "uid://csx22yh2m764s"
+[ext_resource type="Script" uid="uid://du6yhaqe6bqx4" path="res://scripts/environments/SearchlightAlarm.cs" id="alarm"]
+[ext_resource type="Script" path="res://scripts/environments/AlarmThrowAttack.cs" id="throw_attack"]
+[ext_resource type="Script" uid="uid://ot16krelykq4" path="res://scripts/environments/SearchlightBeam.cs" id="beam"]
+[ext_resource type="PackedScene" uid="uid://cteokvs1c87ul" path="res://resources/effects/SearchlightWarning.tscn" id="beam_warning"]
+[ext_resource type="Script" uid="uid://ctaq3c2o7u3ip" path="res://scripts/environments/SearchlightCover.cs" id="dark"]
+[ext_resource type="Resource" uid="uid://cb8865ya28typ" path="res://resources/puzzles/SearchlightDifficulty.tres" id="difficulty"]
+[ext_resource type="Material" uid="uid://c8nd0iiw0fd24" path="res://shaders/materials/floors/C_diamond_a.tres" id="floor_material"]
+[ext_resource type="PackedScene" uid="uid://c41bp3hlh4ix7" path="res://resources/effects/EnemyGuard3ThrowEffect.tscn" id="guard_throw"]
+[ext_resource type="PackedScene" uid="uid://mbg4mhhy4dk1" path="res://resources/effects/SearchlightProjection.tscn" id="projection"]
+[ext_resource type="Script" uid="uid://l1p61pp44gbd" path="res://scripts/environments/SearchlightRoom.cs" id="room"]
+[ext_resource type="Script" uid="uid://dg86ifnaka3o2" path="res://scripts/scenes/RoomScope2D.cs" id="scope"]
+[ext_resource type="Script" uid="uid://d4ehps8tdlbl3" path="res://scripts/environments/SearchlightSweep.cs" id="zone"]
 
 [sub_resource type="NavigationPolygon" id="Navigation"]
 resource_local_to_scene = true
@@ -92,252 +38,15 @@ outlines = Array[PackedVector2Array]([PackedVector2Array(-5465, -1310, 5443, -12
 source_geometry_mode = 2
 agent_radius = 80.0
 
-[sub_resource type="RectangleShape2D" id="GoalShape"]
-size = Vector2(500, 900)
-
-[node name="C_challenge_03" type="Node2D"]
+[node name="C_challenge_03" type="Node2D" node_paths=PackedStringArray("Alarm", "ExtraLights")]
 y_sort_enabled = true
-script = ExtResource("1_jvbn3")
+script = ExtResource("room")
+Profile = ExtResource("difficulty")
+Alarm = NodePath("Alarm")
+ExtraLights = [NodePath("Patrols/Light9"), NodePath("Patrols/Light10")]
 Footprint = Vector2i(2, 1)
+StandaloneNodes = [NodePath("Scope")]
 HiddenPortalAnchors = [NodePath("HiddenEntrances/TeleportAnchor")]
-
-[node name="RoomCompletion" type="Node" parent="."]
-script = ExtResource("completion")
-CompletionTrigger = 1
-DisableCompanionOpenOnWaveStart = true
-ClearAttackEffectsOnCompletion = false
-
-[node name="CorridorGates" type="Node2D" parent="."]
-script = ExtResource("corridor_gates")
-GatePaths = Array[NodePath]([NodePath("LeftGate"), NodePath("RightGate")])
-
-[node name="LeftGate" parent="CorridorGates" instance=ExtResource("hologram_gate")]
-position = Vector2(-4820, 350)
-
-[node name="RightGate" parent="CorridorGates" instance=ExtResource("hologram_gate")]
-position = Vector2(4800, 350)
-scale = Vector2(-1, 1)
-
-[node name="BattleArena" type="Area2D" parent="."]
-position = Vector2(0, 300)
-script = ExtResource("19_fs13p")
-ArenaSize = Vector2(11000, 2200)
-BoundaryCollisionLayer = 6
-BoundaryCollisionMask = 6
-BoundaryThickness = 200.0
-BlockedWarningScene = ExtResource("6_3l3ev")
-EnemyDetectionMask = 2
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="BattleArena"]
-shape = SubResource("ArenaShape")
-
-[node name="WaveSpawnManager" type="Node2D" parent="." node_paths=PackedStringArray("TriggerArea")]
-script = ExtResource("20_8sacb")
-WavePaths = Array[ExtResource("14_brrmf")]([SubResource("Resource_wghej")])
-WaveClearDelay = 1.0
-PollInterval = 0.2
-TriggerArea = NodePath("TriggerArea")
-
-[node name="TriggerArea" type="Area2D" parent="WaveSpawnManager"]
-collision_mask = 4
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="WaveSpawnManager/TriggerArea"]
-z_index = 10
-position = Vector2(0, 400)
-shape = SubResource("RectangleShape2D_p5aie")
-debug_color = Color(1, 0, 0, 0.19607843)
-
-[node name="EnemySpawnManager_BaseWave1_type1" type="Node2D" parent="."]
-z_index = 10
-position = Vector2(-4016, -600)
-script = ExtResource("21_tm3np")
-EnemyVariants = Array[ExtResource("19_kv33f")]([SubResource("Resource_3l3ev"), SubResource("Resource_2t05m")])
-MultiEnemySelectionMode = 1
-SpawnCount = 2
-SpawnParentPath = NodePath("..")
-SimultaneousSpawn = true
-EnableTrigger = false
-SpawnAreaExtents = Vector2(600, 50)
-EnemySpawnOffset = Vector2(0, 100)
-ObstacleCheckMask = 7
-MinEnemySpacing = 180.0
-DebugLineWidth = 8.0
-
-[node name="EnemySpawnManager_BaseWave1_type2" type="Node2D" parent="."]
-z_index = 10
-position = Vector2(-2434, -600)
-script = ExtResource("21_tm3np")
-EnemyVariants = Array[ExtResource("19_kv33f")]([SubResource("Resource_3l3ev"), SubResource("Resource_2t05m")])
-MultiEnemySelectionMode = 1
-SpawnCount = 2
-SpawnParentPath = NodePath("..")
-SimultaneousSpawn = true
-EnableTrigger = false
-SpawnAreaExtents = Vector2(600, 50)
-EnemySpawnOffset = Vector2(0, 100)
-ObstacleCheckMask = 7
-MinEnemySpacing = 180.0
-DebugLineWidth = 8.0
-
-[node name="EnemySpawnManager_BaseWave1_type3" type="Node2D" parent="."]
-z_index = 10
-position = Vector2(-817, -600)
-script = ExtResource("21_tm3np")
-EnemyVariants = Array[ExtResource("19_kv33f")]([SubResource("Resource_3l3ev"), SubResource("Resource_2t05m")])
-MultiEnemySelectionMode = 1
-SpawnCount = 2
-SpawnParentPath = NodePath("..")
-SimultaneousSpawn = true
-EnableTrigger = false
-SpawnAreaExtents = Vector2(600, 50)
-EnemySpawnOffset = Vector2(0, 100)
-ObstacleCheckMask = 7
-MinEnemySpacing = 180.0
-DebugLineWidth = 8.0
-
-[node name="EnemySpawnManager_BaseWave1_type4" type="Node2D" parent="."]
-z_index = 10
-position = Vector2(800, -600)
-script = ExtResource("21_tm3np")
-EnemyVariants = Array[ExtResource("19_kv33f")]([SubResource("Resource_3l3ev"), SubResource("Resource_2t05m")])
-MultiEnemySelectionMode = 1
-SpawnCount = 2
-SpawnParentPath = NodePath("..")
-SimultaneousSpawn = true
-EnableTrigger = false
-SpawnAreaExtents = Vector2(600, 50)
-EnemySpawnOffset = Vector2(0, 100)
-ObstacleCheckMask = 7
-MinEnemySpacing = 180.0
-DebugLineWidth = 8.0
-
-[node name="EnemySpawnManager_BaseWave1_type5" type="Node2D" parent="."]
-z_index = 10
-position = Vector2(2410, -600)
-script = ExtResource("21_tm3np")
-EnemyVariants = Array[ExtResource("19_kv33f")]([SubResource("Resource_3l3ev"), SubResource("Resource_2t05m")])
-MultiEnemySelectionMode = 1
-SpawnCount = 2
-SpawnParentPath = NodePath("..")
-SimultaneousSpawn = true
-EnableTrigger = false
-SpawnAreaExtents = Vector2(600, 50)
-EnemySpawnOffset = Vector2(0, 100)
-ObstacleCheckMask = 7
-MinEnemySpacing = 180.0
-DebugLineWidth = 8.0
-
-[node name="EnemySpawnManager_BaseWave1_type6" type="Node2D" parent="."]
-z_index = 10
-position = Vector2(4000, -600)
-script = ExtResource("21_tm3np")
-EnemyVariants = Array[ExtResource("19_kv33f")]([SubResource("Resource_3l3ev"), SubResource("Resource_2t05m")])
-MultiEnemySelectionMode = 1
-SpawnCount = 2
-SpawnParentPath = NodePath("..")
-SimultaneousSpawn = true
-EnableTrigger = false
-SpawnAreaExtents = Vector2(600, 50)
-EnemySpawnOffset = Vector2(0, 100)
-ObstacleCheckMask = 7
-MinEnemySpacing = 180.0
-DebugLineWidth = 8.0
-
-[node name="EnemySpawnManager_BaseWave1_type7" type="Node2D" parent="."]
-z_index = 10
-position = Vector2(-4017, 1224)
-script = ExtResource("21_tm3np")
-EnemyVariants = Array[ExtResource("19_kv33f")]([SubResource("Resource_3l3ev"), SubResource("Resource_2t05m")])
-MultiEnemySelectionMode = 1
-SpawnCount = 2
-SpawnParentPath = NodePath("..")
-SimultaneousSpawn = true
-EnableTrigger = false
-SpawnAreaExtents = Vector2(600, 50)
-EnemySpawnOffset = Vector2(0, 100)
-ObstacleCheckMask = 7
-MinEnemySpacing = 180.0
-DebugLineWidth = 8.0
-
-[node name="EnemySpawnManager_BaseWave1_type8" type="Node2D" parent="."]
-z_index = 10
-position = Vector2(-2413, 1224)
-script = ExtResource("21_tm3np")
-EnemyVariants = Array[ExtResource("19_kv33f")]([SubResource("Resource_3l3ev"), SubResource("Resource_2t05m")])
-MultiEnemySelectionMode = 1
-SpawnCount = 2
-SpawnParentPath = NodePath("..")
-SimultaneousSpawn = true
-EnableTrigger = false
-SpawnAreaExtents = Vector2(600, 50)
-EnemySpawnOffset = Vector2(0, 100)
-ObstacleCheckMask = 7
-MinEnemySpacing = 180.0
-DebugLineWidth = 8.0
-
-[node name="EnemySpawnManager_BaseWave1_type9" type="Node2D" parent="."]
-z_index = 10
-position = Vector2(-790, 1224)
-script = ExtResource("21_tm3np")
-EnemyVariants = Array[ExtResource("19_kv33f")]([SubResource("Resource_3l3ev"), SubResource("Resource_2t05m")])
-MultiEnemySelectionMode = 1
-SpawnCount = 2
-SpawnParentPath = NodePath("..")
-SimultaneousSpawn = true
-EnableTrigger = false
-SpawnAreaExtents = Vector2(600, 50)
-EnemySpawnOffset = Vector2(0, 100)
-ObstacleCheckMask = 7
-MinEnemySpacing = 180.0
-DebugLineWidth = 8.0
-
-[node name="EnemySpawnManager_BaseWave1_type10" type="Node2D" parent="."]
-z_index = 10
-position = Vector2(845, 1224)
-script = ExtResource("21_tm3np")
-EnemyVariants = Array[ExtResource("19_kv33f")]([SubResource("Resource_3l3ev"), SubResource("Resource_2t05m")])
-MultiEnemySelectionMode = 1
-SpawnCount = 2
-SpawnParentPath = NodePath("..")
-SimultaneousSpawn = true
-EnableTrigger = false
-SpawnAreaExtents = Vector2(600, 50)
-EnemySpawnOffset = Vector2(0, 100)
-ObstacleCheckMask = 7
-MinEnemySpacing = 180.0
-DebugLineWidth = 8.0
-
-[node name="EnemySpawnManager_BaseWave1_type11" type="Node2D" parent="."]
-z_index = 10
-position = Vector2(2442, 1224)
-script = ExtResource("21_tm3np")
-EnemyVariants = Array[ExtResource("19_kv33f")]([SubResource("Resource_3l3ev"), SubResource("Resource_2t05m")])
-MultiEnemySelectionMode = 1
-SpawnCount = 2
-SpawnParentPath = NodePath("..")
-SimultaneousSpawn = true
-EnableTrigger = false
-SpawnAreaExtents = Vector2(600, 50)
-EnemySpawnOffset = Vector2(0, 100)
-ObstacleCheckMask = 7
-MinEnemySpacing = 180.0
-DebugLineWidth = 8.0
-
-[node name="EnemySpawnManager_BaseWave1_type12" type="Node2D" parent="."]
-z_index = 10
-position = Vector2(4025, 1224)
-script = ExtResource("21_tm3np")
-EnemyVariants = Array[ExtResource("19_kv33f")]([SubResource("Resource_3l3ev"), SubResource("Resource_2t05m")])
-MultiEnemySelectionMode = 1
-SpawnCount = 2
-SpawnParentPath = NodePath("..")
-SimultaneousSpawn = true
-EnableTrigger = false
-SpawnAreaExtents = Vector2(600, 50)
-EnemySpawnOffset = Vector2(0, 100)
-ObstacleCheckMask = 7
-MinEnemySpacing = 180.0
-DebugLineWidth = 8.0
 
 [node name="HiddenEntrances" type="Node2D" parent="."]
 y_sort_enabled = true
@@ -358,18 +67,14 @@ navigation_polygon = SubResource("Navigation")
 position = Vector2(0, 300)
 StartsLocked = false
 
-[node name="GoalArea" type="Area2D" parent="RewardChest"]
-collision_layer = 0
-collision_mask = 4
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="RewardChest/GoalArea"]
-z_index = 10
-shape = SubResource("GoalShape")
+[node name="LightAnchor" type="Marker2D" parent="RewardChest"]
+position = Vector2(0, -122)
 
 [node name="Environments" type="Node2D" parent="."]
 
 [node name="floor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 position = Vector2(-2875, 0)
 texture = ExtResource("16_gemlf")
 script = ExtResource("17_qsk1t")
@@ -377,8 +82,19 @@ NorthExteriorTexture = ExtResource("18_xm07d")
 
 [node name="floor2" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 position = Vector2(2875, 0)
 texture = ExtResource("16_gemlf")
+script = ExtResource("17_qsk1t")
+NorthExteriorTexture = ExtResource("18_xm07d")
+
+[node name="floor3" type="Sprite2D" parent="Environments"]
+z_index = -11
+material = ExtResource("floor_material")
+scale = Vector2(0.9, 1)
+texture = ExtResource("16_gemlf")
+region_enabled = true
+region_rect = Rect2(2148, 0, 1456, 3250)
 script = ExtResource("17_qsk1t")
 NorthExteriorTexture = ExtResource("18_xm07d")
 
@@ -528,3 +244,249 @@ position = Vector2(-1383, 398)
 
 [node name="FurnitureChairB" parent="." instance=ExtResource("33_gu810")]
 position = Vector2(1723, 234)
+
+[node name="Scope" type="Node2D" parent="."]
+script = ExtResource("scope")
+Bounds = Rect2(-5750, -1625, 11500, 3250)
+
+[node name="DarkCovers" type="Polygon2D" parent="." node_paths=PackedStringArray("Alarm", "ChestAnchor", "ExtraReceivers")]
+z_index = 3
+position = Vector2(0, -1625)
+script = ExtResource("dark")
+Alarm = NodePath("../Alarm")
+ChestAnchor = NodePath("../RewardChest/LightAnchor")
+LightFurniture = true
+ExtraReceivers = [NodePath("../partitionA/Sprite2D"), NodePath("../partitionA2/Sprite2D"), NodePath("../partitionA3/Sprite2D"), NodePath("../partitionA4/Sprite2D"), NodePath("../partitionA5/Sprite2D"), NodePath("../partitionA6/Sprite2D"), NodePath("../partitionA7/Sprite2D"), NodePath("../partitionA8/Sprite2D"), NodePath("../partitionA9/Sprite2D"), NodePath("../partitionA10/Sprite2D"), NodePath("../partitionA11/Sprite2D"), NodePath("../partitionA12/Sprite2D")]
+SilhouetteLayers = 983040
+
+[node name="Alarm" type="Node2D" parent="." node_paths=PackedStringArray("Scope", "Chest", "Beams", "Attack")]
+y_sort_enabled = true
+script = ExtResource("alarm")
+Scope = NodePath("../Scope")
+Chest = NodePath("../RewardChest")
+Beams = [NodePath("../Patrols/Light1"), NodePath("../Patrols/Light2"), NodePath("../Patrols/Light3"), NodePath("../Patrols/Light4"), NodePath("../Patrols/Light5"), NodePath("../Patrols/Light6"), NodePath("../Patrols/Light7"), NodePath("../Patrols/Light8"), NodePath("../Patrols/Light9"), NodePath("../Patrols/Light10")]
+Attack = NodePath("AlarmThrowAttack")
+
+[node name="AlarmThrowAttack" type="Node2D" parent="Alarm"]
+y_sort_enabled = true
+script = ExtResource("throw_attack")
+LandingBounds = Rect2(-5510, -55, 11020, 830)
+BombFuseSeconds = 0.0
+BombDamage = 20
+ThrowScene = ExtResource("guard_throw")
+
+[node name="Patrols" type="Node2D" parent="."]
+z_index = 4
+
+[node name="Light1" type="Node2D" parent="Patrols"]
+position = Vector2(-4350, 100)
+script = ExtResource("beam")
+TravelOffset = Vector2(0, 500)
+Speed = 245.0
+Radius = 250.0
+DepthRatio = 0.7
+ProjectionScene = ExtResource("projection")
+StrokeSeed = 1
+WarningScene = ExtResource("beam_warning")
+
+[node name="Sweep" type="Node2D" parent="Patrols/Light1" node_paths=PackedStringArray("Alarm", "Lights", "Scope")]
+position = Vector2(0, 257.5)
+script = ExtResource("zone")
+Alarm = NodePath("../../../Alarm")
+Lights = [NodePath("..")]
+AutoFit = true
+Scope = NodePath("../../../Scope")
+Size = Vector2(306, 821)
+
+[node name="Light2" type="Node2D" parent="Patrols"]
+position = Vector2(-4000, 100)
+script = ExtResource("beam")
+TravelOffset = Vector2(1500, 0)
+Speed = 250.0
+Phase = 0.5
+Radius = 250.0
+DepthRatio = 0.7
+ProjectionScene = ExtResource("projection")
+StrokeSeed = 2
+WarningScene = ExtResource("beam_warning")
+
+[node name="Sweep" type="Node2D" parent="Patrols/Light2" node_paths=PackedStringArray("Alarm", "Lights", "Scope")]
+position = Vector2(350, 0)
+script = ExtResource("zone")
+Alarm = NodePath("../../../Alarm")
+Lights = [NodePath("..")]
+AutoFit = true
+Scope = NodePath("../../../Scope")
+Size = Vector2(1006, 306)
+
+[node name="Light3" type="Node2D" parent="Patrols"]
+position = Vector2(-2150, 100)
+script = ExtResource("beam")
+TravelOffset = Vector2(0, 500)
+Speed = 250.0
+Phase = 0.5
+Radius = 250.0
+DepthRatio = 0.7
+ProjectionScene = ExtResource("projection")
+StrokeSeed = 3
+WarningScene = ExtResource("beam_warning")
+
+[node name="Sweep" type="Node2D" parent="Patrols/Light3" node_paths=PackedStringArray("Alarm", "Lights", "Scope")]
+position = Vector2(0, 280)
+script = ExtResource("zone")
+Alarm = NodePath("../../../Alarm")
+Lights = [NodePath("..")]
+AutoFit = true
+Scope = NodePath("../../../Scope")
+Size = Vector2(306, 866)
+
+[node name="Light4" type="Node2D" parent="Patrols"]
+position = Vector2(-1800, 100)
+script = ExtResource("beam")
+TravelOffset = Vector2(1500, 500)
+Speed = 250.0
+Phase = 0.5
+Radius = 250.0
+DepthRatio = 0.7
+ProjectionScene = ExtResource("projection")
+StrokeSeed = 4
+WarningScene = ExtResource("beam_warning")
+
+[node name="Sweep" type="Node2D" parent="Patrols/Light4" node_paths=PackedStringArray("Alarm", "Lights", "Scope")]
+position = Vector2(435, 0)
+script = ExtResource("zone")
+Alarm = NodePath("../../../Alarm")
+Lights = [NodePath("..")]
+AutoFit = true
+Scope = NodePath("../../../Scope")
+Size = Vector2(1176, 306)
+
+[node name="Light5" type="Node2D" parent="Patrols"]
+position = Vector2(300, 100)
+script = ExtResource("beam")
+TravelOffset = Vector2(1500, 500)
+Speed = 250.0
+Radius = 250.0
+DepthRatio = 0.7
+ProjectionScene = ExtResource("projection")
+StrokeSeed = 5
+WarningScene = ExtResource("beam_warning")
+
+[node name="Sweep" type="Node2D" parent="Patrols/Light5" node_paths=PackedStringArray("Alarm", "Lights", "Scope")]
+position = Vector2(455, 0)
+script = ExtResource("zone")
+Alarm = NodePath("../../../Alarm")
+Lights = [NodePath("..")]
+AutoFit = true
+Scope = NodePath("../../../Scope")
+Size = Vector2(1216, 306)
+
+[node name="Light6" type="Node2D" parent="Patrols"]
+position = Vector2(2150, 100)
+script = ExtResource("beam")
+TravelOffset = Vector2(0, 500)
+Speed = 250.0
+Radius = 250.0
+DepthRatio = 0.7
+ProjectionScene = ExtResource("projection")
+StrokeSeed = 6
+WarningScene = ExtResource("beam_warning")
+
+[node name="Sweep" type="Node2D" parent="Patrols/Light6" node_paths=PackedStringArray("Alarm", "Lights", "Scope")]
+position = Vector2(0, 277.5)
+script = ExtResource("zone")
+Alarm = NodePath("../../../Alarm")
+Lights = [NodePath("..")]
+AutoFit = true
+Scope = NodePath("../../../Scope")
+Size = Vector2(306, 861)
+
+[node name="Light7" type="Node2D" parent="Patrols"]
+position = Vector2(2500, 600)
+script = ExtResource("beam")
+TravelOffset = Vector2(1500, 0)
+Speed = 250.0
+Radius = 250.0
+DepthRatio = 0.7
+ProjectionScene = ExtResource("projection")
+StrokeSeed = 7
+WarningScene = ExtResource("beam_warning")
+
+[node name="Sweep" type="Node2D" parent="Patrols/Light7" node_paths=PackedStringArray("Alarm", "Lights", "Scope")]
+position = Vector2(360, 0)
+script = ExtResource("zone")
+Alarm = NodePath("../../../Alarm")
+Lights = [NodePath("..")]
+AutoFit = true
+Scope = NodePath("../../../Scope")
+Size = Vector2(1026, 306)
+
+[node name="Light8" type="Node2D" parent="Patrols"]
+position = Vector2(4350, 100)
+script = ExtResource("beam")
+TravelOffset = Vector2(0, 500)
+Speed = 245.0
+Phase = 0.5
+Radius = 250.0
+DepthRatio = 0.7
+ProjectionScene = ExtResource("projection")
+StrokeSeed = 8
+WarningScene = ExtResource("beam_warning")
+
+[node name="Sweep" type="Node2D" parent="Patrols/Light8" node_paths=PackedStringArray("Alarm", "Lights", "Scope")]
+position = Vector2(0, 277.5)
+script = ExtResource("zone")
+Alarm = NodePath("../../../Alarm")
+Lights = [NodePath("..")]
+AutoFit = true
+Scope = NodePath("../../../Scope")
+Size = Vector2(306, 861)
+
+[node name="Light9" type="Node2D" parent="Patrols"]
+position = Vector2(-4000, 600)
+script = ExtResource("beam")
+TravelOffset = Vector2(1500, 0)
+Speed = 250.0
+Radius = 250.0
+DepthRatio = 0.7
+Enabled = false
+ProjectionScene = ExtResource("projection")
+StrokeSeed = 9
+WarningScene = ExtResource("beam_warning")
+
+[node name="Sweep" type="Node2D" parent="Patrols/Light9" node_paths=PackedStringArray("Alarm", "Lights", "Scope")]
+position = Vector2(0, 237.5)
+script = ExtResource("zone")
+Alarm = NodePath("../../../Alarm")
+Lights = [NodePath("..")]
+AutoFit = true
+Scope = NodePath("../../../Scope")
+Size = Vector2(306, 781)
+
+[node name="Light10" type="Node2D" parent="Patrols"]
+position = Vector2(2500, 100)
+script = ExtResource("beam")
+TravelOffset = Vector2(1500, 0)
+Speed = 250.0
+Phase = 0.5
+Radius = 250.0
+DepthRatio = 0.7
+Enabled = false
+ProjectionScene = ExtResource("projection")
+StrokeSeed = 10
+WarningScene = ExtResource("beam_warning")
+
+[node name="Sweep" type="Node2D" parent="Patrols/Light10" node_paths=PackedStringArray("Alarm", "Lights", "Scope")]
+position = Vector2(0, 237.5)
+script = ExtResource("zone")
+Alarm = NodePath("../../../Alarm")
+Lights = [NodePath("..")]
+AutoFit = true
+Scope = NodePath("../../../Scope")
+Size = Vector2(306, 781)
+
+[node name="WestShelter" type="Marker2D" parent="."]
+position = Vector2(-5200, 330)
+
+[node name="EastShelter" type="Marker2D" parent="."]
+position = Vector2(5200, 330)

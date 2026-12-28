@@ -241,11 +241,7 @@ namespace Kuros.Effects
 
         private static void ClearAllParticles(Node node)
         {
-            if (node is GpuParticles2D p)
-            {
-                p.Emitting = false;
-                p.Amount = 0;
-            }
+            if (node is GpuParticles2D p) p.Emitting = false;
             foreach (var child in node.GetChildren())
                 ClearAllParticles(child);
         }

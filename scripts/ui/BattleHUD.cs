@@ -44,9 +44,12 @@ namespace Kuros.UI
 
 		private void OnCoreChanged(Kuros.Systems.BuildCoreDefinition? core, Kuros.Core.Effects.ActorEffect? effect)
 		{
+			if (core != null && (!IsInstanceValid(_player) || _player!.EffectController?.GetEffect(core.CoreId) != effect))
+				return;
 			CoreDisplay?.ShowFor(core?.BuildClass ?? "");
 			if (effect is Kuros.Builds.BuildCore.MachineCoreEffect machine) CoreDisplay?.BindMachineCore(machine);
 			if (effect is Kuros.Builds.BuildCore.ThrowCoreEffect throwing) CoreDisplay?.BindThrowCore(throwing);
+			if (effect is Kuros.Builds.BuildCore.ReplicaCoreEffect replica) CoreDisplay?.BindReplicaCore(replica);
 			if (!_waitForCore || ExperienceStrip is not { } strip) return;
 			if (core == null) { strip.Hide(); return; }
 			if (strip.Visible) return;
@@ -58,17 +61,22 @@ namespace Kuros.UI
 			_slide.TweenProperty(strip,"position:x",rest,ExperienceSlideSeconds);
 		}
 
+		// HUD 可能晚于恢复构筑才入树。只绑定当前观察角色持有的核心。
+		private void BindCoreDisplay(SamplePlayer player)
+		{
+			CoreDisplay?.BindPlayer(player);
+			if (_builds?.SelectedCore is { } core && player.EffectController?.GetEffect(core.CoreId) is { } effect)
+				OnCoreChanged(core, effect);
+			else
+				CoreDisplay?.ShowFor(string.Empty);
+		}
+
 		public override void _ExitTree()
 		{
 			if (_builds != null) _builds.CoreChanged -= OnCoreChanged;
 			_slide?.Kill();
 		}
 	[Export] public Label? ExpValueLabel { get; private set; } = null!;
-	[Export] public Button PauseButton { get; private set; } = null!;
-
-		[ExportCategory("Styles")]
-		// 暂停键按钮样式（例如使用“暂停键底”资源）
-		[Export] public StyleBox? PauseButtonStyle { get; set; }
 
 		[ExportCategory("Status Message")]
 		// 提示锚点（归一化坐标），(0.5, 0.5) 为屏幕中心。
@@ -105,7 +113,6 @@ namespace Kuros.UI
 
 		// 信号：用于通知外部系统
 		[Signal] public delegate void HUDReadyEventHandler();
-		[Signal] public delegate void BattleMenuRequestedEventHandler();
 
 		public override void _Ready()
 		{
@@ -167,27 +174,9 @@ namespace Kuros.UI
 				ExpValueLabel = GetNodeOrNull<Label>("TextureProgressBar/ExpValueLabel");
 			}
 
-			if (PauseButton == null)
-			{
-				PauseButton = GetNodeOrNull<Button>("PauseButton");
-			}
-
-			// 使用 Godot 原生 Connect 方法连接信号，在导出版本中更可靠
-			if (PauseButton != null)
-			{
-				var callable = new Callable(this, nameof(OnPauseButtonPressed));
-				if (!PauseButton.IsConnected(Button.SignalName.Pressed, callable))
-				{
-					PauseButton.Connect(Button.SignalName.Pressed, callable);
-				}
-			}
-
 			// 缓存快捷栏面板引用（独立组件：槽位展示 + 金币显示）
 			_quickBarPanel = GetNodeOrNull<QuickBarPanel>("QuickBarPanel");
 			ChallengeDisplay = GetNodeOrNull<ChallengeHUD>("ChallengeHUD");
-
-			// 应用可自定义样式（快捷物品栏、金币、暂停键）
-			ApplyCustomStyles();
 
 			// 初始化物品栏
 			InitializeInventory();
@@ -340,22 +329,6 @@ namespace Kuros.UI
 		}
 
 		/// <summary>
-		/// 供外部或UI控件调用以请求打开战斗菜单
-		/// </summary>
-		public void RequestBattleMenu()
-		{
-			EmitSignal(SignalName.BattleMenuRequested);
-		}
-
-		/// <summary>
-		/// 暂停按钮点击处理
-		/// </summary>
-		private void OnPauseButtonPressed()
-		{
-			RequestBattleMenu();
-		}
-
-		/// <summary>
 		/// 更新玩家状态
 		/// </summary>
 		public void UpdateStats(int health, int maxHealth, int score)
@@ -469,66 +442,6 @@ namespace Kuros.UI
 		}
 
 		/// <summary>
-		/// 应用战斗 UI 的可自定义样式：暂停键按钮等。
-		/// 快捷物品栏/金币样式已随 QuickBarPanel 独立组件迁移。
-		/// 仅在对应 StyleBox 被设置时才覆盖，避免破坏你在编辑器中已有的视觉配置。
-		/// </summary>
-		private void ApplyCustomStyles()
-		{
-			// 暂停键：透明 StyleBox + 用 TextureRect 显示 暂停.png 并设点采样，去掉透明边缘的灰圈
-			if (PauseButton != null)
-			{
-				Texture2D? pauseTex = null;
-				if (PauseButtonStyle is StyleBoxTexture st && st.Texture != null)
-				{
-					pauseTex = st.Texture;
-				}
-				else
-				{
-					pauseTex = GD.Load<Texture2D>("res://assets/ui/暂停.png");
-				}
-
-				var transparentStyle = new StyleBoxFlat();
-				transparentStyle.BgColor = new Color(0, 0, 0, 0);
-				transparentStyle.BorderWidthLeft = 0;
-				transparentStyle.BorderWidthTop = 0;
-				transparentStyle.BorderWidthRight = 0;
-				transparentStyle.BorderWidthBottom = 0;
-
-				PauseButton.AddThemeStyleboxOverride("normal", transparentStyle);
-				PauseButton.AddThemeStyleboxOverride("hover", transparentStyle);
-				PauseButton.AddThemeStyleboxOverride("pressed", transparentStyle);
-				PauseButton.AddThemeStyleboxOverride("disabled", transparentStyle);
-				PauseButton.AddThemeStyleboxOverride("focus", transparentStyle);
-
-				if (pauseTex != null)
-				{
-					// 不再改按钮的尺寸和位置，完全沿用场景里 PauseButton 的布局（= 节点预览中的大小）
-					PauseButton.Icon = null;
-					var iconRect = PauseButton.GetNodeOrNull<TextureRect>("PauseIconRect");
-					if (iconRect == null)
-					{
-						iconRect = new TextureRect
-						{
-							Name = "PauseIconRect",
-							MouseFilter = Control.MouseFilterEnum.Ignore,
-							ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-							StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered
-						};
-						PauseButton.AddChild(iconRect);
-					}
-					iconRect.Texture = pauseTex;
-					iconRect.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-					iconRect.OffsetLeft = 0;
-					iconRect.OffsetTop = 0;
-					iconRect.OffsetRight = 0;
-					iconRect.OffsetBottom = 0;
-					iconRect.TextureFilter = CanvasItem.TextureFilterEnum.Nearest;
-				}
-			}
-		}
-
-		/// <summary>
 		/// 连接到任意 GameActor（可选实现 IPlayerStatsSource）
 		/// </summary>
 		public void AttachActor(GameActor actor)
@@ -537,6 +450,7 @@ namespace Kuros.UI
 			if (actor is SamplePlayer samplePlayer)
 			{
 				_player = samplePlayer;
+				BindCoreDisplay(samplePlayer);
 				_ghostComponent = samplePlayer.GetNodeOrNull<GhostHealthComponent>("GhostHealthComponent");
 
 				// 使用 C# 事件驱动血量/分数更新，避免仅依赖未触发的 Godot 信号。
@@ -572,6 +486,7 @@ namespace Kuros.UI
 		{
 			if (player is SamplePlayer samplePlayer)
 			{
+				if (_player == player) CoreDisplay?.BindPlayer(null);
 				samplePlayer.StatsUpdated -= OnPlayerStatsUpdated;
 				samplePlayer.HealthChanged -= OnHealthChanged;
 
@@ -675,6 +590,7 @@ namespace Kuros.UI
 			_player = playerRef;
 			if (_player != null)
 			{
+				BindCoreDisplay(_player);
 				int maxHealth = _player.MaxHealth;
 				int score = _player is IPlayerStatsSource statsSource ? statsSource.Score : _score;
 				UpdateStats(_player.CurrentHealth, maxHealth, score);

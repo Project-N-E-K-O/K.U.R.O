@@ -38,6 +38,9 @@ namespace Kuros.Actors.Heroes
 
         private Node2D? _attachmentParent;
         private Sprite2D? _iconSprite;
+        // 只借用背部武器图标的绘图信息，不向投影暴露持有场景或投掷物。
+        internal Sprite2D? WeaponIcon => !ManageThrowableItems && _lastAttackAreaItem is { IsThrowable: false }
+            ? _iconSprite : null;
         private Node? _heldSceneInstance;
         private string? _currentHoldScenePath;
         private GameActor? _actor;
@@ -205,8 +208,9 @@ namespace Kuros.Actors.Heroes
             AttachIconTo(_attachmentParent, texture);
         }
 
-        private void ShowItemScene(string scenePath)
+        private void ShowItemScene(ItemDefinition item)
         {
+            string scenePath = item.HoldScenePath;
             if (scenePath == _currentHoldScenePath && _heldSceneInstance != null && GodotObject.IsInstanceValid(_heldSceneInstance))
                 return;
 
@@ -243,7 +247,7 @@ namespace Kuros.Actors.Heroes
                 node2D.Rotation = GetIconRotationRadians();
                 node2D.ZIndex = ZIndex;
                 node2D.ZAsRelative = true;
-                if (_actor != null && FlipWithFacing)
+                if (_actor != null && FlipWithFacing && !item.HoldInheritsAnchorFacing)
                 {
                     var scale = node2D.Scale;
                     scale.X = Mathf.Abs(scale.X) * (_actor.FacingRight ? 1f : -1f);
@@ -340,14 +344,23 @@ namespace Kuros.Actors.Heroes
                     ClearHeldScene();
                     _currentHoldScenePath = null;
                 }
-                ShowItemScene(activeItem!.HoldScenePath);
-                if (holdIsCopy && _heldSceneInstance is Node2D heldScene)
-                    DecorateHeldCopy(heldScene);
+                ShowItemScene(activeItem!);
+                if (_heldSceneInstance is Node2D heldScene)
+                {
+                    // 场景可能被复用。按当前根节点的旋转和缩放换算局部偏移，保留各层原有的绘制位置。
+                    if (activeItem!.IsFurniture)
+                        heldScene.Position = BoneIconOffset + heldScene.Transform.BasisXform(activeItem.PlayerHoldOffset);
+                    if (holdIsCopy)
+                        DecorateHeldCopy(heldScene);
+                }
             }
             else
             {
                 ClearHeldScene();
                 ShowItemIcon(activeItem?.Icon);
+                // 只移动贴图，复用同一个精灵时按新物品重新赋值，不改变骨骼或出手挂点。
+                if (_iconSprite != null)
+                    _iconSprite.Offset = activeItem is { IsFurniture: true } ? activeItem.PlayerHoldOffset : Vector2.Zero;
                 if (holdIsCopy)
                     DecorateHeldCopy(_iconSprite);
                 else if (_iconSprite != null && _iconSprite.HasMeta(CopyGlitchMeta))
@@ -1085,7 +1098,9 @@ namespace Kuros.Actors.Heroes
                 return _actor;
             }
 
-            return _actor.GetNodeOrNull<Node2D>(AttachmentParentPath);
+            // 与插槽路径一样优先相对组件解析，兼容旧的角色相对路径。
+            var parent = GetNodeOrNull<Node2D>(AttachmentParentPath) ?? _actor.GetNodeOrNull<Node2D>(AttachmentParentPath);
+            return parent != null && (parent == _actor || _actor.IsAncestorOf(parent)) ? parent : null;
         }
 
         private Node? ResolveSpineSlotNode()
@@ -1095,7 +1110,8 @@ namespace Kuros.Actors.Heroes
                 return null;
             }
 
-            return GetNodeOrNull(SpineSlotNodePath) ?? _actor?.GetNodeOrNull(SpineSlotNodePath);
+            var slot = GetNodeOrNull(SpineSlotNodePath) ?? _actor?.GetNodeOrNull(SpineSlotNodePath);
+            return slot != null && _actor != null && _actor.IsAncestorOf(slot) ? slot : null;
         }
 
         /// <summary>

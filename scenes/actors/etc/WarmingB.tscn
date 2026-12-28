@@ -1,12 +1,22 @@
-[gd_scene load_steps=9 format=3 uid="uid://bg35anmrs8jy5"]
+[gd_scene load_steps=11 format=3 uid="uid://bg35anmrs8jy5"]
 
 [ext_resource type="Script" uid="uid://7ua5f3p2rfye" path="res://scripts/fx/FollowAndDestroy.cs" id="1_0ps5k"]
+[ext_resource type="Shader" uid="uid://dwi65rioev5hr" path="res://shaders/materials/pseudo_3d_card.gdshader" id="2_34wpx"]
 [ext_resource type="Texture2D" uid="uid://tsqqkjy1fw7g" path="res://assets/effect/WarmingA/warning_000.png" id="2_kmxmf"]
 [ext_resource type="Texture2D" uid="uid://cymmlne2tgmj4" path="res://assets/effect/WarmingA/warning_001.png" id="3_34wpx"]
 [ext_resource type="Texture2D" uid="uid://brkdryfdqw6ty" path="res://assets/effect/WarmingA/warning_002.png" id="4_apwpg"]
 [ext_resource type="Texture2D" uid="uid://bw8lyipvk2lod" path="res://assets/effect/WarmingA/warning_003.png" id="5_trgv6"]
 [ext_resource type="Texture2D" uid="uid://bv54ac2co224k" path="res://assets/effect/WarmingA/warning_004.png" id="6_0c5u6"]
 [ext_resource type="Texture2D" uid="uid://dp4w7kyipubes" path="res://assets/effect/WarmingA/warning_005.png" id="7_36srr"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_apwpg"]
+shader = ExtResource("2_34wpx")
+shader_parameter/cull_backface = true
+shader_parameter/use_front = true
+shader_parameter/fov = 1.0
+shader_parameter/rot_y_deg = 0.0
+shader_parameter/rot_x_deg = 0.0
+shader_parameter/inset = 0.0
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_xpmmc"]
 animations = [{
@@ -83,6 +93,7 @@ script = ExtResource("1_0ps5k")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
 modulate = Color(1, 0, 0, 1)
+material = SubResource("ShaderMaterial_apwpg")
 scale = Vector2(0.33, 0.33)
 sprite_frames = SubResource("SpriteFrames_xpmmc")
 autoplay = "default"

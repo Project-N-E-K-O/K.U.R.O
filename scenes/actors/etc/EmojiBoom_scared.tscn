@@ -127,9 +127,10 @@ script = ExtResource("1_pyffd")
 BoomScene = ExtResource("2_6p3fn")
 BoomDmgScene = ExtResource("3_clhpl")
 BoomSceneOverrides = Dictionary[String, Variant]({
-"ScaleSpawnWithSelf": true,
-"SpawnDelay": 0.2,
-"scale": Vector2(0.5, 0.5)
+"BlastScale": 0.5,
+"ScaleSpawnWithSelf": false,
+"ShadowScale": 0.5,
+"SpawnDelay": 0.2
 })
 BoomDmgOverrides = Dictionary[String, Variant]({
 "Damage": 20,

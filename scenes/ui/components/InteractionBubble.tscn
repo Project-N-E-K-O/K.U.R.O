@@ -22,9 +22,9 @@ resource_local_to_scene = true
 shader = ExtResource("shader")
 shader_parameter/deformation_sampler = SubResource("texture")
 shader_parameter/radius = 25.0
-shader_parameter/box_size = Vector2(100, 100)
+shader_parameter/box_size = Vector2(420, 200)
 shader_parameter/box_padding = 15.0
-shader_parameter/wobble_amount = 0.5
+shader_parameter/wobble_amount = 0.249999994412
 shader_parameter/wobble_speed = 1.0
 shader_parameter/wobble_detail = 0.5
 

@@ -1,0 +1,173 @@
+[gd_scene load_steps=19 format=3]
+
+[ext_resource type="Script" path="res://scripts/scenes/GridRoomContent.cs" id="room"]
+[ext_resource type="Script" path="res://scripts/scenes/RoomScope2D.cs" id="scope"]
+[ext_resource type="Script" path="res://scripts/environments/RailTargetAccess.cs" id="access"]
+[ext_resource type="PackedScene" path="res://scenes/environments/reward_chest.tscn" id="chest"]
+[ext_resource type="PackedScene" path="res://scenes/environments/FallMovingPlatformA.tscn" id="platform"]
+[ext_resource type="PackedScene" path="res://scenes/actors/characters/Enemy_D1_printerMachine.tscn" id="enemy"]
+[ext_resource type="PackedScene" path="res://scenes/items/Furniture_D_tableOfficeB.tscn" id="desk"]
+[ext_resource type="PackedScene" path="res://scenes/items/Furniture_D_chairOfficeC.tscn" id="chair"]
+[ext_resource type="Texture2D" path="res://assets/environments/scene_4_hotel/floor2.png" id="floor"]
+[ext_resource type="Material" path="res://shaders/materials/floors/D_grid.tres" id="floor_material"]
+[ext_resource type="Texture2D" path="res://assets/environments/scene_4_hotel/wall2.png" id="wall"]
+[ext_resource type="Texture2D" path="res://assets/environments/scene_4_hotel/OfficePartitionA_fwd.png" id="panel"]
+[ext_resource type="Texture2D" path="res://assets/environments/scene_6_hotel/滑槽轨道.png" id="track"]
+
+[sub_resource type="RectangleShape2D" id="TopDivider"]
+size = Vector2(180, 1090)
+
+[sub_resource type="RectangleShape2D" id="ReturnGate"]
+size = Vector2(180, 850)
+
+[sub_resource type="RectangleShape2D" id="BottomDivider"]
+size = Vector2(180, 930)
+
+[sub_resource type="CircleShape2D" id="NearDetection"]
+radius = 690.0
+
+[sub_resource type="NavigationPolygon" id="Navigation"]
+resource_local_to_scene = true
+vertices = PackedVector2Array(-2790, -1010, 1220, -1010, 1220, 1540, -2790, 1540, -1230, 65, -810, 65, -810, 375, -1230, 375, 1560, -1010, 2790, -1010, 2790, 1540, 1560, 1540)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 5, 4), PackedInt32Array(1, 2, 6, 5), PackedInt32Array(2, 3, 7, 6), PackedInt32Array(3, 0, 4, 7), PackedInt32Array(8, 9, 10, 11)])
+outlines = Array[PackedVector2Array]([PackedVector2Array(-2870, -1090, 2870, -1090, 2870, 1620, -2870, 1620)])
+source_geometry_mode = 2
+agent_radius = 80.0
+
+[node name="D_challenge_rail" type="Node2D"]
+y_sort_enabled = true
+script = ExtResource("room")
+
+[node name="Scope" type="Node2D" parent="."]
+script = ExtResource("scope")
+Bounds = Rect2(-2875, -1625, 5750, 3250)
+
+[node name="Environments" type="Node2D" parent="."]
+
+[node name="floor" type="Sprite2D" parent="Environments"]
+z_index = -11
+material = ExtResource("floor_material")
+texture = ExtResource("floor")
+
+[node name="OfficeWall" type="Sprite2D" parent="Environments"]
+z_index = -9
+position = Vector2(0, -1358)
+scale = Vector2(1.125, 0.65)
+texture = ExtResource("wall")
+
+[node name="Rail" type="Sprite2D" parent="Environments"]
+z_index = -6
+position = Vector2(1900, 275)
+rotation = 1.5707964
+scale = Vector2(0.602, 0.67)
+texture = ExtResource("track")
+
+[node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+visible = false
+navigation_polygon = SubResource("Navigation")
+
+[node name="Carriage" parent="." instance=ExtResource("platform")]
+position = Vector2(1900, -620)
+TravelOffset = Vector2(0, 1880)
+Speed = 270.0
+Phase = 0.12
+CarryPlayers = false
+CarryEnemies = false
+CarryWorldItems = false
+
+[node name="Sprite2D" parent="Carriage" index="0"]
+z_index = -4
+scale = Vector2(0.407, 0.6)
+
+[node name="NavigationRegion2D" parent="Carriage" index="2"]
+enabled = false
+
+[node name="Target" parent="Carriage" instance=ExtResource("enemy")]
+collision_mask = 0
+Speed = 0.0
+BehaviorConfig = null
+MaxHealth = 20
+LootTable = null
+
+[node name="ControllerDetectionShape" parent="Carriage/Target/Sprite2D/ControllerDetectionArea" index="0"]
+shape = SubResource("NearDetection")
+
+[node name="TopDivider" type="StaticBody2D" parent="." groups=["flight_passable", "navigation_polygon_source_geometry_group"]]
+position = Vector2(1390, -620)
+collision_mask = 0
+
+[node name="Barrier" type="CollisionShape2D" parent="TopDivider"]
+shape = SubResource("TopDivider")
+
+[node name="Panel" type="Sprite2D" parent="TopDivider"]
+position = Vector2(0, -75)
+scale = Vector2(0.39, 0.8283)
+texture = ExtResource("panel")
+
+[node name="ReturnGate" type="StaticBody2D" parent="." groups=["flight_passable", "navigation_polygon_source_geometry_group"]]
+position = Vector2(1390, 300)
+collision_mask = 0
+
+[node name="Barrier" type="CollisionShape2D" parent="ReturnGate"]
+shape = SubResource("ReturnGate")
+
+[node name="Panel" type="Sprite2D" parent="ReturnGate"]
+position = Vector2(0, -75)
+scale = Vector2(0.39, 0.6459)
+texture = ExtResource("panel")
+
+[node name="LockStrip" type="Line2D" parent="ReturnGate"]
+points = PackedVector2Array(-84, -466, -84, 328)
+width = 19.0
+default_color = Color(1, 0.31, 0.19, 1)
+
+[node name="BottomDivider" type="StaticBody2D" parent="." groups=["flight_passable", "navigation_polygon_source_geometry_group"]]
+position = Vector2(1390, 1190)
+collision_mask = 0
+
+[node name="Barrier" type="CollisionShape2D" parent="BottomDivider"]
+shape = SubResource("BottomDivider")
+
+[node name="Panel" type="Sprite2D" parent="BottomDivider"]
+position = Vector2(0, -75)
+scale = Vector2(0.39, 0.7067)
+texture = ExtResource("panel")
+
+[node name="DeskNorth" parent="." instance=ExtResource("desk")]
+position = Vector2(-2060, -520)
+
+[node name="DeskSouth" parent="." instance=ExtResource("desk")]
+position = Vector2(-2060, 890)
+
+[node name="ChairNW" parent="." instance=ExtResource("chair")]
+position = Vector2(-2580, -375)
+
+[node name="ChairNE" parent="." instance=ExtResource("chair")]
+position = Vector2(-1510, -460)
+
+[node name="ChairSW" parent="." instance=ExtResource("chair")]
+position = Vector2(-2580, 1020)
+
+[node name="ChairSE" parent="." instance=ExtResource("chair")]
+position = Vector2(-1510, 945)
+
+[node name="ChairNorth" parent="." instance=ExtResource("chair")]
+position = Vector2(-300, -670)
+
+[node name="LaunchChair" parent="." instance=ExtResource("chair")]
+position = Vector2(-190, -105)
+
+[node name="ChairSouth" parent="." instance=ExtResource("chair")]
+position = Vector2(540, 1270)
+
+[node name="RewardChest" parent="." instance=ExtResource("chest")]
+position = Vector2(-1020, 300)
+AllowCompanionOpen = false
+
+[node name="AccessPolicy" type="Node" parent="RewardChest" node_paths=PackedStringArray("Target", "ReturnGate")]
+script = ExtResource("access")
+Target = NodePath("../../Carriage/Target")
+ReturnGate = NodePath("../../ReturnGate")
+
+[editable path="Carriage"]
+[editable path="Carriage/Target"]

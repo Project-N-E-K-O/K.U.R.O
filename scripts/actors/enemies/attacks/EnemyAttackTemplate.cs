@@ -87,9 +87,19 @@ namespace Kuros.Actors.Enemies.Attacks
 
         [ExportCategory("Timing (s)")]
         [Export(PropertyHint.Range, "0,30,0.01")] public float WarmupDuration = 0.2f;
+        /// <summary>预热动作的原片时长。指定后按实际预热时间同步缩放动作和挂点特效，零保留各自原速。</summary>
+        [Export(PropertyHint.Range, "0,30,0.01")] public float WarmupClipDuration { get; set; }
+        internal float WarmupPlaybackRate => WarmupClipDuration > 0 && WarmupDuration > 0
+            ? WarmupClipDuration / WarmupDuration : 1f;
+        /// <summary>仅在招式实际进入有时长的预热段时提示。可为非攻击性招式关闭。</summary>
+        [Export] public bool EnableWarmupWarning { get; set; } = true;
+        /// <summary>默认从敌人所在位置发出。远端蓄力可以指定该招式的受威胁位置。</summary>
+        [Export] public Node2D? WarmupWarningSource { get; set; }
         [Export(PropertyHint.Range, "0,30,0.01")] public float ActiveDuration = 0.15f;
         [Export(PropertyHint.Range, "0,30,0.01")] public float RecoveryDuration = 0.35f;
         [Export(PropertyHint.Range, "0,60,0.1")] public float CooldownDurationMultiplier = 1.0f;
+        // 部署倍率独立于招式本身的动态倍率。只影响冷却，不缩放攻击阶段、动画或支援读条。
+        internal float DeploymentCooldownRate { get; set; } = 1f;
 
         [ExportCategory("Combat")]
         [Export(PropertyHint.Range, "0,10,0.1")] public float DamageMultiplier = 1.0f;
@@ -199,6 +209,8 @@ namespace Kuros.Actors.Enemies.Attacks
         /// <summary>当前所处阶段，仅供控制器在打断时判断子攻击所处阶段。</summary>
         internal AttackPhase CurrentPhase => _phase;
         private float _phaseTimer = 0.0f;
+        /// <summary>与动作倍率、打断共用阶段时钟，供蓄力期间的位移计算制动时间。</summary>
+        protected float WarmupRemaining => _phase == AttackPhase.Warmup ? Mathf.Max(_phaseTimer, 0f) : 0f;
         private float _cooldownTimer = 0.0f;
         protected bool _animationHitReady = false;
         private bool _pendingAnimationHitFromWarmup;
@@ -218,6 +230,8 @@ namespace Kuros.Actors.Enemies.Attacks
         private readonly List<(Kuros.Core.Effects.ActorEffect fx, EffectLifecycleBinding binding)> _boundActorEffects = new();
 
         public bool IsRunning => _phase != AttackPhase.Idle;
+        /// <summary>当前招式的动作时间倍率。只推进动作、攻击位移与同步表现，冷却和独立弹体仍使用世界时间。</summary>
+        public virtual float ActionRate => Mathf.Max(Enemy?.AttackSpeedMultiplier ?? 1f, .01f);
         public bool IsOnCooldown => _cooldownTimer > 0.0f;
         public float CooldownRemaining => Mathf.Max(_cooldownTimer, 0.0f);
 
@@ -230,7 +244,7 @@ namespace Kuros.Actors.Enemies.Attacks
         public float GetCooldown()
         {
             if (Enemy == null) return 0f;
-            return Enemy.AttackCooldown * CooldownDurationMultiplier;
+            return Enemy.AttackCooldown * CooldownDurationMultiplier * DeploymentCooldownRate;
         }
 
         public virtual void Initialize(SampleEnemy enemy)
@@ -269,7 +283,7 @@ namespace Kuros.Actors.Enemies.Attacks
         {
             if (TriggerAreaPath == null || TriggerAreaPath.IsEmpty) return true;
             if (!GodotObject.IsInstanceValid(TriggerArea)) return false;
-            if (Player == null) return false;
+            if (Enemy.CombatProfile == null && Player == null) return false;
             return Enemy.TargetOverlaps(TriggerArea);
         }
 
@@ -305,10 +319,15 @@ namespace Kuros.Actors.Enemies.Attacks
         private static bool AreaValid(NodePath? path, Area2D? area)
             => path == null || path.IsEmpty || GodotObject.IsInstanceValid(area) && !area!.IsQueuedForDeletion();
 
+        // 部署没有合法目标时不能排队或起手，即使招式未配置触发区也不能退回真实玩家。
+        private bool TargetAllowsAttack() => Enemy.CombatProfile != null
+            ? Enemy.CombatTarget != null
+            : Enemy.Distracted || Player is not { IsDowned: true };
+
         // 非虚入口：子类只能扩展 Core，不能跳过公共区域规则。
         public bool IsPlayerInDetectionRange() => Enemy != null && !Enemy.IsDeadOrDying && !Enemy.IsDead
             && Enemy is not EnemyF1RogueAITurret { IsAIShutdown: true }
-            && (Enemy.Distracted || Player is not { IsDowned: true })
+            && TargetAllowsAttack()
             && AreasValid() && IsPlayerInTriggerArea() && IsPlayerInDetectionRangeCore();
         protected virtual bool IsPlayerInDetectionRangeCore() => true;
 
@@ -316,14 +335,14 @@ namespace Kuros.Actors.Enemies.Attacks
         {
             if (Enemy is EnemyF1RogueAITurret { IsAIShutdown: true }) return false;
             if (Enemy == null || Enemy.IsDeadOrDying || Enemy.IsDead || IsRunning || IsOnCooldown) return false;
-            if (!Enemy.Distracted && Player is { IsDowned: true }) return false;
+            if (!TargetAllowsAttack()) return false;
             if (!AreasValid() || !IsPlayerInTriggerArea()) return false;
             return CanStartCore();
         }
 
         protected virtual bool CanStartCore()
         {
-            if (Enemy == null || Player == null) return false;
+            if (Enemy == null || Enemy.CombatTarget == null) return false;
             if (Enemy.IsDeathSequenceActive || Enemy.IsDead) return false;
             if (IsRunning || IsOnCooldown) return false;
 
@@ -365,7 +384,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
             if (_phase == AttackPhase.Idle) return;
 
-            _phaseTimer -= (float)delta;
+            _phaseTimer -= (float)delta * ActionRate;
             if (_phaseTimer <= 0.0f)
             {
                 AdvancePhase();
@@ -388,7 +407,10 @@ namespace Kuros.Actors.Enemies.Attacks
 
         public override void _ExitTree()
         {
-            UnsubscribeDamageInterrupt();
+            _dashBounds?.Dispose();
+            _dashBounds = null;
+            if (_phase == AttackPhase.Warmup) CombatFeedbackEvents.SetWarning(this, null);
+            Enemy?.UnregisterDamageInterrupt(this);
             RestoreEnemyCollisionMask();
             RestoreAttackAreaMask();
             // 兜底：模板销毁时清理绑定特效（如敌人死亡未走正常攻击结束路径）
@@ -398,33 +420,12 @@ namespace Kuros.Actors.Enemies.Attacks
 
         // ── 受伤眩晕打断（StunInterruptOnDamage）─────────────────────────────
 
-        private bool _damageInterruptSubscribed;
+        internal bool CanInterruptWith(GameActor target, DamageSource source)
+            => target == Enemy && IsRunning && Enemy != null
+                && InterruptDamageSources.Matches(source) && IsStunEnabledForCurrentPhase();
 
-        private void SubscribeDamageInterrupt()
+        internal void InterruptByDamage(GameActor attacker)
         {
-            if (!StunInterruptOnDamage || Enemy == null || _damageInterruptSubscribed) return;
-            DamageEventBus.SubscribeWithSource(OnDamageTakenDuringAttack);
-            _damageInterruptSubscribed = true;
-        }
-
-        private void UnsubscribeDamageInterrupt()
-        {
-            if (Enemy == null || !_damageInterruptSubscribed) return;
-            DamageEventBus.UnsubscribeWithSource(OnDamageTakenDuringAttack);
-            _damageInterruptSubscribed = false;
-        }
-
-        private void OnDamageTakenDuringAttack(GameActor attacker, GameActor target, int damage, DamageSource source)
-        {
-            if (target != Enemy) return;
-            if (!IsRunning || Enemy == null) return;
-
-            // 伤害类型过滤（InterruptDamageSources）：默认 All 全放行（原行为）
-            if (!InterruptDamageSources.Matches(source)) return;
-
-            // 阶段细分开关：当前阶段不允许眩晕则忽略本次受伤
-            if (!IsStunEnabledForCurrentPhase()) return;
-
             // 中断当前攻击（进入冷却）：先走完整受击（后仰 + 击退，攻击方写入的击退请求也在此被消费），
             // 眩晕挂起、由 Hit 状态在受击走完后进入（时长从 hit 结束起算）；无 Hit 状态的目标退回直接眩晕。
             Cancel();
@@ -471,9 +472,10 @@ namespace Kuros.Actors.Enemies.Attacks
 
         protected virtual void OnAttackStarted()
         {
+            _dashContacts = null;
             ApplyEnemyCollisionMaskOverride();
             ApplyAttackAreaMaskOverride();
-            SubscribeDamageInterrupt();
+            if (StunInterruptOnDamage) Enemy?.RegisterDamageInterrupt(this);
 
             // 仅全程攻击免疫写入 ActiveImmunities；阶段类标记留给实时查询。
             // Fall 是角色/Build 的独立能力，不由 GrantedImmunities 赋予整招免疫。
@@ -489,7 +491,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
             if (Enemy != null && !string.IsNullOrEmpty(AnimationName))
             {
-                Enemy.AnimPlayer?.Play(AnimationName);
+                Enemy.AnimPlayer?.Play(AnimationName, customSpeed: ActionRate);
             }
         }
 
@@ -524,12 +526,15 @@ namespace Kuros.Actors.Enemies.Attacks
             _animationHitReady = false;
         }
 
+        /// <summary>仅在自然完成后摇并完成通用清理后调用。取消时不得从收尾逻辑抢占目标状态。</summary>
+        protected virtual void OnAttackCompleted() { }
+
         protected virtual void OnAttackFinished()
         {
             // 攻击结束（正常回 Idle 或被打断）：销毁全部剩余绑定特效（含 OnRecoveryEnd）
             DestroyAllBoundEffects();
             _cooldownTimer = GetCooldown();
-            UnsubscribeDamageInterrupt();
+            Enemy?.UnregisterDamageInterrupt(this);
 
             RestoreEnemyCollisionMask();
             RestoreAttackAreaMask();
@@ -550,7 +555,9 @@ namespace Kuros.Actors.Enemies.Attacks
 
         private void ApplyEnemyCollisionMaskOverride()
         {
-            if (!IgnoreEnemyCollisionDuringAttack || Enemy == null || _hasCollisionMaskOverride)
+            // 普通敌人冲刺时可穿越友军。对核心投影而言，第 2 层是对手，仍须在接触时停下。
+            if (!IgnoreEnemyCollisionDuringAttack || Enemy == null || _hasCollisionMaskOverride
+                || Enemy.CombatProfile?.SolidReplica == true)
             {
                 return;
             }
@@ -573,16 +580,18 @@ namespace Kuros.Actors.Enemies.Attacks
             _hasCollisionMaskOverride = false;
         }
 
+        protected TargetableFactions EffectiveFactions => Enemy?.CombatProfile?.AllowedFactions ?? TargetableFactions;
+
         private uint BuildFactionMask()
         {
             uint mask = 0;
-            if (TargetableFactions.HasFlag(TargetableFactions.Player))
+            if (EffectiveFactions.HasFlag(TargetableFactions.Player))
                 mask |= 1u << (PlayerCollisionLayer - 1);
-            if (TargetableFactions.HasFlag(TargetableFactions.Enemy))
+            if (EffectiveFactions.HasFlag(TargetableFactions.Enemy))
                 mask |= 1u << (EnemyCollisionLayer - 1);
-            if (TargetableFactions.HasFlag(TargetableFactions.WorldItem))
+            if (EffectiveFactions.HasFlag(TargetableFactions.WorldItem))
                 mask |= 1u << (WorldItemCollisionLayer - 1);
-            return mask;
+            return DamageDispatcher.IncludeFeedback(mask, EffectiveFactions);
         }
 
         private void ApplyAttackAreaMaskOverride()
@@ -645,14 +654,77 @@ namespace Kuros.Actors.Enemies.Attacks
             _customAreaOverrides.Add(area);
         }
 
+        // 仅由会眩晕目标的招式声明，随本次区域命中一并通知穿透目标。玩家仍走各招式的独立结算。
+        protected virtual float OnHitStunSeconds => 0f;
+        protected virtual Vector2 ContactDirection => Vector2.Zero;
+        protected virtual bool AppliesContactKnockback => true;
+        private HashSet<ulong>? _dashContacts;
+        private RectangleShape2D? _dashBounds;
+
+        // 每帧已经调用 DealDamage 的冲刺只需要按招去重，不再做第二次重叠查询。
+        protected void TrackDashContacts() => _dashContacts ??= new();
+
+        protected PassThroughImpact ContactImpact(Area2D hit) => ImpactAt(hit, ContactDirection);
+
+        private PassThroughImpact ImpactAt(Area2D hit, Vector2 fallback, Vector2 motion = default)
+        {
+            if (Enemy == null || !AppliesContactKnockback || KnockbackDistance <= 0) return default;
+            var direction = KnockbackDirection(hit, hit.GlobalPosition, DamageArea, fallback);
+            // 单帧越过目标时，当前攻击者已在目标另一侧，按扫掠方向推出。
+            if (motion.Dot(direction) > 0f)
+                direction = MaskKnockbackAxes(-motion).Normalized();
+            return new(direction, KnockbackDistance, Mathf.Max(KnockbackDuration, .01f));
+        }
+
+        private PassThroughImpact? AreaContact(Area2D hit) =>
+            _dashContacts?.Add(hit.GetInstanceId()) == false ? null : ContactImpact(hit);
+
+        // 只在具有沿途碰撞伤害的招式调用。扫掠真实伤害形状，不阻止冲刺或占用玩家的命中。
+        protected void CheckDashContacts(Area2D? area, Vector2 motion, Vector2 fallbackDirection)
+        {
+            if (!IsInstanceValid(area) || !area!.IsInsideTree() || Enemy == null || Enemy.CombatProfile != null ||
+                !TargetableFactions.HasFlag(TargetableFactions.Player)) return;
+            _dashContacts ??= new();
+            foreach (uint owner in area.GetShapeOwners())
+            {
+                if (area.IsShapeOwnerDisabled(owner)) continue;
+                var from = area.GlobalTransform * area.ShapeOwnerGetTransform(owner);
+                for (int i = 0; i < area.ShapeOwnerGetShapeCount(owner); ++i)
+                {
+                    var shape = area.ShapeOwnerGetShape(owner, i);
+                    var box = from * shape.GetRect();
+                    var bounds = box.Merge(new Rect2(box.Position + motion, box.Size));
+                    _dashBounds ??= new RectangleShape2D();
+                    _dashBounds.Size = bounds.Size;
+                    DamageDispatcher.NotifyPassThroughHits(Enemy, GetDamage(), TargetableFactions,
+                        _dashBounds, new Transform2D(0, bounds.GetCenter()),
+                        hit => !_dashContacts.Contains(hit.GetInstanceId()) && SweptContact(shape, from, motion, hit)
+                            && _dashContacts.Add(hit.GetInstanceId()),
+                        hit => ImpactAt(hit, fallbackDirection, motion), OnHitStunSeconds);
+                }
+            }
+        }
+
+        private static bool SweptContact(Shape2D shape, Transform2D from, Vector2 motion, Area2D hit)
+        {
+            foreach (uint owner in hit.GetShapeOwners())
+            {
+                if (hit.IsShapeOwnerDisabled(owner)) continue;
+                var target = hit.GlobalTransform * hit.ShapeOwnerGetTransform(owner);
+                for (int i = 0; i < hit.ShapeOwnerGetShapeCount(owner); ++i)
+                    if (shape.CollideWithMotion(from, motion, hit.ShapeOwnerGetShape(owner, i), target, Vector2.Zero))
+                        return true;
+            }
+            return false;
+        }
+
         /// <summary>
         /// 对指定区域造成伤害（统一入口）。
         /// 子类调用此方法而非直接调 DamageDispatcher，确保阵营筛选和自伤开关始终生效。
         /// </summary>
         protected void DealDamage(Area2D? area)
         {
-            if (!GodotObject.IsInstanceValid(area)) return;
-            DamageDispatcher.DealDamageFromArea(area, GetDamage(), Enemy, TargetableFactions, AllowSelfDamage);
+            if (GodotObject.IsInstanceValid(area)) DealDamage(area, GetDamage());
         }
 
         /// <summary>
@@ -661,7 +733,59 @@ namespace Kuros.Actors.Enemies.Attacks
         protected void DealDamage(Area2D? area, int damageOverride)
         {
             if (!GodotObject.IsInstanceValid(area)) return;
-            DamageDispatcher.DealDamageFromArea(area, damageOverride, Enemy, TargetableFactions, AllowSelfDamage);
+            if (Enemy.CombatProfile != null)
+            {
+                DealDeploymentDamage(area, damageOverride);
+                return;
+            }
+            DamageDispatcher.DealDamageFromArea(area, damageOverride, Enemy, TargetableFactions, AllowSelfDamage, OnHitStunSeconds, AreaContact);
+        }
+
+        // 持续冲刺可按整次接触去重；动画多段由每个事件单独查询。
+        private void DealDeploymentDamage(Area2D area, int damage)
+        {
+            if (damage <= 0 || AttackContext.Capture(Enemy) is not { } context) return;
+            foreach (var actor in context.TargetsInArea(area))
+            {
+                if (_dashContacts?.Add(actor.GetInstanceId()) == false) continue;
+                var direction = AppliesContactKnockback && KnockbackDistance > 0
+                    ? KnockbackDirection(actor.CombatHitArea, actor.GlobalPosition, area, ContactDirection)
+                    : Vector2.Zero;
+                ResolveDeploymentContact(context, actor, damage, area.GlobalPosition, direction);
+            }
+        }
+
+        /// <summary>仅对本段真实接触的合法目标调用。接触可被格挡，接受伤害也未必会进入受击。</summary>
+        protected void ResolveDeploymentContact(AttackContext context, GameActor target, float damage,
+            Vector2 origin, Vector2 direction)
+        {
+            bool accepted = context.TryDamage(target, damage, origin, DamageSource.MeleeContact);
+            OnDeploymentContact(target, accepted);
+            if (!accepted || !context.Allows(target) ||
+                target.StateMachine?.CurrentState is not (EnemyHitState or Kuros.Actors.Heroes.States.PlayerHitState))
+                return;
+
+            // Hit 负责消费控制。致死时保留本段击退，不能追加眩晕或让下一次受击读取残留请求。
+            bool live = AttackContext.Live(target);
+            if (!live && !target.IsDyingDeferred) return;
+            if (live && OnHitStunSeconds > 0 && !target.ActiveImmunities.HasFlag(ImmunityFlags.Stun))
+                target.RequestStunAfterHit(OnHitStunSeconds);
+            if (AppliesContactKnockback && KnockbackDistance > 0 && direction != Vector2.Zero)
+                target.ApplyKnockbackDisplacement(direction, KnockbackDistance, Mathf.Max(.01f, KnockbackDuration));
+        }
+
+        protected virtual void OnDeploymentContact(GameActor target, bool accepted) { }
+
+        // 定时突进在进入 Active 当帧先检查一次时长，下一物理帧才消费速度。
+        // 保留这一步的原始预算，只有后续移动乘倍率。末步最多走完剩余距离。
+        protected float TimedDashStepRate(double delta, float duration, ref float elapsed)
+        {
+            float step = (float)delta;
+            float remaining = Mathf.Max(duration, 0.05f) - (elapsed + step);
+            if (remaining <= 0f) return 0f;
+            float rate = ActionRate;
+            elapsed += step * rate;
+            return rate == 1f || step <= 0f ? rate : Mathf.Min(rate, remaining / step);
         }
 
         protected virtual bool ShouldHoldWarmupPhase()
@@ -706,12 +830,15 @@ namespace Kuros.Actors.Enemies.Attacks
 
         private void SetPhase(AttackPhase phase)
         {
+            if (_phase == AttackPhase.Warmup) CombatFeedbackEvents.SetWarning(this, null);
             _phase = phase;
             UpdatePhaseSuperArmor();
             switch (phase)
             {
                 case AttackPhase.Warmup:
                     _phaseTimer = WarmupDuration;
+                    if (EnableWarmupWarning && WarmupDuration > 0 && EffectiveFactions.HasFlag(TargetableFactions.Player))
+                        CombatFeedbackEvents.SetWarning(this, WarmupWarningSource ?? Enemy);
                     OnWarmupStarted();
                     break;
                 case AttackPhase.Active:
@@ -725,6 +852,9 @@ namespace Kuros.Actors.Enemies.Attacks
                     break;
                 case AttackPhase.Idle:
                     _phaseTimer = 0.0f;
+                    // 取消可直接跳过 Recovery，不能让迟到的动画事件再次出手。
+                    _animationHitReady = false;
+                    _pendingAnimationHitFromWarmup = false;
                     OnAttackFinished();
                     break;
             }
@@ -809,6 +939,7 @@ namespace Kuros.Actors.Enemies.Attacks
                     }
 
                     SetPhase(AttackPhase.Idle);
+                    OnAttackCompleted();
                     break;
             }
         }
@@ -816,10 +947,15 @@ namespace Kuros.Actors.Enemies.Attacks
         protected void PerformAttackNow()
         {
             if (!GodotObject.IsInstanceValid(DamageArea)) return;
+            if (Enemy.CombatProfile != null)
+            {
+                DealDamage(DamageArea);
+                return;
+            }
             float originalDamage = Enemy.AttackDamage;
             Enemy.AttackDamage = GetDamage();
             // 仅使用本模板显式配置的伤害区。
-            Enemy.PerformAttack(DamageArea, TargetableFactions);
+            Enemy.PerformAttack(DamageArea, TargetableFactions, OnHitStunSeconds, AreaContact);
             Enemy.AttackDamage = originalDamage;
         }
 
@@ -907,18 +1043,25 @@ namespace Kuros.Actors.Enemies.Attacks
                 return false;
             }
 
+            var dirNormalized = KnockbackDirection(player.HitArea, player.GlobalPosition, attackArea ?? DamageArea, fallbackDirection);
+            if (dirNormalized == Vector2.Zero) return false;
+            player.ApplyKnockbackDisplacement(dirNormalized, clampedDistance, clampedDuration);
+            ApplyFrozenExternalDisplacement(player, dirNormalized * (clampedDistance / clampedDuration), clampedDuration);
+            return true;
+        }
+
+        private Vector2 KnockbackDirection(Area2D? hitArea, Vector2 position, Area2D? area, Vector2 fallbackDirection)
+        {
             Vector2 direction;
             if (KnockbackFromHitPosition)
             {
-                var area = attackArea ?? DamageArea;
-                var hitArea = player.HitArea;
                 Vector2 attackPos = GetShapeCenter(area) ?? area?.GlobalPosition ?? Enemy.GlobalPosition;
-                Vector2 hitPos = GetShapeCenter(hitArea) ?? hitArea?.GlobalPosition ?? player.GlobalPosition;
+                Vector2 hitPos = GetShapeCenter(hitArea) ?? hitArea?.GlobalPosition ?? position;
                 direction = hitPos - attackPos;
             }
             else
             {
-                direction = player.GlobalPosition - Enemy.GlobalPosition;
+                direction = position - Enemy.GlobalPosition;
             }
 
             // 轴过滤（KnockbackAxes，默认全轴 = 不过滤）：未勾的轴分量归零后再归一化。
@@ -929,22 +1072,17 @@ namespace Kuros.Actors.Enemies.Attacks
                 direction = MaskKnockbackAxes(fallbackDirection != Vector2.Zero
                     ? fallbackDirection
                     : (Enemy.FacingRight ? Vector2.Right : Vector2.Left));
-                if (direction == Vector2.Zero) return false;
             }
-
-            Vector2 dirNormalized = direction.Normalized();
-            // 位移驱动击退：受击方 Hit 状态在 clampedDuration 内匀减速滑完 clampedDistance
-            player.ApplyKnockbackDisplacement(dirNormalized, clampedDistance, clampedDuration);
-            // Frozen 外部位移保留原语义（平均速度 = distance/duration）
-            ApplyFrozenExternalDisplacement(player, dirNormalized * (clampedDistance / clampedDuration), clampedDuration);
-            return true;
+            return direction.Normalized();
         }
 
         private static Vector2? GetShapeCenter(Area2D? area)
         {
             if (area == null) return null;
-            var shape = area.GetNodeOrNull<CollisionShape2D>("CollisionShape2D");
-            return shape?.GlobalPosition;
+            foreach (uint owner in area.GetShapeOwners())
+                if (!area.IsShapeOwnerDisabled(owner) && area.ShapeOwnerGetShapeCount(owner) > 0)
+                    return (area.GlobalTransform * area.ShapeOwnerGetTransform(owner)).Origin;
+            return null;
         }
 
         /// <summary>按 <see cref="KnockbackAxes"/> 过滤方向：未勾选的轴分量归零（未勾 = 该轴不动）。</summary>
@@ -981,7 +1119,7 @@ namespace Kuros.Actors.Enemies.Attacks
         /// timing 为 null 时全量生成（子类旧调用兼容：它们在模板 timing 匹配时才调用）。
         /// </summary>
         /// <summary>销毁指定绑定类型的特效（阶段切换时）。</summary>
-        private void DestroyBoundEffects(EffectLifecycleBinding binding)
+        protected void DestroyBoundEffects(EffectLifecycleBinding binding)
         {
             for (int i = _boundEffects.Count - 1; i >= 0; i--)
             {
@@ -1091,7 +1229,7 @@ namespace Kuros.Actors.Enemies.Attacks
                 {
                     // 唯一性组标记：供"场上是否已有该特效"检测（全局，跨敌人共享）
                     if (!string.IsNullOrEmpty(entry.UniqueGroup))
-                        effect.AddToGroup(entry.UniqueGroup);
+                        effect.AddToGroup(ResolveEffectGroup(entry.UniqueGroup));
                 }
 
                 // per-entry 配置（模板级字段已随 entry 迁移移除——未配置时用默认常量）。
@@ -1152,8 +1290,16 @@ namespace Kuros.Actors.Enemies.Attacks
                     if (entryFlip && !Enemy.FacingRight)
                         node2D.Scale = new Vector2(-node2D.Scale.X, node2D.Scale.Y);
 
-                    if (node2D is Kuros.Fx.IAttackerProvider attackerProvider)
-                        attackerProvider.Attacker = Enemy;
+                    // 配置覆盖已经完成。仅对接入上下文的攻击及显式部署建立本次出手。
+                    AttackContext? context = null;
+                    if (node2D is IAttackContextReceiver || Enemy.CombatProfile != null)
+                    {
+                        context = AttackContext.Capture(Enemy);
+                        if (context == null) { node2D.Free(); return; }
+                    }
+                    if (!AttackContext.TryBind(node2D, Enemy, context)) { node2D.Free(); return; }
+                    if (node2D is IAttackActionRateReceiver rateReceiver)
+                        rateReceiver.ActionRate = ActionRate;
 
                     // 通用：跟随类特效注入"产生它的锚点节点"（实际使用的 marker，无则敌人根）——
                     // 特效跟随锚点（marker 是敌人子节点，转向/移动自然跟随），生成方不感知具体类型
@@ -1167,17 +1313,26 @@ namespace Kuros.Actors.Enemies.Attacks
                         anchorDirectional.AnchorAngleDegrees = usedMarker != null ? Mathf.RadToDeg(usedMarker.Rotation) : 0f;
 
                     Node? effectParent = null;
-                    if (entry?.SpawnToWorld == true)
+                    if (entry?.SpawnToWorld == true && Enemy.CombatProfile == null)
                     {
                         var player = Enemy.PlayerTarget;
                         if (player != null && GodotObject.IsInstanceValid(player) && !player.IsQueuedForDeletion())
                             effectParent = player.GetParent();
-                        effectParent ??= GetTree()?.GetFirstNodeInGroup("player")?.GetParent();
                     }
                     effectParent ??= ResolveEffectParent(entry, node2D) ?? Enemy.GetParent();
+                    if (effectParent == null || effectParent.IsQueuedForDeletion())
+                    { node2D.Free(); return; }
                     Kuros.Fx.EnemyAttackLifetime.Track(node2D, Enemy);
-                    effectParent?.AddChild(node2D);
-                    node2D.GlobalPosition = spawnPos;
+                    if (context != null)
+                        DestructionVisuals.PlaceAndAdd(node2D, effectParent, spawnPos);
+                    else
+                    {
+                        effectParent.AddChild(node2D);
+                        node2D.GlobalPosition = spawnPos;
+                    }
+                    if (entry?.LifecycleBinding == EffectLifecycleBinding.OnWarmupEnd && WarmupClipDuration > 0
+                        && node2D is Kuros.Fx.FollowAndDestroy { WarmupAnimator: { } animator })
+                        animator.SpeedScale = WarmupPlaybackRate * ActionRate;
                     OnAttackEffectSpawned(node2D, entry);
                     ApplyEffectFollow(node2D, entry, usedMarker, spawnPos);
 
@@ -1210,10 +1365,14 @@ namespace Kuros.Actors.Enemies.Attacks
             }
         }
 
-        /// <summary>场上（全局，含其他同类敌人）是否存在指定组的存活特效实例。</summary>
-        private bool IsFxGroupActive(string group)
+        // 原版招式共享既有互斥组。友军的互斥仅限本次部署，不能挡住敌方或其他投影出招。
+        private string ResolveEffectGroup(string group) => Enemy?.CombatProfile == null
+            ? group : $"{group}_deployment_{Enemy.GetInstanceId()}";
+
+        protected bool IsFxGroupActive(string group)
         {
-            foreach (Node node in GetTree().GetNodesInGroup(group))
+            if (string.IsNullOrEmpty(group)) return false;
+            foreach (Node node in GetTree().GetNodesInGroup(ResolveEffectGroup(group)))
             {
                 if (GodotObject.IsInstanceValid(node))
                 {

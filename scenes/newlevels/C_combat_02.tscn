@@ -11,7 +11,6 @@
 [ext_resource type="Texture2D" uid="uid://bh8t4jl8ruovc" path="res://assets/environments/scene_3_hotel/地面B.png" id="14_3gk54"]
 [ext_resource type="PackedScene" uid="uid://bvps5t0s8owhw" path="res://scenes/actors/characters/Enemy_C1_waiterA.tscn" id="14_fii2m"]
 [ext_resource type="PackedScene" uid="uid://ba8fktvib2e1o" path="res://scenes/actors/characters/Enemy_C2_waiterA02.tscn" id="14_ijkq2"]
-[ext_resource type="PackedScene" uid="uid://ddorhljtetljs" path="res://scenes/items/Furniture_C_FoodCartA.tscn" id="16_p1jvr"]
 [ext_resource type="PackedScene" uid="uid://bjjo7k06e4sqb" path="res://scenes/items/Furniture_C_tableSquareA.tscn" id="17_d4pt1"]
 [ext_resource type="PackedScene" uid="uid://dnq70gu3rymcb" path="res://scenes/items/Furniture_C_chairB_fwd.tscn" id="18_p1kru"]
 [ext_resource type="PackedScene" uid="uid://dtnlow2ek5g46" path="res://scenes/items/Furniture_C_chairB.tscn" id="19_kflkh"]
@@ -21,6 +20,7 @@
 [ext_resource type="Script" uid="uid://6kgychoa52xv" path="res://scripts/scenes/HiddenPortalAnchor.cs" id="22_nnkfd"]
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="24_grid_room_content"]
 [ext_resource type="PackedScene" uid="uid://ddi1sshkssyq" path="res://scenes/items/Furniture_B_cautionTape_side.tscn" id="25_mrtad"]
+[ext_resource type="Material" path="res://shaders/materials/floors/C_diamond_b.tres" id="floor_material"]
 [ext_resource type="Texture2D" uid="uid://rdkxsi015v7m" path="res://assets/environments/scene_3_hotel/地面B_反射.png" id="floor_reflection_texture"]
 [ext_resource type="Script" uid="uid://d1rj05i2ikhu2" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual_script"]
 [ext_resource type="Script" uid="uid://d4besm4khxgx2" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry_config"]
@@ -66,8 +66,8 @@ metadata/_custom_type_script = "uid://csx22yh2m764s"
 
 [sub_resource type="NavigationPolygon" id="NavigationPolygon_qym5g"]
 resource_local_to_scene = true
-vertices = PackedVector2Array(1713, 1584.5938, 1713, 1561, 2126, 1561, 2308.8203, 1584.9531, 2307.7422, 1089, 2126, 1151, 1500, 1089, 1686, 1151, 1686, 1182, 1261, 1182, 1261, 1169, 821, 1169, 821, 1085, 1500, 1085, 1133, 1584.2422, 821, 1584.0625, 821, 1579, 1133, 1579, -1092, 1582.9063, -1375, 1582.7422, -1375, 1533, -1092, 1533, -1955, 1498, -1955, 1582.3984, -2547.961, 1582.0391, -2300, 1498, -2547.7578, 1100, -2300, 1100, -1756, 1099, -1092, 1099, -1092, 1123, -1506, 1123, -1756, 1100, -1506, 1131, -1860, 1131, -1860, 1100, 1959, -549.6172, 1959, -460, 1745, -460, 1745, -493, 781, -556.90625, 1165, -493, 1165, -452, 846, -452, 781, -27, 846, -42, 850, -27, 1165, -42, 1165, -33, 1745, -33, 1745, -50, 2068, -50, 2068, -277, 2304.7578, -277, 2305.5625, 86, 850, 86, 336, 1091, 379, 1002, 541, 1002, 541, 1583.8906, 336, 851, 379, 742, -728, 80, -728, -566.2422, 501, -558.6406, -60, -27, 2306.0781, 326, 2307.2188, 849, 1598, 849, 1598, 845, 702, 326, 739, 742, -1865, 860, -2547.6484, 860, -2547.4219, 326, -1865, 859, -1753, 326, -955, 859, 501, -27, -744, 222, -60, 213, -574, 851, 702, 213, 739, 845, -574, 1050, -714, 1050, -812, 919, 46, 1400, 46, 1091, -812, 1583.0781, -714, 1400, -955, 919, -1753, 324, -955, 324, -955, 222, -744, 80, -1008, -567.97656, -1008, -38, -1047, -103, -1047, -513, -1104, -38, -1391, -103, -1391, -36, -1104, 84, -1865, 84, -1971, -36, -1487, -513, -1487, -496, -1838, -496, -1838, -560, -2172, -560, -2172, -569, -2532, -289, -2278, -289, -2278, -150, -2547.3203, 86, -1971, -150, -1865, 86, -2547.0313, -577.5, -2532, -569)
-polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Array(4, 3, 2, 5), PackedInt32Array(6, 4, 5, 7), PackedInt32Array(6, 7, 8, 9, 10), PackedInt32Array(10, 11, 12, 13, 6), PackedInt32Array(14, 15, 16, 17), PackedInt32Array(18, 19, 20, 21), PackedInt32Array(22, 23, 24, 25), PackedInt32Array(25, 24, 26, 27), PackedInt32Array(28, 29, 30, 31, 32), PackedInt32Array(32, 31, 33, 34, 35), PackedInt32Array(36, 37, 38, 39), PackedInt32Array(40, 36, 39, 41), PackedInt32Array(41, 42, 43, 40), PackedInt32Array(44, 40, 43, 45), PackedInt32Array(46, 44, 45, 47, 48), PackedInt32Array(49, 50, 51), PackedInt32Array(51, 52, 53, 54), PackedInt32Array(51, 54, 55, 49), PackedInt32Array(48, 49, 55, 46), PackedInt32Array(56, 57, 58, 59), PackedInt32Array(57, 56, 60, 61), PackedInt32Array(62, 63, 64, 65), PackedInt32Array(66, 67, 68, 69), PackedInt32Array(70, 66, 69, 71), PackedInt32Array(72, 73, 74, 75), PackedInt32Array(75, 74, 76, 77), PackedInt32Array(64, 78, 65), PackedInt32Array(79, 62, 65, 80, 81), PackedInt32Array(80, 82, 70, 61, 81), PackedInt32Array(69, 83, 71), PackedInt32Array(70, 71, 61), PackedInt32Array(81, 84, 85, 86), PackedInt32Array(87, 88, 56, 59), PackedInt32Array(87, 59, 89, 90), PackedInt32Array(90, 89, 86, 85), PackedInt32Array(86, 91, 77, 81), PackedInt32Array(77, 76, 92, 93, 81), PackedInt32Array(93, 94, 79, 81), PackedInt32Array(79, 95, 62), PackedInt32Array(61, 60, 81), PackedInt32Array(96, 97, 98, 99), PackedInt32Array(98, 97, 100, 101), PackedInt32Array(102, 101, 100, 103), PackedInt32Array(102, 103, 104, 105), PackedInt32Array(106, 107, 108, 109), PackedInt32Array(109, 110, 111, 96), PackedInt32Array(112, 113, 114, 115), PackedInt32Array(114, 116, 105, 115), PackedInt32Array(104, 117, 115, 105), PackedInt32Array(112, 115, 118, 119), PackedInt32Array(96, 99, 106, 109), PackedInt32Array(111, 119, 118), PackedInt32Array(111, 118, 96)])
+vertices = PackedVector2Array(1713, 1584.5938, 1713, 1561, 2126, 1561, 2308.8203, 1584.9531, 2307.7422, 1089, 2126, 1151, 1500, 1089, 1686, 1151, 1686, 1182, 1261, 1182, 1261, 1169, 851, 1169, 851, 1085, 1500, 1085, 1133, 1584.2422, 851, 1584.0781, 851, 1579, 1133, 1579, -758, -38, -758, -566.4297, 531, -558.46094, -744, -38, 531, 88, -76, 88, -744, 222, -76, 328, 2306.0781, 326, 2307.2188, 849, 1598, 849, 1598, 845, 834, 326, 834, 328, 688, 845, 571, 930, 571, 1583.9063, -842, 1583.0625, -99, 1077, -1865, 860, -2547.6484, 860, -2547.4219, 326, -1865, 859, -1009, 859, -1753, 326, -1009, 837, 688, 930, -842, 1077, -99, 837, -1753, 324, -955, 324, -955, 222, -1122, 1582.8984, -1375, 1582.7422, -1375, 1533, -1122, 1533, -1955, 1498, -1955, 1582.3984, -2547.961, 1582.0391, -2300, 1498, -2547.7578, 1100, -2300, 1100, -1756, 1099, -1122, 1099, -1122, 1123, -1506, 1123, -1756, 1100, -1506, 1131, -1860, 1131, -1860, 1100, 811, -538, 811, -556.71875, 1959, -549.6172, 1106, -538, 2305.5625, 86, 1136, 86, 1136, -36, 1568, -36, 2304.7578, -277, 1959, -277, 1568, -496, 1106, -496, -1038, -568.15625, -1038, -38, -1047, -103, -1047, -513, -1104, -38, -1391, -103, -1391, -36, -1104, 84, -1865, 84, -1971, -36, -1487, -513, -1487, -496, -1838, -496, -1838, -560, -2172, -560, -2172, -569, -2532, -289, -2278, -289, -2278, -150, -2547.3203, 86, -1971, -150, -1865, 86, -2547.0313, -577.5, -2532, -569)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Array(4, 3, 2, 5), PackedInt32Array(6, 4, 5, 7), PackedInt32Array(6, 7, 8, 9, 10), PackedInt32Array(10, 11, 12, 13, 6), PackedInt32Array(14, 15, 16, 17), PackedInt32Array(18, 19, 20, 21), PackedInt32Array(21, 20, 22, 23), PackedInt32Array(24, 21, 23, 25), PackedInt32Array(26, 27, 28, 29), PackedInt32Array(30, 26, 29, 31), PackedInt32Array(31, 29, 32, 25), PackedInt32Array(33, 34, 35, 36), PackedInt32Array(37, 38, 39, 40), PackedInt32Array(41, 40, 39, 42, 43), PackedInt32Array(32, 44, 33, 25), PackedInt32Array(35, 45, 36), PackedInt32Array(25, 33, 36, 46), PackedInt32Array(46, 43, 42, 47, 48, 25), PackedInt32Array(24, 25, 48, 49), PackedInt32Array(50, 51, 52, 53), PackedInt32Array(54, 55, 56, 57), PackedInt32Array(57, 56, 58, 59), PackedInt32Array(60, 61, 62, 63, 64), PackedInt32Array(64, 63, 65, 66, 67), PackedInt32Array(68, 69, 70, 71), PackedInt32Array(72, 73, 74, 75), PackedInt32Array(76, 72, 75, 77), PackedInt32Array(77, 75, 78, 70), PackedInt32Array(71, 70, 78, 79), PackedInt32Array(80, 81, 82, 83), PackedInt32Array(82, 81, 84, 85), PackedInt32Array(86, 85, 84, 87), PackedInt32Array(86, 87, 88, 89), PackedInt32Array(90, 91, 92, 93), PackedInt32Array(93, 94, 95, 80), PackedInt32Array(96, 97, 98, 99), PackedInt32Array(98, 100, 89, 99), PackedInt32Array(88, 101, 99, 89), PackedInt32Array(96, 99, 102, 103), PackedInt32Array(80, 83, 90, 93), PackedInt32Array(95, 103, 102), PackedInt32Array(95, 102, 80)])
 outlines = Array[PackedVector2Array]([PackedVector2Array(-2627, -658, 2384, -627, 2389, 1665, -2628, 1662)])
 source_geometry_mode = 2
 agent_radius = 80.0
@@ -142,14 +142,14 @@ DebugLineWidth = 8.0
 
 [node name="EnemySpawneManager3" type="Node2D" parent="."]
 z_index = 10
-position = Vector2(1600, -250)
+position = Vector2(1793, -223)
 script = ExtResource("4_vspej")
 EnemyVariants = Array[ExtResource("9_uf7yj")]([SubResource("Resource_3l3ev"), SubResource("Resource_2t05m")])
 MultiEnemySelectionMode = 1
 SpawnParentPath = NodePath("..")
 SimultaneousSpawn = true
 EnableTrigger = false
-SpawnAreaExtents = Vector2(700, 50)
+SpawnAreaExtents = Vector2(500, 50)
 EnemySpawnOffset = Vector2(0, 100)
 ObstacleCheckMask = 7
 MinEnemySpacing = 180.0
@@ -174,6 +174,7 @@ DebugLineWidth = 8.0
 
 [node name="floor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 texture = ExtResource("14_3gk54")
 script = ExtResource("floor_visual_script")
 NorthExteriorTexture = ExtResource("floor_reflection_texture")
@@ -193,20 +194,17 @@ position = Vector2(0, 150)
 position = Vector2(122, -196)
 navigation_polygon = SubResource("NavigationPolygon_qym5g")
 
-[node name="FurnitureFoodCartA" parent="." instance=ExtResource("16_p1jvr")]
-position = Vector2(-212, 944)
-
 [node name="FurnitureTableSquareA" parent="." instance=ExtResource("17_d4pt1")]
 position = Vector2(-1559, -417)
 
 [node name="FurnitureTableSquareA3" parent="." instance=ExtResource("17_d4pt1")]
-position = Vector2(1577, -414)
+position = Vector2(1400, -417)
 
 [node name="FurnitureChairB_fwd" parent="." instance=ExtResource("18_p1kru")]
 position = Vector2(-1946, -621)
 
 [node name="FurnitureChairB" parent="." instance=ExtResource("19_kflkh")]
-position = Vector2(1980, -521)
+position = Vector2(1018, -599)
 
 [node name="FurnitureChairB2" parent="." instance=ExtResource("19_kflkh")]
 position = Vector2(-1154, 1062)
@@ -221,7 +219,7 @@ position = Vector2(2038, 1090)
 position = Vector2(-1968, 1027)
 
 [node name="FurnitureChairB_fwd3" parent="." instance=ExtResource("18_p1kru")]
-position = Vector2(1178, -513)
+position = Vector2(1028, -258)
 
 [node name="FurnitureChairB_fwd4" parent="." instance=ExtResource("18_p1kru")]
 position = Vector2(1153, 1108)
@@ -237,9 +235,6 @@ position = Vector2(-2235, -655)
 
 [node name="FurniturePlantA2" parent="." instance=ExtResource("20_lqxjq")]
 position = Vector2(2256, -643)
-
-[node name="FurnitureGarbageCanA3" parent="." instance=ExtResource("21_q4nfj")]
-position = Vector2(681, 646)
 
 [node name="FurnitureGarbageCanA4" parent="." instance=ExtResource("21_q4nfj")]
 position = Vector2(-802, -134)
@@ -271,10 +266,10 @@ position = Vector2(-2079, 744)
 position = Vector2(-1278, 743)
 
 [node name="FurnitureCautionTape_side5" parent="." instance=ExtResource("25_mrtad")]
-position = Vector2(527, -143)
+position = Vector2(511, -28)
 
 [node name="FurnitureCautionTape_side6" parent="." instance=ExtResource("25_mrtad")]
-position = Vector2(13, 735)
+position = Vector2(-422, 721)
 
 [node name="FurnitureCautionTape_side7" parent="." instance=ExtResource("25_mrtad")]
 position = Vector2(2087, 733)

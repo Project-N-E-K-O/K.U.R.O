@@ -12,6 +12,8 @@ namespace Kuros.Actors.Enemies
 	[GlobalClass]
 	public partial class EnemyF1RogueAIMachineGun : EnemyF1RogueAITurret
 	{
+		public override bool SupportsCombatProfile => true;
+
 		/// <summary>Hit 纯伤害由弱点状态窗口控制，未配置时全程开放；状态效果遵循原判定。</summary>
 		public override bool CanBeAffected(ActorEffect? effect)
 		{

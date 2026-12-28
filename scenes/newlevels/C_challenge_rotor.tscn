@@ -1,0 +1,128 @@
+[gd_scene load_steps=15 format=3 uid="uid://d0iw0hwrd7846"]
+
+[ext_resource type="Script" uid="uid://deu2s8q45enqw" path="res://scripts/environments/RotorChestAccess.cs" id="access"]
+[ext_resource type="PackedScene" path="res://scenes/environments/rotor_arm.tscn" id="arm"]
+[ext_resource type="PackedScene" uid="uid://dtnlow2ek5g46" path="res://scenes/items/Furniture_C_chairB.tscn" id="chair"]
+[ext_resource type="PackedScene" uid="uid://dljq0wjncyrhy" path="res://scenes/environments/reward_chest.tscn" id="chest"]
+[ext_resource type="Texture2D" uid="uid://dltdv5y6eqawb" path="res://assets/environments/scene_3_hotel/地面A.png" id="floor"]
+[ext_resource type="Material" uid="uid://c8nd0iiw0fd24" path="res://shaders/materials/floors/C_diamond_a.tres" id="floor_material"]
+[ext_resource type="Script" uid="uid://d1rj05i2ikhu2" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual"]
+[ext_resource type="PackedScene" uid="uid://dnq70gu3rymcb" path="res://scenes/items/Furniture_C_chairB_fwd.tscn" id="front"]
+[ext_resource type="PackedScene" uid="uid://dsfadn8x6iwkh" path="res://scenes/items/Furniture_B_plantA.tscn" id="plant"]
+[ext_resource type="Texture2D" uid="uid://dbhcl6rl5ft0t" path="res://assets/environments/scene_3_hotel/地面A_反射.png" id="reflection"]
+[ext_resource type="Script" uid="uid://b8p2dard3ijcs" path="res://scripts/environments/RotorRoom.cs" id="room"]
+[ext_resource type="Script" uid="uid://dg86ifnaka3o2" path="res://scripts/scenes/RoomScope2D.cs" id="scope"]
+[ext_resource type="PackedScene" uid="uid://bjjo7k06e4sqb" path="res://scenes/items/Furniture_C_tableSquareA.tscn" id="table"]
+
+[sub_resource type="NavigationPolygon" id="Navigation"]
+resource_local_to_scene = true
+vertices = PackedVector2Array(-2790, -1540, -2790, -850, -2790, -300, -2790, -100, -2790, 460, -2790, 850, -2790, 1400, -2790, 1540, -1200, -1540, -1200, -850, -1200, -300, -1200, -100, -1200, 460, -1200, 850, -1200, 1400, -1200, 1540, -280, -1540, -280, -850, -280, -300, -280, -100, -280, 460, -280, 850, -280, 1400, -280, 1540, 280, -1540, 280, -850, 280, -300, 280, -100, 280, 460, 280, 850, 280, 1400, 280, 1540, 1200, -1540, 1200, -850, 1200, -300, 1200, -100, 1200, 460, 1200, 850, 1200, 1400, 1200, 1540, 2790, -1540, 2790, -850, 2790, -300, 2790, -100, 2790, 460, 2790, 850, 2790, 1400, 2790, 1540)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 8, 9, 1), PackedInt32Array(2, 10, 11, 3), PackedInt32Array(3, 11, 12, 4), PackedInt32Array(4, 12, 13, 5), PackedInt32Array(6, 14, 15, 7), PackedInt32Array(8, 16, 17, 9), PackedInt32Array(9, 17, 18, 10), PackedInt32Array(10, 18, 19, 11), PackedInt32Array(11, 19, 20, 12), PackedInt32Array(12, 20, 21, 13), PackedInt32Array(13, 21, 22, 14), PackedInt32Array(14, 22, 23, 15), PackedInt32Array(16, 24, 25, 17), PackedInt32Array(17, 25, 26, 18), PackedInt32Array(18, 26, 27, 19), PackedInt32Array(20, 28, 29, 21), PackedInt32Array(21, 29, 30, 22), PackedInt32Array(22, 30, 31, 23), PackedInt32Array(24, 32, 33, 25), PackedInt32Array(25, 33, 34, 26), PackedInt32Array(26, 34, 35, 27), PackedInt32Array(27, 35, 36, 28), PackedInt32Array(28, 36, 37, 29), PackedInt32Array(29, 37, 38, 30), PackedInt32Array(30, 38, 39, 31), PackedInt32Array(32, 40, 41, 33), PackedInt32Array(34, 42, 43, 35), PackedInt32Array(35, 43, 44, 36), PackedInt32Array(36, 44, 45, 37), PackedInt32Array(38, 46, 47, 39)])
+outlines = Array[PackedVector2Array]([PackedVector2Array(-2870, -1620, 2870, -1620, 2870, 1620, -2870, 1620)])
+source_geometry_mode = 2
+agent_radius = 80.0
+
+[node name="C_challenge_rotor" type="Node2D" node_paths=PackedStringArray("Scope", "Arm", "Chest", "Dispatch")]
+y_sort_enabled = true
+script = ExtResource("room")
+Scope = NodePath("Scope")
+Arm = NodePath("Arm")
+Chest = NodePath("RewardChest")
+Dispatch = NodePath("RewardChest/CompanionTarget")
+
+[node name="Scope" type="Node2D" parent="."]
+script = ExtResource("scope")
+Bounds = Rect2(-2875, -1625, 5750, 3250)
+
+[node name="Environments" type="Node2D" parent="."]
+
+[node name="Floor" type="Sprite2D" parent="Environments"]
+z_index = -11
+material = ExtResource("floor_material")
+texture = ExtResource("floor")
+script = ExtResource("floor_visual")
+NorthExteriorTexture = ExtResource("reflection")
+
+[node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+visible = false
+navigation_polygon = SubResource("Navigation")
+
+[node name="WestNorthTable" parent="." instance=ExtResource("table")]
+z_as_relative = false
+position = Vector2(-1800, -530)
+
+[node name="WestNorthFront" parent="." instance=ExtResource("front")]
+z_as_relative = false
+position = Vector2(-2175, -590)
+
+[node name="WestNorthChair" parent="." instance=ExtResource("chair")]
+z_as_relative = false
+position = Vector2(-1425, -590)
+
+[node name="WestNorthPlant" parent="." instance=ExtResource("plant")]
+z_as_relative = false
+position = Vector2(-2530, -650)
+
+[node name="WestSouthTable" parent="." instance=ExtResource("table")]
+z_as_relative = false
+position = Vector2(-1800, 1180)
+
+[node name="WestSouthFront" parent="." instance=ExtResource("front")]
+z_as_relative = false
+position = Vector2(-2175, 1120)
+
+[node name="WestSouthChair" parent="." instance=ExtResource("chair")]
+z_as_relative = false
+position = Vector2(-1425, 1120)
+
+[node name="WestSouthPlant" parent="." instance=ExtResource("plant")]
+z_as_relative = false
+position = Vector2(-2530, 1060)
+
+[node name="EastNorthTable" parent="." instance=ExtResource("table")]
+z_as_relative = false
+position = Vector2(1800, -530)
+
+[node name="EastNorthFront" parent="." instance=ExtResource("front")]
+z_as_relative = false
+position = Vector2(1425, -590)
+
+[node name="EastNorthChair" parent="." instance=ExtResource("chair")]
+z_as_relative = false
+position = Vector2(2175, -590)
+
+[node name="EastNorthPlant" parent="." instance=ExtResource("plant")]
+z_as_relative = false
+position = Vector2(2530, -650)
+
+[node name="EastSouthTable" parent="." instance=ExtResource("table")]
+z_as_relative = false
+position = Vector2(1800, 1180)
+
+[node name="EastSouthFront" parent="." instance=ExtResource("front")]
+z_as_relative = false
+position = Vector2(1425, 1120)
+
+[node name="EastSouthChair" parent="." instance=ExtResource("chair")]
+z_as_relative = false
+position = Vector2(2175, 1120)
+
+[node name="EastSouthPlant" parent="." instance=ExtResource("plant")]
+z_as_relative = false
+position = Vector2(2530, 1060)
+
+[node name="Arm" parent="." instance=ExtResource("arm")]
+position = Vector2(0, 180)
+
+[node name="RewardChest" parent="." instance=ExtResource("chest")]
+position = Vector2(700, 245)
+
+[node name="StaticBody2D" parent="RewardChest" index="7"]
+collision_layer = 0
+collision_mask = 0
+
+[node name="AccessPolicy" type="Node" parent="RewardChest" node_paths=PackedStringArray("Room")]
+script = ExtResource("access")
+Room = NodePath("../..")
+
+[editable path="RewardChest"]

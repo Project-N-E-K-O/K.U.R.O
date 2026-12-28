@@ -1,0 +1,136 @@
+[gd_scene load_steps=10 format=3 uid="uid://bt4js6nysnghl"]
+
+[ext_resource type="Script" uid="uid://d3ufsjyr7hlkc" path="res://scripts/ui/DesktopAppFrame.cs" id="1_frame"]
+[ext_resource type="Texture2D" uid="uid://c4wm5j5npvyj8" path="res://assets/ui/menu/window_frame.png" id="2_window"]
+[ext_resource type="Texture2D" uid="uid://dd1f8urb6stao" path="res://assets/ui/menu/window_minimize.png" id="3_min"]
+[ext_resource type="Texture2D" uid="uid://du1r8p87np1jk" path="res://assets/ui/menu/window_close.png" id="4_close"]
+[ext_resource type="Texture2D" uid="uid://drper41qhj1xq" path="res://assets/ui/menu/window_button.png" id="5_button"]
+[ext_resource type="Theme" uid="uid://klrcn17xd86i" path="res://resources/ui/MenuTheme.tres" id="6_theme"]
+
+[sub_resource type="AtlasTexture" id="Atlas_frame"]
+atlas = ExtResource("2_window")
+region = Rect2(73, 36, 3943, 2246)
+filter_clip = true
+
+[sub_resource type="StyleBoxEmpty" id="StyleBox_empty"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBox_button"]
+texture = ExtResource("5_button")
+
+[node name="DesktopAppFrame" type="Control" node_paths=PackedStringArray("MinimizeButton", "CloseButton", "FooterClose")]
+layout_mode = 3
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -810.0
+offset_top = -510.0
+offset_right = 810.0
+offset_bottom = 418.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("6_theme")
+script = ExtResource("1_frame")
+MinimizeButton = NodePath("MinimizeButton")
+CloseButton = NodePath("CloseButton")
+FooterClose = NodePath("FooterClose")
+
+[node name="Surface" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("Atlas_frame")
+expand_mode = 1
+
+[node name="Icon" type="TextureRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 32.0
+offset_top = 13.0
+offset_right = 108.0
+offset_bottom = 69.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Title" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 125.0
+offset_top = 5.0
+offset_right = 735.0
+offset_bottom = 74.0
+theme_type_variation = &"MenuHeading"
+theme_override_colors/font_color = Color(1, 0.99, 0.94, 1)
+theme_override_font_sizes/font_size = 32
+vertical_alignment = 1
+
+[node name="MinimizeButton" type="Button" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -172.0
+offset_top = 15.0
+offset_right = -106.0
+offset_bottom = 67.0
+grow_horizontal = 0
+tooltip_text = "最小化到任务栏"
+mouse_default_cursor_shape = 2
+accessibility_name = "最小化"
+theme_override_colors/icon_pressed_color = Color(0.75, 0.75, 0.75, 1)
+theme_override_colors/icon_hover_color = Color(1.22, 1.22, 1.22, 1)
+theme_override_styles/normal = SubResource("StyleBox_empty")
+theme_override_styles/pressed = SubResource("StyleBox_empty")
+theme_override_styles/hover = SubResource("StyleBox_empty")
+icon = ExtResource("3_min")
+icon_alignment = 1
+expand_icon = true
+
+[node name="CloseButton" type="Button" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -93.0
+offset_top = 15.0
+offset_right = -30.0
+offset_bottom = 67.0
+grow_horizontal = 0
+tooltip_text = "关闭"
+mouse_default_cursor_shape = 2
+accessibility_name = "关闭"
+theme_override_colors/icon_pressed_color = Color(0.75, 0.75, 0.75, 1)
+theme_override_colors/icon_hover_color = Color(1.22, 1.22, 1.22, 1)
+theme_override_styles/normal = SubResource("StyleBox_empty")
+theme_override_styles/pressed = SubResource("StyleBox_empty")
+theme_override_styles/hover = SubResource("StyleBox_empty")
+icon = ExtResource("4_close")
+icon_alignment = 1
+expand_icon = true
+
+[node name="FooterClose" type="Button" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -230.0
+offset_top = -78.0
+offset_right = -30.0
+offset_bottom = -20.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 29
+theme_override_styles/normal = SubResource("StyleBox_button")
+text = "关闭"

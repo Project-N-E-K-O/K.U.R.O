@@ -98,6 +98,7 @@ namespace Kuros.Companions
             Progression = rules;
             AllowLoadoutChanges = false;
             _slots = new P2SupportSkillDefinition?[progress.Slots];
+            UpdatePickupRegistration();
             for (int i = 0; i < _slots.Length; i++)
             {
                 string id = progress.SkillAt(i);
@@ -109,6 +110,7 @@ namespace Kuros.Companions
 
         public override void _ExitTree()
         {
+            SetPickupHighlight(false);
             ReleaseAll();
             _readyAt.Clear();
             if (IsInstanceValid(_player) && _player!.RequestRevival == Revive) _player.RequestRevival = null;
@@ -203,6 +205,7 @@ namespace Kuros.Companions
             var old = _slots[index];
             _slots[index] = skill;
             if (old != null && old != skill) ReleaseAll(old);
+            UpdatePickupRegistration();
             return true;
         }
 

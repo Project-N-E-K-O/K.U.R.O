@@ -1,4 +1,5 @@
 using Godot;
+using Kuros.Actors.Enemies.Attacks;
 
 namespace Kuros.Effects
 {
@@ -9,8 +10,11 @@ namespace Kuros.Effects
     ///   1. SpritePath 指定节点 / 自动查找子节点 AnimatedSprite2D 或 Sprite2D → 直接使用（支持序列帧动画）
     ///   2. 以上皆无 → _Draw() 程序化绘制（填充圆 + 圆环 + 十字准线）
     /// </summary>
-    public partial class LandingIndicator : Node2D
+    public partial class LandingIndicator : Node2D, IAttackActionRateReceiver
     {
+        // 只有攻击模板直连的动作预警会设置倍率。投掷物自行生成的落点仍使用飞行时间。
+        public float ActionRate { get; set; } = 1f;
+
         [ExportCategory("Sprite Mode")]
         /// <summary>指向场景中 AnimatedSprite2D 或 Sprite2D 子节点的路径。留空则自动查找第一个。未找到则使用程序化绘制。</summary>
         [Export] public NodePath? SpritePath { get; set; }
@@ -55,6 +59,7 @@ namespace Kuros.Effects
             }
 
             _animatedSprite = _visualNode as AnimatedSprite2D;
+            if (_animatedSprite != null) _animatedSprite.SpeedScale *= ActionRate;
         }
 
         public void Start()
@@ -72,7 +77,7 @@ namespace Kuros.Effects
         {
             if (!_started) return;
 
-            _elapsed += (float)delta;
+            _elapsed += (float)delta * ActionRate;
             float t = Mathf.Clamp(_elapsed / WarningDuration, 0f, 1f);
 
             if (_visualNode != null)
@@ -99,7 +104,7 @@ namespace Kuros.Effects
                 _started = false;
                 _animatedSprite?.Stop();
                 _tween?.Kill();
-                _tween = CreateTween();
+                _tween = CreateTween().SetSpeedScale(ActionRate);
                 _tween.TweenProperty(this, "modulate:a", 0f, 0.15f);
                 _tween.TweenCallback(Callable.From(() => QueueFree()));
             }

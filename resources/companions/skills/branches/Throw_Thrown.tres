@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="P2SkillBranch" load_steps=5 format=3 uid="uid://d0hnmgq5ufrxo"]
+
+[ext_resource type="Script" uid="uid://d124vg730xpg2" path="res://scripts/companions/P2SkillBranch.cs" id="branch"]
+[ext_resource type="Script" uid="uid://cptk6fbmrmtjp" path="res://scripts/companions/P2ThrownSkillHandler.cs" id="handler"]
+[ext_resource type="Resource" uid="uid://c6tav175hu2ei" path="res://resources/items/Furniture_Yui.tres" id="item"]
+
+[sub_resource type="Resource" id="settings"]
+script = ExtResource("handler")
+Item = ExtResource("item")
+HandlerId = "throw"
+
+[resource]
+script = ExtResource("branch")
+OverrideHandler = SubResource("settings")
+Price = 5
+Id = "thrown"
+Description = "替代自动投掷。靠近 Yui 可拾起她并投向敌人。投出时开始冷却，落地后短暂眩晕。直接放下不会触发冷却或眩晕。若已下达前往指令，Yui 会在放下或眩晕结束后返回原目标点。"
+Title = "投掷 Yui"

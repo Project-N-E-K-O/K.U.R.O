@@ -1,10 +1,11 @@
-[gd_resource type="Resource" script_class="ItemDefinition" load_steps=8 format=3 uid="uid://vfuwscq2oq7b"]
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=9 format=3 uid="uid://vfuwscq2oq7b"]
 
 [ext_resource type="Script" uid="uid://b4tcdtjy6u7ee" path="res://scripts/items/attributes/ItemAttributeEntry.cs" id="1_r7lny"]
 [ext_resource type="Script" uid="uid://bv0es4osw3x0r" path="res://scripts/items/effects/ItemEffectEntry.cs" id="2_s1y4f"]
 [ext_resource type="PackedScene" uid="uid://u42x4nuqgi3b" path="res://resources/effects/ECoreAttackEffect.tscn" id="3_r7lny"]
 [ext_resource type="Texture2D" uid="uid://cjdlmm44l3ndf" path="res://assets/weapons/滚雷.png" id="4_r7lny"]
 [ext_resource type="Script" uid="uid://dfgtff7mly02w" path="res://scripts/items/ItemDefinition.cs" id="5_fie3g"]
+[ext_resource type="Resource" path="res://resources/audio/weapon/profiles/ECore.tres" id="weaponaudio"]
 
 [sub_resource type="Resource" id="Attribute_AttackPower"]
 script = ExtResource("1_r7lny")
@@ -39,4 +40,5 @@ ThrowParabolicDuration = 0.3
 ThrowParabolicPeakHeight = 100.0
 ThrowParabolicLandingYOffset = 250.0
 ThrowWeaponCooldown = 10.0
+WeaponAudio = ExtResource("weaponaudio")
 WorldScenePath = "uid://elnc1v25l2w1"

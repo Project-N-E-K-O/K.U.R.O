@@ -9,9 +9,20 @@ namespace Kuros.Scenes;
 
 public partial class StageTest : Node2D
 {
+    [Export] public GridLayoutMode LayoutMode { get; set; } = GridLayoutMode.Free;
+    /// <summary>仅主干分支布局生效。ExpandIntoEmpty 消耗随机空格并保留基础分支房间数。</summary>
+    [Export] public GridBranchLargeRoomMode BranchLargeRoomMode { get; set; }
     [Export(PropertyHint.Range, "3,31,2,or_greater")] public int Columns { get; set; } = 5;
     [Export(PropertyHint.Range, "2,31,1,or_greater")] public int Rows { get; set; } = 5;
-    [Export] public Godot.Collections.Array<PackedScene> RoomTemplates { get; set; } = new();
+    /// <summary>提供缺省样板、墙集、环境光和整层外墙判定方式。布局和抽房规则仍取测试场景。</summary>
+    [Export] public GridFloorConfig? RoomGeometryDefaults { get; set; }
+    private Godot.Collections.Array<PackedScene> _roomTemplates = new();
+    [Export] public Godot.Collections.Array<PackedScene> RoomTemplates
+    {
+        get => _roomTemplates.Count == 0 && RoomGeometryDefaults != null ? RoomGeometryDefaults.RoomTemplates : _roomTemplates;
+        set => _roomTemplates = value;
+    }
+    [Export] public Godot.Collections.Array<GridLargeRoomRule> LargeRoomRules { get; set; } = new();
     [Export] public RoomCatalog? RoomCatalog { get; set; }
     [Export] public string FloorTheme { get; set; } = "C";
     [Export] public RoomDefinition? BeginRoomDefinition { get; set; }
@@ -19,7 +30,12 @@ public partial class StageTest : Node2D
     [Export] public Godot.Collections.Array<PackedScene> RoomContentScenes { get; set; } = new();
     [Export] public PackedScene? BeginRoomScene { get; set; }
     [Export] public PackedScene? EndRoomScene { get; set; }
-    [Export] public GridFloorWallSet? FloorWallSet { get; set; }
+    private GridFloorWallSet? _floorWallSet;
+    [Export] public GridFloorWallSet? FloorWallSet
+    {
+        get => _floorWallSet ?? RoomGeometryDefaults?.FloorWallSet;
+        set => _floorWallSet = value;
+    }
     [Export] public GridHiddenRoomSettings? HiddenRooms { get; set; }
     /// <summary>追加隐藏房的目标数量，0 禁用；候选空格不足时生成可放置的数量并输出警告。</summary>
     [Export(PropertyHint.Range, "0,100,1,or_greater")] public int HiddenRoomCount { get; set; } = 1;
@@ -33,6 +49,12 @@ public partial class StageTest : Node2D
     // 坐标从左上角 (0, 0) 开始。每条共享边由西侧或北侧格登记一次。
     [Export] public Godot.Collections.Array<Vector2I> ClosedEastEdges { get; set; } = new();
     [Export] public Godot.Collections.Array<Vector2I> ClosedSouthEdges { get; set; } = new();
+
+    [ExportGroup("普通门洞")]
+    /// <summary>东西墙每条共享格边沿上下方向最多连续开放的模块数。0 不限。</summary>
+    [Export(PropertyHint.Range, "0,16,1,or_greater")] public int EastWestWallMaxOpenModules { get; set; }
+    /// <summary>南北墙每条共享格边沿左右方向最多连续开放的模块数。0 不限。</summary>
+    [Export(PropertyHint.Range, "0,16,1,or_greater")] public int NorthSouthWallMaxOpenModules { get; set; }
 
     private bool _debugWallFill;
 
@@ -96,10 +118,17 @@ public partial class StageTest : Node2D
         if (hiddenRooms != null) hiddenRooms.MaxRooms = Mathf.Max(0, HiddenRoomCount);
         var settings = new GridFloorConfig
         {
+            LayoutMode = LayoutMode,
+            BranchLargeRoomMode = BranchLargeRoomMode,
             Columns = Columns,
             Rows = Rows,
             RoomTemplates = templates,
+            LargeRoomRules = LargeRoomRules,
             FloorWallSet = FloorWallSet,
+            AmbientLighting = RoomGeometryDefaults?.AmbientLighting,
+            ExteriorBoundaryMode = RoomGeometryDefaults?.ExteriorBoundaryMode ?? GridExteriorBoundaryMode.GridBounds,
+            EastWestWallMaxOpenModules = EastWestWallMaxOpenModules,
+            NorthSouthWallMaxOpenModules = NorthSouthWallMaxOpenModules,
             HiddenRooms = hiddenRooms,
             RandomBlockedMin = RandomBlockedMin,
             RandomBlockedMax = RandomBlockedMax,

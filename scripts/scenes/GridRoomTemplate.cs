@@ -51,6 +51,24 @@ public partial class GridRoomTemplate : Node2D
     internal bool HasPositiveWallDepths =>
         NorthWallDepth > 0f && SouthWallDepth > 0f && WestWallDepth > 0f && EastWallDepth > 0f;
 
+    internal bool TryGetAreaSize(out Vector2 center, out Vector2 size)
+    {
+        center = size = Vector2.Zero;
+        var area = GetNodeOrNull<Area2D>("AreaSize");
+        var shape = area?.GetNodeOrNull<CollisionShape2D>("CollisionShape2D");
+        if (area == null || shape?.Shape is not RectangleShape2D rect) return false;
+        center = area.Position + shape.Position;
+        size = rect.Size;
+        return size.X > 0f && size.Y > 0f;
+    }
+
+    internal static bool TryGetFootprint(Vector2 size, Vector2 cellSize, out Vector2I footprint)
+    {
+        var ratio = size / cellSize;
+        footprint = (Vector2I)ratio.Round();
+        return footprint.X > 0 && footprint.Y > 0 && ratio.IsEqualApprox((Vector2)footprint);
+    }
+
     internal Rect2 GetWalkableBounds(Rect2 roomBounds)
     {
         var topLeft = new Vector2(WestWallDepth, NorthWallDepth);
@@ -62,11 +80,8 @@ public partial class GridRoomTemplate : Node2D
     {
         if (!Engine.IsEditorHint()) return;
 
-        var area = GetNodeOrNull<Area2D>("AreaSize");
-        var shape = area?.GetNodeOrNull<CollisionShape2D>("CollisionShape2D");
-        if (area == null || shape?.Shape is not RectangleShape2D rect) return;
-
-        var roomBounds = new Rect2(area.Position + shape.Position - rect.Size * 0.5f, rect.Size);
+        if (!TryGetAreaSize(out var center, out var size)) return;
+        var roomBounds = new Rect2(center - size * 0.5f, size);
         DrawRect(roomBounds, new Color("#69a9d9"), filled: false, width: -1f);
         Rect2 walkable = GetWalkableBounds(roomBounds);
         if (walkable.HasArea())

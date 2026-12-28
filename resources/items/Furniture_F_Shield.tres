@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=8 format=3 uid="uid://brme3pwalkfxq"]
+
+[ext_resource type="Script" uid="uid://b4tcdtjy6u7ee" path="res://scripts/items/attributes/ItemAttributeEntry.cs" id="1_qacrh"]
+[ext_resource type="Texture2D" uid="uid://bwf15klyxa33g" path="res://assets/objects/rogueAI_bumper/RogueAI侧挡板.png" id="5_qacrh"]
+[ext_resource type="Script" uid="uid://bv0es4osw3x0r" path="res://scripts/items/effects/ItemEffectEntry.cs" id="entry"]
+[ext_resource type="Script" uid="uid://dfgtff7mly02w" path="res://scripts/items/ItemDefinition.cs" id="item"]
+[ext_resource type="Resource" path="res://resources/audio/materials/Metal.tres" id="metal"]
+[ext_resource type="PackedScene" uid="uid://bi7guxtti6ocl" path="res://resources/effects/HeavyCarrySlowEffect.tscn" id="slow"]
+
+[sub_resource type="Resource" id="carry"]
+script = ExtResource("entry")
+Trigger = 1
+EffectScene = ExtResource("slow")
+
+[resource]
+script = ExtResource("item")
+ItemId = "Furniture_F_Shield"
+DisplayName = "机甲盾墙"
+Description = "落稳后挡住机枪弹，也会挡住去路。可以反复举起和投掷。"
+Icon = ExtResource("5_qacrh")
+Category = "Furniture"
+Tags = Array[String](["tag_throw", "furniture", "tier_1"])
+MaxStackSize = 1
+EffectEntries = Array[ExtResource("entry")]([SubResource("carry")])
+IsThrowable = true
+ThrowStartOffset = Vector2(0, -250)
+ThrowParabolicDuration = 0.0
+ThrowParabolicPeakHeight = 100.0
+ThrowHorizontalDistance = 0.0
+ThrowParabolicLandingYOffset = 250.0
+ThrowTier = 1
+FurnitureAudio = ExtResource("metal")
+WorldScenePath = "res://scenes/items/Furniture_F_shield.tscn"

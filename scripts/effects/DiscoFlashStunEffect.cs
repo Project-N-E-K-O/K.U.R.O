@@ -77,7 +77,7 @@ namespace Kuros.Effects
         private void OnDamageResolved(GameActor attacker, GameActor target, int damage, DamageSource source)
         {
             if (source != DamageSource.DirectAttack) return;
-            if (Actor == null || attacker != Actor || target == null) return;
+            if (attacker != Actor || !AttackContext.Live(Actor) || !AttackContext.SameRoom(Actor, target)) return;
             if (damage <= 0) return;
 
             if (GD.Randf() * 100f > TriggerChance) return;
@@ -136,25 +136,15 @@ namespace Kuros.Effects
             if (ShowStunRadius)
                 SpawnRadiusIndicator(center);
 
-            var tree = Actor.GetTree();
-            if (tree == null) return 0;
-
             int stunnedCount = 0;
-
-            float radiusSq = StunRadius * StunRadius;
-
-            foreach (var node in tree.GetNodesInGroup("enemies"))
+            foreach (var enemy in AttackContext.EnemiesInRadius(Actor, center, StunRadius))
             {
-                if (node is not GameActor enemy) continue;
-                if (!IsInstanceValid(enemy) || enemy.IsDeadOrDying) continue;
+
                 if (enemy.ActiveImmunities.HasFlag(ImmunityFlags.Stun)) continue;
 
                 // 防止 Refresh 重置 FreezeEffect 计时器导致眩晕延长
                 if (enemy.EffectController?.GetEffect<FreezeEffect>() != null)
                     continue;
-
-                var hitCenter = GetEnemyHitCenter(enemy);
-                if (center.DistanceSquaredTo(hitCenter) > radiusSq) continue;
 
                 var freeze = new FreezeEffect
                 {
@@ -163,18 +153,11 @@ namespace Kuros.Effects
                     ResumePreviousState = false
                 };
                 enemy.ApplyEffect(freeze);
-                stunnedCount++;
+                if (enemy.EffectController?.GetEffect(freeze.EffectId) == freeze) stunnedCount++;
+                else freeze.Free();
             }
 
             return stunnedCount;
-        }
-
-        private static Vector2 GetEnemyHitCenter(GameActor enemy)
-        {
-            var hitArea = enemy.GetNodeOrNull<Area2D>("HitArea")
-                ?? enemy.FindChild("HitArea", recursive: true, owned: false) as Area2D;
-            var hitShape = hitArea?.GetNodeOrNull<CollisionShape2D>("CollisionShape2D");
-            return hitShape?.GlobalPosition ?? hitArea?.GlobalPosition ?? enemy.GlobalPosition;
         }
 
         private void SpawnRadiusIndicator(Vector2 center)

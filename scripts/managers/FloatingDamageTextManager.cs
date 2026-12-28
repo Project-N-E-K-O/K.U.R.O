@@ -106,7 +106,7 @@ namespace Kuros.Managers
 
 			// 计算伤害来源方向
 			Vector2 damageDirection = Vector2.Right;
-			if (attacker != null && attacker.GlobalPosition != victim.GlobalPosition)
+			if (IsInstanceValid(attacker) && attacker!.GlobalPosition != victim.GlobalPosition)
 			{
 				// 从攻击者指向受害者的方向
 				damageDirection = (victim.GlobalPosition - attacker.GlobalPosition).Normalized();

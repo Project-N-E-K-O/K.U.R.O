@@ -21,6 +21,7 @@ namespace Kuros.Actors.Heroes.States
         public enum HitPhase { Impact, Recover }
 
         [Export] public string SpineHitAnimationName = "hit";
+        [Export] public PlayerItemInteractionComponent? ItemInteraction { get; set; }
         public float HitAnimationSpeed = 1.0f;
 
         /// <summary>hit 动画受击段时长（秒）——动画播完此段后停帧等待位移（若位移未完）。</summary>
@@ -74,6 +75,8 @@ namespace Kuros.Actors.Heroes.States
 
         public override void Enter()
         {
+            // 已实际打断当前动作（含投掷前摇），趁受击动画还没改变举物骨骼时脱手。
+            ItemInteraction?.DropFurnitureOnHit(Player);
             PhaseTick++;
             CurrentPhase = HitPhase.Impact;
             _animRemaining = HitImpactDuration;

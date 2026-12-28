@@ -1,4 +1,5 @@
 using Godot;
+using Kuros.Core;
 
 namespace Kuros.Fx
 {
@@ -8,11 +9,21 @@ namespace Kuros.Fx
     /// （残留会导致全局组检测（如 AttackEffectEntry.UniqueGroup）永远命中）。
     /// </summary>
     [GlobalClass]
-    public partial class SelfDestroyWhenChildrenGone : Node2D
+    public partial class SelfDestroyWhenChildrenGone : Node2D, IAttackContextReceiver
     {
+        public GameActor? Attacker { get; set; }
+        public AttackContext? AttackContext { get; set; }
+
+        public override void _EnterTree()
+        {
+            if (AttackContext == null) return;
+            foreach (var child in GetChildren())
+                if (!AttackContext.TryBind(child, Attacker, AttackContext)) child.QueueFree();
+        }
+
         public override void _Process(double delta)
         {
-            if (GetChildCount() == 0)
+            if (GetChildCount() == 0 || AttackContext?.IsCancelled == true)
             {
                 QueueFree();
             }

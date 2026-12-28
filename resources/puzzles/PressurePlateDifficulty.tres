@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="PuzzleDifficultyProfile" load_steps=6 format=3 uid="uid://drn46xs5jhpb5"]
+
+[ext_resource type="Script" uid="uid://bdwc77rb5mxig" path="res://scripts/systems/puzzles/PuzzleModifier.cs" id="modifier"]
+[ext_resource type="Script" uid="uid://uhaydow5sgtq" path="res://scripts/systems/puzzles/PuzzleDifficultyProfile.cs" id="profile"]
+
+[sub_resource type="Resource" id="ExtraPlate"]
+resource_name = "A 追加踏板Ⅰ"
+script = ExtResource("modifier")
+Id = "A"
+Variable = 10
+
+[sub_resource type="Resource" id="ExtraPlate2"]
+resource_name = "B 追加踏板Ⅱ"
+script = ExtResource("modifier")
+Id = "B"
+Variable = 11
+
+[sub_resource type="Resource" id="PlateEnemies"]
+resource_name = "C 敌人干扰"
+script = ExtResource("modifier")
+Id = "C"
+Variable = 12
+
+[resource]
+script = ExtResource("profile")
+Kind = 4
+Modifiers = Array[ExtResource("modifier")]([SubResource("ExtraPlate"), SubResource("ExtraPlate2"), SubResource("PlateEnemies")])

@@ -75,6 +75,7 @@ namespace Kuros.Effects
 
         /// <summary>投掷者（由投掷系统 IAttackerProvider 注入）。</summary>
         public GameActor? Attacker { get; set; }
+        private WorldAttackRoom _origin;
 
         private Area2D? _damageArea;
         private bool _areaSignalsConnected;
@@ -86,6 +87,7 @@ namespace Kuros.Effects
 
         public override void _Ready()
         {
+            _origin = new WorldAttackRoom(this, Attacker);
             ProcessPhysicsPriority = 100;
 
             _damageArea = GetNodeOrNull<Area2D>("Area2D");
@@ -109,8 +111,7 @@ namespace Kuros.Effects
             {
                 foreach (var target in new List<Node>(_damageTimers.Keys))
                 {
-                    if (!IsInstanceValid(target) || target.IsQueuedForDeletion()
-                        || target is GameActor { IsDeadOrDying: true })
+                    if (!CanAffect(target))
                     {
                         _damageTimers.Remove(target);
                         continue;
@@ -146,7 +147,7 @@ namespace Kuros.Effects
         private void OnBodyEntered(Node2D body)
         {
             var target = DamageDispatcher.ResolveDamageReceiver(body, TargetableFactions);
-            if (target == null || DamageDispatcher.BelongsToActor(target, Attacker)) return;
+            if (target == null || !CanAffect(target)) return;
             _damageBodyReceivers[body] = target;
             if (_damageTimers.ContainsKey(target)) return;
             _damageTimers[target] = 0f;
@@ -159,9 +160,16 @@ namespace Kuros.Effects
             if (!_damageBodyReceivers.ContainsValue(target)) _damageTimers.Remove(target);
         }
 
+        private bool CanAffect(Node target) => target is Node2D node && _origin.Allows(this, node)
+            && !DamageDispatcher.BelongsToActor(target, Attacker)
+            && (target is not GameActor actor || actor.AcceptsAttackContact && AttackContext.Live(actor));
+
         private void DealDamageToTarget(Node target)
-            => DamageDispatcher.DealDamage(target, DamagePerTick, GlobalPosition, Attacker,
+        {
+            if (!CanAffect(target)) return;
+            DamageDispatcher.DealDamage(target, DamagePerTick, GlobalPosition, IsInstanceValid(Attacker) ? Attacker : null,
                 DamageSource.AreaEffect, TargetableFactions);
+        }
 
         /// <summary>
         /// 仅发出牵引请求；目标自己的入口处理免疫、碰撞和家具刚体同步。
@@ -174,7 +182,7 @@ namespace Kuros.Effects
 
             foreach (var target in targets)
             {
-                if (!IsInstanceValid(target) || target.IsQueuedForDeletion()) continue;
+                if (!CanAffect(target)) continue;
                 var pullable = target as IGravityPullable;
                 if (pullable != null && !pullable.CanBeGravityPulled) continue;
                 Vector2 position = pullable?.GravityPullPosition ?? target.GlobalPosition;
@@ -214,9 +222,10 @@ namespace Kuros.Effects
             var space = GetWorld2D()?.DirectSpaceState;
             if (space != null)
             {
-                var query = new PhysicsShapeQueryParameters2D
+                using var shape = new CircleShape2D { Radius = AdsorbRadius };
+                using var query = new PhysicsShapeQueryParameters2D
                 {
-                    Shape = new CircleShape2D { Radius = AdsorbRadius },
+                    Shape = shape,
                     Transform = new Transform2D(0, _blackHoleCenter),
                     CollisionMask = TargetCollisionMask,
                     CollideWithBodies = true,
@@ -226,7 +235,7 @@ namespace Kuros.Effects
                 foreach (var hit in space.IntersectShape(query, 256))
                 {
                     if (!hit.TryGetValue("collider", out Variant v)) continue;
-                    if (v.As<GodotObject>() is not Node collider) continue;
+                    if (v.As<GodotObject>() is not Node collider || !IsInstanceValid(collider) || collider.IsQueuedForDeletion()) continue;
                     for (Node? current = collider; current != null; current = current.GetParent())
                     {
                         if (current is not Node2D target) continue;
@@ -234,7 +243,7 @@ namespace Kuros.Effects
                         // 显式能力优先：固定受损物即使属于 Actor，也不得落回普通角色牵引路径。
                         if (target is not IGravityPullable
                             && DamageDispatcher.ResolveDamageReceiver(target, ActorPullFactions) != target) break;
-                        if (!DamageDispatcher.BelongsToActor(target, Attacker) && seen.Add(target.GetInstanceId()))
+                        if (seen.Add(target.GetInstanceId()))
                             targets.Add(target);
                         break;
                     }

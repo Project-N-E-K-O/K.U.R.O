@@ -10,8 +10,10 @@ namespace Kuros.Fx
     /// 粒子素材可以是任意 Node2D 场景（如 CubeData_small），
     /// 若为 RotatingCube 类型则额外接管其移动与生命周期。
     /// </summary>
-    public partial class ParticleBurst : Node2D, IFacingDirectional
+    public partial class ParticleBurst : Node2D, IFacingDirectional, IAttackContextReceiver
     {
+        public GameActor? Attacker { get; set; }
+        public AttackContext? AttackContext { get; set; }
         private bool _facingRight = true;
 
         /// <summary>
@@ -85,9 +87,22 @@ namespace Kuros.Fx
         private float _spawnTimer;
         private bool _playing;
         private bool _centerEffectSpawned;
+    private Vector2? _deploymentAim;
 
         public override void _Ready()
         {
+            if (AttackContext is { IsRestricted: true } context && Damage > 0
+                && TargetableFactions != TargetableFactions.None)
+            {
+                bool self = false;
+                context.ApplyPermissions(ref TargetableFactions, ref self, directed: true);
+            // 只在释放时取样，离开炮口后不追踪目标。
+                if (SpreadAngle < 360f && context.ResolveTarget() is { } target)
+            {
+                _deploymentAim = AttackContext.AimCenter(target);
+                BaseDirection = GlobalPosition.DirectionTo(_deploymentAim.Value);
+            }
+            }
             if (AutoPlay)
                 Play();
         }
@@ -105,6 +120,11 @@ namespace Kuros.Fx
 
         public override void _Process(double delta)
         {
+            if (AttackContext is { IsRestricted: true } context && (context.IsCancelled || !context.Contains(this)))
+            {
+                QueueFree();
+                return;
+            }
             if (!_playing) return;
 
             // 首帧生成中心爆炸特效——此时 GlobalPosition 已被调用方正确设置
@@ -149,8 +169,9 @@ namespace Kuros.Fx
             var instance = CenterEffect.Instantiate<Node2D>();
             if (instance == null) return;
 
-            parent.AddChild(instance);
-            instance.GlobalPosition = GlobalPosition;
+            if (!AttackContext.TryBind(instance, Attacker, AttackContext)) { instance.Free(); return; }
+            EnemyAttackLifetime.Inherit(instance, this);
+            DestructionVisuals.PlaceAndAdd(instance, parent, GlobalPosition);
 
             if (instance is AnimatedSprite2D anim)
             {
@@ -213,15 +234,19 @@ namespace Kuros.Fx
                 stone.TargetableFactions = TargetableFactions;
             }
 
-            parent.AddChild(instance);
-            instance.GlobalPosition = GlobalPosition + RandomInsideCircle(SpawnRadius);
+            if (!AttackContext.TryBind(instance, Attacker, AttackContext)) { instance.Free(); return; }
+            EnemyAttackLifetime.Inherit(instance, this);
+            DestructionVisuals.PlaceAndAdd(instance, parent, GlobalPosition + RandomInsideCircle(SpawnRadius));
 
             if (instance is RotatingCube cube2)
             {
                 float flightDuration = lifetime + cube2.DespawnDuration;
-                Vector2 endPos = instance.GlobalPosition
-                    + dir * (speed * flightDuration)
-                    + new Vector2(0f, Gravity * flightDuration * flightDuration * 0.5f);
+            var travel = dir * (speed * flightDuration)
+                + new Vector2(0f, Gravity * flightDuration * flightDuration * 0.5f);
+            // 方块按直线插值，重力项作用在终点。友军第一发沿瞄准线飞行，余弹保留随机散布。
+            if (_spawned == 0 && _deploymentAim is { } aim && !instance.GlobalPosition.IsEqualApprox(aim))
+                travel = instance.GlobalPosition.DirectionTo(aim) * (speed * flightDuration);
+            Vector2 endPos = instance.GlobalPosition + travel;
 
                 var tween = instance.CreateTween();
                 tween.TweenProperty(instance, "global_position", endPos, flightDuration);

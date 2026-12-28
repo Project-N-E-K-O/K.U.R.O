@@ -1,24 +1,54 @@
-[gd_scene load_steps=14 format=3 uid="uid://canh64hk37heu"]
+[gd_scene load_steps=16 format=3 uid="uid://canh64hk37heu"]
 
 [ext_resource type="Script" uid="uid://b5dgc5fvlcxkr" path="res://scripts/scenes/StageTest.cs" id="1_stage"]
 [ext_resource type="PackedScene" uid="uid://ufprfd4r8ijj" path="res://scenes/actors/characters/main_character.tscn" id="2_player"]
-[ext_resource type="Script" uid="uid://dl0lfmkqt2epd" path="res://scripts/ui/StageTestMinimap.cs" id="3_minimap"]
+[ext_resource type="PackedScene" uid="uid://coys0en6fkg0e" path="res://scenes/ui/hud/GridMinimap.tscn" id="3_minimap"]
 [ext_resource type="PackedScene" uid="uid://b3icg7y2jonp4" path="res://scenes/levels/roomA_sample.tscn" id="4_room"]
 [ext_resource type="PackedScene" uid="uid://cgjrdwkemgrcy" path="res://scenes/actors/characters/P2.tscn" id="5_1v33c"]
 [ext_resource type="Script" uid="uid://b6qifqg0v8c6o" path="res://scripts/managers/CameraZoneManager.cs" id="5_zones"]
 [ext_resource type="Script" uid="uid://del8hgcg3sr4i" path="res://scripts/managers/CameraFollow.cs" id="6_follow"]
+[ext_resource type="Resource" uid="uid://bbte3dyvim6jk" path="res://resources/stages/floor_c_wall_set.tres" id="6_w1g2w"]
 [ext_resource type="PackedScene" uid="uid://d2xq8kwhhnoui" path="res://scenes/levels/roomB_sample.tscn" id="7_large_room"]
-[ext_resource type="Resource" uid="uid://dwwsoby2w272f" path="res://resources/stages/floor_b_wall_set.tres" id="8_s6mo5"]
 [ext_resource type="PackedScene" path="res://scenes/levels/roomC_sample.tscn" id="8_tall_room"]
+[ext_resource type="Shader" uid="uid://drrot7eqvpcao" path="res://shaders/ui/grid_minimap.gdshader" id="14_7yh4q"]
 [ext_resource type="Script" uid="uid://b0qiaumw3ige7" path="res://scripts/systems/cutscene/CutsceneManager.cs" id="14_cutscene"]
 [ext_resource type="Resource" uid="uid://bcabx03v25wv" path="res://resources/stages/test_hidden_room_c.tres" id="16_hidden"]
 [ext_resource type="Resource" uid="uid://cfqfibxgsuw2y" path="res://resources/stages/hotel_room_catalog.tres" id="17_catalog"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_s6mo5"]
+resource_local_to_scene = true
+shader = ExtResource("14_7yh4q")
+shader_parameter/panel_size = Vector2(290, 290)
+shader_parameter/cell_size = 18.0
+shader_parameter/show_map = true
+shader_parameter/pixel_irregularity = 0.0499999988824
+shader_parameter/pixel_gap = 0.1499999966472
+shader_parameter/active_area = Vector4(0, 0, 0, 0)
+shader_parameter/frame_width = 18.6
+shader_parameter/corner_radius = 1.06
+shader_parameter/bevel_size = 0.65
+shader_parameter/outline_width = 0.16
+shader_parameter/shell_color = Color(0.4314, 0.4824, 0.5569, 1)
+shader_parameter/shadow_color = Color(0.251, 0.2706, 0.3373, 1)
+shader_parameter/outline_color = Color(0.0627, 0.0588, 0.0784, 1)
+shader_parameter/frame_irregularity = 0.01
+shader_parameter/backlight = 0.14
+shader_parameter/vignette = 0.18
+shader_parameter/bracket_ink = Color(1, 0.92, 0.34, 1)
+shader_parameter/bracket_length = 0.23
+shader_parameter/bracket_width = 0.065
+shader_parameter/pulse_seconds = 1.8
+shader_parameter/pulse_depth = 1.0
+shader_parameter/scan_y = -1.0
+shader_parameter/scan_ink = Color(0.95, 1, 0.44, 1)
+shader_parameter/scan_width = 1.6
+shader_parameter/scan_trail = 16.0
 
 [node name="Stage_test" type="Node2D"]
 script = ExtResource("1_stage")
 RoomTemplates = Array[PackedScene]([ExtResource("4_room"), ExtResource("7_large_room"), ExtResource("8_tall_room")])
 RoomCatalog = ExtResource("17_catalog")
-FloorWallSet = ExtResource("8_s6mo5")
+FloorWallSet = ExtResource("6_w1g2w")
 HiddenRooms = ExtResource("16_hidden")
 HiddenRoomCount = 5
 RandomBlockedMin = 12
@@ -71,18 +101,9 @@ y_sort_enabled = true
 [node name="HUD" type="CanvasLayer" parent="."]
 layer = 20
 
-[node name="Minimap" type="Control" parent="HUD"]
-layout_mode = 3
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -220.0
-offset_right = 70.0
-offset_bottom = 290.0
-grow_horizontal = 0
+[node name="Minimap" parent="HUD" instance=ExtResource("3_minimap")]
+material = SubResource("ShaderMaterial_s6mo5")
 scale = Vector2(0.75, 0.75)
-mouse_filter = 2
-script = ExtResource("3_minimap")
 DebugFullMap = true
 
 [node name="LayoutError" type="Label" parent="HUD"]

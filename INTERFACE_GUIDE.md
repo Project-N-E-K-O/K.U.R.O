@@ -6,9 +6,11 @@
 
 | 接口 | 命名空间 | 文件 | 用途 |
 |---|---|---|---|
-| `IFacingDirectional` | `Kuros.Fx` | [scripts/fx/IFacingDirectional.cs](../scripts/fx/IFacingDirectional.cs) | 传递朝向信息 |
-| `IDamageable` | `Kuros.Core` | [scripts/core/IDamageable.cs](../scripts/core/IDamageable.cs) | 接收伤害 |
-| `IAttackerProvider` | `Kuros.Fx` | [scripts/fx/IAttackerProvider.cs](../scripts/fx/IAttackerProvider.cs) | 传递攻击者 |
+| `IFacingDirectional` | `Kuros.Fx` | [IFacingDirectional.cs](scripts/fx/IFacingDirectional.cs) | 传递出手时的左右朝向 |
+| `IDirectionalDamageReceiver` | `Kuros.Core` | [IDirectionalDamageReceiver.cs](scripts/core/IDirectionalDamageReceiver.cs) | 由目标检查是否接受来袭方向 |
+| `IAttackInterceptor` / `IPassThroughHitReceiver` | `Kuros.Core` | [DamageDispatcher.cs](scripts/core/DamageDispatcher.cs) | 分别处理拦截和穿透反馈 |
+| `IAttackerProvider` | `Kuros.Fx` | [scripts/fx/IAttackerProvider.cs](scripts/fx/IAttackerProvider.cs) | 显式传递本次攻击的来源实例 |
+| `IAttackContextReceiver` | `Kuros.Core` | [AttackContext.cs](scripts/core/AttackContext.cs) | 在显式来源之外接收本次攻击的上下文 |
 
 ---
 
@@ -30,10 +32,11 @@ namespace Kuros.Fx
 
 当敌人攻击生成特效（激光、飞弹等）时，特效需要知道朝左还是朝右。通过接口传递朝向，新增特效类型时攻击模板无需修改。
 
-### 调用方：EnemyAttackTemplate.SpawnEffectAtEnemy()
+### 生成方
+
+[EnemyAttackTemplate.SpawnSingleEffect](scripts/actors/enemies/attacks/EnemyAttackTemplate.cs) 在世界特效入树前传递左右朝向。此值不指定战斗目标、友敌关系或飞行中的追踪方式，详见[目标选择与追踪](EFFECT_STANDARD.md#attack-targeting)。
 
 ```csharp
-// scripts/actors/enemies/attacks/EnemyAttackTemplate.cs 第546-548行
 if (node2D is Kuros.Fx.IFacingDirectional facing)
 {
 	facing.FacingRight = Enemy.FacingRight;
@@ -44,9 +47,9 @@ if (node2D is Kuros.Fx.IFacingDirectional facing)
 
 | 类 | 文件 |
 |---|---|
-| `EnemyBullet` | [scripts/fx/EnemyBullet.cs](../scripts/fx/EnemyBullet.cs) |
-| `EnemyPaperBullet` | [scripts/fx/EnemyPaperBullet.cs](../scripts/fx/EnemyPaperBullet.cs) |
-| `LaserBeam` | [scripts/fx/LaserBeam.cs](../scripts/fx/LaserBeam.cs) |
+| `EnemyBullet` | [scripts/fx/EnemyBullet.cs](scripts/fx/EnemyBullet.cs) |
+| `EnemyPaperBullet` | [scripts/fx/EnemyPaperBullet.cs](scripts/fx/EnemyPaperBullet.cs) |
+| `LaserBeam` | [scripts/fx/LaserBeam.cs](scripts/fx/LaserBeam.cs) |
 
 ### 新增实现步骤
 
@@ -60,91 +63,35 @@ public partial class MyNewFx : Node2D, IFacingDirectional
 }
 ```
 
-> **注意**：C# 字段不能实现接口属性。必须用 `{ get; set; }` 自动属性，否则编译报错 CS0535。
+实现接口时需要可读写的属性。可以使用自动属性，也可以用访问器转接已有字段。
 
 ---
 
-## 二、IDamageable
+## 二、攻击接收与目标权限
 
-### 定义
+旧文档中的 `IDamageable` 和 `SamplePlayer.TryDamageDestructibleItem` 已不在当前代码中。新攻击用 [DamageDispatcher](DAMAGE_DISPATCHER_SYSTEM.md) 解析并派发，保留原始碰撞节点和本次实际来源。以下入口按接收者的能力区分。
 
-```csharp
-namespace Kuros.Core
-{
-	public interface IDamageable
-	{
-		void TakeDamage(float damage);
-	}
-}
-```
+| 接收者 | 现有入口与职责 |
+| --- | --- |
+| 方向性屏障或物件 | [IDirectionalDamageReceiver](scripts/core/IDirectionalDamageReceiver.cs) 提供 `AcceptsAttackFromDirection` 和 `AcceptsAttackFrom`。前者检查来袭方向，缺少方向才使用后者检查来源位置 |
+| 临时拦截面 | [IAttackInterceptor](scripts/core/DamageDispatcher.cs) 的 `Intercept` 决定是否消耗符合条件的来袭。成功拦截不等于受伤 |
+| 穿透反馈目标 | [IPassThroughHitReceiver](scripts/core/DamageDispatcher.cs) 声明 `FeedbackArea`，通过 `OnAttackPassed` 接收反馈，不消耗攻击。`FeedbackBodyLayers` 默认读取身体层，独立组件可声明额外匹配的原攻击层。参见 [P2CompanionController](scripts/companions/P2CompanionController.cs)、[ReplicaFeedbackArea](scripts/builds/replica/ReplicaFeedbackArea.cs) 和[穿透反馈规则](DAMAGE_DISPATCHER_SYSTEM.md#穿透反馈) |
+| 角色 | [GameActor](scripts/core/GameActor.cs) 的 `AcceptsAttackContact` 决定是否接收攻击接触，已部署的友军返回 `false`。`TakeDamage` 检查状态、免疫与伤害拦截，按合并窗口结算。控制另走对应许可 |
+| 可破坏的非角色物件 | 分发器沿父链查找 `TakeDamage(float)` 并动态调用。由对象决定是否扣除耐久，参考 [DestructibleObject](scripts/items/world/DestructibleObject.cs) 和 [RigidBodyWorldItemEntity](scripts/items/world/RigidBodyWorldItemEntity.cs) |
 
-### 用途
+[SamplePlayer](scripts/actors/heroes/SamplePlayer.cs) 的 `DealDamageToDestructiblesViaShape` 已对非角色按接收者去重再派发，但仍从攻击区父节点推断攻击者。角色路径 `DealDamageToTarget` 仍直接调用 `TakeDamage`。这两处均需按[统一攻击上下文](EFFECT_STANDARD.md#attack-context)迁移，避免投影复用时丢失出手者或重复扣血。
 
-玩家攻击命中非 GameActor 目标（家具、可破坏物等）时，通过接口调用伤害，避免玩家代码直接依赖具体类。
-
-### 调用方：SamplePlayer.TryDamageDestructibleItem()
-
-```csharp
-// scripts/actors/heroes/SamplePlayer.cs 第1608-1620行
-private static void TryDamageDestructibleItem(Area2D hitArea, float damageAmount)
-{
-	Node? current = hitArea;
-	while (current != null)
-	{
-		if (current is IDamageable damageable)
-		{
-			damageable.TakeDamage(damageAmount);
-			return;
-		}
-		current = current.GetParentOrNull<Node>();
-	}
-}
-```
-
-### 调用链路
-
-```
-玩家攻击
-  → SamplePlayer.PerformAttackCheck()
-	→ ApplyDamageWithArea()
-	  → DealDamageFromHitAreas()          // 先查 GameActor
-		→ TryResolveActorFromHitArea()    // 失败（非敌人）
-		  → TryDamageDestructibleItem()   // 沿父链查 IDamageable
-			→ damageable.TakeDamage(damage)
-```
-
-### 实现方
-
-| 类 | 文件 |
-|---|---|
-| `DestructibleWorldItem` | [scripts/items/world/DestructibleWorldItem.cs](../scripts/items/world/DestructibleWorldItem.cs) |
-
-### 新增实现步骤
-
-1. 类声明加 `, IDamageable`
-2. 实现 `TakeDamage(float damage)` 方法
-
-```csharp
-public partial class MyBreakableObject : Node, IDamageable
-{
-	[Export] public float MaxHP = 100f;
-
-	public void TakeDamage(float damage)
-	{
-		// 扣血、死亡逻辑
-	}
-}
-```
-
-3. 确保该节点是碰撞目标 Area2D 的祖先节点（`TryDamageDestructibleItem` 从碰撞点沿父链查找）
+为新物件接入伤害时，核对碰撞节点、实际接收者、物理掩码、阵营和物件自身许可。可拾取或可被引力牵引的物件不一定可受伤。验证从不同子碰撞体命中同一对象时只处理一次，并分别观察接触、拦截和实际耐久变化。
 
 ---
 
 ## 三、IAttackerProvider
 
-### 定义
+### 现有接口
 
 ```csharp
+using Kuros.Core;
+
 namespace Kuros.Fx
 {
 	public interface IAttackerProvider
@@ -154,92 +101,73 @@ namespace Kuros.Fx
 }
 ```
 
-### 用途
+[`IAttackerProvider`](scripts/fx/IAttackerProvider.cs) 只提供一个可空的 `GameActor` 引用。生成方在效果入树前把本次实际出手者写入 `Attacker`，让 `_Ready()` 能读到正确来源。支援或机关另有归属规则时，按该次攻击明确绑定的来源传递。出手点、瞄准目标和伤害归属可以不同。
 
-攻击特效/投射物造成伤害时需要知道攻击者（`AllowSelfDamage` 自伤保护、阵营过滤、击退来源）。通过接口显式传递，避免从父节点猜测——父节点下第一个敌人不一定是发射者，解析错误会导致自伤保护失效（打自己）。
+### IAttackContextReceiver
 
-### 调用方
+[`IAttackContextReceiver`](scripts/core/AttackContext.cs) 继承 `IAttackerProvider`，增加可读写属性 `AttackContext? AttackContext`。本次攻击的身份和权限由生成方显式传递。
 
-**EnemyAttackTemplate.SpawnEffectAtEnemy()**（敌人攻击特效）：
+| 对象 | 使用边界 |
+|---|---|
+| `AttackProfile` | 一次部署绑定一个实际出手者。当前[可部署型号](EFFECT_STANDARD.md#friendly-roster) 声明 `SupportsCombatProfile`。在入树前调用 `ConfigureCombat(profile)`，由部署方提供受益者、目标、可伤类别和自伤许可。`SetTarget` 只更新待验证的目标，`Cancel` 取消本次部署 |
+| `AttackContext` | 世界攻击物生成时由 `Capture` 取得，后续派生沿用同一份上下文。受限部署通过 `ResolveTarget()` 校验目标，通过 `Allows(receiver)` 复核实际接收者。`Beneficiary` 记录归属，不代替 `Attacker`，也不会自动触发玩家卡牌或奖励 |
+| `AttackContext.TryBind` | 参数覆盖后、入树前调用。先给接收接口写入上下文，再写入实际出手者。上下文已取消，或受限攻击遇到只支持旧来源接口的效果时返回 `false`。调用方释放未挂载的实例，并停止这条派生路径 |
 
-```csharp
-// scripts/actors/enemies/attacks/EnemyAttackTemplate.cs
-if (node2D is Kuros.Fx.IAttackerProvider attackerProvider)
-{
-	attackerProvider.Attacker = Enemy;
-}
-```
+普通攻击的 `FactionLimit` 为空，效果保留自身配置。受限部署的定向子弹使用部署允许的目标类别，派生爆炸取效果与部署许可的交集，自伤需双方都允许。普通 Guard3 的全阵营炸弹保持原配置，详见[两种身份的行为对照](ENEMY_ATTACK_TEMPLATE_GUIDE.md#guard3-的两种身份)。
 
-**RigidBodyWorldItemEntity 投掷系统**（投掷武器特效，如回旋镖）：
+### 已接入的生成路径
 
-```csharp
-// scripts/items/world/RigidBodyWorldItemEntity.cs（SpawnThrowDestroyEffects / Destroy）
-if (node2D is Kuros.Fx.IAttackerProvider attackerProvider)
-{
-	attackerProvider.Attacker = LastDroppedBy;
-}
-```
+| 生成方 | 传给效果根节点的来源 | 另行处理的内容 |
+|---|---|---|
+| [EnemyAttackTemplate](scripts/actors/enemies/attacks/EnemyAttackTemplate.cs) 的 `SpawnSingleEffect` | 当前 `Enemy` | 接收上下文的世界效果和部署攻击先尝试 `Capture`，再经 `TryBind` 注入，清理另走 `EnemyAttackLifetime.Track` |
+| [SecondaryEffectSpawner](scripts/effects/SecondaryEffectSpawner.cs) 的 `Spawn` | 优先使用来源节点上下文的出手者，未提供上下文时使用调用方传入的攻击者 | 复核取消状态，实例化并应用覆盖，再通过 `TryBind` 和 `EnemyAttackLifetime.Inherit` 传递上下文及清理归属，最后挂入场景 |
+| [PlayerAttackTemplate](scripts/actors/heroes/attacks/PlayerAttackTemplate.cs) 的 `SpawnSingleSkillFx` | 当前 `Player` | 朝向、跟随锚点和攻击阶段结束时的回收各自配置 |
+| [RigidBodyWorldItemEntity](scripts/items/world/RigidBodyWorldItemEntity.cs) 的 `SpawnThrowDestroyEffects` 和 `Destroy` | 本次投掷记录的 `LastDroppedBy` | [Yui 支援投掷](THROW_ITEM_LIFECYCLE.md) 从同伴位置出手，归属玩家，原武器栈单独传递 |
+| [P2DecoySkillHandler](scripts/companions/P2DecoySkillHandler.cs) 的 `SpawnEffect` | 同伴绑定的玩家 | 本次投影位置决定效果原点，技能负责取消与结束判定 |
+| [AlarmThrowAttack](scripts/environments/AlarmThrowAttack.cs) 的 `Fire` | 投掷组件创建的 [RoomBlastSource](scripts/fx/RoomBlastSource.cs) | [SearchlightAlarm](scripts/environments/SearchlightAlarm.cs) 只调用显式绑定的攻击组件。`ConfigureFlight(target)` 只指定本次世界落点。机关来源另存发射时的玩家、房间和取消状态 |
 
-### 实现方
+### 实现示例
 
 | 类 | 文件 |
 |---|---|
-| `LaserBeamA` | [scripts/fx/LaserBeamA.cs](../scripts/fx/LaserBeamA.cs) |
-| `LaserBeamUltimate` | [scripts/fx/LaserBeamUltimate.cs](../scripts/fx/LaserBeamUltimate.cs) |
-| `EnemyPaperBullet` | [scripts/fx/EnemyPaperBullet.cs](../scripts/fx/EnemyPaperBullet.cs) |
-| `RotatingCube` | [scripts/fx/RotatingCube.cs](../scripts/fx/RotatingCube.cs) |
-| `EnemyWaiterAThrowProjectile` | [scripts/actors/enemies/attacks/EnemyWaiterAThrowProjectile.cs](../scripts/actors/enemies/attacks/EnemyWaiterAThrowProjectile.cs) |
-| `BoomerangAttackEffect` | [scripts/effects/BoomerangAttackEffect.cs](../scripts/effects/BoomerangAttackEffect.cs) |
-| `ECoreAttackEffect` | [scripts/effects/ECoreAttackEffect.cs](../scripts/effects/ECoreAttackEffect.cs) |
+| `LaserBeamA` | [scripts/fx/LaserBeamA.cs](scripts/fx/LaserBeamA.cs) |
+| `LaserBeamUltimate` | [scripts/fx/LaserBeamUltimate.cs](scripts/fx/LaserBeamUltimate.cs) |
+| `EnemyPaperBullet` | [scripts/fx/EnemyPaperBullet.cs](scripts/fx/EnemyPaperBullet.cs) |
+| `RotatingCube` | [scripts/fx/RotatingCube.cs](scripts/fx/RotatingCube.cs) |
+| `EnemyThrowProjectile` | [scripts/actors/enemies/attacks/EnemyThrowProjectile.cs](scripts/actors/enemies/attacks/EnemyThrowProjectile.cs) |
+| `BoomerangAttackEffect` | [scripts/effects/BoomerangAttackEffect.cs](scripts/effects/BoomerangAttackEffect.cs) |
+| `ECoreAttackEffect` | [scripts/effects/ECoreAttackEffect.cs](scripts/effects/ECoreAttackEffect.cs) |
 
-### 新增实现步骤
-
-1. 类声明加 `, IAttackerProvider`
-2. 提供 `GameActor? Attacker { get; set; }` 属性（可以是显式属性，或委托给已有 `_attacker` 字段的访问器）
+实现方使用可读写的 C# 属性。已有字段可用属性转接，单独声明字段无法实现接口。
 
 ```csharp
 public partial class MyNewFx : Node2D, IAttackerProvider
 {
-	public GameActor? Attacker
-	{
-		get => _attacker;
-		set => _attacker = value;
-	}
+	public GameActor? Attacker { get; set; }
 }
 ```
 
-> **注意**：C# 字段不能实现接口属性。必须用 `{ get; set; }` 属性，否则编译报错 CS0535（同 IFacingDirectional）。
+### 新增与迁移要求
 
-### 与 ResolveAttacker 的关系
+统一攻击规则见 [EFFECT_STANDARD.md 第十二至十七节](EFFECT_STANDARD.md#attack-context)。只声明接口不会自动向子效果传递攻击归属、继承阵营或管理清理，每条生成路径仍需显式接入。
 
-`ResolveAttacker()`（父节点猜测）保留为**兜底**：生成方已显式设置 `Attacker` 时优先使用显式值，未设置时退回父节点解析。
+1. **生成时绑定。** 对本次实例应用参数覆盖，再向实现接口的根节点写入来源，最后挂入场景树。来源缺失或失效时，取消依赖该来源的结算，不从同级节点、全局分组或附近角色中补选。允许纯表现的效果可参考 [ShockwaveController](scripts/fx/ShockwaveController.cs)。
+2. **派生时显式转交。** 容器对子效果、投射物对落地效果都要传递本次来源。参考 [SpikeAttackEffect](scripts/effects/SpikeAttackEffect.cs) 和 [EnemyThrowProjectile](scripts/actors/enemies/attacks/EnemyThrowProjectile.cs)。各段分别核对 `TargetableFactions`、`AllowSelfDamage` 和 `DamageSource`。需要固定的方向、威力和落点在出手时记录，避免玩家转身或换武器改变已发射的攻击。
+3. **结算时复核。** 按该攻击的房间规则核对真实目标、判定位置和房间实例。要求同房时先确认同一物理世界，再用 [RoomScope2D](scripts/scenes/RoomScope2D.cs) 解析并比较房间实例。已分房但解析失败时拒绝结算。无分房的独立场景沿用[楼层规范](HOTEL_FLOOR_SYSTEM.md)的单房语义。写入 `Attacker` 本身不校验房间或授予目标权限。
+4. **清理单独登记。** [EnemyAttackLifetime](scripts/fx/EnemyAttackLifetime.cs) 的 `Track` 只登记敌人来源，`Inherit` 只继承清理归属。衍生物仍需单独传递 `Attacker`。机关、玩家和投影由各自的生命周期管理方负责取消，取消后不得通过退出回调补发攻击。
+
+### 存量兼容与迁移缺口
+
+- [EnemyBullet](scripts/fx/EnemyBullet.cs) 已移除扫描同级角色的逻辑。若旧入口只提供明确的 `SampleEnemy` 出手者，子弹会在 `_Ready()` 尝试取得上下文。缺少有效上下文或已取消时，子弹退出。
+- [BoomerangAttackEffect](scripts/effects/BoomerangAttackEffect.cs) 和 [ECoreAttackEffect](scripts/effects/ECoreAttackEffect.cs) 仍有 `ResolveAttacker()` 兼容路径。缺少显式值时会猜测同级角色。新效果禁止沿用。迁移时先补齐各生成入口，再验证同房重复实例、来源失效和中断清理，最后移除猜测。
 
 ---
 
 ## 四、设计原则
 
-```
-调用方                          接口                           实现方
-──────                         ──────                         ──────
-EnemyAttackTemplate  ──→  IFacingDirectional  ←──  EnemyBullet
-												   EnemyPaperBullet
-												   LaserBeam
-
-SamplePlayer         ──→  IDamageable          ←──  DestructibleWorldItem
-												   (未来：BreakableWall, ExplosiveBarrel...)
-
-EnemyAttackTemplate  ──→  IAttackerProvider    ←──  LaserBeamA
-RigidBodyWorldItem   ──→                       ←──  LaserBeamUltimate
-(投掷系统)                                       ←──  EnemyPaperBullet
-													   RotatingCube
-													   EnemyWaiterAThrowProjectile
-													   BoomerangAttackEffect
-													   ECoreAttackEffect
-```
-
-- **调用方只依赖接口**，不 import 实现类的命名空间
-- **新增实现类无需修改调用方**
-- **接口放核心层**（`Kuros.Core` / `Kuros.Fx`），实现放各自模块
+- 发射方通过接口写入出手时确定的信息。`IFacingDirectional` 与 `IAttackerProvider` 各自独立，不能用左右朝向推断目标或阵营。
+- 接收方声明自己的能力与许可。调用方只对实际命中的对象发起请求，不在通用代码中按场景名匹配实现类。
+- 共用接口放在 `Kuros.Core` 或 `Kuros.Fx`，实现放在对应模块。新增实现时检查现有生成与分发入口是否已使用该接口，尤其留意仍按具体类型分支的旧代码。
 
 ---
 
@@ -253,13 +181,15 @@ RigidBodyWorldItem   ──→                       ←──  LaserBeamUltimat
 |---|---|
 | `scripts/ui/InteractionKeyHint.cs` / `scenes/ui/components/InteractionKeyHint.tscn` | 正式可复用的 Tool Control 场景；保存每个实例的独立样式、解析按键标记、排列徽章和正文、监听改键事件，并提供编辑器预览 |
 | `scripts/ui/KeyHintPresenter.cs` | 旧 Label/Button 的适配层；优先复用原控件下的 KeyHintDisplay 场景实例，无实例时从模板创建；保留 Text、节点路径、显隐、布局锚点、按钮点击和输入所有权 |
-| `scripts/ui/KeyHintBadge.cs` | 单个徽章与独立材质；短键圆形、长键胶囊形，统一白色底板 |
-| `scripts/ui/KeyHintGlyph.cs` | 字体和鼠标图形的黑色遮罩；不创建每个按键的独立美术贴图 |
+| `scripts/ui/KeyHintBadge.cs` | 负责单个键帽的尺寸和底板。默认使用独立的镂空材质，也支持指定九宫格贴图 |
+| `scripts/ui/KeyHintGlyph.cs` | 绘制字体和鼠标图形。默认使用黑色遮罩，贴图模式直接显示指定字色 |
 | `shaders/ui/key_badge_shape.gdshader` | 静态手绘轮廓与边缘抗锯齿；不使用 TIME 让文字持续晃动 |
 | `shaders/ui/key_badge_cutout.gdshader` | CanvasGroup 合成后按字形遮罩镂空或填充半透明黑色；Alpha 为 0 时透出真实背景 |
 | `shaders/ui/key_badge_shape.gdshaderinc` | 底板和黑色字形填充共用的轮廓函数，保证填充不越过底板边缘 |
 
-徽章的 Shader 资源共用，每个实例的 ShaderMaterial 独立，尺寸/颜色参数不会串到其他提示。普通提示只在内容或样式变化时重建；不可见的适配器暂停逐帧检查。重挂载（例如 BuildCard 移入 SubViewport）时重新订阅显示和改键事件。所有新显示节点均忽略鼠标，原 Button、交互范围、焦点与长按累计仍由原控制器管理。
+`InteractionKeyHint.PlateStyle` 可选填 `StyleBoxTexture`。`DesktopKeyHint.tscn` 用它显示电脑设置的键帽，底板和字形直接叠放，无需 CanvasGroup。底板颜色乘以贴图颜色，字形沿用 `GlyphColor` 与 `GlyphFillAlpha`。未配置时沿用默认镂空徽章，Shader 资源共用，每个实例的 ShaderMaterial 独立。
+
+普通提示只在内容或样式变化时重建，不可见的适配器暂停逐帧检查。重挂载（例如 BuildCard 移入 SubViewport）时重新订阅显示和改键事件。所有新显示节点均忽略鼠标，原 Button、交互范围、焦点与长按累计仍由原控制器管理。
 
 ### 接入方式
 
@@ -326,7 +256,7 @@ Label/Button 下的组件在运行时可自动建立显示适配；已有业务�
 | `ItemObtainedPopup.tscn` | InstructionLabel | 现有固定 Space / Esc |
 | `SettingsMenu.tscn` | 每个运行时键位行和输入页提示 | 原有已保存/待确认键值；确认、取消、冲突检查仍归 SettingsMenu |
 
-一并检查但不转换：BattleHUD 暂停按钮使用暂停图标，不是键位文字；QuickBarPanel/ItemSlot 当前没有可见数字快捷键；CoreHUD 显示数量/热量而非键位；TitleScreen 的“按任意键”没有指定按键；菜单普通按钮、关闭 X 图标、API 密钥标签、物品数量/名称和说明不属于按键徽章。Dialogic 插件内部的下一句指示器继续使用插件布局，不改动第三方插件源文件。
+一并检查但不转换：QuickBarPanel/ItemSlot 当前没有可见数字快捷键；CoreHUD 显示数量/热量而非键位；TitleScreen 的“按任意键”没有指定按键；菜单普通按钮、关闭 X 图标、API 密钥标签、物品数量/名称和说明不属于按键徽章。Dialogic 插件内部的下一句指示器继续使用插件布局，不改动第三方插件源文件。
 
 ### 世界装置的描边与按键同步（2026-12-09）
 

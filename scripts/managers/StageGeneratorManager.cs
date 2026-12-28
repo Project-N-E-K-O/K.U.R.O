@@ -60,6 +60,15 @@ namespace Kuros.Managers
 
         public override void _PhysicsProcess(double delta) => _activeGrid?.UpdatePlayerRoom();
 
+        public override void _ExitTree()
+        {
+            _activeGrid = null;
+            _spawnedRooms.Clear();
+            _queuedPlan = null;
+            _loadedRooms = null;
+            _landingPosition = null;
+        }
+
         /// <summary>
         /// 按已确定的方案重新生成关卡（先清空上次生成的房间）。
         /// landingPosition 指定玩家落点（世界坐标，隐藏入口/密道出口用）；null = 新关 PlayerSpawnPoint。
@@ -116,6 +125,7 @@ namespace Kuros.Managers
 
         private void GenerateStage()
         {
+            if (!IsInsideTree() || IsQueuedForDeletion()) return;
             var plan = _queuedPlan ?? (StandaloneStage is { } config ? CreatePlan(config) : null);
             var loadedRooms = _loadedRooms;
             var landingPosition = _landingPosition;
@@ -137,7 +147,8 @@ namespace Kuros.Managers
                 return;
             }
 
-            var roomScenes = loadedRooms ?? plan.RoomPaths.Select(path => ResourceLoader.Load<PackedScene>(path)).ToArray();
+            var roomScenes = loadedRooms ?? plan.GridLayout?.PlannedScenes
+                ?? plan.RoomPaths.Select(RoomSceneLoader.Load).ToArray();
             if (roomScenes.Count == 0 || roomScenes.Count != plan.RoomPaths.Count ||
                 roomScenes.Any(room => room == null || !room.CanInstantiate()))
             {
@@ -381,12 +392,10 @@ namespace Kuros.Managers
             }
 
             var mainRoute = grid.MainRouteDefinitions;
-            var cellCounts = grid.MainRouteCellCounts;
             return new StagePlan(config, mainRoute.Select(room => room.RoomType).ToArray(), grid.RoomPaths,
                 mainRoute.Select(room => room.ElevatorPreviewIcon).ToArray(),
-                mainRoute.Select((room, index) => cellCounts[index] > 1
-                    ? $"{StagePlan.DescribeRoomType(room.RoomType)}（{cellCounts[index]}格）"
-                    : room.RoomType is RoomType.Begin or RoomType.End ? room.ElevatorPreviewName : "").ToArray())
+                mainRoute.Select(room => room.RoomType is RoomType.Begin or RoomType.End
+                    ? room.ElevatorPreviewName : "").ToArray())
                 { GridLayout = grid };
         }
 

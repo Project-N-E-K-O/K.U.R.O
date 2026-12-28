@@ -226,19 +226,20 @@ namespace Kuros.Items.World
             if (stack.Item.SpawnEffectOnThrow && stack.Item.ThrowHorizontalDistance <= 0f) return false;
 
             // 确保武器参数已缓存
-            EnsureParamsCached(stack.Item);
+            EnsureParamsCached(stack.Item, stack.Binding);
             if (_cachedParams.HorizontalDistance <= 0f || _cachedParams.Duration <= 0)
                 return false;
             return true;
         }
 
-        private void EnsureParamsCached(ItemDefinition item)
+        private void EnsureParamsCached(ItemDefinition item, IBoundFurniture? binding)
         {
             // 修饰取自构筑提供方(无 → None)；缓存键 = (item, mods)，任一变即失效重算
             ThrowableModifiers mods = _player is IThrowableModifierProvider provider
                 ? provider.GetThrowableModifiers()
                 : ThrowableModifiers.None;
 
+            if (binding != null) mods = binding.FilterModifiers(mods);
             if (ReferenceEquals(_cachedItem, item) && _cachedItem != null && _cachedMods == mods)
             {
                 return;

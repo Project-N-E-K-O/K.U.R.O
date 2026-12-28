@@ -32,7 +32,7 @@ public partial class BuildServiceRewardDefinition : RewardDefinition, IInteracti
         BuildServiceKind.GuaranteeEpic => "下一次升级选牌必定出现一张 Epic 卡牌，不增加升级次数。",
         BuildServiceKind.UpgradeRandom => "随机一张未满级的已持有卡牌等级 +1；暂无可升级卡牌时不可购买。",
         BuildServiceKind.ReplaceOne => "选择一张已持有卡，替换为同稀有度的其他卡牌，保留可支持的等级。",
-        BuildServiceKind.ReplaceAll => "替换全部永久卡牌，保留核心、卡牌数量和可支持的等级。",
+        BuildServiceKind.ReplaceAll => "替换全部永久蓝、紫、金卡，保留核心、已提取的协议、卡牌数量和可支持的等级。",
         BuildServiceKind.Reserve => $"从 {ChoiceCount} 张候选中预约一张，在下一次升级选牌的第一格出现。",
         BuildServiceKind.Exclude => $"从 {ChoiceCount} 张候选中选择一张，在本局后续选牌中排除。",
         _ => $"从 {ChoiceCount} 张 Epic 中体验一张，效果持续到离开本层或正式获得该卡。"

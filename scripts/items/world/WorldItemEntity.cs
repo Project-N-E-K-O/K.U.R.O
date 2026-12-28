@@ -18,7 +18,7 @@ namespace Kuros.Items.World
 	/// 地图场景中的物品实体，与具体 <see cref="ItemDefinition"/> 一一对应，
 	/// 负责识别物品、暴露属性并在拾取/丢弃时与背包系统交互。
 	/// </summary>
-	public partial class WorldItemEntity : CharacterBody2D, IWorldItemEntity, ICompanionCarryable, ICommandHighlight, Kuros.Environments.IPlatformPassenger, Kuros.Environments.IGroundFallReceiver
+	public partial class WorldItemEntity : CharacterBody2D, IWorldItemEntity, IPlayerPickup, ICompanionCarryable, ICommandHighlight, Kuros.Environments.IPlatformPassenger, Kuros.Environments.IGroundFallReceiver
 	{
 		[Signal] public delegate void ItemTransferredEventHandler(WorldItemEntity entity, GameActor actor, ItemDefinition item, int amount);
 		[Signal] public delegate void ItemTransferFailedEventHandler(WorldItemEntity entity, GameActor actor);
@@ -60,6 +60,7 @@ namespace Kuros.Items.World
 
 		[ExportGroup("Pickup")]
 		[Export] public Area2D TriggerArea { get; private set; } = null!;
+		Area2D? IPlayerPickup.PickupArea => TriggerArea;
 		[Export] public bool AutoDisableTriggerOnPickup { get; set; } = true;
 
 		[ExportGroup("Outline Highlight")]
@@ -397,18 +398,16 @@ namespace Kuros.Items.World
 			Velocity = velocity;
 		}
 
-		/// <summary>
-		/// 供外部调用的拾取方法（如状态机或其他组件触发）
-		/// </summary>
+		/// <summary>物品本身的可拾取状态，与玩家剩余容量无关。</summary>
+		internal bool IsPickupAvailable => !_isPicked && !IsBeingCarried && !IsQueuedForDeletion()
+			&& !Kuros.Systems.Loot.LootDropMotion.IsInFlight(this);
+
+		public bool CanPickupByActor(GameActor actor) => IsPickupAvailable
+			&& CurrentStack is { IsEmpty: false } stack && ResolveInventoryComponent(actor)?.GetSmartAddCapacity(stack.Item) > 0;
+
 		public bool TryPickupByActor(GameActor actor)
 		{
-            if (Kuros.Systems.Loot.LootDropMotion.IsInFlight(this)) return false;
-			if (IsBeingCarried || _isPicked)
-			{
-				return false;
-			}
-
-			if (!TryTransferToActor(actor))
+			if (!CanPickupByActor(actor) || !TryTransferToActor(actor))
 			{
 				return false;
 			}
@@ -614,7 +613,7 @@ namespace Kuros.Items.World
 				return false;
 			}
 
-			// 使用 AddItemSmart 优先添加到快捷栏，溢出放入背包
+			// 不能入槽的剩余部分保留在地面。
 			int accepted = inventory.AddItemSmart(stack.Item, stack.Quantity, actor, showPopupIfFirstTime: true);
 			if (accepted <= 0)
 			{

@@ -61,8 +61,8 @@ SpawnType = 2
 TargetNodePath = NodePath("../World/F_boss_core/Animation_rogueAI")
 SpawnDelay = 0.5
 PropertyOverrides = Dictionary[String, Variant]({
-"CarriageFarOffset": 9200.0,
-"CarriageNearOffset": -9200.0,
+"CarriageFarOffset": 11160.0,
+"CarriageNearOffset": -11345.0,
 "CarriagePrefab": ExtResource("11_qwnwx"),
 "CarriageSpawn": 2,
 "z_index": 3

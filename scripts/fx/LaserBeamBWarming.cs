@@ -37,7 +37,7 @@ public partial class LaserBeamBWarming : FollowAndDestroy
             if (IsQueuedForDeletion()) return;
         }
 
-        _elapsed += (float)delta;
+        _elapsed += (float)delta * ActionRate;
         float duration = Mathf.Max(ChargeDuration, 0.05f);
         // 编辑器循环展示蓄力；实战充满后持续脉动，直至 Warmup 结束或攻击被打断。
         float time = Engine.IsEditorHint() ? _elapsed % (duration + 0.45f) : _elapsed;

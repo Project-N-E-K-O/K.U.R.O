@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/fx/HologramAfterimage.cs" id="ghost"]
+[ext_resource type="Script" path="res://scripts/builds/replica/PlayerReplicaSpine.gd" id="pose"]
+
+[node name="HologramAfterimage" type="CanvasGroup" node_paths=PackedStringArray("Pose", "Weapon")]
+script = ExtResource("ghost")
+Pose = NodePath("Pose")
+Weapon = NodePath("Weapon")
+
+[node name="Weapon" type="Sprite2D" parent="."]
+visible = false
+
+[node name="Pose" type="SpineSprite" parent="."]
+script = ExtResource("pose")

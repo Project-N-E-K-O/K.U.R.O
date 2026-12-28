@@ -23,15 +23,34 @@ public partial class HealingParticles : Node2D, IProjectedArea
     [Export(PropertyHint.Range, "0,80,1")] public int CrossCount { get; set; } = 8;
     [Export(PropertyHint.Range, "0.2,4,0.05")] public float Lifetime { get; set; } = 1.25f;
     [Export(PropertyHint.Range, "0,500,1")] public float Rise { get; set; } = 140;
+    /// <summary>可选的独立粒子层，避免每帧重建静止的投影。</summary>
+    [Export] public Node2D? ParticleLayer { get; set; }
+    private float _radius, _depthRatio = 1, _height, _beamOpacity = .18f, _topFade = .22f;
+    private bool _showRing;
+    private Color _tint = new("35eb83");
+
     [ExportGroup("Area")]
-    [Export] public float Radius { get; set; }
-    [Export] public bool ShowRing { get; set; }
+    [Export] public float Radius { get => _radius; set => SetArea(ref _radius, value); }
+    [Export] public bool ShowRing { get => _showRing; set => SetArea(ref _showRing, value); }
     [Export] public Node2D? GroundRing { get; set; }
-    [Export(PropertyHint.Range, "0.1,1,0.01")] public float DepthRatio { get; set; } = 1;
-    [Export(PropertyHint.Range, "0,1000,1,or_greater")] public float ProjectionHeight { get; set; }
-    [Export(PropertyHint.Range, "0,1,0.01")] public float BeamOpacity { get; set; } = .18f;
-    [Export(PropertyHint.Range, "0.01,0.8,0.01")] public float TopFadeRatio { get; set; } = .22f;
-    [Export] public Color Tint { get; set; } = new("35eb83");
+    [Export(PropertyHint.Range, "0.1,1,0.01")]
+    public float DepthRatio { get => _depthRatio; set => SetArea(ref _depthRatio, value); }
+    [Export(PropertyHint.Range, "0,1000,1,or_greater")]
+    public float ProjectionHeight { get => _height; set => SetArea(ref _height, value); }
+    [Export(PropertyHint.Range, "0,1,0.01")]
+    public float BeamOpacity { get => _beamOpacity; set => SetArea(ref _beamOpacity, value); }
+    [Export(PropertyHint.Range, "0.01,0.8,0.01")]
+    public float TopFadeRatio { get => _topFade; set => SetArea(ref _topFade, value); }
+    [Export] public Color Tint { get => _tint; set => SetArea(ref _tint, value); }
+
+    // 两层的连接点由实时高度决定。即使关掉粒子，也要在同一帧刷新。
+    protected void SetArea<T>(ref T current, T value) where T : struct, System.IEquatable<T>
+    {
+        if (current.Equals(value)) return;
+        current = value;
+        QueueRedraw();
+        if (IsInstanceValid(GroundRing)) GroundRing!.QueueRedraw();
+    }
 
     private struct Particle
     {
@@ -49,6 +68,8 @@ public partial class HealingParticles : Node2D, IProjectedArea
             GroundRing!.Draw += DrawGround;
             GroundRing.QueueRedraw();
         }
+        if (Engine.IsEditorHint()) { SetProcess(false); return; }
+        if (IsInstanceValid(ParticleLayer)) ParticleLayer!.Draw += DrawParticles;
         _particles = new Particle[Mathf.Clamp(CrossCount, 0, 80) * 2];
         for (int i = 0; i < _particles.Length; i++)
         {
@@ -71,6 +92,8 @@ public partial class HealingParticles : Node2D, IProjectedArea
 
     public override void _Process(double delta)
     {
+        // 无粒子的循环投影仍可由派生类驱动材质。
+        if (Loop && _particles.Length == 0) return;
         bool alive = false;
         for (int i = 0; i < _particles.Length; i++)
         {
@@ -79,16 +102,22 @@ public partial class HealingParticles : Node2D, IProjectedArea
             if (Loop && p.Age >= 1) ResetParticle(i, p.Age % 1);
             alive |= p.Age < 1;
         }
-        if (alive) QueueRedraw();
-        else QueueFree();
+        if (!alive) { QueueFree(); return; }
+        if (IsInstanceValid(ParticleLayer)) ParticleLayer!.QueueRedraw();
+        else QueueRedraw();
     }
 
     private readonly Vector2[] _quad = new Vector2[4];
+    private readonly Vector2[] _quadUv = new Vector2[4];
     private readonly Color[] _colors = new Color[4];
     private readonly Vector2[] _tip = new Vector2[3];
+    private readonly Vector2[] _tipUv = new Vector2[3];
     private readonly Color[] _tipColors = new Color[3];
     private readonly Vector2[] _edgePoints = new Vector2[3];
     private readonly Color[] _edgeColors = new Color[3];
+
+    // 派生投影可替换轮廓笔触，沿用地面填色、切线和光锥渐变。
+    protected virtual bool DrawStandardOutline => true;
 
     // 椭圆参数点 (a cos θ, b sin θ) 的切线经过 (0, -h) 时，sin θ = -b/h。
     internal bool TryGetTangentAngle(out float angle)
@@ -108,6 +137,9 @@ public partial class HealingParticles : Node2D, IProjectedArea
         float opacity = BeamOpacity * Mathf.SmoothStep(0, fade * ProjectionHeight, ProjectionHeight - depth);
         var source = Vector2.Up * ProjectionHeight;
         _tip[0] = _edgePoints[0] = source;
+        // 只有锥面填色带有 UV.y = 2 标记。UV.x 在椭圆上缘为 0，在光源为 1。
+        float span = Mathf.Max(ProjectionHeight - depth, .001f);
+        _tipUv[0] = new Vector2(1, 2);
         _tipColors[0] = new Color(Tint.Lightened(.55f), 0);
         _edgeColors[0] = new Color(Tint, 0);
         _edgeColors[1] = _edgeColors[2] = new Color(Tint, opacity * 2);
@@ -125,14 +157,16 @@ public partial class HealingParticles : Node2D, IProjectedArea
             var ground = new Color(Tint, opacity * (.18f + edge));
             _tip[1] = _quad[1] = shoulder;
             _quad[2] = bottom;
+            _tipUv[1] = _quadUv[1] = new Vector2((-shoulder.Y - depth) / span, 2);
+            _quadUv[2] = new Vector2((-bottom.Y - depth) / span, 2);
             _tipColors[1] = _colors[1] = peak.Lerp(ground, fade);
             _colors[2] = ground;
             if (i > 0)
             {
-                DrawPolygon(_tip, _tipColors);
-                DrawPolygon(_quad, _colors);
+                DrawPolygon(_tip, _tipColors, _tipUv);
+                DrawPolygon(_quad, _colors, _quadUv);
             }
-            if (i == 0 || i == steps)
+            if (DrawStandardOutline && (i == 0 || i == steps))
             {
                 _edgePoints[1] = shoulder;
                 _edgePoints[2] = bottom;
@@ -140,34 +174,38 @@ public partial class HealingParticles : Node2D, IProjectedArea
             }
             _tip[2] = _quad[0] = shoulder;
             _quad[3] = bottom;
+            _tipUv[2] = _quadUv[0] = _tipUv[1];
+            _quadUv[3] = _quadUv[2];
             _tipColors[2] = _colors[0] = _colors[1];
             _colors[3] = ground;
         }
     }
 
-    private void DrawGround()
+    protected virtual void DrawGround()
     {
         if (!ShowRing || Radius <= 0) return;
         var layer = IsInstanceValid(GroundRing) ? GroundRing! : this;
         layer.DrawSetTransform(Vector2.Zero, 0, new Vector2(1, DepthRatio));
         layer.DrawCircle(Vector2.Zero, Radius, new Color(Tint, .09f));
         layer.DrawArc(Vector2.Zero, Radius, 0, Mathf.Tau, 96, new Color(Tint, .13f), 14, true);
-        layer.DrawArc(Vector2.Zero, Radius, 0, Mathf.Tau, 96, new Color(Tint, .8f), 3, true);
-        if (Radius > 6) layer.DrawArc(Vector2.Zero, Radius - 6, 0, Mathf.Tau, 96, new Color(Tint, .3f), 1, true);
+        if (DrawStandardOutline)
+        {
+            layer.DrawArc(Vector2.Zero, Radius, 0, Mathf.Tau, 96, new Color(Tint, .8f), 3, true);
+            if (Radius > 6) layer.DrawArc(Vector2.Zero, Radius - 6, 0, Mathf.Tau, 96, new Color(Tint, .3f), 1, true);
+        }
         layer.DrawSetTransformMatrix(Transform2D.Identity);
     }
-
-    private (float, float, Color, bool) _ringStyle;
 
     public override void _Draw()
     {
         if (!IsInstanceValid(GroundRing)) DrawGround();
-        else if (_ringStyle != (Radius, DepthRatio, Tint, ShowRing))
-        {
-            _ringStyle = (Radius, DepthRatio, Tint, ShowRing);
-            GroundRing!.QueueRedraw();
-        }
         if (ProjectionHeight > 0 && Radius > 0) DrawProjection();
+        if (!IsInstanceValid(ParticleLayer)) DrawParticles();
+    }
+
+    private void DrawParticles()
+    {
+        var layer = IsInstanceValid(ParticleLayer) ? ParticleLayer! : this;
         for (int i = 0; i < _particles.Length; i++)
         {
             ref var p = ref _particles[i];
@@ -180,19 +218,19 @@ public partial class HealingParticles : Node2D, IProjectedArea
             var ink = new Color(p.Color, opacity * p.Color.A);
             if (i % 2 == 1)
             {
-                DrawCircle(center, size * .095f, ink, true, -1, true);
+                layer.DrawCircle(center, size * .095f, ink, true, -1, true);
                 continue;
             }
-            DrawCircle(center, size * .72f, new Color(ink, ink.A * .09f), true, -1, true);
-            DrawBar(center, Vector2.Right * size * .35f, size * .30f, ink);
-            DrawBar(center, Vector2.Down * size * .35f, size * .30f, ink);
+            layer.DrawCircle(center, size * .72f, new Color(ink, ink.A * .09f), true, -1, true);
+            DrawBar(layer, center, Vector2.Right * size * .35f, size * .30f, ink);
+            DrawBar(layer, center, Vector2.Down * size * .35f, size * .30f, ink);
         }
     }
 
-    private void DrawBar(Vector2 center, Vector2 arm, float width, Color ink)
+    private static void DrawBar(Node2D layer, Vector2 center, Vector2 arm, float width, Color ink)
     {
-        DrawLine(center - arm, center + arm, ink, width, true);
-        DrawCircle(center - arm, width / 2, ink, true, -1, true);
-        DrawCircle(center + arm, width / 2, ink, true, -1, true);
+        layer.DrawLine(center - arm, center + arm, ink, width, true);
+        layer.DrawCircle(center - arm, width / 2, ink, true, -1, true);
+        layer.DrawCircle(center + arm, width / 2, ink, true, -1, true);
     }
 }

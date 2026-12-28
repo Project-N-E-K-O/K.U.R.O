@@ -1,6 +1,7 @@
 using Godot;
 using Kuros.Core;
 using Kuros.Core.Effects;
+using Kuros.Core.Events;
 
 namespace Kuros.Effects
 {
@@ -242,6 +243,7 @@ namespace Kuros.Effects
             args.IsBlocked = true;
 
             _immunityRemaining = Mathf.Max(BlockImmunitySeconds, 0.1f);
+            CombatFeedbackEvents.ReportShieldBlock(args.Target);
             _state = UmbrellaState.Hit;
             _stateElapsed = 0f;
             SetDamageLevel(1f);

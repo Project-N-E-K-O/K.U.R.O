@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Kuros.Audio;
 using Kuros.Companions;
 using Godot;
 using Kuros.Items.World;
@@ -175,6 +176,9 @@ public partial class Coin : Node2D
         _nearby.Clear();
         _collectors.Clear();
         player.AddGold(amount);
+        // 玩家与同伴共用入账出口。同批短音由 Cue 合并，金额和领取信号仍逐枚结算。
+        if (AudioManager.Instance is { } audio && audio.Cooperation?.CoinCredit is { } cue)
+            audio.PlayAt(cue, this);
         EmitSignal(SignalName.Collected, player, amount);
         PlayCollectionFeedback();
         return true;
@@ -191,7 +195,8 @@ public partial class Coin : Node2D
         query.Exclude = new Godot.Collections.Array<Rid> { collector.GetRid() };
         query.CollideWithAreas = false;
         query.CollideWithBodies = true;
-        query.HitFromInside = true;
+        // 从宝箱或家具内部落下的金币可以向外吸附，沿途遇到的其他障碍仍会挡住射线。
+        query.HitFromInside = false;
         return GetWorld2D().DirectSpaceState.IntersectRay(query).Count == 0;
     }
 

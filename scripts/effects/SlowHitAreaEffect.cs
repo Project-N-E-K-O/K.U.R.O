@@ -10,15 +10,11 @@ using Kuros.Fx;
 namespace Kuros.Effects
 {
     /// <summary>
-    /// 地面持续伤害 + 减速区域效果（世界空间 Node2D 效果，阵营无关）。
-    /// 任何进入 Area2D 的 GameActor 都会受到持续伤害和减速。
-    /// TargetCollisionMask 决定影响哪些物理层（支持多选）。
-    ///
-    /// 使用 Node2D 而非 ActorEffect：投掷落点的世界效果，不参与 EffectId 去重与
-    /// Actor 生命周期绑定——多投掷各自独立区域。
+    /// 各落点独立计时，持续伤害并减速。普通区域按 TargetCollisionMask 检测身体，
+    /// 友军区域按部署权限检查同房受击区，撤销时只移除自身施加的减速。
     /// </summary>
     [GlobalClass]
-    public partial class SlowHitAreaEffect : Node2D, IAttackerProvider
+    public partial class SlowHitAreaEffect : Node2D, IAttackContextReceiver
     {
         // ── 伤害 ─────────────────────────────────────────────────────────────
         [Export(PropertyHint.Range, "1,999,1")]
@@ -41,6 +37,9 @@ namespace Kuros.Effects
         [Export(PropertyHint.Layers2DPhysics)]
         public uint TargetCollisionMask { get; set; } = 2u;
 
+        /// <summary>可指定带多个形状的区域。未指定时兼容原有场景。</summary>
+        [Export] public Area2D? HitArea { get; set; }
+
         // ── 视觉 ─────────────────────────────────────────────────────────────
         /// <summary>到期前淡出时长（秒）。0 = 不淡出。淡出作用在整个效果的根 Modulate 上
         /// （贴图、蒸汽、粒子等子视觉一起淡出，保留根原有 RGB 着色）。</summary>
@@ -49,6 +48,7 @@ namespace Kuros.Effects
 
         /// <summary>投掷者（由投掷系统 IAttackerProvider 注入）。</summary>
         public GameActor? Attacker { get; set; }
+        public AttackContext? AttackContext { get; set; }
 
         /// <summary>
         /// 每次本区域对该目标造成伤害后触发——通用扩展点，供外部组件附加命中效果（如流血）。
@@ -58,10 +58,12 @@ namespace Kuros.Effects
 
         // ── 私有状态 ─────────────────────────────────────────────────────────
         private Area2D? _area;
+        private AreaHitFeedback? _feedback;
+        private WorldAttackRoom _origin;
+        private float _outgoingMultiplier;
         private float _speedMultiplier;
         private bool _initialized;
         private bool _areaSignalsConnected;
-
         private readonly Dictionary<GameActor, float> _actorTimers = new();
         private readonly Dictionary<GameActor, float> _appliedMultipliers = new();
 
@@ -79,8 +81,30 @@ namespace Kuros.Effects
             if (!_initialized)
                 return;
 
+            if (IsQueuedForDeletion() || EnemyAttackLifetime.IsCancelled(this)
+                || Attacker is RoomBlastSource room && (!IsInstanceValid(room) || !room.Active || !room.Contains(this)))
+            {
+                Cleanup();
+                QueueFree();
+                return;
+            }
             _elapsed += (float)delta;
-            TickAllActors((float)delta);
+            if (AttackContext is { IsRestricted: true } context)
+            {
+                if (context.IsCancelled || !context.Contains(this) || EnemyAttackLifetime.IsCancelled(this))
+                {
+                    Cleanup();
+                    QueueFree();
+                    return;
+                }
+                TickDeployment(context, (float)delta);
+            }
+            else
+            {
+                _feedback?.Update(IsInstanceValid(Attacker) ? Attacker : null, DamagePerTick, TargetableFactions.Player, (float)delta, DamageInterval,
+                    1f - _speedMultiplier);
+                TickAllActors((float)delta);
+            }
 
             if (Duration > 0f)
             {
@@ -96,6 +120,8 @@ namespace Kuros.Effects
         public override void _ExitTree()
         {
             Cleanup();
+            _initialized = false;
+            RequestReady();
             base._ExitTree();
         }
 
@@ -103,35 +129,72 @@ namespace Kuros.Effects
         private void Setup()
         {
             _initialized = true;
+            _origin = new WorldAttackRoom(this, Attacker);
+            _outgoingMultiplier = AttackContext?.OutgoingDamageMultiplier
+                ?? (Attacker is SampleEnemy enemy && IsInstanceValid(enemy) ? enemy.OutgoingDamageMultiplier : 1f);
             _speedMultiplier = 1f - SpeedSlowPercent / 100f;
 
-            _area = GetNodeOrNull<Area2D>("Area2D");
-            if (_area == null) return;
+            _area = HitArea ?? GetNodeOrNull<Area2D>("Area2D");
+            if (_area == null || AttackContext?.IsRestricted == true) return;
 
             // 根已由投掷系统定位到落点，Area2D 相对根自动就位
-            _area.CollisionMask = TargetCollisionMask;
             _area.Monitoring = true;
+            _feedback = new AreaHitFeedback(_area, TargetCollisionMask, TargetableFactions.Player);
             _area.BodyEntered += OnBodyEntered;
             _area.BodyExited += OnBodyExited;
             _areaSignalsConnected = true;
         }
 
         // ── 碰撞回调 ─────────────────────────────────────────────────────────
+        // 部署按受击区结算。离开、失效或转为免疫时撤回这一滩独有的减速。
+        private void TickDeployment(AttackContext context, float delta)
+        {
+            var contacts = new HashSet<GameActor>(context.TargetsInArea(_area));
+            foreach (var actor in _actorTimers.Keys.ToArray())
+                if (!contacts.Contains(actor)) RemoveActor(actor);
+
+            foreach (var actor in contacts)
+            {
+                if (_actorTimers.TryGetValue(actor, out float elapsed) && elapsed + delta < DamageInterval)
+                {
+                    _actorTimers[actor] = elapsed + delta;
+                    continue;
+                }
+                _actorTimers[actor] = 0f;
+                if (!context.TryDamage(actor, DamagePerTick, GlobalPosition, DamageSource.AreaEffect)) continue;
+                DamageDealtTo?.Invoke(actor);
+                if (AttackContext.Live(actor) && context.Allows(actor) && !_appliedMultipliers.ContainsKey(actor)
+                    && !actor.ActiveImmunities.HasFlag(ImmunityFlags.SpeedSlow))
+                    ApplySpeedMultiplier(actor, _speedMultiplier);
+            }
+        }
+
+        // 机关区域的碰撞层只用于筛选候选，最终只允许本次绑定且仍在房内的玩家。
+        private bool AllowsBody(GameActor actor) => AttackContext.Live(actor) && actor.AcceptsAttackContact
+            && !IsQueuedForDeletion() && !EnemyAttackLifetime.IsCancelled(this)
+            && (Attacker is RoomBlastSource room
+                ? IsInstanceValid(room) && room.Player == actor && room.Active && room.Contains(this)
+                : AttackContext?.InSourceRoom(actor) ?? _origin.Allows(this, actor));
+
+        private void DamageBody(GameActor actor)
+        {
+            // 已经落地的普通区域可独立存活。释放后的投手不再传给角色及命中订阅者。
+            var source = IsInstanceValid(Attacker) && !Attacker!.IsQueuedForDeletion() ? Attacker : null;
+            int damage = source == null ? GameActor.ScaleOutgoingDamage(DamagePerTick, _outgoingMultiplier) : DamagePerTick;
+            if (actor.TakeDamage(damage, _area?.GlobalPosition, source, DamageSource.AreaEffect))
+                DamageDealtTo?.Invoke(actor);
+        }
+
         private void OnBodyEntered(Node2D body)
         {
-            if (body is not GameActor actor) return;
+            if (body is not GameActor actor || !AllowsBody(actor)) return;
             if (_actorTimers.ContainsKey(actor)) return;
 
             _actorTimers[actor] = 0f;
 
-            if (!actor.IsDeadOrDying)
-            {
-                actor.TakeDamage(DamagePerTick, _area?.GlobalPosition, Attacker,
-                    DamageSource.AreaEffect);
-                DamageDealtTo?.Invoke(actor);
-            }
+            DamageBody(actor);
 
-            if (!actor.ActiveImmunities.HasFlag(ImmunityFlags.SpeedSlow))
+            if (AllowsBody(actor) && !actor.ActiveImmunities.HasFlag(ImmunityFlags.SpeedSlow))
                 ApplySpeedMultiplier(actor, _speedMultiplier);
         }
 
@@ -150,7 +213,7 @@ namespace Kuros.Effects
             foreach (var kvp in _actorTimers)
             {
                 var actor = kvp.Key;
-                if (!IsInstanceValid(actor) || actor.IsDeadOrDying)
+                if (!IsInstanceValid(actor) || actor.IsDeadOrDying || !AllowsBody(actor))
                 {
                     toRemove.Add(actor);
                     continue;
@@ -160,9 +223,7 @@ namespace Kuros.Effects
                 if (_actorTimers[actor] >= DamageInterval)
                 {
                     _actorTimers[actor] = 0f;
-                    actor.TakeDamage(DamagePerTick, _area?.GlobalPosition, Attacker,
-                        DamageSource.AreaEffect);
-                    DamageDealtTo?.Invoke(actor);
+                    DamageBody(actor);
                 }
             }
 
@@ -210,6 +271,7 @@ namespace Kuros.Effects
                 _area.BodyExited -= OnBodyExited;
             }
             _areaSignalsConnected = false; // 到期与 ExitTree 都会调用，重复清理不能再次断开信号。
+            _feedback = null;
 
             foreach (var actor in _appliedMultipliers.Keys.ToList())
             {

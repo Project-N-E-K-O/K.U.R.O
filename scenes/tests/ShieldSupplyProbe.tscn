@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/tests/ShieldSupplyProbe.cs" id="probe"]
+
+[node name="ShieldSupplyProbe" type="Node2D"]
+script = ExtResource("probe")
+
+[node name="World" type="Node2D" parent="."]
+y_sort_enabled = true

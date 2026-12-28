@@ -1,4 +1,6 @@
 using Godot;
+using Kuros.Actors.Heroes;
+using Kuros.Core;
 using System.Collections.Generic;
 
 namespace Kuros.Environments;
@@ -7,6 +9,29 @@ namespace Kuros.Environments;
 public static class PlatformCarryPhysics
 {
     private static readonly NodePath DefaultGroundProbe = new("GroundProbe");
+
+    // 站立资格由角色身体和物品自己的生命周期决定。承载面另行判断范围和类别。
+    internal static bool CanStand(Node node, GroundContactSensor? sensor)
+    {
+        if (node is IPlatformPassenger)
+            return sensor?.GetParent() is GroundObjectController controller
+                && !controller.IsQueuedForDeletion() && controller.CanRidePlatform;
+        if (node is not GameActor actor || actor.IsDead || !actor.Visible || actor is SamplePlayer { IsFalling: true })
+            return false;
+        // Dying 会关闭身体。只有原先有身体且尚未落坑的尸体能跟随平台。
+        if (actor.IsDeathSequenceActive)
+            return sensor?.GetParent() is FallController { CanCarryCorpse: true };
+        return HasEnabledBodyShape(actor);
+    }
+
+    internal static void ApplyMotion(IPlatformPassenger? passenger, Node2D target, Vector2 motion, uint obstacleMask)
+    {
+        if (passenger != null && !passenger.CanRidePlatform) return;
+        if (!TryClaim(target)) return;
+        if (passenger != null) passenger.ApplyPlatformDisplacement(motion, obstacleMask);
+        else if (target is GameActor { IsDeathSequenceActive: true }) target.GlobalPosition += motion;
+        else if (target is CharacterBody2D character) character.MoveAndCollide(motion);
+    }
 
     /// <summary>角色使用约定的 GroundProbe，无该节点时退回根坐标。</summary>
     public static Vector2 CharacterGroundPosition(Node2D root) => GroundPosition(root, DefaultGroundProbe);
@@ -75,22 +100,23 @@ public static class PlatformCarryPhysics
         return body.GlobalPosition;
     }
 
-    /// <summary>静置家具没有可用 MoveAndCollide，使用它实际身体形状扫掠，阻挡时截短位移。</summary>
-    public static Vector2 ClipMotion(PhysicsBody2D body, Vector2 motion, uint obstacleMask, Godot.Collections.Array<Rid> exclude)
+    /// <summary>按实际身体或受击区形状扫掠，遇到实体时截短位移。</summary>
+    public static Vector2 ClipMotion(CollisionObject2D body, Vector2 motion, uint obstacleMask, Godot.Collections.Array<Rid> exclude)
     {
         float fraction = 1f;
+        using var query = new PhysicsShapeQueryParameters2D
+        {
+            Motion = motion, CollisionMask = obstacleMask, Exclude = exclude,
+            CollideWithAreas = false, CollideWithBodies = true, Margin = 0.001f
+        };
         foreach (uint owner in body.GetShapeOwners())
         {
             if (body.IsShapeOwnerDisabled(owner)) continue;
+            query.Transform = body.GlobalTransform * body.ShapeOwnerGetTransform(owner);
             for (int i = 0; i < body.ShapeOwnerGetShapeCount(owner); i++)
             {
-                var result = body.GetWorld2D().DirectSpaceState.CastMotion(new PhysicsShapeQueryParameters2D
-                {
-                    Shape = body.ShapeOwnerGetShape(owner, i),
-                    Transform = body.GlobalTransform * body.ShapeOwnerGetTransform(owner),
-                    Motion = motion, CollisionMask = obstacleMask, Exclude = exclude,
-                    CollideWithAreas = false, CollideWithBodies = true, Margin = 0.001f
-                });
+                query.Shape = body.ShapeOwnerGetShape(owner, i);
+                var result = body.GetWorld2D().DirectSpaceState.CastMotion(query);
                 if (result.Length > 0) fraction = Mathf.Min(fraction, result[0]);
             }
         }

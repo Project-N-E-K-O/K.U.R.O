@@ -483,7 +483,7 @@ namespace Kuros.UI
         private static readonly Dictionary<string, string> BuildClassDisplayNames = new()
         {
             { BuildClassConstants.Machine, "机械协议" },
-            { BuildClassConstants.Waiter, "宴会协议" },
+            { BuildClassConstants.Replica, "投影协议" },
             { BuildClassConstants.Throw, "投掷协议" },
             { BuildClassConstants.Generic, "通用" },
         };

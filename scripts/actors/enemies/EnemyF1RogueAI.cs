@@ -20,6 +20,8 @@ namespace Kuros.Actors.Enemies
 	[GlobalClass]
 	public partial class EnemyF1RogueAI : SampleEnemy
 	{
+		public override bool SupportsCombatProfile => true;
+
 #if DEBUG
 		internal override bool AllowsDebugSweep => false;
 		internal override bool AllowsDebugQuarter => true;
@@ -78,6 +80,7 @@ namespace Kuros.Actors.Enemies
 		public override void _PhysicsProcess(double delta)
 		{
 			base._PhysicsProcess(delta);
+			if (CombatProfile != null) return;
 
 			EnsureResolved();
 			if (RetreatOnProgressFull) TickProgressFinish((float)delta);

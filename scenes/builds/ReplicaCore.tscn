@@ -1,0 +1,18 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/builds/buildcore/ReplicaCoreEffect.cs" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/builds/replica/PlayerReplica.tscn" id="2"]
+[ext_resource type="Resource" path="res://scenes/builds/replica/ReplicaModels.tres" id="3"]
+[ext_resource type="Resource" path="res://resources/effects/HologramProfile.tres" id="holo"]
+[ext_resource type="PackedScene" path="res://resources/effects/HologramAfterimage.tscn" id="afterimage"]
+[ext_resource type="PackedScene" path="res://scenes/builds/replica/ReplicaScanMarker.tscn" id="marker"]
+
+[node name="ReplicaCore" type="Node"]
+script = ExtResource("1")
+EffectId = "ReplicaCore"
+Duration = 0.0
+PlayerScene = ExtResource("2")
+Catalog = ExtResource("3")
+Hologram = ExtResource("holo")
+Afterimage = ExtResource("afterimage")
+ScanMarkerScene = ExtResource("marker")

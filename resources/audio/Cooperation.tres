@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CooperationAudioProfile" load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scripts/audio/CooperationAudioProfile.cs" id="profile"]
+[ext_resource type="Resource" path="res://resources/audio/cooperation/yui_accept.tres" id="yui_accept"]
+[ext_resource type="Resource" path="res://resources/audio/cooperation/lever_press.tres" id="lever_press"]
+[ext_resource type="Resource" path="res://resources/audio/cooperation/chest_ready.tres" id="chest_ready"]
+[ext_resource type="Resource" path="res://resources/audio/cooperation/lever_release.tres" id="lever_release"]
+[ext_resource type="Resource" path="res://resources/audio/cooperation/chest_expire.tres" id="chest_expire"]
+[ext_resource type="Resource" path="res://resources/audio/cooperation/chest_open.tres" id="chest_open"]
+[ext_resource type="Resource" path="res://resources/audio/cooperation/chest_dispense.tres" id="chest_dispense"]
+[ext_resource type="Resource" path="res://resources/audio/cooperation/reward_deliver.tres" id="reward_deliver"]
+[ext_resource type="Resource" path="res://resources/audio/cooperation/coin_credit.tres" id="coin_credit"]
+[ext_resource type="Resource" path="res://resources/audio/cooperation/reward_grant.tres" id="reward_grant"]
+
+[resource]
+script = ExtResource("profile")
+YuiAccept = ExtResource("yui_accept")
+LeverPress = ExtResource("lever_press")
+ChestReady = ExtResource("chest_ready")
+LeverRelease = ExtResource("lever_release")
+ChestExpire = ExtResource("chest_expire")
+ChestOpen = ExtResource("chest_open")
+ChestDispense = ExtResource("chest_dispense")
+RewardDeliver = ExtResource("reward_deliver")
+CoinCredit = ExtResource("coin_credit")
+RewardGrant = ExtResource("reward_grant")

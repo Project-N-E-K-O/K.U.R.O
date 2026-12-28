@@ -9,12 +9,14 @@ namespace Kuros.Systems.Stage
         IReadOnlyList<Texture2D?> RoomIcons, IReadOnlyList<string> RoomNames)
     {
         internal GridFloorGenerator? GridLayout { get; init; }
+        public readonly record struct PreviewRoom(string Text, Texture2D? Icon, RoomType? Type);
 
-        public IEnumerable<(string Text, Texture2D? Icon)> GetElevatorPreview()
+        public IEnumerable<PreviewRoom> GetElevatorPreview()
         {
             if (Config.IsHiddenFloor)
             {
-                yield return ("？？？", null);
+                // 隐藏楼层连房型也不提供，避免补上默认图标后泄露路线。
+                yield return new PreviewRoom("？？？", null, null);
                 yield break;
             }
 
@@ -28,16 +30,20 @@ namespace Kuros.Systems.Stage
 
             if (core >= 0)
             {
-                yield return (PreviewName(core), RoomIcons[core]);
+                yield return PreviewAt(core);
                 yield break;
             }
 
             for (int i = 0; i < RoomTypes.Count; i++)
-                yield return (PreviewName(i), RoomIcons[i]);
+                yield return PreviewAt(i);
         }
 
-        private string PreviewName(int index) => string.IsNullOrWhiteSpace(RoomNames[index])
-            ? DescribeRoomType(RoomTypes[index]) : RoomNames[index];
+        private PreviewRoom PreviewAt(int index)
+        {
+            var type = RoomTypes[index];
+            var label = string.IsNullOrWhiteSpace(RoomNames[index]) ? DescribeRoomType(type) : RoomNames[index];
+            return new PreviewRoom(label, RoomIcons[index], type);
+        }
 
         public string DescribeRoute() => string.Join(" → ", GetElevatorPreview().Select(room => room.Text));
 

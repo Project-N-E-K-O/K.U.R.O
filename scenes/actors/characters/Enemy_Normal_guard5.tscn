@@ -1,5 +1,6 @@
-[gd_scene load_steps=39 format=3 uid="uid://c7cs5rykiiay0"]
+[gd_scene load_steps=40 format=3 uid="uid://c7cs5rykiiay0"]
 
+[ext_resource type="PackedScene" uid="uid://g0iraap2g074" path="res://resources/effects/StunStars.tscn" id="stun_stars"]
 [ext_resource type="Script" uid="uid://xpeu3h5p7n6t" path="res://scripts/actors/enemies/EnemyNormalGuard5.cs" id="1_podts"]
 [ext_resource type="Resource" uid="uid://biq1vqy017vmi" path="res://resources/loot/Enemy_NormalDrops.tres" id="2_w06kf"]
 [ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="3_wb3gc"]
@@ -82,6 +83,7 @@ collision_layer = 2
 collision_mask = 15
 motion_mode = 1
 script = ExtResource("1_podts")
+AllowDistraction = true
 DebugOverlayOffset = Vector2(-1200, 200)
 DebugOverlayFontSize = 128
 DetectionArea = NodePath("Sprite2D/ControllerDetectionArea")
@@ -131,6 +133,9 @@ rotation = -1.6483104
 scale = Vector2(0.99999994, 0.99999994)
 bone_name = "bone3"
 thickness = 30.0
+
+[node name="StunStars" parent="VisualGroup/SpineSprite" instance=ExtResource("stun_stars")]
+position = Vector2(260, -1600)
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 modulate = Color(0.8, 0.6, 0.5, 1)
@@ -234,7 +239,7 @@ metadata/attack_weight = 75.0
 
 [node name="ShieldStance" type="Node" parent="StateMachine/Attack/AttackController"]
 script = ExtResource("14_bthkv")
-DashSpeedMultiplier = 7.5
+DashSpeedMultiplier = 15.0
 DashDuration = 0.4
 MissStunSeconds = 0.6
 PlayerStunSeconds = 1.5
@@ -265,8 +270,9 @@ script = ExtResource("17_fdf1t")
 HitImpactDuration = 0.16999999999999998
 RecoverDuration = 0.16
 
-[node name="Frozen" type="Node" parent="StateMachine"]
+[node name="Frozen" type="Node" parent="StateMachine" node_paths=PackedStringArray("StunEffect")]
 script = ExtResource("18_qqpg6")
+StunEffect = NodePath("../../VisualGroup/SpineSprite/StunStars")
 
 [node name="FallController" type="Node" parent="."]
 script = ExtResource("fall_controller")

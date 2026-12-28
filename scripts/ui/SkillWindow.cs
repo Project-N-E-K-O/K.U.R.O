@@ -14,17 +14,25 @@ namespace Kuros.UI
         [Export] public Button DetailButton { get; private set; } = null!;
 
         private bool _isOpen;
+        private BuildSelectionManager? _builds;
         private SkillDetailWindow? _skillDetailWindow;
         private const string SkillDetailWindowPath = "res://scenes/ui/windows/SkillDetailWindow.tscn";
 
         public bool IsOpen => _isOpen;
+
+        public override void _EnterTree()
+        {
+            _builds = BuildSelectionManager.Instance;
+            if (_builds != null) _builds.PickedEffectsChanged += RefreshBuildIcons;
+            // 重新入树时 _Ready 不会再次执行。隐藏的窗口在 ShowWindow 时刷新。
+            if (_isOpen) RefreshBuildIcons();
+        }
 
         public override void _Ready()
         {
             base._Ready();
             ProcessMode = ProcessModeEnum.Always;
             CacheNodeReferences();
-            BuildSelectionManager.Instance.PickedEffectsChanged += RefreshBuildIcons;
             RefreshBuildIcons();
             UIManager.RegisterInteractiveChildren(this);
             Visible = true;
@@ -33,7 +41,17 @@ namespace Kuros.UI
 
         public override void _ExitTree()
         {
-            BuildSelectionManager.Instance.PickedEffectsChanged -= RefreshBuildIcons;
+            // Autoload 可能先退树。只解绑本窗口实际订阅的托管事件。
+            if (_builds != null) _builds.PickedEffectsChanged -= RefreshBuildIcons;
+            _builds = null;
+
+            // 详情窗口挂在同层，关闭时需要同时归还它持有的暂停。
+            if (IsInstanceValid(_skillDetailWindow))
+            {
+                _skillDetailWindow!.HideWindow();
+                _skillDetailWindow.QueueFree();
+            }
+            _skillDetailWindow = null;
             base._ExitTree();
         }
 
@@ -72,7 +90,7 @@ namespace Kuros.UI
         private void RefreshBuildIcons()
         {
             var owned = new List<OwnedBuildViewData>();
-            var bsm = BuildSelectionManager.Instance;
+            var bsm = _builds;
             if (bsm != null)
             {
                 foreach (var kvp in bsm.PickedEffectIds)
@@ -170,6 +188,9 @@ namespace Kuros.UI
 
         private void OnDetailButtonPressed()
         {
+            if (!IsInsideTree() || IsQueuedForDeletion() || GetParent() is not { } host) return;
+            if (!IsInstanceValid(_skillDetailWindow) || _skillDetailWindow!.IsQueuedForDeletion())
+                _skillDetailWindow = null;
             if (_skillDetailWindow != null && _skillDetailWindow.IsOpen)
             {
                 _skillDetailWindow.HideWindow();
@@ -181,7 +202,9 @@ namespace Kuros.UI
                 var scene = GD.Load<PackedScene>(SkillDetailWindowPath);
                 if (scene == null) return;
                 _skillDetailWindow = scene.Instantiate<SkillDetailWindow>();
-                GetParent()?.AddChild(_skillDetailWindow);
+                // 同层容器也可能先移除详情窗口。HideWindow 只归还一次暂停。
+                _skillDetailWindow.TreeExiting += _skillDetailWindow.HideWindow;
+                host.AddChild(_skillDetailWindow);
             }
 
             _skillDetailWindow.ShowWindow();
