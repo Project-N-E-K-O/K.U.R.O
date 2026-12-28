@@ -1,0 +1,97 @@
+[gd_scene load_steps=15 format=3 uid="uid://d14jeq770c4ei"]
+
+[ext_resource type="Texture2D" uid="uid://bwf15klyxa33g" path="res://assets/objects/rogueAI_bumper/RogueAI侧挡板.png" id="7_wnoph"]
+[ext_resource type="Resource" uid="uid://brme3pwalkfxq" path="res://resources/items/Furniture_F_Shield.tres" id="definition"]
+[ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="ellipse"]
+[ext_resource type="Script" uid="uid://dysumllfdydys" path="res://scripts/environments/GroundObjectController.cs" id="ground"]
+[ext_resource type="PackedScene" uid="uid://dby51i7slqvd5" path="res://scenes/objects/Animation_item.tscn" id="fall"]
+[ext_resource type="Script" uid="uid://dhfq2rrha0awm" path="res://scripts/items/world/RigidBodyWorldItemEntity.cs" id="item"]
+[ext_resource type="Shader" uid="uid://cgt8onjsoqr12" path="res://shaders/materials/sprite_outline.gdshader" id="outline"]
+[ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="shadow"]
+[ext_resource type="Script" uid="uid://bp7k64w3rc75b" path="res://scripts/controllers/ShadowGroundController.cs" id="shadow_ctrl"]
+
+[sub_resource type="ShaderMaterial" id="shadow_mat"]
+shader = ExtResource("shadow")
+shader_parameter/softness = 0.5
+shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
+
+[sub_resource type="ShaderMaterial" id="outline_mat"]
+resource_local_to_scene = true
+shader = ExtResource("outline")
+shader_parameter/outline_color = Color(0.02, 0.02, 0.02, 0)
+shader_parameter/outline_size = 20.0
+shader_parameter/alpha_threshold = 0.5
+shader_parameter/edge_softness = 0.12
+shader_parameter/preserve_fill = true
+
+[sub_resource type="RectangleShape2D" id="grab"]
+size = Vector2(190, 245)
+
+[sub_resource type="RectangleShape2D" id="attack"]
+size = Vector2(120, 200)
+
+[sub_resource type="RectangleShape2D" id="base"]
+size = Vector2(300, 350)
+
+[node name="FurnitureShield" type="Node2D"]
+z_index = 2
+y_sort_enabled = true
+script = ExtResource("item")
+ItemDefinition = ExtResource("definition")
+GrabAreaPath = NodePath("RigidBody2D/CollisionArea")
+HighlightSpritePath = NodePath("RigidBody2D/Outline")
+DefaultOutlineColor = Color(0, 0, 0, 0)
+MinDamageVelocity = 0.0
+HitFeedbackWhenIndestructible = true
+HitFlashSpritePath = NodePath("RigidBody2D/Outline/Sprite2D")
+RigidBodyPath = NodePath("RigidBody2D")
+HitboxAreaPath = NodePath("RigidBody2D/AttackArea")
+PlatformGroundProbePath = NodePath("RigidBody2D/Ground")
+
+[node name="RigidBody2D" type="RigidBody2D" parent="."]
+gravity_scale = 0.0
+can_sleep = false
+freeze = true
+freeze_mode = 1
+
+[node name="Ground" type="Marker2D" parent="RigidBody2D"]
+
+[node name="Shadow" type="Sprite2D" parent="RigidBody2D"]
+material = SubResource("shadow_mat")
+scale = Vector2(5.5, 5)
+texture = ExtResource("ellipse")
+
+[node name="ShadowGroundController" type="Node" parent="RigidBody2D/Shadow"]
+script = ExtResource("shadow_ctrl")
+
+[node name="Outline" type="Sprite2D" parent="RigidBody2D"]
+material = SubResource("outline_mat")
+position = Vector2(-100, -110)
+scale = Vector2(0.33, 0.33)
+texture = ExtResource("7_wnoph")
+
+[node name="Sprite2D" type="Sprite2D" parent="RigidBody2D/Outline"]
+texture = ExtResource("7_wnoph")
+
+[node name="CollisionArea" type="Area2D" parent="RigidBody2D"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RigidBody2D/CollisionArea"]
+shape = SubResource("grab")
+
+[node name="AttackArea" type="Area2D" parent="RigidBody2D"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RigidBody2D/AttackArea"]
+shape = SubResource("attack")
+
+[node name="StaticBody2D" type="StaticBody2D" parent="RigidBody2D" groups=["navigation_polygon_source_geometry_group"]]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RigidBody2D/StaticBody2D"]
+position = Vector2(0, -10)
+shape = SubResource("base")
+
+[node name="GroundObjectController" type="Node" parent="." node_paths=PackedStringArray("GroundAnchor")]
+script = ExtResource("ground")
+GroundAnchor = NodePath("../RigidBody2D/Ground")
+FallEffectScene = ExtResource("fall")
+FallAnimationName = "fall_shield"

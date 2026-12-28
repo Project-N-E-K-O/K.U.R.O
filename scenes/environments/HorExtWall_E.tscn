@@ -1,0 +1,82 @@
+[gd_scene load_steps=8 format=3 uid="uid://cbsf1o6k5gkk"]
+
+[ext_resource type="Texture2D" uid="uid://dbqmtayvskrgr" path="res://assets/environments/scene_5_hotel/墙面.png" id="panel"]
+[ext_resource type="PackedScene" path="res://scenes/environments/Sconce_E.tscn" id="sconce"]
+[ext_resource type="Texture2D" uid="uid://uv80bpgs5hqc" path="res://assets/environments/scene_5_hotel/金属装饰条.png" id="trim"]
+[ext_resource type="Texture2D" uid="uid://dfglmenyg5jnl" path="res://assets/environments/scene_5_hotel/门框.png" id="frame"]
+[ext_resource type="Texture2D" uid="uid://brsnlmwrvh17m" path="res://assets/environments/scene_5_hotel/门.png" id="door"]
+[ext_resource type="PackedScene" path="res://scenes/environments/RoomSign_E.tscn" id="sign"]
+[ext_resource type="PackedScene" path="res://scenes/environments/Footlight_E.tscn" id="lamp"]
+
+[node name="HorExtWall_E" type="Node2D"]
+z_index = -1
+
+[node name="WallAnchor" type="Marker2D" parent="."]
+
+[node name="Wall" type="Sprite2D" parent="."]
+scale = Vector2(1.128, 1.18)
+texture = ExtResource("panel")
+
+[node name="LeftSconce" parent="." instance=ExtResource("sconce")]
+position = Vector2(-2630, 0)
+scale = Vector2(1, 1.16)
+
+[node name="RightSconce" parent="." instance=ExtResource("sconce")]
+position = Vector2(2630, 0)
+scale = Vector2(1, 1.16)
+flip_h = true
+
+[node name="LeftFrame" type="Sprite2D" parent="."]
+position = Vector2(-1900, -7)
+texture = ExtResource("frame")
+
+[node name="Door" type="Sprite2D" parent="LeftFrame"]
+texture = ExtResource("door")
+
+[node name="LeftSign" parent="." instance=ExtResource("sign")]
+position = Vector2(-1350, -16)
+scale = Vector2(1, 1.09)
+
+[node name="LeftTrim" type="Sprite2D" parent="."]
+position = Vector2(-1080, 0)
+scale = Vector2(1, 1.14)
+texture = ExtResource("trim")
+
+[node name="RightTrim" type="Sprite2D" parent="."]
+position = Vector2(1080, 0)
+scale = Vector2(1, 1.14)
+texture = ExtResource("trim")
+
+[node name="RightSign" parent="." instance=ExtResource("sign")]
+position = Vector2(1350, -16)
+scale = Vector2(1, 1.09)
+
+[node name="RightFrame" type="Sprite2D" parent="."]
+position = Vector2(1900, -7)
+texture = ExtResource("frame")
+flip_h = true
+
+[node name="Door" type="Sprite2D" parent="RightFrame"]
+texture = ExtResource("door")
+flip_h = true
+
+[node name="Footlights" type="Node2D" parent="."]
+position = Vector2(0, 391)
+
+[node name="OuterLeft" parent="Footlights" instance=ExtResource("lamp")]
+position = Vector2(-2340, 0)
+
+[node name="MiddleLeft" parent="Footlights" instance=ExtResource("lamp")]
+position = Vector2(-1350, 0)
+
+[node name="InnerLeft" parent="Footlights" instance=ExtResource("lamp")]
+position = Vector2(-675, 0)
+
+[node name="InnerRight" parent="Footlights" instance=ExtResource("lamp")]
+position = Vector2(675, 0)
+
+[node name="MiddleRight" parent="Footlights" instance=ExtResource("lamp")]
+position = Vector2(1350, 0)
+
+[node name="OuterRight" parent="Footlights" instance=ExtResource("lamp")]
+position = Vector2(2340, 0)

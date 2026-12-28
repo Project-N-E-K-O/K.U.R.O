@@ -1,0 +1,99 @@
+[gd_scene load_steps=17 format=3 uid="uid://n1qqbae4stmk"]
+
+[ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_content"]
+[ext_resource type="Texture2D" uid="uid://cgw7csa67dgn4" path="res://assets/environments/scene_4_hotel/floor2.png" id="2_floor"]
+[ext_resource type="Script" uid="uid://6kgychoa52xv" path="res://scripts/scenes/HiddenPortalAnchor.cs" id="3_anchor"]
+[ext_resource type="Script" uid="uid://c2hvyi4rdfutj" path="res://scripts/systems/shop/ShopInventoryController.cs" id="4_shop"]
+[ext_resource type="Resource" uid="uid://cbyl4delf05dc" path="res://resources/shop/DefaultShopCatalog.tres" id="5_catalog"]
+[ext_resource type="PackedScene" path="res://scenes/environments/shop_room_display.tscn" id="6_display"]
+[ext_resource type="PackedScene" uid="uid://de5p3deu3oubn" path="res://scenes/items/Furniture_D_waterMachineA.tscn" id="7_water"]
+[ext_resource type="PackedScene" uid="uid://dwurrf77iaxo2" path="res://scenes/items/Furniture_D_whiteBoardA.tscn" id="8_whiteboard"]
+[ext_resource type="PackedScene" uid="uid://bah3sya2wxtwv" path="res://scenes/items/Furniture_D_tableOfficeB.tscn" id="9_desk"]
+[ext_resource type="PackedScene" uid="uid://o7ewxdu8bt76" path="res://scenes/items/Furniture_D_tableOfficeB_bwd.tscn" id="10_desk_bwd"]
+[ext_resource type="PackedScene" uid="uid://c6hw6lffbuhlb" path="res://scenes/items/Furniture_D_chairOfficeC.tscn" id="11_chair"]
+[ext_resource type="PackedScene" uid="uid://dixwca6u7ayek" path="res://scenes/items/Furniture_D_printerMachineA.tscn" id="12_printer"]
+[ext_resource type="PackedScene" uid="uid://dsfadn8x6iwkh" path="res://scenes/items/Furniture_B_plantA.tscn" id="13_plant"]
+[ext_resource type="PackedScene" uid="uid://dqrmlh3reek3f" path="res://scenes/items/Furniture_B_garbageCanA.tscn" id="14_garbage"]
+[ext_resource type="Material" path="res://shaders/materials/floors/D_grid.tres" id="15_floor_material"]
+
+[sub_resource type="NavigationPolygon" id="NavigationPolygon_room"]
+vertices = PackedVector2Array(-2300, -650, 2300, -650, 2300, 1250, -2300, 1250)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3)])
+outlines = Array[PackedVector2Array]([PackedVector2Array(-2404, -707, 2404, -707, 2404, 1305, -2404, 1305)])
+source_geometry_mode = 2
+agent_radius = 80.0
+
+[node name="D_shop_01" type="Node2D"]
+y_sort_enabled = true
+script = ExtResource("1_content")
+HiddenPortalAnchors = [NodePath("HiddenEntrances/TeleportAnchor")]
+
+[node name="HiddenEntrances" type="Node2D" parent="."]
+y_sort_enabled = true
+position = Vector2(500, -500)
+
+[node name="TeleportAnchor" type="Marker2D" parent="HiddenEntrances"]
+y_sort_enabled = true
+script = ExtResource("3_anchor")
+
+[node name="ArrivalPoint" type="Marker2D" parent="HiddenEntrances/TeleportAnchor"]
+position = Vector2(0, 150)
+
+[node name="Environments" type="Node2D" parent="."]
+
+[node name="floor" type="Sprite2D" parent="Environments"]
+z_index = -11
+material = ExtResource("15_floor_material")
+texture = ExtResource("2_floor")
+
+[node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+navigation_polygon = SubResource("NavigationPolygon_room")
+
+[node name="ShopInventory" type="Node" parent="."]
+script = ExtResource("4_shop")
+Catalog = ExtResource("5_catalog")
+
+[node name="ShopDisplay" parent="." instance=ExtResource("6_display")]
+
+[node name="KeyHintDisplay" parent="ShopDisplay/Overlay/Info/Margin/Rows/Prompt" index="0"]
+texture_filter = 2
+layout_mode = 1
+pivot_offset = Vector2(40.5, 12)
+
+[editable path="ShopDisplay"]
+
+[node name="FurnitureWaterMachineA" parent="." instance=ExtResource("7_water")]
+position = Vector2(-2150, -560)
+
+[node name="FurnitureWhiteBoardA" parent="." instance=ExtResource("8_whiteboard")]
+position = Vector2(-1300, -580)
+
+[node name="FurnitureTableOfficeB" parent="." instance=ExtResource("9_desk")]
+position = Vector2(1500, -500)
+
+[node name="FurnitureChairOfficeC" parent="." instance=ExtResource("11_chair")]
+position = Vector2(1500, -200)
+
+[node name="FurniturePrinterMachineA" parent="." instance=ExtResource("12_printer")]
+position = Vector2(-1500, 1050)
+
+[node name="FurnitureTableOfficeB_bwd" parent="." instance=ExtResource("10_desk_bwd")]
+position = Vector2(1500, 1000)
+
+[node name="FurnitureChairOfficeC2" parent="." instance=ExtResource("11_chair")]
+position = Vector2(1500, 700)
+
+[node name="FurniturePlantA" parent="." instance=ExtResource("13_plant")]
+position = Vector2(-2200, 300)
+
+[node name="FurniturePlantA2" parent="." instance=ExtResource("13_plant")]
+position = Vector2(2200, -620)
+
+[node name="FurniturePlantA3" parent="." instance=ExtResource("13_plant")]
+position = Vector2(-2200, 1120)
+
+[node name="FurniturePlantA4" parent="." instance=ExtResource("13_plant")]
+position = Vector2(2200, 1120)
+
+[node name="FurnitureGarbageCanA" parent="." instance=ExtResource("14_garbage")]
+position = Vector2(350, 1180)

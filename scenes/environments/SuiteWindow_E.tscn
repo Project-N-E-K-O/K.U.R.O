@@ -1,0 +1,51 @@
+[gd_scene load_steps=3 format=3 uid="uid://d0qfsmupujbjm"]
+
+[ext_resource type="Texture2D" path="res://assets/environments/scene_3_hotel/窗户玻璃反射.png" id="glass"]
+[ext_resource type="Texture2D" path="res://assets/environments/scene_3_hotel/窗外远景.png" id="skyline"]
+
+[node name="SuiteWindow_E" type="Node2D"]
+
+[node name="WindowBack" type="Polygon2D" parent="."]
+color = Color(0.194, 0.141, 0.11, 1)
+polygon = PackedVector2Array(1155, 155, 1151, 185, 1140, 213, 1121, 236, 1098, 255, 1070, 266, 1040, 270, -1040, 270, -1070, 266, -1097, 255, -1121, 236, -1140, 213, -1151, 185, -1155, 155, -1155, -155, -1151, -185, -1140, -212, -1121, -236, -1097, -255, -1070, -266, -1040, -270, 1040, -270, 1070, -266, 1098, -255, 1121, -236, 1140, -213, 1151, -185, 1155, -155)
+
+[node name="Panorama" type="Sprite2D" parent="."]
+position = Vector2(0, 0)
+scale = Vector2(0.76, 0.78)
+texture = ExtResource("skyline")
+region_enabled = true
+region_rect = Rect2(1015, 63, 2850, 560)
+
+[node name="Glints" type="Sprite2D" parent="."]
+position = Vector2(0, 0)
+scale = Vector2(0.469, 0.54)
+texture = ExtResource("glass")
+self_modulate = Color(1, 1, 1, 0.52)
+
+[node name="Frame" type="Line2D" parent="."]
+points = PackedVector2Array(1110, 156, 1107, 177, 1099, 196, 1087, 213, 1070, 225, 1051, 233, 1030, 236, -1030, 236, -1051, 233, -1070, 225, -1087, 213, -1099, 196, -1107, 177, -1110, 156, -1110, -156, -1107, -177, -1099, -196, -1087, -213, -1070, -225, -1051, -233, -1030, -236, 1030, -236, 1051, -233, 1070, -225, 1087, -213, 1099, -196, 1107, -177, 1110, -156)
+closed = true
+width = 81.0
+default_color = Color(0.25, 0.18, 0.11, 1)
+
+[node name="Brass" type="Line2D" parent="."]
+points = PackedVector2Array(1110, 156, 1107, 177, 1099, 196, 1087, 213, 1070, 225, 1051, 233, 1030, 236, -1030, 236, -1051, 233, -1070, 225, -1087, 213, -1099, 196, -1107, 177, -1110, 156, -1110, -156, -1107, -177, -1099, -196, -1087, -213, -1070, -225, -1051, -233, -1030, -236, 1030, -236, 1051, -233, 1070, -225, 1087, -213, 1099, -196, 1107, -177, 1110, -156)
+closed = true
+width = 47.0
+default_color = Color(0.74, 0.546, 0.32, 1)
+
+[node name="Veneer" type="Line2D" parent="."]
+points = PackedVector2Array(1125, 156, 1122, 181, 1112, 204, 1097, 223, 1078, 238, 1055, 248, 1030, 251, -1030, 251, -1055, 248, -1077, 238, -1097, 223, -1112, 204, -1122, 181, -1125, 156, -1125, -156, -1122, -181, -1112, -203, -1097, -223, -1077, -238, -1055, -248, -1030, -251, 1030, -251, 1055, -248, 1078, -238, 1097, -223, 1112, -204, 1122, -181, 1125, -156)
+closed = true
+width = 8.0
+default_color = Color(0.98, 0.82, 0.54, 1)
+
+[node name="LeftMullion" type="Line2D" parent="."]
+points = PackedVector2Array(-616, -218, -616, 218)
+width = 17.0
+default_color = Color(0.24, 0.18, 0.13, 0.85)
+
+[node name="RightMullion" type="Line2D" parent="."]
+points = PackedVector2Array(616, -218, 616, 218)
+width = 17.0
+default_color = Color(0.24, 0.18, 0.13, 0.85)

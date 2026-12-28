@@ -106,6 +106,21 @@ namespace Kuros.Actors.Heroes.States
             return Player.ConsumeControlledActionJustPressed(actionName);
         }
 
+        // 与实际投掷使用同一个栈。家具优先，冷却中的投掷武器视为空手。
+        protected bool IsHoldingThrowable() =>
+            Player.InventoryComponent?.GetSelectedQuickBarStack() is
+                { IsEmpty: false, IsThrowOnCooldown: false, Item.IsThrowable: true };
+
+        protected bool TryEnterHoldingFromMovement()
+        {
+            if (!IsHoldingThrowable()) return false;
+            if (IsAttackTriggered() && Actor.AttackTimer <= 0)
+                ChangeState("Throw");
+            else
+                ChangeState(GetMovementInput() == Vector2.Zero ? "IdleHolding" : "RunHolding");
+            return true;
+        }
+
         protected bool IsAttackTriggered()
         {
             if (IsActionJustPressed("attack"))
@@ -163,7 +178,7 @@ namespace Kuros.Actors.Heroes.States
             {
                 // 对话中时，停止移动并切换到Idle状态
                 Actor.Velocity = Actor.Velocity.MoveToward(Vector2.Zero, Actor.MovementBaseSpeed * 2 * (float)delta);
-                Actor.MoveAndSlide();
+                Player.MoveFromInput();
                 if (Actor.Velocity.Length() < 1.0f && Name != "Idle")
                 {
                     ChangeState("Idle");

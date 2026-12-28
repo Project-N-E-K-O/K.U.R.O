@@ -33,13 +33,15 @@ public partial class P2TaskProbe
         // 使用实际摆放与实例覆盖，不运行测试关其它机关。
         var source = GD.Load<PackedScene>("res://scenes/levels/Test_begin.tscn").Instantiate<Node2D>();
         var row = new Node2D { Position = new Vector2(6000, 3200) };
-        var boxes = source.GetChildren().OfType<RewardChest>().Where(c => !c.StartsLocked).ToArray();
+        var corridor = GD.Load<PackedScene>("res://scenes/newlevels/C_challenge_03.tscn").Instantiate<Node2D>();
+        var boxes = source.GetChildren().Concat(corridor.GetChildren()).OfType<RewardChest>().Where(c => !c.StartsLocked).ToArray();
         foreach (var box in boxes)
         {
             box.Owner = null;
             box.Reparent(row, false);
         }
         source.Free();
+        corridor.Free();
         world.AddChild(row);
         var bounds = new Rect2(boxes[0].GlobalPosition, Vector2.Zero);
         foreach (var box in boxes) bounds = bounds.Expand(box.GlobalPosition);
@@ -49,7 +51,7 @@ public partial class P2TaskProbe
         p2.SnapToPlayer();
         await Frames(5);
         Check(boxes.Length > 1 && boxes.All(b => b.GetChildren().OfType<CompanionChestTarget>().Count() == 1),
-            "Test_begin chests inherit exactly one command target each");
+            "Test_begin and C03 chests inherit exactly one command target each");
         Check(!await OffscreenMenu(), "several offscreen chests never select one implicitly");
         var first = boxes[0];
         var target = first.GetChildren().OfType<CompanionChestTarget>().Single();
@@ -106,7 +108,7 @@ public partial class P2TaskProbe
 
         foreach (string gate in new[] { "LeftGate", "RightGate" })
         {
-            var room = GD.Load<PackedScene>("res://scenes/newlevels/C_challenge_03.tscn").Instantiate<Node2D>();
+            var room = GD.Load<PackedScene>("res://scenes/tests/BarrageCorridorFixture.tscn").Instantiate<Node2D>();
             room.Position = new Vector2(24000, 12500);
             world.AddChild(room);
             var chest = room.GetNode<RewardChest>("RewardChest");

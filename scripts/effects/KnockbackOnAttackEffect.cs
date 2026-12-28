@@ -54,7 +54,11 @@ namespace Kuros.Effects
         {
             if (source != DamageSource.DirectAttack) return;
             if (attacker != _actor || target == null) return;
+            ApplyHit(attacker, target);
+        }
 
+        internal void ApplyHit(GameActor attacker, GameActor target)
+        {
             if (TriggerHitStep > 0 && PlayerAttackTemplate.CurrentAttackHitStep != TriggerHitStep)
             {
                 return;

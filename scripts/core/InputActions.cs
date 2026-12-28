@@ -12,7 +12,7 @@ namespace Kuros.Core
     /// 当前使用处：
     ///   MachineCoreEffect — 监听核心技能键（F 键）触发过热释放
     ///   ThrowCoreEffect  — 监听核心技能键触发家具投掷
-    ///   WaiterCoreEffect — 监听核心技能键触发药物使用
+    ///   ReplicaCoreEffect — 短按部署本体投影，长按扫描或召唤敌人投影，在场时可收回
     ///   CutsceneManager  — 监听跳过键（Esc）做"长按跳过"累加
     /// </summary>
     public static class InputActions

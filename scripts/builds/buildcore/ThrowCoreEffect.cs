@@ -351,7 +351,7 @@ namespace Kuros.Builds.BuildCore
         {
             var highlighted = Kuros.Items.World.RigidBodyWorldItemEntity.CurrentHighlightedEntity;
             if (highlighted == null || !GodotObject.IsInstanceValid(highlighted)) return null;
-            if (highlighted.IsInGroup(ThrowCoreFurnitureGroup)) return null;
+            if (highlighted.IsInGroup(ThrowCoreFurnitureGroup) || highlighted.CurrentStack?.Issue != null) return null;
             var def = highlighted.ItemDefinition;
             return def != null && def.IsFurniture ? def : null;
         }

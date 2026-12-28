@@ -13,7 +13,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
 		[ExportCategory("Dash")]
 		/// <summary>冲刺速度 = 基础 Speed × 倍率（倍率语义：基础速度调整时冲刺自动适配）。</summary>
-		[Export(PropertyHint.Range, "0.1,10,0.1")] public float DashSpeedMultiplier = 2f;
+		[Export(PropertyHint.Range, "0.1,10,0.01")] public float DashSpeedMultiplier = 2f;
 		protected float DashSpeed => Enemy?.Speed * DashSpeedMultiplier ?? 0f;
 		[Export] public bool LockFacingDuringDash = true;
 		[Export(PropertyHint.Range, "0,5,0.1")] public float MinDashTimeBeforeAttack = 0f;

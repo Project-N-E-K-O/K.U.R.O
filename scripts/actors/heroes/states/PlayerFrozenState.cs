@@ -31,6 +31,9 @@ namespace Kuros.Actors.Heroes.States
 
         private float _timer;
         private bool _externallyHeld;
+        private Node? _grabSource;
+        private float _durationBeforeGrab;
+        private bool _displacementBeforeGrab;
         private float _originalSpeedScale = 1.0f;
         private MainCharacter? _mainCharacter;
         private bool _spineAnimationApplied;
@@ -90,6 +93,7 @@ namespace Kuros.Actors.Heroes.States
         
         public override void Exit()
         {
+            ClearGrab();
             // Restore original animation speed when leaving frozen state
             if (_spineAnimationApplied)
             {
@@ -150,6 +154,30 @@ namespace Kuros.Actors.Heroes.States
             return _allowTransitionOut && nextStateName == "Idle";
         }
 
+        internal bool TryBeginGrab(Node source, float duration)
+        {
+            // 先确认成功进入。首次进入会重置持有标记，重复进入同一状态则不会调用 Enter。
+            if (_externallyHeld || !Machine.ChangeState(Name) || Machine.CurrentState != this) return false;
+            _grabSource = source;
+            _durationBeforeGrab = FrozenDuration;
+            _displacementBeforeGrab = AllowExternalDisplacementWhileFrozen;
+            FrozenDuration = duration;
+            AllowExternalDisplacementWhileFrozen = false;
+            BeginExternalHold();
+            return true;
+        }
+
+        internal bool IsGrabbedBy(Node source) => _externallyHeld && _grabSource == source;
+
+        private void ClearGrab()
+        {
+            if (_grabSource == null) return;
+            _grabSource = null;
+            _externallyHeld = false;
+            FrozenDuration = _durationBeforeGrab;
+            AllowExternalDisplacementWhileFrozen = _displacementBeforeGrab;
+        }
+
         public void BeginExternalHold()
         {
             _timer = FrozenDuration;
@@ -159,10 +187,12 @@ namespace Kuros.Actors.Heroes.States
 
         public void EndExternalHold()
         {
+            ClearGrab();
             _externallyHeld = false;
-			_timer = 0f;
-			_allowTransitionOut = true;
-			ChangeState("Idle");
+            _timer = 0f;
+            _allowTransitionOut = true;
+            if (IsInsideTree() && Machine.CurrentState == this && AttackContext.Live(Actor))
+                ChangeState("Idle");
         }
 
         public void ApplyExternalDisplacement(Vector2 velocity, float duration)

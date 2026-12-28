@@ -67,9 +67,12 @@ public partial class BuildSelectionManager
     public int PendingReservations => _reservations.Count;
     public IReadOnlyCollection<string> ExcludedCards => _excludedCards;
     public IReadOnlyCollection<string> TrialCards => _trialCards;
-    public bool HasUpgradeableCard => _pickedEffectIds.Keys.Any(id => FindEffectById(id) is { } effect
-        && ActiveStacksOf(id) < StackLimit(effect));
+    public bool HasUpgradeableCard => UpgradeableCards().Any();
     private static int StackLimit(BuildEffectDefinition effect) => Math.Max(1, effect.MaxStacks);
+
+    // 黑卡和普通卡共享持有记录，商店与宝箱只操作蓝、紫、金卡。
+    private IEnumerable<BuildEffectDefinition> OwnedOrdinaryCards() => _pickedEffectIds.Keys
+        .Select(FindEffectById).OfType<BuildEffectDefinition>().Where(card => card.IsOrdinary);
 
     private List<BuildEffectDefinition> RewardCandidates(BuildRarity? rarity = null, ISet<string>? removed = null)
     {
@@ -78,7 +81,7 @@ public partial class BuildSelectionManager
             : new HashSet<string> { _playerCoreClass ?? DefaultBuildClass };
         var ids = new HashSet<string>();
         return EffectPool.Where(effect => effect != null && !string.IsNullOrWhiteSpace(effect.EffectId)
-            && ids.Add(effect.EffectId) && allowed.Contains(effect.BuildClass) && effect.Rarity != BuildRarity.Core
+            && effect.IsOrdinary && ids.Add(effect.EffectId) && allowed.Contains(effect.BuildClass)
             && (!rarity.HasValue || effect.Rarity == rarity) && !_excludedCards.Contains(effect.EffectId)
             && (removed?.Contains(effect.EffectId) == true || ActiveStacksOf(effect.EffectId) < StackLimit(effect))
             && Weight(effect) > 0).ToList();
@@ -131,8 +134,8 @@ public partial class BuildSelectionManager
     private List<BuildEffectDefinition> UpgradeOptions(int count, ICollection<string>? exclude)
     {
         var result = new List<BuildEffectDefinition>();
-        if (_upgradeReserved != null) result.Add(_upgradeReserved);
-        if (_upgradeGuaranteed != null && !result.Contains(_upgradeGuaranteed)) result.Add(_upgradeGuaranteed);
+        if (_upgradeReserved is { IsOrdinary: true }) result.Add(_upgradeReserved);
+        if (_upgradeGuaranteed is { IsOrdinary: true } && !result.Contains(_upgradeGuaranteed)) result.Add(_upgradeGuaranteed);
         var all = RewardCandidates().Where(effect => result.All(card => card.EffectId != effect.EffectId)).ToList();
         var candidates = all.Where(effect => exclude?.Contains(effect.EffectId) != true).ToList();
         if (candidates.Count < count-result.Count) candidates.AddRange(all.Where(effect => exclude?.Contains(effect.EffectId) == true));
@@ -140,8 +143,8 @@ public partial class BuildSelectionManager
         return result;
     }
 
-    private List<BuildEffectDefinition> UpgradeableCards() => _pickedEffectIds.Keys.Select(FindEffectById)
-        .Where(effect => effect != null && ActiveStacksOf(effect.EffectId) < StackLimit(effect)).Cast<BuildEffectDefinition>().ToList();
+    private IEnumerable<BuildEffectDefinition> UpgradeableCards() => OwnedOrdinaryCards()
+        .Where(card => ActiveStacksOf(card.EffectId) < StackLimit(card));
 
     public bool CanUseReward(BuildServiceKind kind, GameActor receiver, out string reason)
     {
@@ -154,7 +157,7 @@ public partial class BuildSelectionManager
             BuildServiceKind.GuaranteeEpic => RewardCandidates(BuildRarity.Epic).Count > 0,
             BuildServiceKind.UpgradeRandom => HasUpgradeableCard,
             BuildServiceKind.ReplaceOne => ReplacementTargets().Count > 0,
-            BuildServiceKind.ReplaceAll => TryReplacementPlan(_pickedEffectIds.Keys.ToArray(), out _, randomize:false),
+            BuildServiceKind.ReplaceAll => TryReplacementPlan(OwnedOrdinaryCards().ToArray(), out _, randomize:false),
             BuildServiceKind.TrialEpic => TrialCandidates().Count > 0,
             _ => RewardCandidates().Count > 0
         };
@@ -170,9 +173,9 @@ public partial class BuildSelectionManager
             case BuildServiceKind.GuaranteeRare: _guarantees.Enqueue(BuildRarity.Rare); return true;
             case BuildServiceKind.GuaranteeEpic: _guarantees.Enqueue(BuildRarity.Epic); return true;
             case BuildServiceKind.UpgradeRandom:
-                var cards=UpgradeableCards(); ApplyEffectBonuses(cards[_rng.Next(cards.Count)]); return true;
+                var cards=UpgradeableCards().ToList(); ApplyEffectBonuses(cards[_rng.Next(cards.Count)]); return true;
             case BuildServiceKind.ReplaceAll:
-                if (TryReplacementPlan(_pickedEffectIds.Keys.ToArray(),out var plan)) return ApplyReplacement(plan,out reason);
+                if (TryReplacementPlan(OwnedOrdinaryCards().ToArray(),out var plan)) return ApplyReplacement(plan,out reason);
                 break;
         }
         reason="奖励需要选择或当前不可用"; return false;
@@ -218,7 +221,7 @@ public partial class BuildSelectionManager
         bool Valid() => IsInstanceValid(this) && IsInsideTree() && IsInstanceValid(receiver) && receiver == _boundPlayer && !receiver.IsDeadOrDying;
         bool Eligible() => kind switch
         {
-            BuildServiceKind.ReplaceOne => ReplacementTargets().Any(card=>card.EffectId==selected.EffectId),
+            BuildServiceKind.ReplaceOne => ReplacementTargets().Contains(selected),
             BuildServiceKind.TrialEpic => TrialCandidates().Contains(selected),
             _ => RewardCandidates().Contains(selected)
         };
@@ -232,7 +235,7 @@ public partial class BuildSelectionManager
                 case BuildServiceKind.TrialEpic:
                     ApplyTrial(selected); return new(true);
                 case BuildServiceKind.ReplaceOne:
-                    if(TryReplacementPlan(new[]{selected.EffectId},out var plan))
+                    if(TryReplacementPlan(new[]{selected},out var plan))
                     { bool success=ApplyReplacement(plan,out string error);return new(success,error); }
                     break;
             }
@@ -265,25 +268,25 @@ public partial class BuildSelectionManager
     }
 
     private sealed record Replacement(string OldId, BuildEffectDefinition NewCard, int OldStacks);
-    private List<BuildEffectDefinition> ReplacementTargets() => _pickedEffectIds.Keys
-        .Where(id=>TryReplacementPlan(new[]{id},out _, randomize:false)).Select(FindEffectById).OfType<BuildEffectDefinition>().ToList();
+    private List<BuildEffectDefinition> ReplacementTargets() => OwnedOrdinaryCards()
+        .Where(card => TryReplacementPlan(new[]{card},out _, randomize:false)).ToList();
 
-    private bool TryReplacementPlan(string[] targets, out List<Replacement> plan, bool randomize = true)
+    private bool TryReplacementPlan(BuildEffectDefinition[] targets, out List<Replacement> plan, bool randomize = true)
     {
-        plan=new(); if(targets.Length==0) return false;
-        var removed=new HashSet<string>(targets);
+        plan=new(); if(targets.Length==0 || targets.Any(card => !card.IsOrdinary)) return false;
+        var removed=targets.Select(card => card.EffectId).ToHashSet();
         var current=new HashSet<string>(_pickedEffectIds.Keys);
         var available=RewardCandidates(removed:removed).Where(card=>!current.Contains(card.EffectId) && !_trialCards.Contains(card.EffectId)).ToList();
-        foreach(var rarity in targets.Select(FindEffectById).OfType<BuildEffectDefinition>().GroupBy(card=>card.Rarity))
+        foreach(var rarity in targets.GroupBy(card=>card.Rarity))
             if(available.Count(card=>card.Rarity==rarity.Key)<rarity.Count()) return false;
-        var families=new HashSet<string>(_pickedEffectIds.Keys.Where(id=>!removed.Contains(id)).Select(FindEffectById).OfType<BuildEffectDefinition>()
+        var families=new HashSet<string>(OwnedOrdinaryCards().Where(card=>!removed.Contains(card.EffectId))
             .Select(card=>card.FamilyKey).Where(key=>!string.IsNullOrEmpty(key)).Cast<string>());
         var result=new List<Replacement>();int budget=10000;
         bool Search(int index)
         {
             if(index==targets.Length) return true;
             if(--budget<0) return false;
-            var old=FindEffectById(targets[index]);if(old==null) return false;
+            var old=targets[index];
             var matching = available.Where(card=>card.Rarity==old.Rarity);
             foreach(var candidate in randomize ? matching.OrderBy(_=>_rng.Next()) : matching.OrderBy(card=>card.EffectId, StringComparer.Ordinal))
             {
@@ -302,7 +305,7 @@ public partial class BuildSelectionManager
     private bool ApplyReplacement(List<Replacement> plan, out string reason)
     {
         reason="";
-        var snapshot=_pickRecords.Select(record=>new BuildPickRecord { EffectId=record.EffectId,Stacks=record.Stacks,Active=record.Active }).ToArray();
+        var snapshot=_pickRecords.Select(record=>new BuildPickRecord { EffectId=record.EffectId,Stacks=record.Stacks,Active=record.Active,BlackSlot=record.BlackSlot }).ToArray();
         var touched=plan.SelectMany(item=>new[]{item.OldId,item.NewCard.EffectId}).Distinct().ToArray();
         try
         {
@@ -326,9 +329,14 @@ public partial class BuildSelectionManager
         }
     }
 
-    private List<BuildEffectDefinition> TrialCandidates() => RewardCandidates(BuildRarity.Epic)
-        .Where(card=>ActiveStacksOf(card.EffectId)==0 && !_trialCards.Contains(card.EffectId)
-            && (card.FamilyKey == null || !_pickedEffectIds.Keys.Concat(_trialCards).Select(FindEffectById).OfType<BuildEffectDefinition>().Any(owned=>owned.FamilyKey==card.FamilyKey))).ToList();
+    private List<BuildEffectDefinition> TrialCandidates()
+    {
+        var families = OwnedOrdinaryCards().Concat(_trialCards.Select(FindEffectById).OfType<BuildEffectDefinition>())
+            .Select(card => card.FamilyKey).ToHashSet();
+        return RewardCandidates(BuildRarity.Epic)
+            .Where(card => ActiveStacksOf(card.EffectId) == 0 && !_trialCards.Contains(card.EffectId)
+                && (card.FamilyKey == null || !families.Contains(card.FamilyKey))).ToList();
+    }
 
     private void InstallCard(BuildEffectDefinition card,int stacks)
     {

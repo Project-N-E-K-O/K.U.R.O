@@ -1,6 +1,7 @@
 using System;
 using Godot;
 using Kuros.Core;
+using Kuros.Core.Events;
 using Kuros.Fx;
 
 namespace Kuros.Core.Effects
@@ -162,6 +163,7 @@ namespace Kuros.Core.Effects
             {
                 _windowRemaining = _immunitySeconds;
                 _windowTotal = _windowRemaining;
+                CombatFeedbackEvents.ReportShieldBlock(_player);
                 _windowStartColor = _baseColor;
                 _windowStartAlpha = _baseAlpha;
                 if (_charges - 1 <= 0)

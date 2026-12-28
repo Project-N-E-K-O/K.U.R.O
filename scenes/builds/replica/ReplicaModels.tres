@@ -1,0 +1,218 @@
+[gd_resource type="Resource" script_class="ReplicaCatalog" load_steps=43 format=3 uid="uid://bjvkg3tuy3e6"]
+
+[ext_resource type="Script" uid="uid://dfshww32q0q1u" path="res://scripts/builds/replica/ReplicaCatalog.cs" id="catalog"]
+[ext_resource type="Script" uid="uid://d056fhn26v5ye" path="res://scripts/builds/replica/ReplicaModel.cs" id="model"]
+[ext_resource type="PackedScene" uid="uid://cofm45kotvgto" path="res://scenes/actors/characters/Enemy_B1_fat.tscn" id="scene_B1_fat"]
+[ext_resource type="PackedScene" uid="uid://wrebd662va23" path="res://scenes/actors/characters/Enemy_B2_fat02.tscn" id="scene_B2_fat02"]
+[ext_resource type="PackedScene" uid="uid://bvps5t0s8owhw" path="res://scenes/actors/characters/Enemy_C1_waiterA.tscn" id="scene_C1_waiterA"]
+[ext_resource type="PackedScene" uid="uid://ba8fktvib2e1o" path="res://scenes/actors/characters/Enemy_C2_waiterA02.tscn" id="scene_C2_waiterA02"]
+[ext_resource type="PackedScene" uid="uid://bak7fmcnkgnjm" path="res://scenes/actors/characters/Enemy_D1_corpDoneA.tscn" id="scene_D1_corpDoneA"]
+[ext_resource type="PackedScene" uid="uid://b588lubx5fo62" path="res://scenes/actors/characters/Enemy_D1_corpDoneB.tscn" id="scene_D1_corpDoneB"]
+[ext_resource type="PackedScene" uid="uid://6q7k85h5kvvg" path="res://scenes/actors/characters/Enemy_D1_drone.tscn" id="scene_D1_drone"]
+[ext_resource type="PackedScene" uid="uid://cpcvmvf2n5ahe" path="res://scenes/actors/characters/Enemy_D1_printerMachine.tscn" id="scene_D1_printerMachine"]
+[ext_resource type="PackedScene" uid="uid://b5u7te4lnssnq" path="res://scenes/actors/characters/Enemy_E1_geishaA.tscn" id="scene_E1_geishaA"]
+[ext_resource type="PackedScene" uid="uid://28osq0gr0m6n" path="res://scenes/actors/characters/Enemy_E1_geishaB.tscn" id="scene_E1_geishaB"]
+[ext_resource type="PackedScene" uid="uid://duryvwia2gyyc" path="res://scenes/actors/characters/Enemy_F1_rogueAI_Cannon.tscn" id="scene_F1_rogueAI_Cannon"]
+[ext_resource type="PackedScene" uid="uid://cw42j1o501x83" path="res://scenes/actors/characters/Enemy_F1_rogueAI_MachineGun.tscn" id="scene_F1_rogueAI_MachineGun"]
+[ext_resource type="PackedScene" uid="uid://cx332v8gr3ytf" path="res://scenes/actors/characters/Enemy_F1_rogueAI_Magnet.tscn" id="scene_F1_rogueAI_Magnet"]
+[ext_resource type="PackedScene" uid="uid://b6dltrf0y1t38" path="res://scenes/actors/characters/Enemy_F1_rogueAI_part1.tscn" id="scene_F1_rogueAI_part1"]
+[ext_resource type="PackedScene" uid="uid://xloj3kvnvpo2" path="res://scenes/actors/characters/Enemy_F1_rogueAI_part2.tscn" id="scene_F1_rogueAI_part2"]
+[ext_resource type="PackedScene" uid="uid://byi2utn347fwu" path="res://scenes/actors/characters/Enemy_Normal_guard1.tscn" id="scene_Normal_guard1"]
+[ext_resource type="PackedScene" uid="uid://djio6ojcqw8yf" path="res://scenes/actors/characters/Enemy_Normal_guard2.tscn" id="scene_Normal_guard2"]
+[ext_resource type="PackedScene" uid="uid://bj81vpm6lg1b8" path="res://scenes/actors/characters/Enemy_Normal_guard3.tscn" id="scene_Normal_guard3"]
+[ext_resource type="PackedScene" uid="uid://lymwepvi725w" path="res://scenes/actors/characters/Enemy_Normal_guard4.tscn" id="scene_Normal_guard4"]
+[ext_resource type="PackedScene" uid="uid://c7cs5rykiiay0" path="res://scenes/actors/characters/Enemy_Normal_guard5.tscn" id="scene_Normal_guard5"]
+
+[sub_resource type="Resource" id="model_Normal_guard1"]
+resource_name = "拳套安保"
+script = ExtResource("model")
+EnemyScene = ExtResource("scene_Normal_guard1")
+SignatureAttackPath = NodePath("StateMachine/Attack/AttackController/OnePunchAttack")
+Label = "拳套安保"
+PortraitIndex = 1
+DrainPerSecond = 0.065
+Targeting = 1
+
+[sub_resource type="Resource" id="model_Normal_guard2"]
+resource_name = "警棍安保"
+script = ExtResource("model")
+EnemyScene = ExtResource("scene_Normal_guard2")
+SignatureAttackPath = NodePath("StateMachine/Attack/AttackController/MoveAttack")
+Label = "警棍安保"
+PortraitIndex = 2
+DrainPerSecond = 0.07
+
+[sub_resource type="Resource" id="model_Normal_guard3"]
+resource_name = "枪手安保"
+script = ExtResource("model")
+EnemyScene = ExtResource("scene_Normal_guard3")
+SignatureAttackPath = NodePath("StateMachine/Attack/AttackController/ThrowAttack")
+Label = "枪手安保"
+PortraitIndex = 3
+DrainPerSecond = 0.08
+Targeting = 2
+
+[sub_resource type="Resource" id="model_Normal_guard4"]
+resource_name = "持刀安保"
+script = ExtResource("model")
+EnemyScene = ExtResource("scene_Normal_guard4")
+SignatureAttackPath = NodePath("StateMachine/Attack/AttackController/SimpleMeleeAttack")
+Label = "持刀安保"
+PortraitIndex = 4
+DrainPerSecond = 0.085
+
+[sub_resource type="Resource" id="model_Normal_guard5"]
+resource_name = "盾牌安保"
+script = ExtResource("model")
+EnemyScene = ExtResource("scene_Normal_guard5")
+SignatureAttackPath = NodePath("StateMachine/Attack/AttackController/ShieldStance")
+Label = "盾牌安保"
+PortraitIndex = 5
+DrainPerSecond = 0.09
+Targeting = 1
+
+[sub_resource type="Resource" id="model_B1_fat"]
+resource_name = "蓝色机器人"
+script = ExtResource("model")
+EnemyScene = ExtResource("scene_B1_fat")
+SignatureAttackPath = NodePath("StateMachine/Attack/AttackController/ChargeEscapeAttack")
+Label = "蓝色机器人"
+PortraitIndex = 6
+DrainPerSecond = 0.09
+Targeting = 2
+
+[sub_resource type="Resource" id="model_B2_fat02"]
+resource_name = "红色机器人"
+script = ExtResource("model")
+EnemyScene = ExtResource("scene_B2_fat02")
+SignatureAttackPath = NodePath("StateMachine/Attack/AttackController/SmashAttack")
+Label = "红色机器人"
+PortraitIndex = 7
+DrainPerSecond = 0.1
+Targeting = 1
+
+[sub_resource type="Resource" id="model_C1_waiterA"]
+resource_name = "茶壶女仆"
+script = ExtResource("model")
+EnemyScene = ExtResource("scene_C1_waiterA")
+SignatureAttackPath = NodePath("StateMachine/Attack/AttackController/ThrowAttack")
+Label = "茶壶女仆"
+PortraitIndex = 8
+DrainPerSecond = 0.095
+Targeting = 2
+
+[sub_resource type="Resource" id="model_C2_waiterA02"]
+resource_name = "飞碟女仆"
+script = ExtResource("model")
+EnemyScene = ExtResource("scene_C2_waiterA02")
+SignatureAttackPath = NodePath("StateMachine/Attack/AttackController/WheelAttack")
+Label = "飞碟女仆"
+PortraitIndex = 9
+DrainPerSecond = 0.105
+
+[sub_resource type="Resource" id="model_D1_corpDoneA"]
+resource_name = "弹球职员"
+script = ExtResource("model")
+EnemyScene = ExtResource("scene_D1_corpDoneA")
+SignatureAttackPath = NodePath("StateMachine/Attack/AttackController/PinballAttack")
+Label = "弹球职员"
+PortraitIndex = 10
+DrainPerSecond = 0.115
+
+[sub_resource type="Resource" id="model_D1_corpDoneB"]
+resource_name = "数据职员"
+script = ExtResource("model")
+EnemyScene = ExtResource("scene_D1_corpDoneB")
+SignatureAttackPath = NodePath("StateMachine/Attack/AttackController/MultiSimpleMeleeAttack")
+Label = "数据职员"
+PortraitIndex = 11
+DrainPerSecond = 0.12
+Targeting = 1
+
+[sub_resource type="Resource" id="model_D1_drone"]
+resource_name = "无人机"
+script = ExtResource("model")
+EnemyScene = ExtResource("scene_D1_drone")
+SignatureAttackPath = NodePath("StateMachine/Attack/AttackController/SimpleMeleeAttack")
+Label = "无人机"
+PortraitIndex = 12
+DrainPerSecond = 0.11
+Targeting = 2
+
+[sub_resource type="Resource" id="model_D1_printerMachine"]
+resource_name = "打印机"
+script = ExtResource("model")
+EnemyScene = ExtResource("scene_D1_printerMachine")
+SignatureAttackPath = NodePath("StateMachine/Attack/AttackController/Missile01Attack")
+Label = "打印机"
+PortraitIndex = 13
+DrainPerSecond = 0.125
+Targeting = 2
+
+[sub_resource type="Resource" id="model_E1_geishaA"]
+resource_name = "艺伎 A"
+script = ExtResource("model")
+EnemyScene = ExtResource("scene_E1_geishaA")
+SignatureAttackPath = NodePath("StateMachine/Attack/AttackController/Skill2")
+Label = "艺伎 A"
+PortraitIndex = 14
+DrainPerSecond = 0.13
+Targeting = 2
+
+[sub_resource type="Resource" id="model_E1_geishaB"]
+resource_name = "艺伎 B"
+script = ExtResource("model")
+EnemyScene = ExtResource("scene_E1_geishaB")
+SignatureAttackPath = NodePath("StateMachine/Attack/AttackController/Skill3")
+Label = "艺伎 B"
+PortraitIndex = 15
+DrainPerSecond = 0.14
+Targeting = 2
+
+[sub_resource type="Resource" id="model_F1_rogueAI_Magnet"]
+resource_name = "磁铁机械臂"
+script = ExtResource("model")
+EnemyScene = ExtResource("scene_F1_rogueAI_Magnet")
+Scannable = false
+Label = "磁铁机械臂"
+DrainPerSecond = 0.145
+
+[sub_resource type="Resource" id="model_F1_rogueAI_MachineGun"]
+resource_name = "机枪台"
+script = ExtResource("model")
+EnemyScene = ExtResource("scene_F1_rogueAI_MachineGun")
+Scannable = false
+Label = "机枪台"
+DrainPerSecond = 0.15
+Targeting = 1
+
+[sub_resource type="Resource" id="model_F1_rogueAI_Cannon"]
+resource_name = "能量炮台"
+script = ExtResource("model")
+EnemyScene = ExtResource("scene_F1_rogueAI_Cannon")
+Scannable = false
+Label = "能量炮台"
+DrainPerSecond = 0.155
+Targeting = 2
+
+[sub_resource type="Resource" id="model_F1_rogueAI_part1"]
+resource_name = "错乱 AI 一阶段"
+script = ExtResource("model")
+EnemyScene = ExtResource("scene_F1_rogueAI_part1")
+Scannable = false
+Label = "错乱 AI 一阶段"
+DrainPerSecond = 0.17
+UseDisabledHitShapeForFeedback = true
+
+[sub_resource type="Resource" id="model_F1_rogueAI_part2"]
+resource_name = "错乱 AI 二阶段"
+script = ExtResource("model")
+EnemyScene = ExtResource("scene_F1_rogueAI_part2")
+Scannable = false
+Label = "错乱 AI 二阶段"
+DrainPerSecond = 0.18
+Targeting = 1
+
+[resource]
+script = ExtResource("catalog")
+Models = Array[ExtResource("model")]([SubResource("model_Normal_guard1"), SubResource("model_Normal_guard2"), SubResource("model_Normal_guard3"), SubResource("model_Normal_guard4"), SubResource("model_Normal_guard5"), SubResource("model_B1_fat"), SubResource("model_B2_fat02"), SubResource("model_C1_waiterA"), SubResource("model_C2_waiterA02"), SubResource("model_D1_corpDoneA"), SubResource("model_D1_corpDoneB"), SubResource("model_D1_drone"), SubResource("model_D1_printerMachine"), SubResource("model_E1_geishaA"), SubResource("model_E1_geishaB"), SubResource("model_F1_rogueAI_Magnet"), SubResource("model_F1_rogueAI_MachineGun"), SubResource("model_F1_rogueAI_Cannon"), SubResource("model_F1_rogueAI_part1"), SubResource("model_F1_rogueAI_part2")])

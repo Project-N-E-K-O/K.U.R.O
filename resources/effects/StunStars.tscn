@@ -1,0 +1,22 @@
+[gd_scene load_steps=3 format=3 uid="uid://g0iraap2g074"]
+
+[ext_resource type="Script" uid="uid://b0bfkfwlt1cjd" path="res://scripts/effects/StunStars.cs" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://b7npsyqtwnlq8" path="res://assets/environments/star.png" id="2_45w8u"]
+
+[node name="StunStars" type="Node2D"]
+visible = false
+script = ExtResource("1_script")
+
+[node name="StarA" type="Sprite2D" parent="."]
+scale = Vector2(0.46, 0.46)
+texture = ExtResource("2_45w8u")
+
+[node name="StarB" type="Sprite2D" parent="."]
+rotation = 0.3
+scale = Vector2(0.38, 0.38)
+texture = ExtResource("2_45w8u")
+
+[node name="StarC" type="Sprite2D" parent="."]
+rotation = -0.25
+scale = Vector2(0.42, 0.42)
+texture = ExtResource("2_45w8u")

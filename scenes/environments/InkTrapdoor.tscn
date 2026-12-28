@@ -1,0 +1,48 @@
+[gd_scene load_steps=6 format=3 uid="uid://scvt0dhq4i5c"]
+
+[ext_resource type="Script" uid="uid://dv6cc660xs2wu" path="res://scripts/environments/FallActivationArea.cs" id="activation"]
+[ext_resource type="Script" uid="uid://dtlh7op6q4uex" path="res://scripts/environments/FallHazardArea.cs" id="hazard"]
+[ext_resource type="Script" uid="uid://cj5dfxwp8aigq" path="res://scripts/environments/InkTrapdoor.cs" id="pit"]
+
+[sub_resource type="RectangleShape2D" id="Yellow"]
+resource_local_to_scene = true
+size = Vector2(2400, 1540)
+
+[sub_resource type="RectangleShape2D" id="Red"]
+resource_local_to_scene = true
+size = Vector2(1200, 540)
+
+[node name="InkTrapdoor" type="Node2D" node_paths=PackedStringArray("ActivationShape", "HazardShape", "ReturnMarker")]
+z_index = -7
+script = ExtResource("pit")
+ActivationShape = NodePath("ActivationArea/CollisionShape2D")
+HazardShape = NodePath("HazardArea/CollisionShape2D")
+ReturnMarker = NodePath("Return")
+DamageRatio = 0.1
+UseSafeHistory = false
+FallbackMarkerPaths = Array[NodePath]([NodePath("Return")])
+
+[node name="ActivationArea" type="Area2D" parent="."]
+collision_layer = 131072
+collision_mask = 0
+monitoring = false
+script = ExtResource("activation")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ActivationArea"]
+visible = false
+shape = SubResource("Yellow")
+debug_color = Color(1, 0.85, 0, 0.2)
+
+[node name="HazardArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+script = ExtResource("hazard")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HazardArea"]
+visible = false
+shape = SubResource("Red")
+debug_color = Color(1, 0.1, 0.1, 0.4)
+
+[node name="Return" type="Marker2D" parent="."]
+position = Vector2(-900, 0)

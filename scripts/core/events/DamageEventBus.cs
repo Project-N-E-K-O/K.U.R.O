@@ -77,6 +77,9 @@ namespace Kuros.Core.Events
         /// <summary>包含伤害来源的订阅委托。</summary>
         public delegate void DamageResolvedWithSourceHandler(GameActor attacker, GameActor target, int damage, DamageSource source);
 
+        /// <summary>普通与带来源的处理器均完成，反制结果已确定。嵌套伤害先结束内层。</summary>
+        internal static event DamageResolvedHandler? PublicationEnded;
+
         private static readonly List<DamageResolvedHandler> Subscribers = new();
         private static readonly List<DamageResolvedWithSourceHandler> SourcedSubscribers = new();
         private static readonly object SubscribersLock = new();
@@ -158,6 +161,9 @@ namespace Kuros.Core.Events
                     GD.PushWarning($"[DamageEventBus] 带来源订阅者异常（已隔离，不影响其他订阅者）: {ex.Message}");
                 }
             }
+
+            try { PublicationEnded?.Invoke(attacker, target, damage); }
+            catch (System.Exception ex) { GD.PushWarning($"[DamageEventBus] 结算反馈异常: {ex.Message}"); }
         }
     }
 }

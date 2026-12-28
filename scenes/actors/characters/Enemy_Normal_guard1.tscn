@@ -1,4 +1,4 @@
-[gd_scene load_steps=39 format=3 uid="uid://byi2utn347fwu"]
+[gd_scene load_steps=40 format=3 uid="uid://byi2utn347fwu"]
 
 [ext_resource type="Script" uid="uid://dk2iwmam78oa5" path="res://scripts/actors/enemies/EnemyNormalGuard1.cs" id="1_75dbm"]
 [ext_resource type="Resource" uid="uid://biq1vqy017vmi" path="res://resources/loot/Enemy_NormalDrops.tres" id="2_77ewr"]
@@ -28,6 +28,7 @@
 [ext_resource type="PackedScene" uid="uid://bxymkx3ekrxh0" path="res://scenes/objects/Animation_enemy.tscn" id="25_wwfwc"]
 [ext_resource type="Script" uid="uid://dsbna0napv0bt" path="res://scripts/actors/enemies/EnemyFallController.cs" id="fall_controller"]
 [ext_resource type="Script" uid="uid://isk4s1w8ixcu" path="res://scripts/actors/enemies/states/EnemyFallState.cs" id="fall_state"]
+[ext_resource type="PackedScene" uid="uid://g0iraap2g074" path="res://resources/effects/StunStars.tscn" id="stun_stars"]
 [ext_resource type="Script" uid="uid://gf6brq2akpmn" path="res://scripts/core/SpineVisualGroup.cs" id="visual_group"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_b5vhy"]
@@ -36,13 +37,15 @@ shader_parameter/softness = 0.5
 shader_parameter/alpha = 0.4
 shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_7ew2o"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_keflv"]
 resource_local_to_scene = true
 shader = ExtResource("6_7ew2o")
-shader_parameter/outline_color = Color(0.02, 0.02, 0.02, 0.85)
+shader_parameter/outline_color = Color(0.02, 0.02, 0.02, 1)
 shader_parameter/outline_size = 20.0
-shader_parameter/outline_basis = Vector4(0.39930004, 0, 0, 0.39930004)
+shader_parameter/outline_basis = Vector4(0.24793388, 0, 0, 0.24793388)
 shader_parameter/outline_samples = 12
+shader_parameter/outline_alpha_threshold = 0.0
+shader_parameter/outline_only = false
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_ooggc"]
 radius = 20000.0
@@ -109,7 +112,9 @@ script = ExtResource("5_77ewr")
 TargetBone = NodePath("../VisualGroup/SpineSprite/SpineBoneNode")
 
 [node name="VisualGroup" type="CanvasGroup" parent="." node_paths=PackedStringArray("SpineSprite")]
-material = SubResource("ShaderMaterial_7ew2o")
+material = SubResource("ShaderMaterial_keflv")
+fit_margin = 7.0
+clear_margin = 7.0
 script = ExtResource("visual_group")
 SpineSprite = NodePath("SpineSprite")
 
@@ -133,6 +138,10 @@ position = Vector2(22.640335, -460.8289)
 rotation = -1.6914204
 scale = Vector2(0.9999999, 1)
 bone_name = "bone3"
+
+[node name="StunStars" parent="VisualGroup/SpineSprite" instance=ExtResource("stun_stars")]
+show_behind_parent = true
+position = Vector2(90, -1600)
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 modulate = Color(0.8, 0.6, 0.5, 1)
@@ -219,7 +228,7 @@ QueuedAttackTimeout = 3.0
 
 [node name="OnePunchAttack" type="Node" parent="StateMachine/Attack/AttackController"]
 script = ExtResource("10_75dbm")
-DashSpeedMultiplier = 5.0
+DashSpeedMultiplier = 10.0
 DashDistance = 750.0
 MinDashDistanceBeforeSmash = 0.0
 SnapshotDelaySeconds = 0.9
@@ -264,8 +273,9 @@ script = ExtResource("13_vr7xr")
 [node name="Fall" type="Node" parent="StateMachine"]
 script = ExtResource("fall_state")
 
-[node name="Frozen" type="Node" parent="StateMachine"]
+[node name="Frozen" type="Node" parent="StateMachine" node_paths=PackedStringArray("StunEffect")]
 script = ExtResource("14_e7577")
+StunEffect = NodePath("../../VisualGroup/SpineSprite/StunStars")
 
 [node name="CooldownFrozen" type="Node" parent="StateMachine"]
 script = ExtResource("15_nkdb7")

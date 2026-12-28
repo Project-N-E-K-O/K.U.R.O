@@ -1,0 +1,134 @@
+[gd_scene load_steps=13 format=3 uid="uid://cgl3abfm3iw1g"]
+
+[ext_resource type="Script" uid="uid://deu2s8q45enqw" path="res://scripts/environments/RotorChestAccess.cs" id="access"]
+[ext_resource type="PackedScene" uid="uid://cux045aer1vu4" path="res://scenes/environments/rotor_arm.tscn" id="arm"]
+[ext_resource type="PackedScene" uid="uid://c6hw6lffbuhlb" path="res://scenes/items/Furniture_D_chairOfficeC.tscn" id="chair"]
+[ext_resource type="PackedScene" uid="uid://dljq0wjncyrhy" path="res://scenes/environments/reward_chest.tscn" id="chest"]
+[ext_resource type="PackedScene" uid="uid://bah3sya2wxtwv" path="res://scenes/items/Furniture_D_tableOfficeB.tscn" id="desk"]
+[ext_resource type="Texture2D" uid="uid://cgw7csa67dgn4" path="res://assets/environments/scene_4_hotel/floor2.png" id="floor"]
+[ext_resource type="Material" path="res://shaders/materials/floors/D_grid.tres" id="floor_material"]
+[ext_resource type="Script" uid="uid://b8p2dard3ijcs" path="res://scripts/environments/RotorRoom.cs" id="room"]
+[ext_resource type="Script" uid="uid://dg86ifnaka3o2" path="res://scripts/scenes/RoomScope2D.cs" id="scope"]
+
+[sub_resource type="NavigationPolygon" id="Navigation"]
+resource_local_to_scene = true
+vertices = PackedVector2Array(-2790, -1540, -2790, -850, -2790, -300, -2790, -100, -2790, 460, -2790, 850, -2790, 1400, -2790, 1540, -1150, -1540, -1150, -850, -1150, -300, -1150, -100, -1150, 460, -1150, 850, -1150, 1400, -1150, 1540, -280, -1540, -280, -850, -280, -300, -280, -100, -280, 460, -280, 850, -280, 1400, -280, 1540, 280, -1540, 280, -850, 280, -300, 280, -100, 280, 460, 280, 850, 280, 1400, 280, 1540, 1150, -1540, 1150, -850, 1150, -300, 1150, -100, 1150, 460, 1150, 850, 1150, 1400, 1150, 1540, 2790, -1540, 2790, -850, 2790, -300, 2790, -100, 2790, 460, 2790, 850, 2790, 1400, 2790, 1540)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 8, 9, 1), PackedInt32Array(2, 10, 11, 3), PackedInt32Array(3, 11, 12, 4), PackedInt32Array(4, 12, 13, 5), PackedInt32Array(6, 14, 15, 7), PackedInt32Array(8, 16, 17, 9), PackedInt32Array(9, 17, 18, 10), PackedInt32Array(10, 18, 19, 11), PackedInt32Array(11, 19, 20, 12), PackedInt32Array(12, 20, 21, 13), PackedInt32Array(13, 21, 22, 14), PackedInt32Array(14, 22, 23, 15), PackedInt32Array(16, 24, 25, 17), PackedInt32Array(17, 25, 26, 18), PackedInt32Array(18, 26, 27, 19), PackedInt32Array(20, 28, 29, 21), PackedInt32Array(21, 29, 30, 22), PackedInt32Array(22, 30, 31, 23), PackedInt32Array(24, 32, 33, 25), PackedInt32Array(25, 33, 34, 26), PackedInt32Array(26, 34, 35, 27), PackedInt32Array(27, 35, 36, 28), PackedInt32Array(28, 36, 37, 29), PackedInt32Array(29, 37, 38, 30), PackedInt32Array(30, 38, 39, 31), PackedInt32Array(32, 40, 41, 33), PackedInt32Array(34, 42, 43, 35), PackedInt32Array(35, 43, 44, 36), PackedInt32Array(36, 44, 45, 37), PackedInt32Array(38, 46, 47, 39)])
+outlines = Array[PackedVector2Array]([PackedVector2Array(-2870, -1620, 2870, -1620, 2870, 1620, -2870, 1620)])
+source_geometry_mode = 2
+agent_radius = 80.0
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_rck4n"]
+resource_local_to_scene = true
+size = Vector2(1700, 300)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ia71g"]
+resource_local_to_scene = true
+size = Vector2(1320, 364)
+
+[node name="D_challenge_rotor" type="Node2D" node_paths=PackedStringArray("Scope", "Arm", "Chest", "Dispatch")]
+y_sort_enabled = true
+script = ExtResource("room")
+Scope = NodePath("Scope")
+Arm = NodePath("Arm")
+Chest = NodePath("RewardChest")
+Dispatch = NodePath("RewardChest/CompanionTarget")
+
+[node name="Scope" type="Node2D" parent="."]
+script = ExtResource("scope")
+Bounds = Rect2(-2875, -1625, 5750, 3250)
+
+[node name="Environments" type="Node2D" parent="."]
+
+[node name="Floor" type="Sprite2D" parent="Environments"]
+z_index = -11
+material = ExtResource("floor_material")
+texture = ExtResource("floor")
+
+[node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+visible = false
+navigation_polygon = SubResource("Navigation")
+
+[node name="WestNorthDesk" parent="." instance=ExtResource("desk")]
+z_as_relative = false
+position = Vector2(-1950, -750)
+
+[node name="WestNorthInnerChair" parent="." instance=ExtResource("chair")]
+z_as_relative = false
+position = Vector2(-1380, -675)
+
+[node name="WestNorthOuterChair" parent="." instance=ExtResource("chair")]
+z_as_relative = false
+position = Vector2(-2520, -675)
+
+[node name="WestSouthDesk" parent="." instance=ExtResource("desk")]
+z_as_relative = false
+position = Vector2(-1950, 1040)
+
+[node name="WestSouthInnerChair" parent="." instance=ExtResource("chair")]
+z_as_relative = false
+position = Vector2(-1380, 1115)
+
+[node name="WestSouthOuterChair" parent="." instance=ExtResource("chair")]
+z_as_relative = false
+position = Vector2(-2520, 1115)
+
+[node name="EastNorthDesk" parent="." instance=ExtResource("desk")]
+z_as_relative = false
+position = Vector2(1950, -750)
+
+[node name="EastNorthInnerChair" parent="." instance=ExtResource("chair")]
+z_as_relative = false
+position = Vector2(1380, -675)
+
+[node name="EastNorthOuterChair" parent="." instance=ExtResource("chair")]
+z_as_relative = false
+position = Vector2(2520, -675)
+
+[node name="EastSouthDesk" parent="." instance=ExtResource("desk")]
+z_as_relative = false
+position = Vector2(1950, 1040)
+
+[node name="EastSouthInnerChair" parent="." instance=ExtResource("chair")]
+z_as_relative = false
+position = Vector2(1380, 1115)
+
+[node name="EastSouthOuterChair" parent="." instance=ExtResource("chair")]
+z_as_relative = false
+position = Vector2(2520, 1115)
+
+[node name="Arm" parent="." instance=ExtResource("arm")]
+position = Vector2(0, 180)
+TrackingDeceleration = 60.0
+
+[node name="Visual" parent="Arm/Pivot" index="0"]
+Trim = Color(0.63, 0.67, 0.73, 1)
+Housing = Color(0.9, 0.93, 0.95, 1)
+Cap = Color(0.61, 0.75, 0.86, 1)
+OutlineColor = Color(0.12, 0.14, 0.18, 1)
+Inset = Color(0.26, 0.3, 0.36, 1)
+CapShadow = Color(0.31, 0.37, 0.45, 1)
+
+[node name="CollisionShape2D" parent="Arm/Pivot/Body" index="0"]
+shape = SubResource("RectangleShape2D_rck4n")
+
+[node name="HitArea" parent="Arm/Pivot" index="4"]
+KnockbackDistance = 1000.0
+KnockbackDuration = 0.5
+
+[node name="CollisionShape2D" parent="Arm/Pivot/HitArea" index="0"]
+shape = SubResource("RectangleShape2D_ia71g")
+
+[node name="RewardChest" parent="." instance=ExtResource("chest")]
+position = Vector2(700, 245)
+
+[node name="StaticBody2D" parent="RewardChest" index="7"]
+collision_layer = 0
+collision_mask = 0
+
+[node name="AccessPolicy" type="Node" parent="RewardChest" node_paths=PackedStringArray("Room")]
+script = ExtResource("access")
+Room = NodePath("../..")
+
+[editable path="Arm"]
+[editable path="RewardChest"]

@@ -10,12 +10,12 @@ namespace Kuros.Effects
 	/// 小型干扰区（世界空间危险区）：玩家进入 → 结算一次伤害，区域随后快速淡出。
 	/// 视觉由 Visuals 下**多个独立视觉层叠加**（不同 seed/尺度/偏移/自转/伪 3D 倾角），
 	/// 每层只绘制随机激活的小方块，方块内采样屏幕纹理做局部错位扭曲；方块外透明。
-	/// 碰撞与伤害判定仍是单个圆形 Area2D。
+	/// 碰撞与伤害判定使用同一个矩形 Area2D。
 	/// 目标发现用 Area2D 信号（EFFECT_STANDARD 模式 B），伤害走 DamageDispatcher；
 	/// 攻击来源由生成方（InterferenceHazardField）通过 <see cref="IAttackerProvider"/> 注入。
 	/// </summary>
 	[GlobalClass]
-	public partial class InterferenceZone : Node2D, IAttackerProvider
+	public partial class InterferenceZone : Node2D, IAttackContextReceiver
 	{
 		[ExportCategory("Visual")]
 		/// <summary>视觉基础尺寸（半宽，像素）。**只影响视觉层**，与伤害判定无关。</summary>
@@ -71,6 +71,7 @@ namespace Kuros.Effects
 
 		/// <summary>攻击来源（由生成方在 AddChild 前后注入，随场景模板链路）。</summary>
 		public GameActor? Attacker { get; set; }
+		public AttackContext? AttackContext { get; set; }
 
 		/// <summary>Visuals 下的单个视觉层：场景里摆好的基准变换，运行时按 Radius 缩放并做相位动画。</summary>
 		private sealed class VisualLayer
@@ -86,6 +87,8 @@ namespace Kuros.Effects
 		private readonly List<VisualLayer> _layers = new();
 		private const float VisualScaleFactor = 1.06f;
 		private Area2D? _area;
+		private AreaHitFeedback? _feedback;
+		private WorldAttackRoom _origin;
 		private CollisionShape2D? _shape;
 		private Node2D? _visuals;
 		private float _elapsed;
@@ -104,6 +107,7 @@ namespace Kuros.Effects
 
 		public override void _Ready()
 		{
+			_origin = new WorldAttackRoom(this, Attacker);
 			_area = GetNodeOrNull<Area2D>("Area2D");
 			_shape = _area?.GetNodeOrNull<CollisionShape2D>("CollisionShape2D");
 
@@ -125,13 +129,16 @@ namespace Kuros.Effects
 			_shape.Position = HitBoxOffset;
 
 			_area.CollisionLayer = 0;
-			_area.CollisionMask = TargetCollisionMask;
 			_area.Monitorable = false;
 
 			// 预警期间：Area2D 关闭、视觉隐藏、寿命不流逝
 			_armed = WarningDuration <= 0.001f;
 			_area.Monitoring = _armed;
-			_area.BodyEntered += OnBodyEntered;
+			if (AttackContext is not { IsRestricted: true })
+			{
+				_feedback = new AreaHitFeedback(_area, TargetCollisionMask, TargetableFactions);
+				_area.BodyEntered += OnBodyEntered;
+			}
 
 			if (!_armed)
 			{
@@ -146,6 +153,8 @@ namespace Kuros.Effects
 
 		public override void _Process(double delta)
 		{
+			if (AttackContext is { IsCancelled: true } || EnemyAttackLifetime.IsCancelled(this))
+			{ QueueFree(); return; }
 			if (!_armed)
 			{
 				TickWarning((float)delta);
@@ -190,6 +199,8 @@ namespace Kuros.Effects
 			if (WarningIndicatorScene == null) return;
 
 			var indicator = WarningIndicatorScene.Instantiate<Node2D>();
+			if (!AttackContext.TryBind(indicator, Attacker, AttackContext)) { indicator.Free(); return; }
+			EnemyAttackLifetime.Inherit(indicator, this);
 			indicator.ZIndex = WarningZIndex;
 			indicator.ZAsRelative = WarningZAsRelative;
 
@@ -272,9 +283,21 @@ namespace Kuros.Effects
 
 		public override void _PhysicsProcess(double delta)
 		{
+			if (!_armed || _triggered || _area == null || IsQueuedForDeletion()
+				|| EnemyAttackLifetime.IsCancelled(this)) return;
+			if (AttackContext is { IsRestricted: true } context)
+			{
+				foreach (var actor in context.TargetsInArea(_area))
+				{
+					if (!context.TryDamage(actor, Damage, GlobalPosition, DamageSource.AreaEffect)) continue;
+					FinishTrigger();
+					break;
+				}
+				return;
+			}
+			_feedback?.Update(Attacker, Damage, TargetableFactions);
 			if (!_needsArmOverlapCheck) return;
 			_needsArmOverlapCheck = false;
-			if (_triggered || _area == null) return;
 
 			foreach (var body in _area.GetOverlappingBodies())
 			{
@@ -336,21 +359,30 @@ namespace Kuros.Effects
 
 		private void OnBodyEntered(Node2D body)
 		{
-			if (_triggered || body is not GameActor) return;
+			if (!_armed || _triggered || IsQueuedForDeletion() || EnemyAttackLifetime.IsCancelled(this)
+				|| body is not GameActor actor || !AttackContext.Live(actor) || !actor.AcceptsAttackContact
+				|| !(AttackContext?.InSourceRoom(actor) ?? _origin.Allows(this, actor))) return;
 
 			bool accepted = true;
 			if (Damage > 0)
 			{
 				accepted = DamageDispatcher.DealDamage(
 					body, Damage, GlobalPosition, Attacker,
-					DamageSource.AreaEffect, TargetableFactions, AllowSelfDamage);
+					DamageSource.AreaEffect, TargetableFactions, AllowSelfDamage, requireAcceptedDamage: true);
 			}
 			if (!accepted) return;
 
+			// 玩家与投影同时进入时，BodyEntered 可先于物理帧回调。投影只反馈，不消耗陷阱。
+			_feedback?.Update(Attacker, Damage, TargetableFactions);
+			FinishTrigger();
+			TriggerFullScreen();
+		}
+
+		private void FinishTrigger()
+		{
 			_triggered = true;
 			if (_area != null) _area.SetDeferred(Area2D.PropertyName.Monitoring, false);
 			_remaining = Mathf.Min(_remaining, Mathf.Max(TriggerFadeDuration, 0.05f));
-			TriggerFullScreen();
 		}
 
 		/// <summary>伤害真正落地后触发一次全屏干扰；同组已有存活实例时跳过，避免多个 zone 同帧叠层。</summary>

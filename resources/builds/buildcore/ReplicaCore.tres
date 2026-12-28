@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BuildCoreDefinition" load_steps=5 format=3]
+
+[ext_resource type="Script" uid="uid://d15dq05a2mlxn" path="res://scripts/systems/BuildCoreDefinition.cs" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/builds/ReplicaCore.tscn" id="2"]
+[ext_resource type="Texture2D" path="res://assets/builds/parcel/Replica.png" id="icon"]
+[ext_resource type="PackedScene" uid="uid://dq8xpxaf8bml2" path="res://scenes/builds/orbs/ReplicaOrb.tscn" id="orb"]
+
+[resource]
+script = ExtResource("1")
+CoreId = "ReplicaCore"
+DisplayName = "投影协议核心"
+Description = "朝鼠标位置部署投影，过近或过远时取范围边界。短按复制自己，再按收回。靠近高亮残影长按扫描，移开后长按召唤敌人投影。投影持续耗电，收回后充电。"
+BuildClass = "Replica"
+AllowedEffectClasses = Array[String](["Replica", "Normal"])
+CoreEffectScene = ExtResource("2")
+Icon = ExtResource("icon")
+OrbScene = ExtResource("orb")

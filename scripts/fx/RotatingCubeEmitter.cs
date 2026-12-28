@@ -1,4 +1,5 @@
 using Godot;
+using Kuros.Core;
 using Kuros.Actors.Enemies.Attacks;
 
 namespace Kuros.Fx
@@ -126,12 +127,11 @@ namespace Kuros.Fx
                 {
                     // 固定方向跳过瞄准：直接朝上/下直飞（须在 AddChild 前设置，_Ready 读取）
                     cube.FixedDirection = direction;
-                    // 攻击来源与母体一致（含同阵营伤害过滤）
-                    cube.Attacker = Attacker;
                 }
 
-                GetParent()!.AddChild(node2D);
-                node2D.GlobalPosition = GlobalPosition + direction * EmissionOffset;
+                if (!AttackContext.TryBind(node2D, Attacker, AttackContext)) { node2D.Free(); return; }
+                EnemyAttackLifetime.Inherit(node2D, this);
+                DestructionVisuals.PlaceAndAdd(node2D, GetParent(), GlobalPosition + direction * EmissionOffset);
             }
             catch (System.Exception ex)
             {

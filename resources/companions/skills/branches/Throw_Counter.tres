@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="P2SkillBranch" load_steps=4 format=3 uid="uid://cochybpyyvecn"]
+
+[ext_resource type="Script" uid="uid://d124vg730xpg2" path="res://scripts/companions/P2SkillBranch.cs" id="branch"]
+[ext_resource type="Script" uid="uid://0n7fwng0lu0v" path="res://scripts/companions/P2ThrowSkillHandler.cs" id="handler"]
+
+[sub_resource type="Resource" id="settings"]
+script = ExtResource("handler")
+CounterOnly = true
+ActionImpact = 0.2
+HandlerId = "throw"
+EvaluateLast = true
+
+[resource]
+script = ExtResource("branch")
+OverrideHandler = SubResource("settings")
+Price = 5
+Id = "counter"
+Description = "仅在敌人可被投掷反制时锁定目标。窗口关闭后仍向原目标投掷，命中时仍在窗口内才能反制。"
+Title = "反制投掷"

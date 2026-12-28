@@ -57,8 +57,9 @@ namespace Kuros.Systems.Stage
         /// <summary>留空时使用当前主题的所有可随机中间房。</summary>
         [Export] public string MiddleRoomRouteTag { get; set; } = "";
         [Export(PropertyHint.Range, "0,64,1")] public int MiddleRoomCount { get; set; }
+        /// <summary>网格按整层普通房间统计数量，主路和支路共享限制，大房间只计一间。</summary>
         [Export] public Godot.Collections.Array<RoomTypeRule> MiddleRoomRules { get; set; } = new();
-        /// <summary>0 不限制连续相同类型的中间房数量。</summary>
+        /// <summary>0 不限制连续相同类型的中间房数量。网格仅检查主路。</summary>
         [Export(PropertyHint.Range, "0,64,1")] public int MaxConsecutiveRoomType { get; set; }
 
         public string ArrivalName => string.IsNullOrWhiteSpace(DisplayName) ? StageId : DisplayName;

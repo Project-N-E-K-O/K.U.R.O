@@ -149,7 +149,7 @@ namespace Kuros.Actors.Enemies.States
                     float v0 = 2f * _knockDistance / Mathf.Max(_knockDuration, 0.001f);
                     Enemy.Velocity = _knockDirection * (v0 * (1f - _knockElapsed / _knockDuration));
                 }
-                Enemy.MoveAndSlide();
+                Enemy.MoveEnemy();
             }
             // 无位移请求：不碰 Velocity/MoveAndSlide——外部击退通道（如 KnockbackDriver）
             // 直接驱动位移，Hit 状态清零会将其每帧杀掉；Enter 已清速度，静止状态自然保持

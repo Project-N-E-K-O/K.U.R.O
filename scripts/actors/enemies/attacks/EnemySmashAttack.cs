@@ -14,6 +14,7 @@ namespace Kuros.Actors.Enemies.Attacks
     public partial class EnemySmashAttack : EnemyAttackTemplate
     {
         protected override bool RequiresAttackArea => true;
+        protected override Vector2 ContactDirection => _dashDirection;
         // 区域由基类统一提供：TriggerAreaPath（触发判定区；未配置 = 不做额外位置限制）
         // 与 DamageAreaPath（伤害区；未配置不执行区域伤害）。旧的 DetectionAreaPath / SmashAreaPath 已并入基类。
 
@@ -36,6 +37,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
         [ExportCategory("Effects")]
 		[Export(PropertyHint.Range, "0,10,0.1")] public float AppliedStunDuration = 3.0f;
+		protected override float OnHitStunSeconds => AppliedStunDuration;
 		[Export] public StringName CooldownStateName = "CooldownFrozen";
 
 		private const float PostCooldownDuration = 1.0f;
@@ -67,7 +69,7 @@ namespace Kuros.Actors.Enemies.Attacks
             // 触发判定区走基类：TriggerAreaPath 配了就要求玩家在区内；未配置 = 不做额外限制。
             // （配置了却解析不到时基类诊断会报警告，这里不再自己报"回退"）
             _detectionArea = TriggerArea;
-            if (_detectionArea != null)
+            if (_detectionArea != null && Enemy.CombatProfile == null)
             {
 				_detectionArea.Monitoring = true;
                 _detectionArea.BodyEntered += OnDetectionAreaBodyEntered;
@@ -99,7 +101,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
         protected override bool CanStartCore()
         {
-			if (Enemy == null || Enemy.PlayerTarget == null) return false;
+			if (Enemy?.CombatTarget == null) return false;
 			if (IsRunning || IsOnCooldown) return false;
 			if (Enemy.AttackTimer > 0) return false;
 			if (_postAttackCooldown > 0f)
@@ -160,7 +162,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
 			if (Enemy == null) return;
 			_isDashing = true;
-			Enemy.Velocity = _dashDirection * DashSpeed;
+			Enemy.Velocity = _dashDirection * (DashSpeed * ActionRate);
 
 			if (RequireAnimationHitTrigger)
 			{
@@ -195,7 +197,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
 			if (_waitingForSnapshot)
 			{
-				_snapshotTimer -= (float)delta;
+				_snapshotTimer -= (float)delta * ActionRate;
 				if (_snapshotTimer <= 0f)
 				{
 					_waitingForSnapshot = false;
@@ -245,9 +247,9 @@ namespace Kuros.Actors.Enemies.Attacks
 			Vector2 dashStart = Enemy.GlobalPosition;
 			Vector2 direction;
 
-			if (Enemy.PlayerTarget != null)
+			if (Enemy.CombatTarget != null)
 			{
-				direction = Enemy.PlayerTarget.GlobalPosition - dashStart;
+				direction = Enemy.AimPosition - dashStart;
 			}
 			else
 			{
@@ -262,7 +264,8 @@ namespace Kuros.Actors.Enemies.Attacks
 			_dashDirection = direction.Normalized();
             
             // 根据 DashDuration 限制冲刺距离（参考 KickAttack 的设计）
-            float targetDistance = DashSpeed * Mathf.Max(DashDuration, 0.05f);
+            float dashDuration = Mathf.Max(DashDuration, 0.05f);
+            float targetDistance = DashSpeed * dashDuration;
             _dashTarget = dashStart + _dashDirection * targetDistance;
 
             if (LockFacingDuringDash && _dashDirection.X != 0)
@@ -270,36 +273,24 @@ namespace Kuros.Actors.Enemies.Attacks
                 Enemy.FlipFacing(_dashDirection.X > 0);
             }
 
-			ActiveDuration = Mathf.Max(DashDuration, 0.05f);
+			// 到达终点会提前收招。遇阻时保留场景配置的攻击窗口，等待砸击命中帧。
+			ActiveDuration = Mathf.Max(ActiveDuration, dashDuration);
 			RecoveryDuration = 1.0f;
         }
 
-		private bool IsPlayerInsideSmashZone(SamplePlayer player)
-        {
-			return player.IsHitByArea(AttackArea);
-        }
-
-		private void ApplySmashDamage(SamplePlayer player)
+		private void ApplySmashHit()
 		{
-            var area = DamageArea;
-			if (area == null || Enemy == null) return;
-
-			ApplyAttackAreaMaskOverride(area);
-			DealDamage(area);
-		}
-
-		private void ApplySmashEffects(SamplePlayer player)
-		{
-            if (DamageArea == null || !player.IsHitByArea(DamageArea)) return;
-			ApplySmashDamage(player);
-
-			TryApplyPlayerKnockback(
-				player,
-				KnockbackDistance,
-				KnockbackDuration,
-				_dashDirection);
-
-			ApplyStunState(player);
+			if (Enemy?.CombatTarget == null) return;
+			if (DamageArea != null)
+			{
+				ApplyAttackAreaMaskOverride(DamageArea);
+				DealDamage(DamageArea);
+			}
+			if (Enemy.CombatProfile == null && Enemy.PlayerTarget is { } player && player.IsHitByArea(AttackArea))
+			{
+				TryApplyPlayerKnockback(player, KnockbackDistance, KnockbackDuration, _dashDirection);
+				ApplyStunState(player);
+			}
 		}
 
 		private void ApplyStunState(SamplePlayer player)
@@ -353,7 +344,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
         private void OnDetectionAreaBodyEntered(Node body)
         {
-            if (Enemy == null || body != Enemy.PlayerTarget) return;
+            if (Enemy == null || Enemy.Distracted || body != Enemy.PlayerTarget) return;
 
 			_playerInsideDetection = true;
 
@@ -362,16 +353,16 @@ namespace Kuros.Actors.Enemies.Attacks
 
 		private void OnDetectionAreaBodyExited(Node body)
 		{
-			if (Enemy == null || body != Enemy.PlayerTarget) return;
+			if (Enemy == null || Enemy.Distracted || body != Enemy.PlayerTarget) return;
 			_playerInsideDetection = false;
 		}
 
 		private void UpdateDetectionTracking()
 		{
-			if (_detectionArea == null || Enemy?.PlayerTarget == null) return;
+			if (_detectionArea == null || Enemy?.CombatTarget == null) return;
 			if (_postAttackCooldown > 0f) return;
 
-			bool overlaps = _detectionArea.OverlapsBody(Enemy.PlayerTarget);
+			bool overlaps = Enemy.TargetBodyOverlaps(_detectionArea);
 			if (overlaps)
 			{
 				_playerInsideDetection = true;
@@ -411,7 +402,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
 			if (!_canAttemptSmash)
 			{
-				_dashTimeElapsed += (float)delta;
+				_dashTimeElapsed += (float)delta * ActionRate;
 				if (_dashTimeElapsed >= MinDashTimeBeforeSmash)
 				{
 					_canAttemptSmash = true;
@@ -419,15 +410,11 @@ namespace Kuros.Actors.Enemies.Attacks
 			}
 
 			// DealDamage 必须无条件调用，确保非 Player 目标也能被处理；
-			// 击退和眩晕仅对 Player 且在范围内时生效
-			if (!RequireAnimationHitTrigger && _canAttemptSmash && Enemy.PlayerTarget != null)
+			// 玩家单独结算击退和眩晕。穿透目标随伤害区命中接收眩晕。
+			if (!RequireAnimationHitTrigger && _canAttemptSmash)
 			{
-				ApplySmashDamage(Enemy.PlayerTarget);
-				if (IsPlayerInsideSmashZone(Enemy.PlayerTarget))
-				{
-					TryApplyPlayerKnockback(Enemy.PlayerTarget, KnockbackDistance, KnockbackDuration, _dashDirection);
-					ApplyStunState(Enemy.PlayerTarget);
-				}
+				TrackDashContacts();
+				ApplySmashHit();
 			}
 
 			Vector2 toTarget = _dashTarget - Enemy.GlobalPosition;
@@ -438,21 +425,28 @@ namespace Kuros.Actors.Enemies.Attacks
 				return;
 			}
 
-			float maxStep = DashSpeed * (float)delta;
+			float speed = DashSpeed * ActionRate;
+			float maxStep = speed * (float)delta;
 			if (toTarget.LengthSquared() <= maxStep * maxStep)
 			{
 				EndDashAtSnapshot();
 				return;
 			}
 
-			Enemy.Velocity = _dashDirection * DashSpeed;
+			Enemy.Velocity = _dashDirection * speed;
 		}
 
 		private void EndDashAtSnapshot()
 		{
 			if (Enemy == null) return;
 
-			Enemy.GlobalPosition = _dashTarget;
+			// 最后一步也必须受脚底阻挡。已经冲过终点时不要把投影拉回被占用的旧坐标。
+			if (Enemy.CombatProfile?.SolidReplica == true)
+			{
+				float remaining = (_dashTarget - Enemy.GlobalPosition).Dot(_dashDirection);
+				if (remaining > 0f) Enemy.MoveAndCollide(_dashDirection * remaining);
+			}
+			else Enemy.GlobalPosition = _dashTarget;
 			Enemy.Velocity = Vector2.Zero;
 			_isDashing = false;
 			_dashFinalized = true;
@@ -464,16 +458,7 @@ namespace Kuros.Actors.Enemies.Attacks
 			// 生成 OnAnimationHit 时机的特效（entry 独立时机生效）
 			SpawnEffectAtEnemy(EffectSpawnTiming.OnAnimationHit);
 
-			if (Enemy?.PlayerTarget == null) return;
-			if (!_canAttemptSmash) return;
-
-			// DealDamage 必须在 Player 检测之前无条件调用，确保非 Player 目标也能被处理
-			ApplySmashDamage(Enemy.PlayerTarget);
-			if (IsPlayerInsideSmashZone(Enemy.PlayerTarget))
-			{
-				TryApplyPlayerKnockback(Enemy.PlayerTarget, KnockbackDistance, KnockbackDuration, _dashDirection);
-				ApplyStunState(Enemy.PlayerTarget);
-			}
+			if (_canAttemptSmash) ApplySmashHit();
 		}
 
         private void AlignFacingWithPlayer()
@@ -489,6 +474,7 @@ namespace Kuros.Actors.Enemies.Attacks
 		protected override void OnAttackFinished()
 		{
 			base.OnAttackFinished();
+			_waitingForSnapshot = false;
 			// 清冲刺状态与残留速度：dash 中被打断（眩晕/冰冻）会跳过 Recovery，
 			// _isDashing 残留 true 会让 _PhysicsProcess 在后续攻击期间每帧写入 dash 速度
 			_isDashing = false;

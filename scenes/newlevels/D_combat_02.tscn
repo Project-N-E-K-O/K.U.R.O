@@ -20,7 +20,7 @@
 [ext_resource type="PackedScene" uid="uid://bfi78m3r4u4ay" path="res://scenes/items/Furniture_D_tableOfficeB_fwd.tscn" id="19_v64mk"]
 [ext_resource type="PackedScene" uid="uid://dugfq8qy1okf1" path="res://scenes/items/Furniture_A_chairOfficeB.tscn" id="20_jmgoc"]
 [ext_resource type="PackedScene" uid="uid://diism2n4xtftt" path="res://scenes/items/Furniture_A_chairOfficeB_fwd.tscn" id="21_2u1dk"]
-[ext_resource type="PackedScene" uid="uid://dmg1hgmpmsc05" path="res://scenes/items/Furniture_B_coffeeMachineA.tscn" id="22_78bpm"]
+[ext_resource type="Material" path="res://shaders/materials/floors/D_grid.tres" id="floor_material"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_mxkb7"]
 size = Vector2(5000, 2200)
@@ -40,7 +40,7 @@ outlines = Array[PackedVector2Array]([PackedVector2Array(-2641, -1344, 2512, -13
 source_geometry_mode = 2
 agent_radius = 80.0
 
-[node name="D2" type="Node2D"]
+[node name="D_combat_02" type="Node2D"]
 y_sort_enabled = true
 script = ExtResource("1_w61xb")
 
@@ -130,6 +130,7 @@ DebugLineWidth = 8.0
 
 [node name="Floor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 texture = ExtResource("9_0lfqs")
 
 [node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
@@ -176,9 +177,6 @@ position = Vector2(-546, 641)
 
 [node name="FurnitureChairOfficeB_fwd3" parent="." instance=ExtResource("21_2u1dk")]
 position = Vector2(771, 619)
-
-[node name="FurnitureCoffeeMachineA" parent="." instance=ExtResource("22_78bpm")]
-position = Vector2(2241, -513)
 
 [node name="FurnitureWhiteBoard2" parent="." instance=ExtResource("17_e2un5")]
 position = Vector2(1822, 263)

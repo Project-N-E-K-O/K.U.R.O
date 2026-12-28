@@ -28,6 +28,9 @@ namespace Kuros.Actors.Enemies.Animation
 		[Export] public string PreHeatAnimation { get; set; } = "preheat";
 		[Export] public string AttackAnimation { get; set; } = "attack";
 		[Export] public string RecoverAnimation { get; set; } = "recover";
+		/// <summary>有炮口蓄力特效时，在起手当帧切入预热。开火与后坐仍按原渲染顺序切换。</summary>
+		[Export] public NodePath WarmupSourcePath { get; set; } = new();
+		private EnemyF1RogueAITurretAttackController? _warmupSource;
 		/// <summary>炮台族近战（<see cref="EnemyF1RogueAITurretMeleeAttack"/>）的出手片。骨架已有 `skill`/`d_skill`；
 		/// 选片带存在性回退（未来某侧图标缺镜像时回退基名）。</summary>
 		[Export] public string SkillAnimation { get; set; } = "skill";
@@ -74,6 +77,12 @@ namespace Kuros.Actors.Enemies.Animation
 			if (string.IsNullOrEmpty(DefaultLoopAnimation))
 				DefaultLoopAnimation = IdleAnimation;
 			base._Ready();
+			// 派生场景会替换攻击控制器脚本，等装配完毕再绑定最终实例。
+			if (!WarmupSourcePath.IsEmpty)
+			{
+				_warmupSource = GetNodeOrNull<EnemyF1RogueAITurretAttackController>(WarmupSourcePath);
+				if (_warmupSource != null) _warmupSource.ChildWarmupStarted += UpdateAnimation;
+			}
 		}
 
 		protected override void OnControllerReady()
@@ -84,6 +93,8 @@ namespace Kuros.Actors.Enemies.Animation
 
 		public override void _ExitTree()
 		{
+			if (_warmupSource != null) _warmupSource.ChildWarmupStarted -= UpdateAnimation;
+			_warmupSource = null;
 			UnsubscribeSpineHit();
 			base._ExitTree();
 		}
@@ -261,7 +272,12 @@ namespace Kuros.Actors.Enemies.Animation
 			switch (template.CurrentPhase)
 			{
 				case EnemyAttackTemplate.AttackPhase.Warmup:
-					PlayLoopIfNeeded("preheat", ResolveName(right, PreHeatAnimation), AttackMixDuration);
+					// 破壳抢占齐射时仍是 Warmup，按招式切换才能从起手帧重新预热。
+					if (template.WarmupClipDuration > 0)
+						PlayOnceIfNeeded(template.AttackName, ResolveName(right, PreHeatAnimation),
+							AttackMixDuration, template.WarmupPlaybackRate);
+					else
+						PlayLoopIfNeeded("preheat", ResolveName(right, PreHeatAnimation), AttackMixDuration);
 					break;
 				case EnemyAttackTemplate.AttackPhase.Active:
 					PlayLoopIfNeeded("attack", ResolveName(right, AttackAnimation), AttackMixDuration);

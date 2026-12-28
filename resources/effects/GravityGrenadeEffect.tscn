@@ -1,8 +1,9 @@
-[gd_scene load_steps=6 format=3 uid="uid://yl5nej7amceb"]
+[gd_scene load_steps=7 format=3 uid="uid://yl5nej7amceb"]
 
 [ext_resource type="Script" uid="uid://dngolc07wtr11" path="res://scripts/effects/BlackHoleEffect.cs" id="1_7j3d2"]
 [ext_resource type="Shader" uid="uid://ivc0uarjx68f" path="res://shaders/materials/blackhole.gdshader" id="1_xjlwi"]
 [ext_resource type="Texture2D" uid="uid://ci4fm1v108nw6" path="res://assets/ui/武器栏框（选中）.png" id="2_7j3d2"]
+[ext_resource type="Script" uid="uid://dysumllfdydys" path="res://scripts/environments/GroundObjectController.cs" id="3_ground"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_2afgt"]
 shader = ExtResource("1_xjlwi")
@@ -45,3 +46,7 @@ texture = ExtResource("2_7j3d2")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D"]
 shape = SubResource("CircleShape2D_04aku")
+
+[node name="GroundObjectController" type="Node" parent="."]
+script = ExtResource("3_ground")
+FallEnabled = false

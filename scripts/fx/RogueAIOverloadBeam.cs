@@ -15,9 +15,10 @@ namespace Kuros.Fx
 	///   2. **跟随生成锚点**（<see cref="IFollowAnchor"/>，生成方注入 marker）——跟着本体横扫；
 	///   3. **伤害按 <see cref="DamageTickInterval"/> 周期性结算**（扫过去的激光墙要能反复命中），
 	///      且**不做"首个目标截断"**：激光墙应贯穿整个高度，不被半路的家具/目标截短。
+	/// 独立部署由攻击模板提供扫射角度，扇束沿用每束独立的判定带和截断距离。
 	/// 出现时机与存活时长交给 AttackEffectEntry 的阶段绑定（OnActive 生成、OnActiveEnd 销毁）。
 	/// </summary>
-	public partial class RogueAIOverloadBeam : LaserBeamVisualBase, IFollowAnchor, IAttackerProvider
+	public partial class RogueAIOverloadBeam : LaserBeamVisualBase, IFollowAnchor, IAttackContextReceiver
 	{
 		private OverloadRoom? _room;
 		private EnemyF1RogueAIUltimateAttack? _roomLockOwner;
@@ -58,6 +59,7 @@ namespace Kuros.Fx
 
 		/// <summary>攻击来源（生成方注入；用于自伤保护）。</summary>
 		public GameActor? Attacker { get; set; }
+		public AttackContext? AttackContext { get; set; }
 
 		/// <summary>**视觉层**（Visual 子节点）的绘制层级：只影响画出来的那棵子树，
 		/// 根节点与判定带不动（判定带不参与绘制；根节点的 z 会把它一起改，语义上不该碰）。
@@ -78,7 +80,7 @@ namespace Kuros.Fx
 
 		/// <summary>单帧候选目标（阵营/方向过滤后的真实接收者 + 沿光束轴的近边距离）。只在 TruncateOnHit 开启时收集。</summary>
 		private readonly List<(Node Receiver, float NearEdge)> _targets = new();
-		/// <summary>单帧截断距离 = 首个可命中目标的近边；无目标 = 不截断（视觉与伤害共用同一判据）。</summary>
+		/// <summary>单帧截断距离 = 首个遮挡目标的近边；无遮挡 = 不截断（视觉与伤害共用同一判据）。</summary>
 		private float _stopDistance = float.MaxValue;
 		/// <summary>接触线容差（像素）：近边差在此范围内的目标视为"同一排"，一并命中。</summary>
 		private const float StopEdgeTolerance = 2f;
@@ -91,7 +93,12 @@ namespace Kuros.Fx
 		public bool IsTruncated { get; private set; }
 
 		/// <summary>首帧方向：固定 AngleDegrees（不做瞄准、不随朝向翻）。</summary>
-		protected override void InitializeDirection() => ApplyDirection();
+		protected override void InitializeDirection()
+		{
+			if (_hitArea != null)
+				_hitArea.CollisionMask = DamageDispatcher.IncludeFeedback(_hitArea.CollisionMask, TargetableFactions);
+			ApplyDirection();
+		}
 
 		/// <summary>把当前 <see cref="AngleDegrees"/> 落到视觉层与判定带（根节点恒 0）。
 		/// AngleDegrees 是**活属性**：扇束张开时逐帧改角度，这里按变化重落。</summary>
@@ -107,6 +114,8 @@ namespace Kuros.Fx
 		public override void _Process(double delta)
 		{
 			// 角度变了先重落（本帧的判定带方向要跟着走），再跑基类的生长/伤害
+			if (AttackContext is { IsCancelled: true } || EnemyAttackLifetime.IsCancelled(this))
+			{ QueueFree(); return; }
 			if (!Mathf.IsEqualApprox(_appliedAngleDegrees, AngleDegrees)) ApplyDirection();
 
 			// 跟随放最前：本帧的命中判定要基于更新后的位置
@@ -135,7 +144,7 @@ namespace Kuros.Fx
 		/// <summary>命中带内所有合法接收者（无截断：激光墙贯穿；走到束内的目标也会被打到）。</summary>
 		/// <summary>截断（子类钩子）：先让基类写好本帧长度/宽度/判定带，再把**判定带与视觉两层一起**
 		/// 截到同一世界终点——判据来自伤害层（<see cref="_stopDistance"/> 由 <see cref="RefreshTargets"/>
-		/// 用伤害谓词收集），所以"能挡光的 = 能挨打的"仍然成立，且两层断在同一条线上。
+		/// 排除只接收穿透反馈的目标），两层断在同一条线上。
 		/// 两层各自从自己的原点量（视觉层与判定带是两个独立节点、原点可不同）：
 		///   · 判定带从判定带原点量：长度 = stop + <see cref="StopEdgeTolerance"/>；
 		///   · 视觉从 Visual 原点量：长度 = stop − (Visual偏移 − 判定带偏移)·方向。
@@ -182,13 +191,21 @@ namespace Kuros.Fx
 
 			Vector2 beamDir = ResolveBeamDir();
 			Vector2 origin = _hitArea.GlobalPosition;
-
-			// Area 目标：只接受受击判定区（HitArea/TriggerArea），玩家攻击/交互 Area 探入光束不触发
-			foreach (var area in _hitArea.GetOverlappingAreas())
+			if (AttackContext is { IsRestricted: true } context)
 			{
-				if (area.Name != "HitArea" && area.Name != "TriggerArea") continue;
-				AddTarget(area, origin, beamDir);
+				// 吊装发射点可能高于地面房间边界，仅按真实束带和受击者所属房间判定。
+				foreach (var actor in DeploymentTargets(context))
+				{
+					Node2D collider = (Node2D?)actor.CombatHitArea ?? actor;
+					float edge = DistanceAlongAxisToNearEdge(collider, origin, beamDir);
+					_stopDistance = Mathf.Min(_stopDistance, edge);
+					_targets.Add((actor, edge));
+				}
+				return;
 			}
+
+			foreach (var area in _hitArea.GetOverlappingAreas())
+				AddTarget(area, origin, beamDir);
 			foreach (var body in _hitArea.GetOverlappingBodies())
 				AddTarget(body, origin, beamDir);
 		}
@@ -200,18 +217,25 @@ namespace Kuros.Fx
 			// 发射者自己不算目标（TargetableFactions 含 Enemy 时，本体的判定区就在光束起点附近）
 			if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(collider, Attacker)) return;
 			if (DamageDispatcher.ResolveDamageReceiver(collider, TargetableFactions) is not Node receiver) return;
+			if (!BeamContact.CanHit(AttackContext, Attacker, collider, receiver)) return;
 			// 方向性目标（FireWallA 等屏障）拒收本方向时视为未命中 → 穿透：不伤害、也不构成遮挡
 			if (!DamageDispatcher.AcceptsAttackDirection(collider, beamDir, TargetableFactions, origin)) return;
 
 			float nearEdge = DistanceAlongAxisToNearEdge(collider, origin, beamDir);
-			if (nearEdge < _stopDistance) _stopDistance = nearEdge;
+			if (receiver is not IPassThroughHitReceiver && nearEdge < _stopDistance) _stopDistance = nearEdge;
 			_targets.Add((receiver, nearEdge));
+		}
+
+		private IEnumerable<GameActor> DeploymentTargets(AttackContext context)
+		{
+			if (_hitShape is not { Disabled: false, Shape: { } shape }) yield break;
+			foreach (var actor in context.TargetsInShape(shape, _hitShape.GlobalTransform))
+				yield return actor;
 		}
 
 		private void ApplyDamage()
 		{
-			if (_hitArea == null) return;
-			if (Damage <= 0 && KnockbackDistance <= 0f) return;
+			if (_hitArea == null || Damage <= 0 || IsQueuedForDeletion()) return;
 
 			Vector2 beamDir = ResolveBeamDir();
 
@@ -228,11 +252,15 @@ namespace Kuros.Fx
 			}
 
 			// 贯穿（默认）：带内所有合法接收者
+			if (AttackContext is { IsRestricted: true } context)
+			{
+				foreach (var actor in DeploymentTargets(context)) TryDamageReceiver(actor, beamDir);
+				return;
+			}
 			foreach (var area in _hitArea.GetOverlappingAreas())
 			{
-				// 刚被销毁的对象可能还留在滞后的重叠表里 → 跳过（碰 .Name 前先验有效性）
+				// 刚被销毁的对象可能还留在滞后的重叠表里。
 				if (!GodotObject.IsInstanceValid(area)) continue;
-				if (area.Name != "HitArea" && area.Name != "TriggerArea") continue;
 				TryDamage(area, beamDir);
 			}
 			foreach (var body in _hitArea.GetOverlappingBodies())
@@ -248,30 +276,37 @@ namespace Kuros.Fx
 			// 不排除会把自己打一遍）
 			if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(collider, Attacker)) return;
 			if (DamageDispatcher.ResolveDamageReceiver(collider, TargetableFactions) is not Node receiver) return;
+			if (!BeamContact.CanHit(AttackContext, Attacker, collider, receiver)) return;
 			TryDamageReceiver(receiver, beamDir);
 		}
 
 		private void TryDamageReceiver(Node receiver, Vector2 beamDir)
 		{
+			if (!BeamContact.InRoom(AttackContext, Attacker, receiver) || EnemyAttackLifetime.IsCancelled(this)) return;
 			if (_room != null && (!IsInstanceValid(_room) || _roomLockOwner == null
 				|| !IsInstanceValid(_roomLockOwner) || !_room.IsLockedBy(_roomLockOwner)
 				|| receiver is not Node2D target || !_room.ContainsPoint(target.GlobalPosition))) return;
 
 			if (!_damaged.Add(receiver.GetInstanceId())) return;
-
-			bool dealt = DamageDispatcher.DealDamage(receiver, Damage, GlobalPosition, Attacker,
-				DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, null, beamDir);
+			bool dealt = AttackContext is { IsRestricted: true } context
+				? receiver is GameActor deployedTarget && context.TryDamage(deployedTarget, Damage, GlobalPosition)
+				: DamageDispatcher.DealDamage(receiver, Damage, GlobalPosition, Attacker,
+					DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, null, beamDir,
+					impact: new(beamDir, KnockbackDistance, KnockbackDuration), requireAcceptedDamage: true);
 			if (!dealt) return;
 
 			// 击退沿光束轴向（本条 = 竖直）——目标被从光束起点往外推
-			if (receiver is GameActor actor && KnockbackDistance > 0f)
+			if (receiver is GameActor actor && KnockbackDistance > 0f
+				&& BeamContact.InRoom(AttackContext, Attacker, actor) && AttackContext?.Allows(actor) != false)
 				actor.ApplyKnockbackDisplacement(beamDir, KnockbackDistance, KnockbackDuration);
 		}
 
 		/// <summary>光束轴向：判定带旋转即方向（竖向 (0,±1)、横向 (±1,0) 通用）。</summary>
 		private Vector2 ResolveBeamDir()
 		{
-			float angle = _hitArea?.Rotation ?? Mathf.DegToRad(AngleDegrees);
+			if (_hitArea != null)
+				return _hitArea.GlobalTransform.X.Normalized();
+			float angle = Mathf.DegToRad(AngleDegrees);
 			Vector2 dir = new(Mathf.Cos(angle), Mathf.Sin(angle));
 			return dir.LengthSquared() < 0.0001f ? Vector2.Down : dir.Normalized();
 		}

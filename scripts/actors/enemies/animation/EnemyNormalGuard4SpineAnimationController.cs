@@ -127,7 +127,7 @@ namespace Kuros.Actors.Enemies.Animation
                 var counter = ResolveCounterAttack(controller);
                 if (counter != null && counter.CurrentPhase == EnemyAttackTemplate.AttackPhase.Warmup)
                 {
-                    PlayLoopIfNeeded("Skill1", Skill1Animation, SkillMixDuration);   // 招架窗口：整段循环
+                    PlayLoopIfNeeded("Skill1", Skill1Animation, SkillMixDuration, attackLoop: true);   // 招架窗口：整段循环
                     return;
                 }
 

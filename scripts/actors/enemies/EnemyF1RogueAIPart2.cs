@@ -4,6 +4,8 @@ using Kuros.Actors.Enemies.Attacks;
 using Kuros.Core;
 using Kuros.Core.Effects;
 using Kuros.Environments;
+using Kuros.Managers;
+using Kuros.Scenes;
 
 namespace Kuros.Actors.Enemies
 {
@@ -21,8 +23,10 @@ namespace Kuros.Actors.Enemies
 	///     双结束链同时开跑。生命周期唯一 owner = 血量。
 	/// </summary>
 	[GlobalClass]
-	public partial class EnemyF1RogueAIPart2 : EnemyF1RogueAI
+	public partial class EnemyF1RogueAIPart2 : EnemyF1RogueAI, IMobileRoomMember
 	{
+		public override bool SupportsCombatProfile => true;
+
 		[ExportCategory("Part Link")]
 		/// <summary>部件标记组：本次战斗的罐子/机械臂由生成方打入此组——滑槽机械用
 		/// <c>SlideRailMount.CarriageGroupToAdd</c>、过场直生用 <c>EffectConfig.GroupToAdd</c>、
@@ -75,6 +79,50 @@ namespace Kuros.Actors.Enemies
 		private RogueAIBumper? _armor;
 		/// <summary>护甲已破（或场景没配护甲 = 直接放行），down 阶段唯一的可伤条件。</summary>
 		private bool _armorBroken;
+		bool IMobileRoomMember.UsesPositionForRoom => CombatProfile == null;
+		public bool CanEvade => CombatProfile == null && _formPhase == FormPhase.Down && !_armorBroken && !IsDeadOrDying;
+		private EnemyF1RogueAIPart2AttackController? _attacks;
+		private SlideRailMount? _mount;
+		[Export(PropertyHint.Range, "100,5000,100")] public float RoomChaseSpeed { get; set; } = 1500f;
+		internal bool CanPrepareSweep => _formPhase != FormPhase.Transitioning && !IsDeadOrDying
+			&& (_formPhase != FormPhase.Up || DownHealthThreshold <= 0 || CurrentHealth > DownHealthThreshold);
+
+		// 以本台滑轨实际能触及的房间限定本场战斗，防止同世界的另一组主罐、炮台串场。
+		internal bool OwnsRoom(OverloadRoom room)
+		{
+			if (room.GetWorld2D() != GetWorld2D()) return false;
+			_mount ??= SlideRailMount.FindFor(this);
+			if (_mount == null) return room == OverloadRoom.FindAt(this);
+			if (!_mount.IsResolved) _mount.ResolveNow();
+			var bounds = room.WorldBounds;
+			return _mount.CarriageLo < bounds.End.X && _mount.CarriageHi > bounds.Position.X;
+		}
+
+		private bool CanFightHere()
+		{
+			if (CombatProfile != null) return true;
+			if (PlayerTarget is not { } target || !AttackContext.SameRoom(this, target)) return false;
+			var room = OverloadRoom.FindAt(target);
+			return room == null ? OverloadRoom.FindAt(this) == null : room.BossAllowed && room.ContainsPoint(GlobalPosition);
+		}
+
+		public override bool IsPlayerWithinDetectionRange() => base.IsPlayerWithinDetectionRange() && CanFightHere();
+		public override bool CanStartAttack() => (CombatProfile != null || _attacks?.HasPendingUltimate == true
+			|| CanFightHere()) && base.CanStartAttack();
+
+		private void UpdateRoomChase(float dt)
+		{
+			if (IsDeadOrDying || _attacks == null || _attacks.Sweeping || PlayerTarget is not { } player
+				|| !IsInstanceValid(player) || !player.IsInsideTree()) return;
+			if (CanFightHere()) return;
+			if (_attacks.IsRunning) _attacks.Cancel(clearCooldown: true);
+			Velocity = Vector2.Zero;
+			if (_formPhase == FormPhase.Transitioning || _attacks.HasPendingUltimate
+				|| OverloadRoom.FindAt(player) is not { BossAllowed: true } destination || !OwnsRoom(destination)) return;
+			// 跨房只赶路，不借用攻击感知范围。未破翼房不作为追击目的地。
+			GlobalPosition = new Vector2(Mathf.MoveToward(GlobalPosition.X, player.GlobalPosition.X,
+				RoomChaseSpeed * dt), GlobalPosition.Y);
+		}
 		/// <summary>破甲无敌剩余时间（秒）：&gt;0 时本体拒绝一切直接伤害。
 		/// 护甲的死亡是同步结算的（DestructibleStageController 无 StateMachine → DeathFinalized
 		/// 在致死伤害里立即触发），而一次挥击会在同一帧依次结算所有重叠目标——没有这段窗口，
@@ -82,16 +130,29 @@ namespace Kuros.Actors.Enemies
 		/// 计时器还覆盖跨帧多段攻击（激光/持续判定）的后续段。</summary>
 		private float _armorBreakInvincibilityRemaining;
 
+		public override void _EnterTree()
+		{
+			if (CombatProfile != null)
+			{
+				// 部署不参与 Boss 血条和护甲阶段。子物件入树后会自行登记为可破坏物。
+				IsBoss = false;
+				if (IsInstanceValid(Armor) && IsAncestorOf(Armor)) Armor!.Free();
+				Armor = null;
+			}
+			base._EnterTree();
+		}
+
 		protected override void Die()
 		{
-			if (IsDeadOrDying || IsDead) return;
+			if (CombatProfile != null || IsDeadOrDying || IsDead) return;
 			base.Die();
 			SpawnLethalHitEffect();
 			if (string.IsNullOrEmpty(ShutdownTurretGroup) || !IsInsideTree()) return;
 			// 只关闭本场部件组里的炮台，罐子与其他组的敌人不受影响。
 			foreach (Node node in GetTree().GetNodesInGroup(ShutdownTurretGroup))
 				if (node is EnemyF1RogueAITurret turret && IsInstanceValid(turret)
-					&& !turret.IsQueuedForDeletion() && turret.GetWorld2D() == GetWorld2D()) turret.ShutdownAI();
+					&& !turret.IsQueuedForDeletion() && turret.GetWorld2D() == GetWorld2D()
+					&& (turret.HomeRoom == null || OwnsRoom(turret.HomeRoom))) turret.ShutdownAI();
 		}
 
 		private void SpawnLethalHitEffect()
@@ -125,6 +186,8 @@ namespace Kuros.Actors.Enemies
 			base._Ready();
 			// 生命周期由部件血量驱动：关掉进度收工链（stage_top 已删、进度恒满，保留它 = 出场即退场）
 			RetreatOnProgressFull = false;
+			if (CombatProfile != null) return;
+			_attacks = StateMachine?.GetNodeOrNull<EnemyF1RogueAIPart2AttackController>("Attack/AttackController");
 			_animController = GetNodeOrNull<EnemyF1RogueAISpineAnimationController>("AnimationController");
 
 			// 本体碰撞：up 阶段关闭（滑槽上不是实体）；进入 down 时开启（倒地后成为实体障碍）。
@@ -188,6 +251,8 @@ namespace Kuros.Actors.Enemies
 		public override void _PhysicsProcess(double delta)
 		{
 			base._PhysicsProcess(delta);
+			if (CombatProfile != null) return;
+			UpdateRoomChase((float)delta);
 
 			if (_armorBreakInvincibilityRemaining > 0f)
 				_armorBreakInvincibilityRemaining = Mathf.Max(0f, _armorBreakInvincibilityRemaining - (float)delta);
@@ -213,7 +278,7 @@ namespace Kuros.Actors.Enemies
 
 			// up → down 单向：跌破阈值先进过渡状态（up_to_down + 锁移动/出招），
 			// 过渡结束由状态回调 EnterDownForm；期间仍免伤，部件联动链照常生效。
-			if (_formPhase != FormPhase.Up || IsDeadOrDying) return;
+			if (_formPhase != FormPhase.Up || IsDeadOrDying || _attacks?.Sweeping == true) return;
 			if (DownHealthThreshold <= 0 || CurrentHealth > DownHealthThreshold) return;
 
 			_formPhase = FormPhase.Transitioning;
@@ -242,6 +307,7 @@ namespace Kuros.Actors.Enemies
 			{
 				AddCollisionSuppressAttack(controller, part2Controller.ProximityAttackName);
 				AddCollisionSuppressAttack(controller, part2Controller.ProximityProAttackName);
+				if (part2Controller.Evade != null) _collisionSuppressAttacks.Add(part2Controller.Evade);
 			}
 		}
 
@@ -284,7 +350,7 @@ namespace Kuros.Actors.Enemies
 		/// <summary>进入 down 形态（过渡结束时由 DownTransition 状态回调；无过渡状态时直接兜底）。幂等。</summary>
 		public void EnterDownForm()
 		{
-			if (_formPhase == FormPhase.Down) return;
+			if (CombatProfile != null || _formPhase == FormPhase.Down) return;
 			_formPhase = FormPhase.Down;
 			if (_animController != null && GodotObject.IsInstanceValid(_animController))
 				_animController.DownForm = true;
@@ -320,13 +386,21 @@ namespace Kuros.Actors.Enemies
 				return;
 			}
 
-			if (string.IsNullOrEmpty(PartGroup) || !actor.IsInGroup(PartGroup)) return;
+			if (string.IsNullOrEmpty(PartGroup) || !actor.IsInGroup(PartGroup) || !actor.IsInsideTree()
+				|| actor.GetWorld2D() != GetWorld2D() || actor is EnemyF1RogueAITurret) return;
+			if (OverloadRoom.FindAt(actor) is { } room)
+			{
+				if (!OwnsRoom(room) || !room.BreakJar()) return;
+			}
+			else if (OverloadRoom.FindAt(this) != null) return;
 			if (DamagePerPart <= 0) return;
 
 			CurrentHealth = Mathf.Max(0, CurrentHealth - DamagePerPart);
 			NotifyHealthChanged();
 			if (CurrentHealth <= 0)
 				Die();
+			else
+				_attacks?.PrioritizeSweep();
 		}
 	}
 }

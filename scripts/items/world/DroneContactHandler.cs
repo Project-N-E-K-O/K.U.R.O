@@ -1,5 +1,6 @@
 using Godot;
 using Kuros.Items.World;
+using Kuros.Effects;
 
 /// <summary>
 /// 挂在 FurnitureDrone 的 AttackArea 子节点上。
@@ -33,7 +34,7 @@ public partial class DroneContactHandler : Node
 
     private void OnAreaEntered(Area2D area)
     {
-        if (area.Name != "StunArea") return;
+        if (area is not DroneStunTarget target || target.Resolve(_hitbox!) == null) return;
         _parentEntity?.TriggerDestruction();
     }
 }

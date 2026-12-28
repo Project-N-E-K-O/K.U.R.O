@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3 uid="uid://h9q1bvshd89xg"]
+[gd_scene load_steps=7 format=3 uid="uid://h9q1bvshd89xg"]
 
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_content"]
 
@@ -7,6 +7,8 @@
 [ext_resource type="Script" uid="uid://6kgychoa52xv" path="res://scripts/scenes/HiddenPortalAnchor.cs" id="4_portal_anchor"]
 
 [ext_resource type="PackedScene" uid="uid://f3pt4e5c4hbp" path="res://scenes/environments/fountainB.tscn" id="6_wjdeo"]
+[ext_resource type="Material" path="res://shaders/materials/floors/D_grid.tres" id="floor_material"]
+[ext_resource type="PackedScene" path="res://scenes/environments/BlackCardTable.tscn" id="black_table"]
 
 [node name="D_hidden_01" type="Node2D"]
 y_sort_enabled = true
@@ -17,6 +19,7 @@ HiddenPortalAnchors = [NodePath("HiddenEntrances/TeleportAnchor")]
 
 [node name="floor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 texture = ExtResource("2_floor")
 
 [node name="FountainB" parent="Environments" instance=ExtResource("6_wjdeo")]
@@ -32,3 +35,6 @@ script = ExtResource("4_portal_anchor")
 
 [node name="ArrivalPoint" type="Marker2D" parent="HiddenEntrances/TeleportAnchor"]
 position = Vector2(0, 150)
+
+[node name="BlackCardTable" parent="." instance=ExtResource("black_table")]
+position = Vector2(1250, 300)

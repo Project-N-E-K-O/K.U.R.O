@@ -235,12 +235,6 @@ namespace Kuros.Scenes
 			
 			if (_battleHUD != null)
 			{
-				// 连接BattleMenuRequested信号
-				if (!_battleHUD.IsConnected(BattleHUD.SignalName.BattleMenuRequested, new Callable(this, MethodName.OnBattleMenuRequested)))
-				{
-					_battleHUD.BattleMenuRequested += OnBattleMenuRequested;
-				}
-
 				// 如果找到了Player，连接它
 				if (Player != null && Player is SamplePlayer samplePlayer)
 				{
@@ -287,26 +281,6 @@ namespace Kuros.Scenes
 				ConnectSignal(_battleMenu, BattleMenu.SignalName.ResumeRequested, nameof(OnMenuResume));
 				ConnectSignal(_battleMenu, BattleMenu.SignalName.QuitRequested, nameof(OnMenuQuit));
 				ConnectSignal(_battleMenu, BattleMenu.SignalName.SettingsRequested, nameof(OnMenuSettingsRequested));
-			}
-		}
-
-		/// <summary>
-		/// 处理BattleMenuRequested信号 - 打开战斗菜单
-		/// </summary>
-		private void OnBattleMenuRequested()
-		{
-			if (_battleMenu != null && IsInstanceValid(_battleMenu))
-			{
-				_battleMenu.OpenMenu();
-			}
-			else
-			{
-				// 如果菜单未加载，先加载它
-				LoadMenu();
-				if (_battleMenu != null)
-				{
-					_battleMenu.OpenMenu();
-				}
 			}
 		}
 
@@ -380,14 +354,6 @@ namespace Kuros.Scenes
 			}
 
 			// 断开信号连接
-			if (_battleHUD != null && IsInstanceValid(_battleHUD))
-			{
-				if (_battleHUD.IsConnected(BattleHUD.SignalName.BattleMenuRequested, new Callable(this, MethodName.OnBattleMenuRequested)))
-				{
-					_battleHUD.BattleMenuRequested -= OnBattleMenuRequested;
-				}
-			}
-
 			if (_battleMenu != null && IsInstanceValid(_battleMenu))
 			{
 				_battleMenu.ResumeRequested -= OnMenuResume;

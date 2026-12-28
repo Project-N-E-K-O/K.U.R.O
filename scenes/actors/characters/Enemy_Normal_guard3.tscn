@@ -1,5 +1,6 @@
-[gd_scene load_steps=45 format=3 uid="uid://bj81vpm6lg1b8"]
+[gd_scene load_steps=46 format=3 uid="uid://bj81vpm6lg1b8"]
 
+[ext_resource type="PackedScene" uid="uid://g0iraap2g074" path="res://resources/effects/StunStars.tscn" id="stun_stars"]
 [ext_resource type="Script" uid="uid://bjut5b8tdxsx2" path="res://scripts/actors/enemies/EnemyNormalGuard3.cs" id="1_ofcms"]
 [ext_resource type="Script" uid="uid://bs5lhgllhwdlg" path="res://scripts/actors/enemies/EnemyBehaviorConfig.cs" id="2_ofcms"]
 [ext_resource type="Resource" uid="uid://biq1vqy017vmi" path="res://resources/loot/Enemy_NormalDrops.tres" id="3_3kv8y"]
@@ -158,6 +159,9 @@ rotation = -1.6914204
 scale = Vector2(0.9999999, 1)
 bone_name = "bone3"
 
+[node name="StunStars" parent="VisualGroup/SpineSprite" instance=ExtResource("stun_stars")]
+position = Vector2(90, -1600)
+
 [node name="Sprite2D" type="Sprite2D" parent="."]
 modulate = Color(0.8, 0.6, 0.5, 1)
 z_index = 10
@@ -280,8 +284,9 @@ metadata/attack_weight = 70.0
 [node name="Hit" type="Node" parent="StateMachine"]
 script = ExtResource("14_e03sy")
 
-[node name="Frozen" type="Node" parent="StateMachine"]
+[node name="Frozen" type="Node" parent="StateMachine" node_paths=PackedStringArray("StunEffect")]
 script = ExtResource("15_m8cja")
+StunEffect = NodePath("../../VisualGroup/SpineSprite/StunStars")
 
 [node name="CooldownFrozen" type="Node" parent="StateMachine"]
 script = ExtResource("16_md8ck")

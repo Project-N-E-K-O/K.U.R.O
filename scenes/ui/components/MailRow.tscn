@@ -1,0 +1,54 @@
+[gd_scene load_steps=3 format=3]
+
+[sub_resource type="StyleBoxFlat" id="normal"]
+bg_color = Color(1, 0.985, 0.945, 1)
+border_width_bottom = 1
+border_color = Color(0.85, 0.81, 0.73, 1)
+
+[sub_resource type="StyleBoxFlat" id="hover"]
+bg_color = Color(0.8, 0.895, 0.99, 1)
+border_width_bottom = 1
+border_color = Color(0.55, 0.7, 0.82, 1)
+
+[node name="MailRow" type="Button"]
+custom_minimum_size = Vector2(0, 75)
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("normal")
+theme_override_styles/hover = SubResource("hover")
+theme_override_styles/pressed = SubResource("hover")
+
+[node name="Line" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 32.0
+offset_right = -43.0
+mouse_filter = 2
+theme_override_constants/separation = 26
+
+[node name="Portrait" type="TextureRect" parent="Line"]
+custom_minimum_size = Vector2(52, 52)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Sender" type="Label" parent="Line"]
+custom_minimum_size = Vector2(236, 0)
+layout_mode = 2
+theme_type_variation = &"MenuHeading"
+theme_override_font_sizes/font_size = 26
+text_overrun_behavior = 3
+
+[node name="Subject" type="Label" parent="Line"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 26
+text_overrun_behavior = 3
+
+[node name="Time" type="Label" parent="Line"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 23
+horizontal_alignment = 2

@@ -1,0 +1,8 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/environments/ChestCodeLock.cs" id="lock"]
+[ext_resource type="PackedScene" path="res://scenes/ui/components/ChestCodePanel.tscn" id="panel"]
+
+[node name="AccessPolicy" type="Node"]
+script = ExtResource("lock")
+PanelScene = ExtResource("panel")

@@ -14,7 +14,7 @@ namespace Kuros.Actors.Enemies.States
 		public override void PhysicsUpdate(double delta)
 		{
 			Enemy.Velocity = Enemy.Velocity.MoveToward(Vector2.Zero, Enemy.Speed * 2.0f * (float)delta);
-			Enemy.MoveAndSlide();
+			Enemy.MoveEnemy();
 
 			bool playerDetected = Enemy.IsPlayerWithinDetectionRange();
 			var config = Enemy.BehaviorConfig;

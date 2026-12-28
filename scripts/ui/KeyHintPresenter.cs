@@ -214,6 +214,8 @@ public partial class KeyHintPresenter : Control
         // 用 Node2D 保留完整变换，避免 Control.Reparent 仅保留位置造成缩放、旋转或锚点跳变。
         // Container 不会重新排版这个 Node2D，也不会挤动周围控件。
         _exitVisual = new Node2D { Name = "KeyHintExit", ZAsRelative = false, ZIndex = Mathf.Clamp(z, -4096, 4096) };
+        // 等待收起回调的弹窗可能已经暂停世界，仅让临时的退场动画继续。
+        if (_hideCompleted != null) _exitVisual.ProcessMode = ProcessModeEnum.Always;
         target.AddChild(_exitVisual);
         Display.Reparent(_exitVisual, keepGlobalTransform: false);
         Display.SetAnchorsAndOffsetsPreset(LayoutPreset.TopLeft);

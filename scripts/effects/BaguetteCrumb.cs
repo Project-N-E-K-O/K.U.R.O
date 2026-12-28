@@ -5,7 +5,7 @@ namespace Kuros.Effects
     /// <summary>
     /// 抛物线飞行碎块：从生成位置按参数化抛物线飞向玩家，同时自旋。
     /// 公式：lerp(start, target, t) - sin(t * PI) * PeakHeight
-    /// 参考 EnemyWaiterAThrowProjectile。
+    /// 参考 EnemyThrowProjectile。
     /// </summary>
     [GlobalClass]
     public partial class BaguetteCrumb : Node2D

@@ -1,4 +1,5 @@
 using Godot;
+using Kuros.Effects;
 using Kuros.Core.Effects;
 
 namespace Kuros.Actors.Enemies.States
@@ -9,6 +10,9 @@ namespace Kuros.Actors.Enemies.States
     /// </summary>
     public partial class EnemyNetAdminFrozenState : EnemyState
     {
+        [Export] public StunVisualEffect? StunEffect { get; set; }
+        private readonly StunVisualPlayback _visual = new();
+
         public enum StunPhase { Down, Loop, Up }
 
         [Export(PropertyHint.Range, "0.1,5,0.01")] public float DownDuration = 0.5f;
@@ -30,6 +34,7 @@ namespace Kuros.Actors.Enemies.States
 
         public override void Enter()
         {
+            _visual.Start(Enemy, StunEffect);
             var freeze = Enemy.EffectController?.GetEffect<FreezeEffect>();
 
             if (freeze != null && Mathf.Abs(freeze.GetRemainingDuration() - freeze.Duration) < 0.01f)
@@ -55,6 +60,7 @@ namespace Kuros.Actors.Enemies.States
 
         public override void Exit()
         {
+            _visual.Stop();
             if (_timer > 0f)
             {
                 var freeze = Enemy.EffectController?.GetEffect<FreezeEffect>();

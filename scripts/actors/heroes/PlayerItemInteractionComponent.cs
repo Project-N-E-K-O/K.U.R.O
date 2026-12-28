@@ -1,6 +1,9 @@
 using System;
 using Godot;
+using Kuros.Actors.Heroes.States;
+using Kuros.Scenes;
 using Kuros.Core;
+using Kuros.Core.Interactions;
 using Kuros.Items;
 using Kuros.Items.World;
 using Kuros.Systems.Inventory;
@@ -9,11 +12,11 @@ using Kuros.Utils;
 namespace Kuros.Actors.Heroes
 {
     /// <summary>
-    /// 负责处理玩家与背包物品之间的放置/投掷交互。
+    /// 统一处理拾取目标预览、短按拾取、放置和投掷。
     /// </summary>
     public partial class PlayerItemInteractionComponent : Node
     {
-        /// <summary>投掷出手事件(实体已生成并 ApplyThrowImpulse 后同步触发)。
+        /// <summary>投掷出手事件（含受击脱手，实体已启动运动）。
         /// A_008 进程分叉等玩家侧构筑订阅;投掷者侧不做任何构筑逻辑,零耦合。</summary>
         public static event Action<RigidBodyWorldItemEntity>? PieceThrown;
 
@@ -27,12 +30,14 @@ namespace Kuros.Actors.Heroes
         }
 
         [Export] public PlayerInventoryComponent? InventoryComponent { get; private set; }
+        [Export] public PlayerItemAttachment? HoldingAttachment { get; set; }
         [Export] public Vector2 DropOffset = new Vector2(32, 0);
         [Export] public Vector2 ThrowOffset = new Vector2(48, -10);
         [Export(PropertyHint.Range, "0,2000,1")] public float ThrowImpulse = 800f;
         [Export] public bool EnableInput = true;
         [Export] public string ThrowStateName { get; set; } = "Throw";
         [Export] public NodePath? InteractionAreaPath { get; set; }
+        [Export] public PlayerPickUpState? PickupState { get; set; }
         [Export(PropertyHint.Range, "50,500,10")] public float PickupRange = 150f; // 拾取范围（像素）
 
         /// <summary>隔空抓取（BuildThrow_B_009）：>0 时拾取（含高亮）以**瞄准点（鼠标指针世界坐标）**为目标——
@@ -48,26 +53,13 @@ namespace Kuros.Actors.Heroes
         {
             base._Ready();
 
-            // 获取 Actor 引用（优先使用父节点，然后是 Owner）
-            _actor = GetParent() as GameActor ?? GetOwner() as GameActor;
-            
-            // 如果还是 null，尝试从父节点的父节点获取（处理嵌套结构）
-            if (_actor == null && GetParent() != null)
-            {
-                var parent = GetParent();
-                _actor = parent.GetParent() as GameActor;
-            }
-            
-            // 如果还是 null，尝试通过场景树查找
-            if (_actor == null)
-            {
-                var player = GetTree().GetFirstNodeInGroup("player") as GameActor;
-                if (player != null)
+            // 只绑定所属角色，不能在没有父角色时借用场景中另一个玩家。
+            for (Node? parent = GetParent(); parent != null; parent = parent.GetParent())
+                if (parent is GameActor actor)
                 {
-                    _actor = player;
-                    GD.Print($"[{Name}] 通过场景树查找找到 Actor: {_actor.Name}");
+                    _actor = actor;
+                    break;
                 }
-            }
 
             if (_actor == null)
             {
@@ -111,38 +103,12 @@ namespace Kuros.Actors.Heroes
         
         private void ResolveInteractionArea()
         {
-            // 优先使用指定的路径
-            if (InteractionAreaPath != null && !InteractionAreaPath.IsEmpty)
+            if (InteractionAreaPath == null || InteractionAreaPath.IsEmpty) return;
+            _interactionArea = GetNodeOrNull<Area2D>(InteractionAreaPath);
+            if (_interactionArea == null || _actor?.IsAncestorOf(_interactionArea) != true)
             {
-                _interactionArea = GetNodeOrNull<Area2D>(InteractionAreaPath);
-            }
-            
-            // 尝试常见的路径
-            if (_interactionArea == null && _actor != null)
-            {
-                _interactionArea = _actor.GetNodeOrNull<Area2D>("SpineCharacter/GrabArea");
-            }
-            
-            if (_interactionArea == null && _actor != null)
-            {
-                _interactionArea = _actor.GetNodeOrNull<Area2D>("GrabArea");
-            }
-            
-            if (_interactionArea == null && _actor != null)
-            {
-                // 尝试查找任何名为 GrabArea 的子节点
-                _interactionArea = _actor.FindChild("GrabArea", recursive: true) as Area2D;
-            }
-            
-            if (_interactionArea == null)
-            {
-                GameLogger.Warn(nameof(PlayerItemInteractionComponent), 
-                    $"{Name}: 未找到 InteractionArea，将使用距离检测模式。拾取范围: {PickupRange} 像素");
-            }
-            else
-            {
-                GameLogger.Info(nameof(PlayerItemInteractionComponent), 
-                    $"{Name}: InteractionArea 已解析: {_interactionArea.GetPath()}");
+                _interactionArea = null;
+                GameLogger.Warn(nameof(PlayerItemInteractionComponent), $"{Name}: 指定的拾取区域无效，已停用近身拾取。");
             }
         }
 
@@ -151,6 +117,7 @@ namespace Kuros.Actors.Heroes
             base._Process(delta);
             if (!EnableInput || InventoryComponent?.Backpack == null)
             {
+                ShowPickupTarget(null);
                 return;
             }
 
@@ -158,7 +125,7 @@ namespace Kuros.Actors.Heroes
 
             if (player != null && player.WasActionLongPressTriggered("place") && CanPerformItemAction())
             {
-                TryHandleDrop(DropDisposition.Place);
+                TryPlaceHeldItem();
             }
 
             if ((_actor is SamplePlayer sp && sp.IsActionJustPressedArbitrated("throw")) && CanPerformItemAction())
@@ -182,126 +149,103 @@ namespace Kuros.Actors.Heroes
             }
 
             if (player != null && player.WasActionShortPressed("take_up"))
-            {
-                TriggerPickupState();
-            }
-
-            // 每帧计算一次最近的可高亮物品（O(N) 替代原先每个物品 O(N) → 总 O(N²)）
-            UpdateClosestHighlight();
+                TryRequestPickup();
+            else
+                ShowPickupTarget(GetPickupMode() != PickupMode.Blocked ? FindPickupTarget() : null);
         }
 
-        /// <summary>
-        /// 遍历 world_items 组，找到距离玩家 GrabArea 最近且重叠的物品，设为高亮。
-        /// 每帧只运行一次（在 PlayerItemInteractionComponent._Process 中调用）。
-        /// </summary>
-        private void UpdateClosestHighlight()
+        private void ShowPickupTarget(PickupTarget? target)
         {
-            // 隔空抓取（BuildThrow_B_009）：瞄准点**有目标时**高亮它（与拾取用同一选取函数，
-            // 保证"看到的就是抓到的"）；瞄准点没目标时**不接管**，落回下面的常规 GrabArea 高亮——
-            // 否则持卡后鼠标指向空地会把周围可拾取道具的高亮一起清掉。
-            if (AimInteractRadius > 0f && TryResolveAimWorldPoint(out var aimPoint)
-                && FindNearestPickableNearPoint(aimPoint, AimInteractRadius) is Node2D aimTarget)
+            RigidBodyWorldItemEntity.CurrentHighlightedEntity = target?.Node as RigidBodyWorldItemEntity;
+            WorldItemEntity.CurrentHighlightedEntity = target?.Node as WorldItemEntity;
+            HighlightFallback(target?.Provider);
+        }
+
+        private IFallbackPickup? _highlightedFallback;
+
+        public override void _ExitTree() => ShowPickupTarget(null);
+
+        private void HighlightFallback(IFallbackPickup? next)
+        {
+            if (_highlightedFallback == next) return;
+            if (_highlightedFallback is Node node && IsInstanceValid(node))
+                _highlightedFallback.HighlightPickup(false);
+            _highlightedFallback = next;
+            next?.HighlightPickup(true);
+        }
+
+        // 只检查两者连线上的实体障碍。跳过角色及物品后继续查找其后方的墙。
+        private static bool PickupBlocked(GameActor actor, Node2D target)
+        {
+            if (actor.GlobalPosition.IsEqualApprox(target.GlobalPosition)) return false;
+            var space = actor.GetWorld2D().DirectSpaceState;
+            var exclude = new Godot.Collections.Array<Rid> { actor.GetRid() };
+            using var ray = PhysicsRayQueryParameters2D.Create(actor.GlobalPosition, target.GlobalPosition, actor.CollisionMask);
+            ray.HitFromInside = true;
+            while (true)
             {
-                RigidBodyWorldItemEntity.CurrentHighlightedEntity = aimTarget as RigidBodyWorldItemEntity;
-                WorldItemEntity.CurrentHighlightedEntity = aimTarget as WorldItemEntity;
+                ray.Exclude = exclude;
+                var hit = space.IntersectRay(ray);
+                if (hit.Count == 0) return false;
+                var node = hit["collider"].AsGodotObject() as Node;
+                while (node != null && node != target && node is not (GameActor or IWorldItemEntity or PickupProperty))
+                    node = node.GetParent();
+                if (node == null) return true;
+                exclude.Add(hit["rid"].AsRid());
+            }
+        }
+
+        internal bool TryPlaceHeldItem() => TryHandleDrop(DropDisposition.Place);
+
+        internal void DropFurnitureOnHit(SamplePlayer player)
+        {
+            if (_actor != player || InventoryComponent != player.InventoryComponent ||
+                InventoryComponent?.FurnitureSlotStack is not { IsEmpty: false, Binding: null, Item.IsFurniture: true })
                 return;
-            }
 
-            RigidBodyWorldItemEntity? closestRigid = null;
-            WorldItemEntity? closestWorld = null;
-            float minDistRigid = float.MaxValue;
-            float minDistWorld = float.MaxValue;
+            var origin = player.GlobalPosition;
+            float? heldY = HoldingAttachment?.TryGetAttackAnchorGlobalPosition(out var anchor) == true ? anchor.Y : null;
+            var modifiers = player.GetThrowableModifiers();
+            if (!InventoryComponent.TryExtractFromFurnitureSlot(1, out var stack, player) || stack == null) return;
+            PendingThrowFrame = -1;
+            ClearThrowVisual();
 
-            if (_interactionArea != null && GodotObject.IsInstanceValid(_interactionArea))
+            // 碰撞回调中不能挂载新物理体。槽位和减速立即解除，实体在本帧安全时点生成，触地才命中。
+            var scene = GetTree().CurrentScene;
+            void Release()
             {
-                var tree = GetTree();
-                if (tree != null)
+                if (!WorldInteractionFocus.Valid(this) || !WorldInteractionFocus.Valid(player)
+                    || GetTree().CurrentScene != scene || !WorldInteractionFocus.Valid(InventoryComponent)) return;
+                var entity = SpawnDroppedItem(stack, origin, placed: false);
+                if (entity is RigidBodyWorldItemEntity dropped)
                 {
-                    // 第一遍：收集所有与玩家交互区域重叠的候选
-                    var candidates = new System.Collections.Generic.List<Node2D>();
-                    var rigidCandidates = new System.Collections.Generic.List<RigidBodyWorldItemEntity>();
-                    var worldCandidates = new System.Collections.Generic.List<WorldItemEntity>();
-                    var worldCandidatesAsNode = new System.Collections.Generic.List<Node2D>();
-
-                    foreach (var node in tree.GetNodesInGroup("world_items"))
-                    {
-                        if (node is RigidBodyWorldItemEntity rigidItem && rigidItem.IsHighlightCandidate)
-                        {
-                            if (rigidItem.GrabArea!.OverlapsArea(_interactionArea))
-                            {
-                                candidates.Add(rigidItem);
-                                rigidCandidates.Add(rigidItem);
-                            }
-                        }
-                        else if (node is WorldItemEntity worldItem && worldItem.IsHighlightCandidate)
-                        {
-                            if (worldItem.TriggerArea.OverlapsArea(_interactionArea))
-                            {
-                                candidates.Add(worldItem);
-                                worldCandidates.Add(worldItem);
-                                worldCandidatesAsNode.Add(worldItem);
-                            }
-                        }
-                    }
-
-                    // 第二遍：过滤被遮挡的 RigidBody 候选
-                    var highlightOcclusionList = BuildOcclusionCheckList(candidates);
-                    foreach (var rigidItem in rigidCandidates)
-                    {
-                        if (IsBlockedByOtherItem(rigidItem, highlightOcclusionList))
-                            continue;
-                        float dist = rigidItem.GlobalPosition.DistanceSquaredTo(_interactionArea.GlobalPosition);
-                        if (dist < minDistRigid)
-                        {
-                            minDistRigid = dist;
-                            closestRigid = rigidItem;
-                        }
-                    }
-
-                    // 过滤被遮挡的 WorldItem 候选
-                    foreach (var worldItem in worldCandidates)
-                    {
-                        if (IsBlockedByOtherItem(worldItem, highlightOcclusionList))
-                            continue;
-                        float dist = worldItem.GlobalPosition.DistanceSquaredTo(_interactionArea.GlobalPosition);
-                        if (dist < minDistWorld)
-                        {
-                            minDistWorld = dist;
-                            closestWorld = worldItem;
-                        }
-                    }
-
-                    // 跨类型比较：只高亮全局最近的那一件
-                    if (closestRigid != null && closestWorld != null)
-                    {
-                        if (minDistRigid <= minDistWorld)
-                            closestWorld = null;
-                        else
-                            closestRigid = null;
-                    }
+                    dropped.Modifiers = modifiers;
+                    dropped.ThrowCountUsed++;
+                    // 重物与玩家同处一行，落下时让玩家的受击和闪避姿势保持可见。
+                    dropped.ZIndex = player.ZIndex - 1;
+                    dropped.DropOnHit(origin, heldY);
+                    if (!dropped.IsQueuedForDeletion()) PieceThrown?.Invoke(dropped);
                 }
+                else (entity as Node)?.QueueFree();
+                InventoryComponent.NotifyItemRemoved(stack.Item.ItemId);
             }
-
-            RigidBodyWorldItemEntity.CurrentHighlightedEntity = closestRigid;
-            WorldItemEntity.CurrentHighlightedEntity = closestWorld;
+            if (Engine.IsInPhysicsFrame())
+                Callable.From(Release).CallDeferred();
+            else Release();
         }
 
         public bool TryTriggerThrowAfterAnimation()
         {
             bool result = TryHandleDrop(DropDisposition.Throw, skipAnimation: true);
-            if (result && _actor is SamplePlayer player)
-            {
-                // 投掷物已出手：置 ThrowInProgress=false（每帧 UpdateAttachmentIcon 持续抑制显示——投掷后摇不显示任何投掷物/武器）
-                // 并立即清空手上视觉。投掷武器另有 IsThrowOnCooldown 双保险；投掷家具（一次性，无 cooldown）靠此抑制，
-                // 否则家具投出后 activeItem 回落到背包选中投掷武器会在 Throw 状态被举起显示
-                var holding = player.GetNodeOrNull<PlayerItemAttachment>("ItemHoldingAttachment");
-                if (holding != null)
-                {
-                    holding.SetThrowInProgress(false);
-                    holding.ClearHeldVisual();
-                }
-            }
+            if (result) ClearThrowVisual();
             return result;
+        }
+
+        private void ClearThrowVisual()
+        {
+            // 抑制后摇中因回落到快捷栏而重新举起武器。
+            HoldingAttachment?.SetThrowInProgress(false);
+            HoldingAttachment?.ClearHeldVisual();
         }
 
         private bool TryHandleDrop(DropDisposition disposition)
@@ -343,7 +287,17 @@ namespace Kuros.Actors.Heroes
             bool extractedFromInventory;
             float savedCd = selectedStack.ThrowCooldownRemaining;
 
-            if (isThrowWeapon)
+            var binding = selectedStack.Binding;
+            if (binding != null)
+            {
+                if (_actor == null || InventoryComponent.FurnitureSlotStack != selectedStack) return false;
+                if (disposition == DropDisposition.Place)
+                    return binding.TryPlace(_actor, ComputeDropPosition(disposition, null));
+                // 临时家具由原实例接管，出手失败时保留原栈。
+                extracted = selectedStack;
+                extractedFromInventory = false;
+            }
+            else if (isThrowWeapon)
             {
                 selectedStack.ThrowCooldownRemaining = selectedStack.Item.ThrowWeaponCooldown;
                 // CD 开始：战斗武器解析变化（武器飞行中按空手处理，技能控制器切空手回退）
@@ -360,8 +314,7 @@ namespace Kuros.Actors.Heroes
                 extractedFromInventory = true;
             }
 
-            var tempPos = ComputeDropPosition(disposition, null);
-            var entity = WorldItemSpawner.SpawnFromStack(this, extracted, tempPos);
+            var entity = SpawnDroppedItem(extracted, ComputeDropPosition(disposition, null), disposition == DropDisposition.Place);
             if (entity is Node2D entityNode)
             {
                 entityNode.GlobalPosition = ComputeDropPosition(disposition, entityNode);
@@ -374,43 +327,8 @@ namespace Kuros.Actors.Heroes
                 return false;
             }
 
-            entity.LastDroppedBy = _actor;
-
-            // 消费件身份(跨拾取恢复):
-            // · 件 + 放置 → 重新入 throwcore 组 → 在场脉冲恢复(投掷不恢复)
-            // · A_007 复制件(任意生成方式)→ 恢复复制身份组 + 乱码块滤镜
-            bool isPiece = extracted.RuntimeSourceTag == Kuros.Items.World.RigidBodyWorldItemEntity.ThrowCorePieceTag;
-            if (isPiece || extracted.RuntimeIsThrowCoreCopy)
-            {
-                if (entity is Node2D spawnedPiece)
-                {
-                    // 件身份(摧毁爆炸依据):放置与投掷都入组;脉冲恢复(ThrowCorePieceTag)仅放置
-                    if (isPiece)
-                    {
-                        spawnedPiece.AddToGroup(Kuros.Items.World.RigidBodyWorldItemEntity.ThrowCorePieceIdentityTag);
-                        if (extracted.CoreSource != null)
-                            spawnedPiece.SetMeta(Kuros.Items.World.RigidBodyWorldItemEntity.CoreSourceMeta, extracted.CoreSource);
-                        spawnedPiece.SetMeta("throwcore_born_ms", Time.GetTicksMsec()); // A_004 误爆防护
-                    }
-                    if (isPiece && disposition == DropDisposition.Place)
-                        spawnedPiece.AddToGroup(Kuros.Items.World.RigidBodyWorldItemEntity.ThrowCorePieceTag);
-                    if (extracted.RuntimeIsThrowCoreCopy)
-                    {
-                        spawnedPiece.AddToGroup(Kuros.Items.World.RigidBodyWorldItemEntity.ThrowCoreCopyTag);
-                        Kuros.Fx.PieceCopyGlitchDecorator.Apply(spawnedPiece);
-                    }
-                }
-                extracted.RuntimeSourceTag = null;
-                extracted.CoreSource = null;
-                extracted.RuntimeIsThrowCoreCopy = false;
-            }
-
             if (entity is RigidBodyWorldItemEntity re && savedCd > 0f)
                 re.ThrowCooldownRemaining = savedCd;
-
-            // 投掷耐久(B_006)：已用次数随件跨"拾取→放置→投掷"传递——放置不计数，出手 +1
-            if (entity is RigidBodyWorldItemEntity spawnCount)
-                spawnCount.ThrowCountUsed = extracted.RuntimeThrowCountUsed;
 
             if (disposition == DropDisposition.Throw)
             {
@@ -425,16 +343,57 @@ namespace Kuros.Actors.Heroes
                     PendingThrowFrame = -1;
                     rigidEntity.ThrowCountUsed++;
                 }
-                entity.ApplyThrowImpulse(GetFacingDirection() * ThrowImpulse);
+                var impulse = GetFacingDirection() * ThrowImpulse;
+                if (binding != null)
+                {
+                    if (entity is RigidBodyWorldItemEntity bound)
+                    {
+                        bound.Modifiers = binding.FilterModifiers(bound.Modifiers);
+                        bound.ZIndex = extracted.Item.ThrowZIndex;
+                        if (binding.TryLaunch(_actor!, bound, impulse)) return true;
+                    }
+                    (entity as Node)?.QueueFree();
+                    return false;
+                }
+                entity.ApplyThrowImpulse(impulse);
+                if (isThrowWeapon) ThrowWeaponLauncher.PlayRelease(_actor, extracted.Item);
                 if (entity is RigidBodyWorldItemEntity thrownRigid)
                     PieceThrown?.Invoke(thrownRigid); // 出手瞬间钩子(A_008 分裂散射)
                 if (entity is Node2D eNode)
                     eNode.ZIndex = extracted.Item.ThrowZIndex;
             }
+            else if (entity is RigidBodyWorldItemEntity placed)
+                placed.PlayPlacementSound();
 
             if (extractedFromInventory)
                 InventoryComponent.NotifyItemRemoved(extracted.Item.ItemId);
             return true;
+        }
+
+        // 放置、主动投出和受击脱手共用来源与耐久。落地留场后才恢复脉冲组。
+        private IWorldItemEntity? SpawnDroppedItem(InventoryItemStack stack, Vector2 position, bool placed)
+        {
+            var entity = WorldItemSpawner.SpawnFromStack(this, stack, position);
+            if (entity == null) return null;
+            entity.LastDroppedBy = _actor;
+            if (entity is RigidBodyWorldItemEntity rigid)
+                rigid.ThrowCountUsed = stack.RuntimeThrowCountUsed;
+            if (entity is Node2D piece)
+            {
+                if (stack.RuntimeSourceTag == RigidBodyWorldItemEntity.ThrowCorePieceTag)
+                {
+                    piece.AddToGroup(RigidBodyWorldItemEntity.ThrowCorePieceIdentityTag);
+                    if (stack.CoreSource != null) piece.SetMeta(RigidBodyWorldItemEntity.CoreSourceMeta, stack.CoreSource);
+                    piece.SetMeta("throwcore_born_ms", Time.GetTicksMsec());
+                    if (placed) piece.AddToGroup(RigidBodyWorldItemEntity.ThrowCorePieceTag);
+                }
+                if (stack.RuntimeIsThrowCoreCopy)
+                {
+                    piece.AddToGroup(RigidBodyWorldItemEntity.ThrowCoreCopyTag);
+                    Kuros.Fx.PieceCopyGlitchDecorator.Apply(piece);
+                }
+            }
+            return entity;
         }
 
         private bool TryUseSelectedItem()
@@ -464,7 +423,54 @@ namespace Kuros.Actors.Heroes
             return origin + new Vector2(direction.X * halfWidth, baseOffset.Y);
         }
 
-        internal bool ExecutePickupAfterAnimation() => TryHandlePickup();
+        private enum PickupMode { Blocked, Animated, Immediate }
+
+        private PickupMode GetPickupMode()
+        {
+            if (!PickupEnabled() || WorldInteractionFocus.Suspended(this)) return PickupMode.Blocked;
+            return _actor!.StateMachine?.CurrentState switch
+            {
+                PlayerDashState => PickupMode.Immediate,
+                PlayerIdleState or PlayerWalkState or PlayerRunState or PlayerIdleHoldingState or PlayerRunHoldingState
+                    or MainCharacterIdleState or MainCharacterWalkState or MainCharacterRunState => PickupMode.Animated,
+                _ => PickupMode.Blocked
+            };
+        }
+
+        private bool PickupEnabled() => EnableInput && WorldInteractionFocus.Valid(this)
+            && _actor is SamplePlayer player && WorldInteractionFocus.Valid(player)
+            && !player.IsDeadOrDying && !player.IsDowned && !player.IsFalling && !player.InCompanionFlight
+            && !player.SuppressInteractInput && !WorldInteractionFocus.Reserved(player)
+            && WorldInteractionFocus.Valid(InventoryComponent) && InventoryComponent == player.InventoryComponent;
+
+        internal bool TryRequestPickup()
+        {
+            ShowPickupTarget(null);
+            var mode = GetPickupMode();
+            if (mode == PickupMode.Blocked || FindPickupTarget() is not { } target) return false;
+
+            // 只有闪避允许跳过动画。切换失败、缺少状态或重复按键均不得直接入手。
+            if (mode == PickupMode.Immediate) return ApplyPickup(target);
+            return WorldInteractionFocus.Valid(PickupState) && PickupState!.TryBegin(this, _actor!, target);
+        }
+
+        internal readonly record struct PickupTarget(Node2D Node, RoomScope2D? Room,
+            IFallbackPickup? Provider = null, Vector2? Aim = null);
+
+        internal bool CompletePickup(PlayerPickUpState state, PickupTarget target)
+        {
+            if (!PickupEnabled() || WorldInteractionFocus.Suspended(this)
+                || PickupState != state || _actor!.StateMachine.CurrentState != state
+                || !RoomScope2D.TryResolveMember(_actor, out var room) || room != target.Room
+                || !IsEligible(target)) return false;
+            return ApplyPickup(target);
+        }
+
+        private bool ApplyPickup(PickupTarget target)
+        {
+            return target.Provider != null ? target.Provider.TryPickup(_actor!)
+                : ((IPlayerPickup)target.Node).TryPickupByActor(_actor!);
+        }
 
         private bool CanPerformItemAction()
         {
@@ -481,127 +487,92 @@ namespace Kuros.Actors.Heroes
             return CanPerformItemAction();
         }
 
-        private void TriggerPickupState()
+        // 先选隔空抓取目标，再比较本地物品与同伴。同距时物品优先。
+        private PickupTarget? FindPickupTarget()
         {
-            if (_actor?.StateMachine == null)
+            if (!RoomScope2D.TryResolveMember(_actor!, out var room)) return null;
+            PickupTarget? best = null;
+            float distance = float.PositiveInfinity;
+
+            void Consider(PickupTarget candidate)
             {
-                TryHandlePickup();
-                return;
+                float d = (candidate.Aim ?? _actor!.GlobalPosition).DistanceSquaredTo(candidate.Node.GlobalPosition);
+                if (d >= distance || !IsEligible(candidate)) return;
+                best = candidate;
+                distance = d;
             }
 
-            if (_actor.StateMachine.HasState("PickUp"))
+            if (AimInteractRadius > 0 && TryResolveAimWorldPoint(out var aim))
             {
-                if (!_actor.StateMachine.ChangeState("PickUp"))
+                foreach (var node in GetTree().GetNodesInGroup("pickables"))
+                    if (node is Node2D item && item is IPlayerPickup
+                        && aim.DistanceSquaredTo(item.GlobalPosition) <= AimInteractRadius * AimInteractRadius)
+                        Consider(new(item, room, Aim: aim));
+                if (best != null) return best;
+            }
+
+            if (WorldInteractionFocus.Valid(_interactionArea) && _interactionArea!.Monitoring)
+            {
+                foreach (var area in _interactionArea.GetOverlappingAreas())
                 {
-                    // 状态转换被拒绝（如攻击/投掷中不允许进入 PickUp），直接执行拾取
-                    TryHandlePickup();
+                    for (var parent = area.GetParent(); parent != null; parent = parent.GetParent())
+                    {
+                        if (parent is not IPlayerPickup pickup) continue;
+                        if (pickup.PickupArea == area && parent is Node2D item)
+                            Consider(new(item, room));
+                        break;
+                    }
                 }
             }
-            else
+            else if (InteractionAreaPath == null || InteractionAreaPath.IsEmpty)
             {
-                GameLogger.Warn(nameof(PlayerItemInteractionComponent), "StateMachine 中未找到 'PickUp' 状态，直接执行拾取逻辑。");
-                TryHandlePickup();
+                foreach (var node in GetTree().GetNodesInGroup("pickables"))
+                    if (node is Node2D item && item is IPlayerPickup
+                        && item.GlobalPosition.DistanceSquaredTo(_actor!.GlobalPosition) <= PickupRange * PickupRange)
+                        Consider(new(item, room));
             }
+
+            if (!InventoryComponent!.HasFurnitureItem && GetTree().HasGroup(IFallbackPickup.Group))
+                foreach (var node in GetTree().GetNodesInGroup(IFallbackPickup.Group))
+                    if (node is IFallbackPickup provider && provider.PickupTarget(_actor!) is { } companion)
+                        Consider(new(companion, room, provider));
+            return best;
         }
 
-        private bool TryHandlePickup()
+        // 提交时只复核原目标，不再按距离改选。隔空抓取使用按下时的瞄准点。
+        private bool IsEligible(PickupTarget target)
         {
-            if (_actor == null)
+            var node = target.Node;
+            if (!WorldInteractionFocus.Valid(node) || !node.IsVisibleInTree() || !node.CanProcess()
+                || node.GetWorld2D() != _actor!.GetWorld2D()
+                || !RoomScope2D.TryResolveMember(node, out var room) || room != target.Room) return false;
+
+            if (target.Provider is { } provider)
+                return provider is Node source && WorldInteractionFocus.Valid(source)
+                    && source.IsInGroup(IFallbackPickup.Group) && !InventoryComponent!.HasFurnitureItem
+                    && provider.PickupTarget(_actor) == node
+                    && (node.GlobalPosition.DistanceSquaredTo(_actor.GlobalPosition) <= PickupRange * PickupRange
+                        || WorldInteractionFocus.Valid(_interactionArea)
+                            && WorldActionInteractable.ContainsPoint(_interactionArea!, node.GlobalPosition))
+                    && !PickupBlocked(_actor, node);
+
+            if (node is not IPlayerPickup item || !item.CanPickupByActor(_actor)) return false;
+            if (target.Aim is Vector2 aim)
             {
-                GD.PrintErr("[PlayerItemInteractionComponent] _actor 为 null");
+                if (AimInteractRadius <= 0 || aim.DistanceSquaredTo(node.GlobalPosition) > AimInteractRadius * AimInteractRadius)
+                    return false;
+            }
+            else if (InteractionAreaPath != null && !InteractionAreaPath.IsEmpty)
+            {
+                var area = item.PickupArea;
+                if (!WorldInteractionFocus.Valid(_interactionArea) || !_interactionArea!.Monitoring
+                    || !_actor.IsAncestorOf(_interactionArea) || !WorldInteractionFocus.Valid(area)
+                    || !node.IsAncestorOf(area!) || !_interactionArea.OverlapsArea(area!)) return false;
+            }
+            else if (_actor.GlobalPosition.DistanceSquaredTo(node.GlobalPosition) > PickupRange * PickupRange)
                 return false;
-            }
 
-            // 隔空抓取（BuildThrow_B_009）：优先抓"瞄准点(鼠标指针)附近"的最近一件；
-            // 瞄准点附近没有可拾取物时回落到常规拾取（持卡也不会破坏原有手感）。
-            if (AimInteractRadius > 0f && TryResolveAimWorldPoint(out var aimPoint)
-                && FindNearestPickableNearPoint(aimPoint, AimInteractRadius) is Node2D aimTarget)
-            {
-                return TryPickupNode(aimTarget);
-            }
-
-            var actorPosition = _actor.GlobalPosition;
-            Node2D? nearestPickable = null;
-            float nearestDistanceSq = float.MaxValue;
-
-            // 方法1: 通过 InteractionArea 检测（如果存在）
-            if (_interactionArea != null)
-            {
-                nearestPickable = FindNearestPickableFromArea(_interactionArea, actorPosition, ref nearestDistanceSq);
-            }
-
-            // 方法2: 通过距离检测（备用方案，支持 RigidBodyWorldItemEntity）
-            if (nearestPickable == null)
-            {
-                nearestPickable = FindNearestPickableByDistance(actorPosition, ref nearestDistanceSq);
-            }
-
-            return nearestPickable != null && TryPickupNode(nearestPickable);
-        }
-
-        /// <summary>按节点类型分派拾取（常规拾取与隔空抓取共用）。</summary>
-        private bool TryPickupNode(Node2D target)
-        {
-            if (_actor == null) return false;
-
-            return target switch
-            {
-                WorldItemEntity worldItem => worldItem.TryPickupByActor(_actor),
-                RigidBodyWorldItemEntity rigidItem => rigidItem.TryPickupByActor(_actor),
-                PickupProperty pickupProp => pickupProp.TryPickupByActor(_actor),
-                _ => false,
-            };
-        }
-
-        /// <summary>隔空抓取的选取：瞄准点半径内最近一件可拾取物（不要求靠近玩家，与常规拾取相反）。
-        /// 过滤规则与常规路径一致：IsPickupAvailable（投掷生命周期中的件不参与）+ 遮挡过滤。</summary>
-        private Node2D? FindNearestPickableNearPoint(Vector2 point, float radius)
-        {
-            var tree = GetTree();
-            if (tree == null) return null;
-
-            float rangeSq = radius * radius;
-            var candidates = new System.Collections.Generic.List<Node2D>();
-
-            foreach (var node in tree.GetNodesInGroup("world_items"))
-            {
-                if (node is RigidBodyWorldItemEntity rigid)
-                {
-                    if (rigid.IsPickupAvailable && point.DistanceSquaredTo(rigid.GlobalPosition) <= rangeSq)
-                        candidates.Add(rigid);
-                }
-                else if (node is WorldItemEntity world)
-                {
-                    if (!world.IsBeingCarried && point.DistanceSquaredTo(world.GlobalPosition) <= rangeSq && !candidates.Contains(world))
-                        candidates.Add(world);
-                }
-            }
-
-            foreach (var node in tree.GetNodesInGroup("pickables"))
-            {
-                if (node is PickupProperty pickup
-                    && point.DistanceSquaredTo(pickup.GlobalPosition) <= rangeSq
-                    && !candidates.Contains(pickup))
-                {
-                    candidates.Add(pickup);
-                }
-            }
-
-            var occlusionList = BuildOcclusionCheckList(candidates);
-            Node2D? nearest = null;
-            float bestDistSq = float.MaxValue;
-            foreach (var candidate in candidates)
-            {
-                if (IsBlockedByOtherItem(candidate, occlusionList)) continue;
-                float distSq = point.DistanceSquaredTo(candidate.GlobalPosition);
-                if (distSq < bestDistSq)
-                {
-                    bestDistSq = distSq;
-                    nearest = candidate;
-                }
-            }
-
-            return nearest;
+            return !IsBlockedByOtherItem(node, room);
         }
 
         /// <summary>瞄准点世界坐标：优先 A_010 的 AimPointResolver（设备无关：鼠标/手柄/键盘回退，
@@ -620,13 +591,6 @@ namespace Kuros.Actors.Heroes
         }
         
         /// <summary>
-        /// 检查 candidate 是否被列表中的其他物品遮挡。
-        /// 遮挡规则：若 other 的碰撞区域与 candidate 重叠，且 other 的 Y 轴更大（在画面中更靠前），则 candidate 被遮挡。
-        /// </summary>
-        /// <summary>
-        /// 纯几何 AABB 重叠检测。从两个 CollisionShape2D 计算全局包围盒并做相交测试。
-        /// </summary>
-        /// <summary>
         /// 从 CollisionShape2D 提取 X 轴半宽（用于放置偏移计算）。
         /// </summary>
         private static float GetCollisionHalfWidth(CollisionShape2D shape)
@@ -642,25 +606,8 @@ namespace Kuros.Actors.Heroes
             if (shapeA.Shape == null || shapeB.Shape == null)
                 return false;
 
-            static Vector2 GetHalfExtents(CollisionShape2D node)
-            {
-                if (node.Shape is RectangleShape2D rect)
-                    return rect.Size * 0.5f;
-                if (node.Shape is CircleShape2D circle)
-                {
-                    float r = circle.Radius;
-                    return new Vector2(r, r);
-                }
-                return new Vector2(32f, 32f);
-            }
-
-            Vector2 extA = GetHalfExtents(shapeA);
-            Vector2 extB = GetHalfExtents(shapeB);
-            Vector2 posA = shapeA.GlobalPosition;
-            Vector2 posB = shapeB.GlobalPosition;
-
-            Rect2 aabbA = new Rect2(posA - extA, extA * 2);
-            Rect2 aabbB = new Rect2(posB - extB, extB * 2);
+            var aabbA = shapeA.GlobalTransform * shapeA.Shape.GetRect();
+            var aabbB = shapeB.GlobalTransform * shapeB.Shape.GetRect();
             return aabbA.Intersects(aabbB, true);
         }
 
@@ -668,7 +615,7 @@ namespace Kuros.Actors.Heroes
         /// 则不参与高亮/拾取——模拟"先拿桌子上的苹果,而不是先拿桌子"。仅家具参与（武器无 StaticBody2D）；
         /// 形状用**拿取判定区**（CollisionArea）而非 StaticBody2D 底座：底座是导航用的大盒子,
         /// 相邻两件仅一个角相碰就会互相遮挡,叠层意图被误伤。</summary>
-        private static bool IsBlockedByOtherItem(Node2D candidate, System.Collections.Generic.List<Node2D> allCandidates)
+        private static bool IsBlockedByOtherItem(Node2D candidate, RoomScope2D? room)
         {
             if (!IsFurnitureItem(candidate))
                 return false;
@@ -678,10 +625,13 @@ namespace Kuros.Actors.Heroes
 
             float candidateY = candidate.GlobalPosition.Y;
 
-            foreach (var other in allCandidates)
+            foreach (var entry in candidate.GetTree().GetNodesInGroup("world_items"))
             {
-                if (other == candidate) continue;
-                if (!IsFurnitureItem(other)) continue;
+                if (entry is not Node2D other || other == candidate || !IsFurnitureItem(other)
+                    || other.IsQueuedForDeletion() || !other.IsVisibleInTree() || other.GetWorld2D() != candidate.GetWorld2D()
+                    || other is RigidBodyWorldItemEntity { IsPickupAvailable: false }
+                    || other is WorldItemEntity { IsPickupAvailable: false }
+                    || Kuros.Systems.Loot.LootDropMotion.IsInFlight(other)) continue;
 
                 var otherShape = GetOcclusionShape(other);
                 if (otherShape == null) continue;
@@ -689,7 +639,8 @@ namespace Kuros.Actors.Heroes
                 // 只检查 Y 轴在 candidate 之下的物品（更靠前）
                 if (other.GlobalPosition.Y <= candidateY) continue;
 
-                if (AreCollisionShapesOverlapping(candidateShape, otherShape))
+                if (AreCollisionShapesOverlapping(candidateShape, otherShape)
+                    && RoomScope2D.TryResolveMember(other, out var otherRoom) && otherRoom == room)
                     return true;
             }
 
@@ -763,142 +714,9 @@ namespace Kuros.Actors.Heroes
             }
             if (pickable is WorldItemEntity worldItem)
                 return worldItem.TriggerArea?.GetNodeOrNull<CollisionShape2D>("CollisionShape2D");
-            if (pickable is PickupProperty pickupProp)
-                return pickupProp.GetNodeOrNull<Area2D>("TriggerArea")?.GetNodeOrNull<CollisionShape2D>("CollisionShape2D");
+            if (pickable is PickupProperty { PickupArea: { } area })
+                return FindFirstShape(area);
             return null;
-        }
-
-        private Node2D? FindNearestPickableFromArea(Area2D area, Vector2 actorPosition, ref float nearestDistanceSq)
-        {
-            Node2D? nearestPickable = null;
-            var candidates = new System.Collections.Generic.List<Node2D>();
-
-            // 第一遍：收集所有候选物品
-            foreach (var areaNode in area.GetOverlappingAreas())
-            {
-                var parent = areaNode.GetParent();
-
-                if (parent is WorldItemEntity entity && !entity.IsBeingCarried)
-                    candidates.Add(entity);
-                else if (parent is RigidBodyWorldItemEntity rigidEntity)
-                {
-                    // 投掷生命周期中的道具不参与候选（否则会抢占"最近"位置 → 拾取静默失败）
-                    if (rigidEntity.IsPickupAvailable)
-                        candidates.Add(rigidEntity);
-                }
-                else if (parent is RigidBody2D rigidBody)
-                {
-                    if (rigidBody.GetParent() is RigidBodyWorldItemEntity rigidEntityFromBody
-                        && rigidEntityFromBody.IsPickupAvailable)
-                        candidates.Add(rigidEntityFromBody);
-                }
-                else if (parent is PickupProperty pickup)
-                    candidates.Add(pickup);
-            }
-
-            // 第二遍：过滤被遮挡的物品，从剩余候选中选距离最近的
-            var areaOcclusionList = BuildOcclusionCheckList(candidates);
-            foreach (var candidate in candidates)
-            {
-                if (IsBlockedByOtherItem(candidate, areaOcclusionList))
-                    continue;
-
-                float distanceSq = actorPosition.DistanceSquaredTo(candidate.GlobalPosition);
-                if (distanceSq < nearestDistanceSq)
-                {
-                    nearestDistanceSq = distanceSq;
-                    nearestPickable = candidate;
-                }
-            }
-
-            return nearestPickable;
-        }
-
-        /// <summary>
-        /// 合并候选列表与场景中所有可拾取物品，返回用于遮挡检测的扩展列表。
-        /// 确保不直接触碰玩家的遮挡物也能被检测到。
-        /// </summary>
-        private System.Collections.Generic.List<Node2D> BuildOcclusionCheckList(System.Collections.Generic.List<Node2D> candidates)
-        {
-            var tree = GetTree();
-            if (tree == null) return candidates;
-
-            var expanded = new System.Collections.Generic.List<Node2D>(candidates);
-            foreach (var node in tree.GetNodesInGroup("world_items"))
-            {
-                if (node is RigidBodyWorldItemEntity rigidItem && rigidItem.IsHighlightCandidate && !expanded.Contains(rigidItem))
-                    expanded.Add(rigidItem);
-                else if (node is WorldItemEntity worldItem && worldItem.IsHighlightCandidate && !expanded.Contains(worldItem))
-                    expanded.Add(worldItem);
-            }
-            foreach (var node in tree.GetNodesInGroup("pickables"))
-            {
-                if (node is WorldItemEntity worldItem && worldItem.IsHighlightCandidate && !expanded.Contains(worldItem))
-                    expanded.Add(worldItem);
-                else if (node is PickupProperty pickup && !expanded.Contains(pickup))
-                    expanded.Add(pickup);
-            }
-            return expanded;
-        }
-
-        private Node2D? FindNearestPickableByDistance(Vector2 actorPosition, ref float nearestDistanceSq)
-        {
-            Node2D? nearestPickable = null;
-            float rangeSq = PickupRange * PickupRange;
-            var candidates = new System.Collections.Generic.List<Node2D>();
-
-            var sceneTree = GetTree();
-            if (sceneTree != null)
-            {
-                // 第一遍：收集所有在范围内的候选物品
-                var allRigidItems = sceneTree.GetNodesInGroup("world_items");
-                foreach (var node in allRigidItems)
-                {
-                    if (node is RigidBodyWorldItemEntity rigidItem)
-                    {
-                        // 投掷生命周期中的道具不参与候选（否则会抢占"最近"位置，TryPickupByActor 再拒绝 → 按了没反应）
-                        if (!rigidItem.IsPickupAvailable) continue;
-                        float distanceSq = actorPosition.DistanceSquaredTo(rigidItem.GlobalPosition);
-                        bool inRange = rigidItem.IsActorInRange(_actor!);
-                        if (inRange && distanceSq < rangeSq)
-                            candidates.Add(rigidItem);
-                    }
-                }
-
-                var allPickables = sceneTree.GetNodesInGroup("pickables");
-                foreach (var node in allPickables)
-                {
-                    if (node is WorldItemEntity worldItem && !worldItem.IsBeingCarried)
-                    {
-                        float distanceSq = actorPosition.DistanceSquaredTo(worldItem.GlobalPosition);
-                        if (distanceSq < rangeSq)
-                            candidates.Add(worldItem);
-                    }
-                    else if (node is PickupProperty pickup)
-                    {
-                        float distanceSq = actorPosition.DistanceSquaredTo(pickup.GlobalPosition);
-                        if (distanceSq < rangeSq)
-                            candidates.Add(pickup);
-                    }
-                }
-            }
-
-            // 第二遍：过滤被遮挡的物品，从剩余候选中选距离最近的
-            var distanceOcclusionList = BuildOcclusionCheckList(candidates);
-            foreach (var candidate in candidates)
-            {
-                if (IsBlockedByOtherItem(candidate, distanceOcclusionList))
-                    continue;
-
-                float distanceSq = actorPosition.DistanceSquaredTo(candidate.GlobalPosition);
-                if (distanceSq < nearestDistanceSq)
-                {
-                    nearestDistanceSq = distanceSq;
-                    nearestPickable = candidate;
-                }
-            }
-
-            return nearestPickable;
         }
 
         private Vector2 GetFacingDirection()

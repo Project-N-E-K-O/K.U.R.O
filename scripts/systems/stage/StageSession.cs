@@ -122,14 +122,22 @@ namespace Kuros.Systems.Stage
         public override void _ExitTree()
         {
             _firstFloor?.Dispose();
+            _firstFloor = null;
+            _pendingLoad = null;
+            _pendingPlan = null;
+            _generatingPlan = null;
+            _candidatePlans.Clear();
+            _displayedPlans.Clear();
+            _roomLoads.Clear();
             if (Current == this)
                 Current = null;
 
-            if (_generator != null)
+            if (IsInstanceValid(_generator))
             {
-                _generator.StageGenerated -= OnStageGenerated;
+                _generator!.StageGenerated -= OnStageGenerated;
                 _generator.StageGenerationFailed -= OnStageGenerationFailed;
             }
+            _generator = null;
         }
 
 #if DEBUG
@@ -223,9 +231,19 @@ namespace Kuros.Systems.Stage
         {
             try
             {
-                var rooms = await Task.WhenAll(plan.RoomPaths.Select(GetRoomLoad));
-                return rooms.All(room => room?.CanInstantiate() == true)
-                    ? rooms.Select(room => room!).ToArray() : null;
+                // 网格规划已读取并持有样板和选中内容。装配直接使用该批场景，避免按路径再加载一份。
+                if (plan.GridLayout is { } grid)
+                    return grid.PlannedScenes.All(scene => GodotObject.IsInstanceValid(scene) && scene.CanInstantiate())
+                        ? grid.PlannedScenes : null;
+                var rooms = new List<PackedScene>(plan.RoomPaths.Count);
+                foreach (string path in plan.RoomPaths)
+                {
+                    var room = await GetRoomLoad(path);
+                    if (!IsInstanceValid(this) || !IsInsideTree() || IsQueuedForDeletion() || room?.CanInstantiate() != true)
+                        return null;
+                    rooms.Add(room);
+                }
+                return rooms;
             }
             catch (Exception ex)
             {
@@ -236,7 +254,9 @@ namespace Kuros.Systems.Stage
 
         private Task<PackedScene?> GetRoomLoad(string path)
         {
-            if (!_roomLoads.TryGetValue(path, out var load))
+            // 合并并行请求，成功的横版模板保留到本次酒店退树，失败或失效允许重试。
+            if (!_roomLoads.TryGetValue(path, out var load) ||
+                load.IsCompleted && (!load.IsCompletedSuccessfully || !IsInstanceValid(load.Result) || !load.Result!.CanInstantiate()))
                 _roomLoads[path] = load = LoadRoomAsync(path);
             return load;
         }
@@ -244,6 +264,7 @@ namespace Kuros.Systems.Stage
         // 只读目标场景导出的首层与目录，不在住宅实例化酒店、生成方案或消耗随机数。
         internal static async Task<PackedScene?[]> WarmEntryAsync(SceneTree tree, PackedScene shell)
         {
+            _activeRoomLoads++;
             try
             {
                 var state = shell.GetState();
@@ -272,55 +293,26 @@ namespace Kuros.Systems.Stage
                     RoomType.Begin or RoomType.End => true,
                     _ => c.RoomType.IsRandomMiddle()
                 }).Select(c => c.ScenePath).Distinct();
-                var loaded = await Task.WhenAll(paths.Select(path => LoadResourceAsync(tree, path, null)));
-                GD.Print($"[StageSession] {first.StageId} 首层规划资源预热 {loaded.Count(room => room != null)}/{loaded.Length}");
-                return loaded;
+                // 首层规划需要的场景分帧读取，避免一次提交大量共享脚本依赖的后台请求。
+                var loaded = new List<PackedScene?>();
+                foreach (string path in paths)
+                    loaded.Add(await RoomSceneLoader.LoadAsync(tree, path));
+                GD.Print($"[StageSession] {first.StageId} 首层规划资源预热 {loaded.Count(room => room != null)}/{loaded.Count}");
+                return loaded.ToArray();
             }
             catch (Exception ex)
             {
                 GD.PushWarning($"[StageSession] 首层预热失败，保留正常规划加载：{ex.Message}");
                 return [];
             }
+            finally { _activeRoomLoads--; }
         }
 
         private async Task<PackedScene?> LoadRoomAsync(string path)
         {
-            try { return await LoadResourceAsync(GetTree(), path, this); }
-            finally { _roomLoads.Remove(path); }
-        }
-
-        private static async Task<PackedScene?> LoadResourceAsync(SceneTree tree, string path, StageSession? owner)
-        {
-            bool loadStarted = false;
-            try
-            {
-                // 首次等待后才进入 finally，确保并行请求能先登记。
-                await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
-                if (owner != null && (!GodotObject.IsInstanceValid(owner) || !owner.IsInsideTree())) return null;
-                if (ResourceLoader.LoadThreadedRequest(path, "PackedScene") != Error.Ok) return null;
-                loadStarted = true;
-                _activeRoomLoads++;
-                while (true)
-                {
-                    switch (ResourceLoader.LoadThreadedGetStatus(path))
-                    {
-                        case ResourceLoader.ThreadLoadStatus.Loaded:
-                            var scene = ResourceLoader.LoadThreadedGet(path) as PackedScene;
-                            return owner == null || GodotObject.IsInstanceValid(owner) && owner.IsInsideTree() ? scene : null;
-                        case ResourceLoader.ThreadLoadStatus.InProgress:
-                            // 即使会话退出，已发出的资源请求也要等到结束才允许同步预热。
-                            await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
-                            break;
-                        default:
-                            GD.PushWarning($"[StageSession] 房间加载失败：{path}");
-                            return null;
-                    }
-                }
-            }
-            finally
-            {
-                if (loadStarted) _activeRoomLoads--;
-            }
+            _activeRoomLoads++;
+            try { return await RoomSceneLoader.LoadAsync(GetTree(), path, this); }
+            finally { _activeRoomLoads--; }
         }
 
         private async void ApplyStageAsync(StageConfig config, Vector2? landingPosition = null)
@@ -352,7 +344,7 @@ namespace Kuros.Systems.Stage
         public bool QueueTransition(StagePlan plan, IReadOnlyList<PackedScene> rooms,
             Vector2? landingPosition = null, Func<bool>? stillValid = null)
         {
-            if (_transitionInProgress || _generator == null
+            if (_transitionInProgress || !IsInsideTree() || IsQueuedForDeletion() || _generator == null
                 || _generator.GetNodeOrNull<Node2D>(_generator.WorldNodePath) == null
                 || (plan.Config.RouteMode == StageRouteMode.Grid && plan.GridLayout == null)
                 || rooms.Count != plan.RoomPaths.Count || !rooms.All(room => room.CanInstantiate()))
@@ -365,6 +357,7 @@ namespace Kuros.Systems.Stage
         private void ApplyStage(StagePlan plan, IReadOnlyList<PackedScene> rooms,
             Vector2? landingPosition, Func<bool>? stillValid)
         {
+            if (!IsInstanceValid(this) || !IsInsideTree() || IsQueuedForDeletion() || !IsInstanceValid(_generator)) return;
             if (stillValid?.Invoke() == false)
             {
                 _transitionInProgress = false;

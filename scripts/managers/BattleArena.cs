@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Kuros.Core;
+using Kuros.Core.Events;
 using Kuros.Utils;
 
 namespace Kuros.Managers
@@ -35,6 +36,7 @@ namespace Kuros.Managers
         public float BoundaryThickness { get; set; } = 100f;
 
         [Export] public bool AllowPlayerEntryFromOutside { get; set; } = true;
+        [Export] public bool PlayBattleSounds { get; set; } = true;
         [Export(PropertyHint.Range, "0,100,1,or_greater")]
         public float PlayerEntryInset { get; set; } = 12f;
 
@@ -95,6 +97,7 @@ namespace Kuros.Managers
         private BattleArenaBoundary? _boundaryWalls;
         private float _checkTimer = 0f;
         private bool _isBattleActive = false;
+        public bool IsBattleActive => _isBattleActive;
         private List<GameActor> _trackedEnemies = new();
         private readonly List<GameActor> _detectedScratch = new(); // 复用缓冲区，避免每0.3s分配新列表
         private bool _triggerUsed = false;      // TriggerBattleOnce 仅一次标志（全局）
@@ -110,14 +113,17 @@ namespace Kuros.Managers
         /// locked=true：波次进行中，禁止自动 DeactivateBattle。
         /// locked=false：所有波次结束，恢复正常自动停用逻辑。
         /// </summary>
-        public void SetForceLock(bool locked)
+        public void SetForceLock(bool locked) => ApplyForceLock(locked, interrupted: false);
+
+        // 波次中断时仍按原条件拆墙和通知监听器，但不把清理报告为一次正常战斗结束。
+        internal void ApplyForceLock(bool locked, bool interrupted)
         {
             _forceLocked = locked;
             GameLogger.Debug(nameof(BattleArena), $"SetForceLock({locked})");
 
             // 解锁时若当前无敌人且已持续满最短时长则立即停用
             if (!locked && _isBattleActive && _trackedEnemies.Count == 0 && _minRemaining <= 0f)
-                DeactivateBattle();
+                DeactivateBattle(interrupted);
         }
 
         public override void _Ready()
@@ -273,6 +279,7 @@ namespace Kuros.Managers
         /// </summary>
         private void ActivateBattle()
         {
+            bool entering = !_isBattleActive;
             _isBattleActive = true;
 
             GameLogger.Info(nameof(BattleArena), $"战斗激活：检测到 {_trackedEnemies.Count} 个敌人，创建空气墙");
@@ -280,14 +287,16 @@ namespace Kuros.Managers
             // 创建空气墙
             CreateBoundaryWalls();
 
+            if (entering && PlayBattleSounds) CombatFeedbackEvents.SetBattle(this, true);
             EmitSignal(SignalName.BattleStarted);
         }
 
         /// <summary>
         /// 停用战斗：移除空气墙。
         /// </summary>
-        private void DeactivateBattle()
+        private void DeactivateBattle(bool interrupted = false)
         {
+            bool completed = _isBattleActive && !interrupted;
             _isBattleActive = false;
 
             GameLogger.Info(nameof(BattleArena), "战斗完成：所有敌人已击杀，移除空气墙");
@@ -296,6 +305,7 @@ namespace Kuros.Managers
             RemoveBoundaryWalls();
 
             _trackedEnemies.Clear();
+            if (completed && PlayBattleSounds) CombatFeedbackEvents.SetBattle(this, false);
             EmitSignal(SignalName.BattleEnded);
         }
 
@@ -309,12 +319,13 @@ namespace Kuros.Managers
                 return; // 已经存在
             }
 
-            var arenaRect = new Rect2(GlobalPosition - ArenaSize / 2f, ArenaSize);
-
             _boundaryWalls = new BattleArenaBoundary
             {
                 Name = $"BattleArenaBoundary_{GetInstanceId()}",
-                ArenaRect = arenaRect,
+                // 两个节点同父，边界和入场判定共用战区的局部矩形及完整变换。
+                Transform = this.Transform,
+                RectIsLocal = true,
+                ArenaRect = new Rect2(-ArenaSize / 2f, ArenaSize),
                 WallThickness = BoundaryThickness,
                 CollisionLayer = BoundaryCollisionLayer,
                 CollisionMask = BoundaryCollisionMask,
@@ -394,7 +405,7 @@ namespace Kuros.Managers
                 TriggerArea.BodyEntered -= OnTriggerBodyEntered;
             }
             RemoveBoundaryWalls();
-            DeactivateBattle();
+            DeactivateBattle(interrupted: true);
             _trackedEnemies.Clear();
         }
     }

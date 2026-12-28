@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Godot;
 using Kuros.Builds.BuildCore;
@@ -41,7 +40,7 @@ namespace Kuros.Builds.Throw
         [Export] public Color BandColor { get; set; } = new Color(0.3f, 1f, 0.6f, 0.15f);
 
         /// <summary>敌人碰撞层(物理查询 mask;SlowHitArea 同约定:Layer2=enemies)。</summary>
-        private const uint EnemyCollisionMask = 2u;
+        [Export(PropertyHint.Layers2DPhysics)] public uint EnemyCollisionMask { get; set; } = 2u;
 
         private readonly List<Node2D> _pieces = new();
         private readonly List<(Vector2 A, Vector2 B)> _segmentsLocal = new(); // 效果本地系,仅供视觉
@@ -63,21 +62,42 @@ namespace Kuros.Builds.Throw
 
         private float SlowMultiplier => Mathf.Max(1f - SlowPercent / 100f, 0.1f);
 
+        private bool Active => IsInsideTree() && !IsQueuedForDeletion() && AttackContext.Live(Actor);
+
+        private bool CanLink(Node2D piece) => AttackContext.SameRoom(Actor, piece)
+            && piece.IsInGroup(ThrowCoreEffect.ThrowCoreFurnitureGroup);
+
+        private bool CanAffect(GameActor enemy) => Active && enemy != Actor && AttackContext.Live(enemy)
+            && enemy.AcceptsAttackContact && DamageDispatcher.GetFaction(enemy) == TargetableFactions.Enemy
+            && AttackContext.SameRoom(Actor, enemy) && enemy.CanBeAffected(null);
+
         protected override void OnTick(double delta)
         {
-            if (Actor == null || TierValues.Length == 0) return;
+            if (!Active || TierValues.Length == 0)
+            {
+                _lineHits.Clear();
+                ClearSlows();
+                if (IsInstanceValid(_overlay)) _overlay!.Visible = false;
+                return;
+            }
             float dt = (float)delta;
 
             CollectPiecesAndSegments();
 
             // 物理查询降频:穿线判定以 ScanInterval 为步长(伤害节奏 HitInterval ≫ 步长,实时性无损)
             _scanAccum += dt;
-            if (_scanAccum >= ScanInterval)
+            if (_segmentsLocal.Count == 0)
+            {
+                // 最后一条线消失时也要释放计时，原端点重新连线算一次新接触。
+                _lineHits.Clear();
+            }
+            else if (_scanAccum >= ScanInterval)
             {
                 _scanAccum = 0f;
                 TickLinkDamage(ScanInterval);
             }
 
+            if (!Active) return;
             TickSlowExpiry(dt);
             UpdateOverlay();
         }
@@ -89,7 +109,7 @@ namespace Kuros.Builds.Throw
             _pieces.Clear();
             foreach (Node node in GetTree().GetNodesInGroup(ThrowCoreEffect.ThrowCoreFurnitureGroup))
             {
-                if (node is Node2D n2 && IsInstanceValid(n2) && n2.IsInsideTree())
+                if (node is Node2D n2 && CanLink(n2))
                     _pieces.Add(n2);
             }
 
@@ -101,10 +121,10 @@ namespace Kuros.Builds.Throw
             {
                 for (int j = i + 1; j < _pieces.Count; j++)
                 {
-                    Vector2 a = ToLocalPos(_pieces[i].GlobalPosition);
-                    Vector2 b = ToLocalPos(_pieces[j].GlobalPosition);
+                    Vector2 a = _pieces[i].GlobalPosition;
+                    Vector2 b = _pieces[j].GlobalPosition;
                     if (a.DistanceTo(b) <= range)
-                        _segmentsLocal.Add((a, b));
+                        _segmentsLocal.Add((ToLocalPos(a), ToLocalPos(b)));
                 }
             }
         }
@@ -114,10 +134,12 @@ namespace Kuros.Builds.Throw
         private void TickLinkDamage(float dt)
         {
             _activeKeys.Clear();
-            if (_pieces.Count < 2) return;
-
             var space = Actor?.GetWorld2D()?.DirectSpaceState;
-            if (space == null) return;
+            if (space == null)
+            {
+                _lineHits.Clear();
+                return;
+            }
 
             float range = CurrentLinkRange;
             float radius = LineHalfWidth;
@@ -128,8 +150,8 @@ namespace Kuros.Builds.Throw
                 {
                     Node2D pieceA = _pieces[i];
                     Node2D pieceB = _pieces[j];
-                    if (!IsInstanceValid(pieceA) || !IsInstanceValid(pieceB)) continue;
-                    if (!pieceA.IsInsideTree() || !pieceB.IsInsideTree()) continue;
+                    if (!Active) return;
+                    if (!CanLink(pieceA) || !CanLink(pieceB)) continue;
 
                     Vector2 a = pieceA.GlobalPosition;
                     Vector2 b = pieceB.GlobalPosition;
@@ -142,12 +164,12 @@ namespace Kuros.Builds.Throw
                     // 胶囊带:半径 = 带宽;长轴沿线段(局部 Y 轴旋转到线段方向)
                     Vector2 dir = (b - a).Normalized();
                     float len = a.DistanceTo(b);
-                    var capsule = new CapsuleShape2D
+                    using var capsule = new CapsuleShape2D
                     {
                         Radius = radius,
                         Height = len + radius * 2f,
                     };
-                    var query = new PhysicsShapeQueryParameters2D
+                    using var query = new PhysicsShapeQueryParameters2D
                     {
                         Shape = capsule,
                         Transform = new Transform2D(Mathf.Atan2(-dir.X, dir.Y), (a + b) * 0.5f),
@@ -156,21 +178,21 @@ namespace Kuros.Builds.Throw
                         CollideWithBodies = true,
                     };
 
-                    var hitIds = new HashSet<ulong>(); // 同一线内同一敌人的多个碰撞体只计一次
-                    foreach (var result in space.IntersectShape(query))
+                    foreach (var result in space.IntersectShape(query, 256))
                     {
                         if (!result.TryGetValue("collider", out var collider)) continue;
-                        if (collider.As<GodotObject>() is not Node hitNode) continue;
+                        if (collider.As<GodotObject>() is not Node hitNode || !IsInstanceValid(hitNode)
+                            || !hitNode.IsInsideTree() || hitNode.IsQueuedForDeletion()) continue;
 
                         var receiver = DamageDispatcher.ResolveDamageReceiver(hitNode, TargetableFactions.Enemy);
                         if (receiver is not GameActor enemy
-                            || !IsInstanceValid(enemy)
-                            || enemy.IsDeadOrDying)
+                            || hitNode != enemy && hitNode != enemy.CombatHitArea || !CanAffect(enemy))
                             continue;
-                        if (!hitIds.Add(enemy.GetInstanceId())) continue;
 
-                        var key = new LineKey(enemy, keyA, keyB);
-                        _activeKeys.Add(key);
+                        // 前一击的回调可能撤销卡牌或移走端点。
+                        if (!CanLink(pieceA) || !CanLink(pieceB)) break;
+                        var key = new LineKey(enemy.GetInstanceId(), keyA, keyB);
+                        if (!_activeKeys.Add(key)) continue;
 
                         if (!_lineHits.TryGetValue(key, out float progress))
                         {
@@ -204,9 +226,7 @@ namespace Kuros.Builds.Throw
             var stale = new List<LineKey>();
             foreach (var key in _lineHits.Keys)
             {
-                if (!_activeKeys.Contains(key)
-                    || !IsInstanceValid(key.Enemy)
-                    || key.Enemy.IsDeadOrDying)
+                if (!_activeKeys.Contains(key))
                     stale.Add(key);
             }
             foreach (var key in stale)
@@ -215,16 +235,11 @@ namespace Kuros.Builds.Throw
 
         private void DealHit(GameActor enemy)
         {
-            // 免疫目标与连线零交互（同"免疫目标不构成遮挡"准则）：伤害本会被目标自己的守门拒掉，
-            // 但减速半场走的是 SharedSpeedSlowManager（无 CanBeAffected 门）——这里统一跳。
-            // 例：常态免伤的机枪台（悬挂）穿线无伤害也无减速；进入 Attack 弱点窗口后恢复结算。
-            if (!enemy.CanBeAffected(null))
-                return;
-
             DamageDispatcher.DealDamage(enemy, Damage, enemy.GlobalPosition, Actor,
                 DamageSource.AreaEffect, TargetableFactions.Enemy, false);
 
-            if (!enemy.ActiveImmunities.HasFlag(ImmunityFlags.SpeedSlow))
+            // 穿线减速独立于伤害免疫。伤害回调可能已移除卡牌或令目标死亡。
+            if (CanAffect(enemy) && !enemy.ActiveImmunities.HasFlag(ImmunityFlags.SpeedSlow))
             {
                 if (!_slowRemaining.ContainsKey(enemy))
                 {
@@ -244,15 +259,8 @@ namespace Kuros.Builds.Throw
 
             foreach (var enemy in new List<GameActor>(_slowRemaining.Keys))
             {
-                if (!IsInstanceValid(enemy) || enemy.IsDeadOrDying)
-                {
-                    _slowRemaining.Remove(enemy);
-                    SharedSpeedSlowManager.Clear(enemy);
-                    continue;
-                }
-
                 float remaining = _slowRemaining[enemy] - dt;
-                if (remaining <= 0f)
+                if (remaining <= 0f || !AttackContext.Live(enemy) || !AttackContext.SameRoom(Actor, enemy))
                 {
                     _slowRemaining.Remove(enemy);
                     SharedSpeedSlowManager.Remove(enemy, SlowMultiplier);
@@ -280,6 +288,7 @@ namespace Kuros.Builds.Throw
                 AddChild(_overlay);
             }
 
+            _overlay.Visible = true;
             _overlay.Segments.Clear();
             foreach (var (a, b) in _segmentsLocal)
                 _overlay.Segments.Add((a, b));
@@ -292,13 +301,16 @@ namespace Kuros.Builds.Throw
             return global;
         }
 
+        private void ClearSlows()
+        {
+            foreach (var enemy in _slowRemaining.Keys)
+                SharedSpeedSlowManager.Remove(enemy, SlowMultiplier);
+            _slowRemaining.Clear();
+        }
+
         public override void OnRemoved()
         {
-            foreach (var enemy in new List<GameActor>(_slowRemaining.Keys))
-            {
-                SharedSpeedSlowManager.Remove(enemy, SlowMultiplier);
-            }
-            _slowRemaining.Clear();
+            ClearSlows();
             _lineHits.Clear();
             _activeKeys.Clear();
 
@@ -310,36 +322,8 @@ namespace Kuros.Builds.Throw
             base.OnRemoved();
         }
 
-        /// <summary>命中计时键 = (敌人, 线无序块对)。线身份用块实例 id 归一化,与帧无关。</summary>
-        private readonly struct LineKey
-        {
-            public readonly GameActor Enemy;
-            public readonly ulong A;
-            public readonly ulong B;
-
-            public LineKey(GameActor enemy, ulong a, ulong b)
-            {
-                Enemy = enemy;
-                A = a;
-                B = b;
-            }
-
-            public override bool Equals(object? obj)
-            {
-                return obj is LineKey other
-                    && ReferenceEquals(Enemy, other.Enemy)
-                    && A == other.A
-                    && B == other.B;
-            }
-
-            public override int GetHashCode()
-            {
-                ulong hash = A * 0x9E3779B97F4A7C15UL
-                           ^ (B + 0x9E3779B97F4A7C15UL + (A << 6) + (A >> 2))
-                           ^ (Enemy?.GetInstanceId() ?? 0UL) * 0xBF58476D1CE4E5B9UL;
-                return (int)(hash ^ (hash >> 32));
-            }
-        }
+        // 只保留命中时的数值 ID。清理过期键时敌人和端点可能已释放。
+        private readonly record struct LineKey(ulong EnemyId, ulong A, ulong B);
 
         // ── 连线视觉(挂效果节点下,本地系坐标)──────────────────────────
 

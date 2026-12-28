@@ -1,8 +1,11 @@
 using System.Collections.Generic;
 using Godot;
+using Kuros.Audio;
 using Kuros.Core;
 using Kuros.Core.Effects;
 using Kuros.Core.Events;
+using Kuros.Items;
+using Kuros.Systems.Inventory;
 
 namespace Kuros.Fx
 {
@@ -16,7 +19,7 @@ namespace Kuros.Fx
     ///   - 伤害逻辑：AttackArea 范围内每 DamageInterval 秒造成一次伤害并使目标速度归零。
     ///   - 基础逻辑和规范严格按照 EFFECT_STANDARD.md
     /// </summary>
-    public partial class BoomerangAttackEffect : Node2D, IFacingDirectional, IAttackerProvider, IThrowFlightDistance
+    public partial class BoomerangAttackEffect : Node2D, IFacingDirectional, IAttackerProvider, IThrowFlightDistance, IThrowSourceStack, IThrowWeaponSoundReceiver
     {
         [ExportCategory("Movement")]
         [Export(PropertyHint.Range, "50,5000,10")] public float Speed = 1800f;
@@ -94,6 +97,10 @@ namespace Kuros.Fx
 
         /// <summary>生成侧注入本次投掷距离（与预览同一解析真源;见 IThrowFlightDistance）。</summary>
         public void SetThrowFlightDistance(float distance) => _flightDistance = distance;
+        private InventoryItemStack? _sourceStack;
+        public void SetThrowSourceStack(InventoryItemStack source) => _sourceStack = source;
+        private WeaponSoundProfile? _weaponSound;
+        public void SetWeaponSound(WeaponSoundProfile? source) => _weaponSound = source;
         private Node? _afterimage;
 
         private readonly Dictionary<GameActor, float> _actorTimers = new();
@@ -173,7 +180,8 @@ namespace Kuros.Fx
                 _initialized = true;
                 _afterimage?.Call("start");
 
-                bool faceRight = _attacker?.FacingRight ?? FacingRight;
+                // 代投方向由出手者决定，玩家只提供伤害归属与回收目标。
+                bool faceRight = _sourceStack != null ? FacingRight : _attacker?.FacingRight ?? FacingRight;
                 // 注入距离优先：匀减速模型下最远 = v0×ReturnTime/2 → v0 = 2×距离/ReturnTime；
                 // 未注入回退 Speed（行为不变）
                 float v0 = _flightDistance > 0f && ReturnTime > 0.01f
@@ -401,6 +409,8 @@ namespace Kuros.Fx
         {
             if (_elapsed < HitPlayerDelay) return;
             _caught = true;
+            if (AudioManager.Instance is { } audio && audio.Weapons?.ResolveReturn(_weaponSound) is { } cue)
+                audio.PlayOneShotAt(cue, GetWorld2D(), GlobalPosition);
             Destroy();
         }
 
@@ -413,9 +423,22 @@ namespace Kuros.Fx
 
         private void ResetThrowCooldown()
         {
-            if (_attacker is not SamplePlayer player) return;
+            if (_attacker is not SamplePlayer player || !GodotObject.IsInstanceValid(player)) return;
             var quickBar = player.InventoryComponent?.QuickBar;
             if (quickBar == null) return;
+
+            if (_sourceStack != null)
+            {
+                // 扩容可能改变槽位。原栈已离开快捷栏时直接退出，不清其他武器的冷却。
+                for (int i = 0; i < quickBar.SlotCount; i++)
+                {
+                    if (!ReferenceEquals(quickBar.GetStack(i), _sourceStack)) continue;
+                    _sourceStack.ThrowCooldownRemaining = 0f;
+                    player.InventoryComponent?.NotifyCombatWeaponResolutionChanged();
+                    break;
+                }
+                return;
+            }
 
             var weaponId = SourceWeaponItemId;
             if (!string.IsNullOrEmpty(weaponId))

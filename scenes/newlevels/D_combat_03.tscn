@@ -1,4 +1,4 @@
-[gd_scene load_steps=23 format=3 uid="uid://cnjjjsxd4nhct"]
+[gd_scene load_steps=24 format=3 uid="uid://cnjjjsxd4nhct"]
 
 [ext_resource type="Script" uid="uid://dmqu7phxi8gbi" path="res://scripts/managers/BattleArena.cs" id="2_evafd"]
 
@@ -33,6 +33,7 @@
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="grid_room_content"]
 
 [ext_resource type="PackedScene" uid="uid://eh14o5h1x2oo" path="res://scenes/actors/etc/WarmingC.tscn" id="blocked_warning"]
+[ext_resource type="Material" path="res://shaders/materials/floors/D_grid.tres" id="floor_material"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_mxkb7"]
 size = Vector2(5000, 2200)
@@ -57,7 +58,7 @@ outlines = Array[PackedVector2Array]([PackedVector2Array(-2498, -800, 2495, -793
 source_geometry_mode = 2
 agent_radius = 80.0
 
-[node name="D3" type="Node2D"]
+[node name="D_combat_03" type="Node2D"]
 y_sort_enabled = true
 script = ExtResource("grid_room_content")
 
@@ -133,6 +134,7 @@ DebugLineWidth = 8.0
 
 [node name="Floor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 texture = ExtResource("8_ok064")
 
 [node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]

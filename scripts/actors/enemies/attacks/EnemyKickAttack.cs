@@ -17,6 +17,9 @@ namespace Kuros.Actors.Enemies.Attacks
     public partial class EnemyKickAttack : EnemyAttackTemplate
     {
         protected override bool RequiresAttackArea => true;
+        protected override Vector2 ContactDirection => _dashDirection;
+        protected override bool AppliesContactKnockback =>
+            !RequireAnimationHitTrigger || _animationHitCount == KnockbackOnHitIndex;
         // 区域由基类统一提供：TriggerAreaPath（触发判定区；未配置 = 不做额外位置限制）
         // 与 DamageAreaPath（伤害区；未配置不执行区域伤害）。旧的 DetectionAreaPath / KickAttackAreaPath 已并入基类。
 
@@ -49,6 +52,7 @@ namespace Kuros.Actors.Enemies.Attacks
 		private bool _playerInsideDetection;
 
         private Vector2 _dashDirection = Vector2.Right;
+        private Vector2 _dashPreviousPosition;
 		private Vector2 _dashTarget;
 		private bool _isDashing;
 		private bool _dashFinalized;
@@ -145,6 +149,7 @@ namespace Kuros.Actors.Enemies.Attacks
         protected override void OnActivePhase()
         {
 			if (Enemy == null) return;
+			_dashPreviousPosition = Enemy.GlobalPosition;
 			_isDashing = true;
 			Enemy.Velocity = _dashDirection * DashSpeed;
 
@@ -371,7 +376,9 @@ namespace Kuros.Actors.Enemies.Attacks
 			if (DestroyFurnitureDuringDash)
 				EnemyDashPropClearer.ClearAhead(Enemy, _dashDirection, PropClearLength, PropClearHeight);
 
-				_dashTimeElapsed += (float)delta;
+			// 本帧写入的速度由攻击状态在下一个物理步推进。
+			float remainingTime = DashDuration - _dashTimeElapsed;
+			_dashTimeElapsed += (float)delta;
 
 			// 最短冲刺时间计时
 			if (!_canAttemptKickAttack && _dashTimeElapsed >= MinDashTimeBeforeAttack)
@@ -380,7 +387,7 @@ namespace Kuros.Actors.Enemies.Attacks
 			}
 
 			// 冲刺持续时间到达，停止移动（Active 阶段由 ActiveDuration 计时结束）
-			if (_dashTimeElapsed >= DashDuration)
+			if (remainingTime <= 0f)
 			{
 				_dashFinalized = true;
 				_isDashing = false;
@@ -388,12 +395,20 @@ namespace Kuros.Actors.Enemies.Attacks
 				return;
 			}
 
-			// 命中检测：不中断冲刺，重叠期间可持续触发（启用动画事件触发时跳过此处）
-			if (!RequireAnimationHitTrigger && _canAttemptKickAttack && Enemy.PlayerTarget != null && IsPlayerInsideKickAttackZone(Enemy.PlayerTarget))
+			// 动画驱动模式只认 hit 帧。接触模式下穿透目标沿途受击，玩家仍能截停。
+			if (!RequireAnimationHitTrigger && _canAttemptKickAttack)
 			{
-				FinishDash(forceKick: true);
-				return;
+				float activeFraction = delta > 0
+					? Mathf.Clamp((_dashTimeElapsed - MinDashTimeBeforeAttack) / (float)delta, 0f, 1f)
+					: 0f;
+				CheckDashContacts(DamageArea, (_dashPreviousPosition - Enemy.GlobalPosition) * activeFraction, _dashDirection);
+				if (Enemy.PlayerTarget != null && IsPlayerInsideKickAttackZone(Enemy.PlayerTarget))
+				{
+					FinishDash(forceKick: true);
+					return;
+				}
 			}
+			_dashPreviousPosition = Enemy.GlobalPosition;
 
 			Vector2 toTarget = _dashTarget - Enemy.GlobalPosition;
 			float projected = toTarget.Dot(_dashDirection);
@@ -403,15 +418,10 @@ namespace Kuros.Actors.Enemies.Attacks
 				return;
 			}
 
-			float maxStep = DashSpeed * (float)delta;
-			if (toTarget.LengthSquared() <= maxStep * maxStep)
-			{
-				FinishDash();
-				return;
-			}
-
-			// 持续冲刺，直到抵达终点或由基类时序切入 Recovery
-			Enemy.Velocity = _dashDirection * DashSpeed;
+			// 最后一步只走剩余距离，避免高速下提前一帧停住。
+			float remaining = Mathf.Min(projected, DashSpeed * remainingTime);
+			float speed = delta > 0 ? Mathf.Min(DashSpeed, remaining / (float)delta) : DashSpeed;
+			Enemy.Velocity = _dashDirection * speed;
 		}
 
 		private void FinishDash(bool forceKick = false)

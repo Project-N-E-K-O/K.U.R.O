@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="BuildEffectDefinition" load_steps=6 format=3 uid="uid://bkubrnbp8ghir"]
+
+[ext_resource type="Script" uid="uid://fd5076f50ca0" path="res://scripts/actors/enemies/attacks/AttackEffectEntry.cs" id="1_entry"]
+[ext_resource type="Script" uid="uid://3bb6nng4vb53" path="res://scripts/systems/BuildEffectDefinition.cs" id="2_def"]
+[ext_resource type="PackedScene" path="res://scenes/builds/replica/ReplicaPincerEffect.tscn" id="3_scene"]
+[ext_resource type="Texture2D" uid="uid://dabxdflvss2xs" path="res://assets/art/godot_icon.png" id="4_icon"]
+
+[sub_resource type="Resource" id="CardEffect"]
+script = ExtResource("1_entry")
+Scene = ExtResource("3_scene")
+EffectOffset = Vector2(nan, nan)
+PropertyOverrides = Dictionary[String, Variant]({
+"Cooldown": 4.0,
+"Duration": 0.0,
+"TierValues": Array[float]([0.6, 0.9, 1.2])
+})
+
+[resource]
+script = ExtResource("2_def")
+EffectId = "BuildReplica_B_001"
+DisplayName = "夹击"
+Description = "本体与玩家投影同一招命中同一敌人，免持续耗电{0}/{1}/{2}秒。全组共享4秒冷却，诱饵受击仍扣电。"
+BuildClass = "Replica"
+MaxStacks = 3
+Icon = ExtResource("4_icon")
+EffectEntries = Array[ExtResource("1_entry")]([SubResource("CardEffect")])

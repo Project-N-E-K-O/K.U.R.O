@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ItemDefinition" load_steps=14 format=3 uid="uid://dtv412g1klamn"]
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=15 format=3 uid="uid://dtv412g1klamn"]
 
 [ext_resource type="Script" uid="uid://b4tcdtjy6u7ee" path="res://scripts/items/attributes/ItemAttributeEntry.cs" id="1_3xlkm"]
 [ext_resource type="Script" uid="uid://bv0es4osw3x0r" path="res://scripts/items/effects/ItemEffectEntry.cs" id="2_6ffm0"]
@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" uid="uid://d2iyp7mlm7ap" path="res://scenes/actors/etc/EmojiBoom_happy.tscn" id="7_happy"]
 [ext_resource type="PackedScene" uid="uid://v4w40uxcfxem" path="res://scenes/actors/etc/EmojiBoom_neutral.tscn" id="8_neutral"]
 [ext_resource type="PackedScene" uid="uid://c5kj5kfho7gcf" path="res://scenes/actors/etc/EmojiBoom_scared.tscn" id="9_scared"]
+[ext_resource type="Resource" path="res://resources/audio/weapon/profiles/EmojiBomb.tres" id="weaponaudio"]
 
 [sub_resource type="Resource" id="Attribute_AttackPower"]
 script = ExtResource("1_3xlkm")
@@ -73,4 +74,5 @@ ThrowParabolicPeakHeight = 100.0
 ThrowHorizontalDistance = 700.0
 ThrowParabolicLandingYOffset = 250.0
 ThrowWeaponCooldown = 3.0
+WeaponAudio = ExtResource("weaponaudio")
 WorldScenePath = "uid://b81xhi3r08vha"

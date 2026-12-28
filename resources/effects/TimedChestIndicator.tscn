@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3 uid="uid://bbct0gns8kpnr"]
+
+[ext_resource type="Script" uid="uid://86rqh1y5dvm0" path="res://scripts/ui/TimedChestIndicator.cs" id="indicator"]
+
+[node name="TimedChestIndicator" type="Node2D"]
+script = ExtResource("indicator")
+FrameIrregularity = 0.01

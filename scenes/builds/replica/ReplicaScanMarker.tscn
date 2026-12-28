@@ -1,0 +1,17 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/builds/replica/ReplicaScanMarker.cs" id="1_marker"]
+[ext_resource type="Texture2D" path="res://assets/builds/replica/ReplicaPortraits.png" id="2_portraits"]
+[ext_resource type="Shader" path="res://shaders/fx/replica_scan_marker.gdshader" id="3_projection"]
+
+[sub_resource type="ShaderMaterial" id="Projection"]
+resource_local_to_scene = true
+shader = ExtResource("3_projection")
+
+[node name="ReplicaScanMarker" type="Sprite2D"]
+top_level = true
+z_index = 12
+texture_filter = 2
+material = SubResource("Projection")
+texture = ExtResource("2_portraits")
+script = ExtResource("1_marker")

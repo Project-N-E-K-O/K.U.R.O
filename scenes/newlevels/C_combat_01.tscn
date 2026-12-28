@@ -1,4 +1,4 @@
-[gd_scene load_steps=36 format=3 uid="uid://bradsj7ehlbdl"]
+[gd_scene load_steps=37 format=3 uid="uid://bradsj7ehlbdl"]
 
 [ext_resource type="Script" uid="uid://dmqu7phxi8gbi" path="res://scripts/managers/BattleArena.cs" id="2_mjtxb"]
 [ext_resource type="Script" uid="uid://orymlwdqv2xq" path="res://scripts/controllers/WaveSpawnManager.cs" id="3_18ol2"]
@@ -14,6 +14,7 @@
 [ext_resource type="PackedScene" uid="uid://bvps5t0s8owhw" path="res://scenes/actors/characters/Enemy_C1_waiterA.tscn" id="14_huhdx"]
 [ext_resource type="PackedScene" uid="uid://cofm45kotvgto" path="res://scenes/actors/characters/Enemy_B1_fat.tscn" id="14_ym6vj"]
 [ext_resource type="PackedScene" uid="uid://dtnlow2ek5g46" path="res://scenes/items/Furniture_C_chairB.tscn" id="16_1tefx"]
+[ext_resource type="Material" path="res://shaders/materials/floors/C_diamond_a.tres" id="floor_material"]
 [ext_resource type="PackedScene" uid="uid://bj81vpm6lg1b8" path="res://scenes/actors/characters/Enemy_Normal_guard3.tscn" id="16_dqolc"]
 [ext_resource type="PackedScene" uid="uid://dnq70gu3rymcb" path="res://scenes/items/Furniture_C_chairB_fwd.tscn" id="17_hph5m"]
 [ext_resource type="PackedScene" uid="uid://bjjo7k06e4sqb" path="res://scenes/items/Furniture_C_tableSquareA.tscn" id="18_x1e6t"]
@@ -175,6 +176,7 @@ DebugLineWidth = 8.0
 
 [node name="floor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 texture = ExtResource("14_ave2d")
 script = ExtResource("floor_visual_script")
 NorthExteriorTexture = ExtResource("floor_reflection_texture")

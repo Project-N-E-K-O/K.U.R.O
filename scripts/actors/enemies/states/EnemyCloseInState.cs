@@ -87,7 +87,7 @@ namespace Kuros.Actors.Enemies.States
 
 			Enemy.Velocity = _rushDirection * speed;
 
-			Enemy.MoveAndSlide();
+			Enemy.MoveEnemy();
 			Enemy.ClampPositionToScreen();
 		}
 

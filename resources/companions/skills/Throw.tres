@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="P2SupportSkillDefinition" load_steps=7 format=3 uid="uid://bh23iln5717ec"]
+
+[ext_resource type="Script" uid="uid://d124vg730xpg2" path="res://scripts/companions/P2SkillBranch.cs" id="branch"]
+[ext_resource type="Resource" uid="uid://cochybpyyvecn" path="res://resources/companions/skills/branches/Throw_Counter.tres" id="counter"]
+[ext_resource type="Script" uid="uid://0n7fwng0lu0v" path="res://scripts/companions/P2ThrowSkillHandler.cs" id="handler"]
+[ext_resource type="Script" uid="uid://l73cfa0sxqwa" path="res://scripts/companions/P2SupportSkillDefinition.cs" id="skill"]
+[ext_resource type="Resource" uid="uid://d0hnmgq5ufrxo" path="res://resources/companions/skills/branches/Throw_Thrown.tres" id="thrown"]
+
+[sub_resource type="Resource" id="settings"]
+script = ExtResource("handler")
+ActionImpact = 0.2
+HandlerId = "throw"
+EvaluateLast = true
+
+[resource]
+script = ExtResource("skill")
+SkillId = "support_throw"
+DisplayName = "投掷支援"
+Description = "空闲时，Yui 轮流使用你未手持且冷却完毕的投掷武器，优先攻击离你最近的可达敌人。与你共用武器冷却。"
+CooldownSeconds = 1.0
+CastRange = 0.0
+ShowInCommandWheel = false
+Handler = SubResource("settings")
+UnlockPrice = 3
+Branches = Array[ExtResource("branch")]([ExtResource("counter"), ExtResource("thrown")])

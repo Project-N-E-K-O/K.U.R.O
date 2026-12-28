@@ -6,6 +6,18 @@
 
 [node name="HorExtWall_B_Bar" instance=ExtResource("1_base")]
 
+[node name="window_outline" parent="WallLayers" index="1"]
+visible = false
+
+[node name="window_outline2" parent="WallLayers" index="2"]
+visible = false
+
+[node name="window" parent="WallLayers" index="3"]
+visible = false
+
+[node name="window2" parent="WallLayers" index="4"]
+visible = false
+
 [node name="Wall" type="Sprite2D" parent="." index="2"]
 position = Vector2(0, -25)
 scale = Vector2(0.85, 0.85)

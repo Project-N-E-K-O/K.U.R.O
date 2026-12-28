@@ -1,5 +1,7 @@
 using Godot;
 using System.Collections.Generic;
+using Kuros.Core;
+using Kuros.Fx;
 
 namespace Kuros.Effects
 {
@@ -9,8 +11,11 @@ namespace Kuros.Effects
     /// 段挂父节点而非子节点，故不能用子节点计数，改为跟踪段引用。
     /// </summary>
     [GlobalClass]
-    public partial class FireWall : Node2D
+    public partial class FireWall : Node2D, IAttackContextReceiver
     {
+        public GameActor? Attacker { get; set; }
+        public AttackContext? AttackContext { get; set; }
+
         [Export] public Godot.Collections.Array<SceneSpawnEntry> Segments { get; set; } = new();
 
         private readonly List<Node> _spawnedSegments = new();
@@ -42,17 +47,21 @@ namespace Kuros.Effects
 
         private void SpawnSegments()
         {
+            if (!IsInsideTree() || IsQueuedForDeletion() || AttackContext?.IsCancelled == true
+                || EnemyAttackLifetime.IsCancelled(this)) return;
             var parent = GetParent();
             foreach (var seg in Segments)
             {
                 if (seg?.Scene == null) continue;
                 var instance = seg.Scene.Instantiate();
-                parent.AddChild(instance);
+                if (!AttackContext.TryBind(instance, Attacker, AttackContext)) { instance.Free(); continue; }
+                EnemyAttackLifetime.Inherit(instance, this);
                 if (instance is Node2D n)
                 {
-                    n.GlobalPosition = GlobalPosition + seg.Position * Scale;
                     n.Scale *= Scale;
+                    DestructionVisuals.PlaceAndAdd(n, parent, GlobalPosition + seg.Position * Scale);
                 }
+                else parent.AddChild(instance);
                 _spawnedSegments.Add(instance);
             }
         }

@@ -1,4 +1,4 @@
-[gd_scene load_steps=40 format=3 uid="uid://cj1q1n0bi157q"]
+[gd_scene load_steps=42 format=3 uid="uid://cj1q1n0bi157q"]
 
 [ext_resource type="Script" uid="uid://dmqu7phxi8gbi" path="res://scripts/managers/BattleArena.cs" id="2_a4c6m"]
 [ext_resource type="Script" uid="uid://orymlwdqv2xq" path="res://scripts/controllers/WaveSpawnManager.cs" id="3_8qnet"]
@@ -23,6 +23,8 @@
 [ext_resource type="PackedScene" uid="uid://dsfadn8x6iwkh" path="res://scenes/items/Furniture_B_plantA.tscn" id="21_mqmp7"]
 [ext_resource type="PackedScene" uid="uid://c0oyd0psq7fe1" path="res://scenes/items/Furniture_B_cautionTape_fwd.tscn" id="23_ob5ru"]
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="24_grid_room_content"]
+[ext_resource type="PackedScene" path="res://scenes/items/Furniture_C_arcadeMachineB_bwd.tscn" id="28_o47hp"]
+[ext_resource type="Material" uid="uid://c8nd0iiw0fd24" path="res://shaders/materials/floors/C_diamond_a.tres" id="floor_material"]
 [ext_resource type="Texture2D" uid="uid://dbhcl6rl5ft0t" path="res://assets/environments/scene_3_hotel/地面A_反射.png" id="floor_reflection_texture"]
 [ext_resource type="Script" uid="uid://d1rj05i2ikhu2" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual_script"]
 [ext_resource type="Script" uid="uid://d4besm4khxgx2" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry_config"]
@@ -89,8 +91,8 @@ metadata/_custom_type_script = "uid://csx22yh2m764s"
 
 [sub_resource type="NavigationPolygon" id="NavigationPolygon_qym5g"]
 resource_local_to_scene = true
-vertices = PackedVector2Array(-2198, 633, -2198, 793, -2256, 793, -2458, 633, -2458, 1430.9609, -2256, 1253, -1172, 1430.4297, -1676, 1253, -1676, 1219, -1374, 1219, -1172, 1112, -1374, 809, -1676, 809, -1676, 793, -1131, 633, -1758, 793, -1758, 633, -1131, 1112, 704, 1429.6563, -892, 1430.3125, -892, 1258, -851, 1258, 704, 1252, 657, 1252, -851, 676, -192, 676, 319, 671, 657, 671, 140, 672, -192, 672, 140, 669, 319, 669, 937, 649, 2221.4219, 649, 2221.0313, 1429.0313, 984, 1116, 984, 1429.5313, 937, 1116, -751, -435.6875, 576, -438.4297, 576, 107, -11, 107, -751, 113, -337, 110, -11, 110, -337, 113, 856, -439.0078, 2221.961, -441.82813, 2221.7031, 90, 1125, -258, 856, 90, 856, 22, 1125, 22, 856, -258, -1031, 74, -2458, 74, -2458, -432.15625, -1031, -435.10938)
-polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Array(4, 3, 2, 5), PackedInt32Array(6, 4, 5, 7), PackedInt32Array(7, 8, 9, 6), PackedInt32Array(10, 6, 9, 11), PackedInt32Array(11, 12, 13, 14), PackedInt32Array(13, 15, 16, 14), PackedInt32Array(11, 14, 17, 10), PackedInt32Array(18, 19, 20, 21), PackedInt32Array(22, 18, 21, 23), PackedInt32Array(23, 21, 24, 25), PackedInt32Array(26, 27, 23, 25, 28), PackedInt32Array(25, 29, 28), PackedInt32Array(26, 28, 30, 31), PackedInt32Array(32, 33, 34, 35), PackedInt32Array(34, 36, 35), PackedInt32Array(32, 35, 37), PackedInt32Array(38, 39, 40, 41), PackedInt32Array(42, 38, 41, 43), PackedInt32Array(41, 44, 43), PackedInt32Array(42, 43, 45), PackedInt32Array(46, 47, 48, 49), PackedInt32Array(48, 50, 51, 52), PackedInt32Array(49, 53, 46), PackedInt32Array(49, 48, 52), PackedInt32Array(54, 55, 56, 57)])
+vertices = PackedVector2Array(-2198, 633, -2198, 793, -2256, 793, -2458, 633, -2458, 1430.9609, -2256, 1253, -1202, 1430.4375, -1676, 1253, -1676, 1219, -1374, 1219, -1202, 1112, -1374, 809, -1676, 809, -1676, 793, -1161, 633, -1758, 793, -1758, 633, -1161, 1112, 734, 1429.6406, -922, 1430.3203, -922, 1258, -881, 1258, 734, 1252, 687, 1252, -881, 676, -122, 676, 687, 671, 345, 672, -122, 672, 345, 671, 1131, 1429.4688, 1013.9922, 1429.5234, 1014, 1116, 1131, 1116, 2221.0313, 1429.0313, 2212, 1429.0313, 2212, 1023, 2221.4219, 649, 967, 649, 1772, 1023, 1772, 1050, 1407, 1050, 967, 1116, 1407, 1116, -822, 316, -872, 316, -872, 148, -822, 148, 606, 142, 656, 142, 656, 311, 575, 311, 575, 93, 606, -438.4922, -781, -435.6172, 95, 93, -342, 84, 95, 97, -342, 97, -781, 84, 886, -439.0703, 2221.961, -441.82813, 2221.7031, 90, 1125, -258, 886, 90, 886, 22, 1125, 22, 886, -258, -1061, 74, -2458, 74, -2458, -432.15625, -1061, -435.04688)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Array(4, 3, 2, 5), PackedInt32Array(6, 4, 5, 7), PackedInt32Array(7, 8, 9, 6), PackedInt32Array(10, 6, 9, 11), PackedInt32Array(11, 12, 13, 14), PackedInt32Array(13, 15, 16, 14), PackedInt32Array(11, 14, 17, 10), PackedInt32Array(18, 19, 20, 21), PackedInt32Array(22, 18, 21, 23), PackedInt32Array(23, 21, 24, 25), PackedInt32Array(26, 23, 25, 27), PackedInt32Array(25, 28, 27), PackedInt32Array(26, 27, 29), PackedInt32Array(30, 31, 32, 33), PackedInt32Array(34, 35, 36, 37), PackedInt32Array(38, 37, 36, 39), PackedInt32Array(39, 40, 41, 38), PackedInt32Array(42, 38, 41, 32), PackedInt32Array(33, 32, 41), PackedInt32Array(33, 41, 43), PackedInt32Array(44, 45, 46, 47), PackedInt32Array(48, 49, 50, 51), PackedInt32Array(48, 51, 52, 53), PackedInt32Array(54, 53, 52, 55, 56), PackedInt32Array(55, 57, 58, 56), PackedInt32Array(54, 56, 59), PackedInt32Array(60, 61, 62, 63), PackedInt32Array(62, 64, 65, 66), PackedInt32Array(63, 67, 60), PackedInt32Array(63, 62, 66), PackedInt32Array(68, 69, 70, 71)])
 outlines = Array[PackedVector2Array]([PackedVector2Array(-2538, -512, 2302, -522, 2301, 1509, -2538, 1511)])
 source_geometry_mode = 2
 agent_radius = 80.0
@@ -223,7 +225,7 @@ DebugLineWidth = 8.0
 
 [node name="HiddenEntrances" type="Node2D" parent="."]
 y_sort_enabled = true
-position = Vector2(688, -147)
+position = Vector2(634, -118)
 
 [node name="TeleportAnchor" type="Marker2D" parent="HiddenEntrances"]
 y_sort_enabled = true
@@ -236,6 +238,7 @@ position = Vector2(0, 150)
 
 [node name="floor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 texture = ExtResource("14_8ywj5")
 script = ExtResource("floor_visual_script")
 NorthExteriorTexture = ExtResource("floor_reflection_texture")
@@ -254,25 +257,16 @@ navigation_polygon = SubResource("NavigationPolygon_qym5g")
 position = Vector2(-647, 240)
 
 [node name="FurnitureArcadeMachineA2" parent="." instance=ExtResource("20_lsgnh")]
-position = Vector2(-310, 240)
-
-[node name="FurnitureArcadeMachineA3" parent="." instance=ExtResource("20_lsgnh")]
-position = Vector2(22, 236)
+position = Vector2(-240, 240)
 
 [node name="FurnitureArcadeMachineA4" parent="." instance=ExtResource("20_lsgnh")]
-position = Vector2(351, 233)
+position = Vector2(227, 236)
 
 [node name="FurnitureArcadeMachineA_bwd" parent="." instance=ExtResource("21_10hrs")]
-position = Vector2(-647, 37)
+position = Vector2(-460, 8)
 
 [node name="FurnitureArcadeMachineA_bwd2" parent="." instance=ExtResource("21_10hrs")]
-position = Vector2(-308, 37)
-
-[node name="FurnitureArcadeMachineA_bwd3" parent="." instance=ExtResource("21_10hrs")]
-position = Vector2(25, 34)
-
-[node name="FurnitureArcadeMachineA_bwd4" parent="." instance=ExtResource("21_10hrs")]
-position = Vector2(351, 31)
+position = Vector2(-5, 21)
 
 [node name="FurnitureCautionTape_fwd" parent="." instance=ExtResource("23_ob5ru")]
 position = Vector2(-899, 567)
@@ -295,10 +289,10 @@ position = Vector2(1062, -344)
 position = Vector2(-1844, 872)
 
 [node name="FurnitureChairB" parent="." instance=ExtResource("16_r5odl")]
-position = Vector2(-1846, 418)
+position = Vector2(-1459, 828)
 
 [node name="FurnitureChairB_fwd" parent="." instance=ExtResource("17_x8bnt")]
-position = Vector2(-1482, 748)
+position = Vector2(-1851, 496)
 
 [node name="FurnitureCautionTape_fwd5" parent="." instance=ExtResource("23_ob5ru")]
 position = Vector2(996, 1165)
@@ -310,5 +304,23 @@ scale = Vector2(-1, 1)
 [node name="FurnitureArcadeMachineA5" parent="." instance=ExtResource("20_lsgnh")]
 position = Vector2(681, 235)
 
-[node name="FurnitureArcadeMachineA_bwd5" parent="." instance=ExtResource("21_10hrs")]
-position = Vector2(679, 31)
+[node name="FurnitureTableSquareA2" parent="." instance=ExtResource("18_k4bpx")]
+position = Vector2(1819, 1129)
+
+[node name="FurnitureChairB_fwd2" parent="." instance=ExtResource("17_x8bnt")]
+position = Vector2(1463, 1055)
+
+[node name="FurnitureChairB2" parent="." instance=ExtResource("16_r5odl")]
+position = Vector2(2124, 962)
+
+[node name="FurnitureArcadeMachineB_bwd" parent="." instance=ExtResource("28_o47hp")]
+position = Vector2(457, 17)
+
+[node name="FurnitureChairB_fwd3" parent="." instance=ExtResource("17_x8bnt")]
+position = Vector2(-2133, 845)
+
+[node name="FurnitureChairB3" parent="." instance=ExtResource("16_r5odl")]
+position = Vector2(1796, 820)
+
+[node name="FurniturePlantA2" parent="." instance=ExtResource("21_mqmp7")]
+position = Vector2(-1023, -360)

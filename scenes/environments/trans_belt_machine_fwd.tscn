@@ -1,0 +1,102 @@
+[gd_scene load_steps=25 format=3 uid="uid://43h70wufo0rw"]
+
+[ext_resource type="PackedScene" path="res://scenes/environments/trans_belt_machine_port.tscn" id="1_port"]
+[ext_resource type="Texture2D" uid="uid://bl4x5wejv7op2" path="res://assets/objects/trans_belt_machine/trans_belt_machine_fwd.png" id="2_body"]
+[ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="3_shadow"]
+[ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="4_shadow"]
+[ext_resource type="Script" uid="uid://btex161kvo05b" path="res://scripts/environments/TransBeltMachineVisual.cs" id="5_visual"]
+[ext_resource type="Material" uid="uid://cf0ekifmqebiy" path="res://shaders/materials/trans_belt_machine.tres" id="6_motion"]
+[ext_resource type="Script" uid="uid://c2raj0xcr8bms" path="res://scripts/environments/TransBeltMachineFwd.cs" id="7_machine"]
+[ext_resource type="Script" uid="uid://dfgtff7mly02w" path="res://scripts/items/ItemDefinition.cs" id="8_n58eg"]
+[ext_resource type="Resource" uid="uid://dk0elp4npvlfe" path="res://resources/items/Furniture_B_CautionTape_side.tres" id="9_lmtvq"]
+[ext_resource type="Resource" uid="uid://cn21pfck4kphv" path="res://resources/items/Furniture_B_ChairA.tres" id="10_hrwqi"]
+[ext_resource type="Resource" uid="uid://bfd5mxwktenr7" path="res://resources/items/Furniture_B_ChairA_fwd.tres" id="11_8hpg6"]
+[ext_resource type="Resource" uid="uid://c418pn4l18277" path="res://resources/items/Furniture_B_GarbageCanA.tres" id="12_5onr2"]
+[ext_resource type="Resource" uid="uid://da0dr55uniohf" path="res://resources/items/Furniture_B_PlantA.tres" id="13_dxje4"]
+[ext_resource type="Resource" uid="uid://20fihucb0unh" path="res://resources/items/Furniture_C_ChairB.tres" id="14_qh3jv"]
+[ext_resource type="Resource" uid="uid://ch74ri6rwmyfb" path="res://resources/items/Furniture_C_ChairB_fwd.tres" id="15_kgys6"]
+[ext_resource type="Resource" uid="uid://byor6k72b6wme" path="res://resources/items/Furniture_D_ChairOfficeC.tres" id="16_txkqx"]
+[ext_resource type="Resource" uid="uid://cy8k63ivvjr1o" path="res://resources/items/Furniture_D_Drone.tres" id="17_tqvqu"]
+[ext_resource type="Resource" uid="uid://bi2hceu27x35e" path="res://resources/items/Furniture_D_WaterMachineA.tres" id="18_vu7ys"]
+
+[sub_resource type="ShaderMaterial" id="Material_shadow"]
+shader = ExtResource("3_shadow")
+shader_parameter/softness = 0.4
+shader_parameter/alpha = 0.5
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
+
+[sub_resource type="RectangleShape2D" id="Rectangle_base"]
+resource_local_to_scene = true
+size = Vector2(1300, 360)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_mfmhu"]
+resource_local_to_scene = true
+size = Vector2(300, 240)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_th8mb"]
+resource_local_to_scene = true
+size = Vector2(200, 400)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_g7e7r"]
+resource_local_to_scene = true
+size = Vector2(300, 240)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_y5bpe"]
+resource_local_to_scene = true
+size = Vector2(200, 400)
+
+[node name="trans_belt_machine_fwd" type="Node2D" node_paths=PackedStringArray("LeftPort", "RightPort")]
+script = ExtResource("7_machine")
+LeftPort = NodePath("LeftPort")
+RightPort = NodePath("RightPort")
+
+[node name="Shadow" type="Sprite2D" parent="."]
+material = SubResource("Material_shadow")
+position = Vector2(0, 96)
+scale = Vector2(24, 6)
+texture = ExtResource("4_shadow")
+
+[node name="Sprite2D" type="Sprite2D" parent="." node_paths=PackedStringArray("PortA", "PortB")]
+z_index = 2
+z_as_relative = false
+y_sort_enabled = true
+material = ExtResource("6_motion")
+texture = ExtResource("2_body")
+offset = Vector2(0, -350)
+script = ExtResource("5_visual")
+PortA = NodePath("../LeftPort")
+PortB = NodePath("../RightPort")
+
+[node name="StaticBody2D" type="StaticBody2D" parent="." groups=["flight_passable", "navigation_polygon_source_geometry_group"]]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D"]
+shape = SubResource("Rectangle_base")
+
+[node name="LeftPort" parent="." node_paths=PackedStringArray("MachineBody") instance=ExtResource("1_port")]
+position = Vector2(-830, 0)
+MachineBody = NodePath("../StaticBody2D")
+FurniturePool = Array[ExtResource("8_n58eg")]([ExtResource("9_lmtvq"), ExtResource("10_hrwqi"), ExtResource("11_8hpg6"), ExtResource("12_5onr2"), ExtResource("13_dxje4"), ExtResource("14_qh3jv"), ExtResource("15_kgys6"), ExtResource("16_txkqx"), ExtResource("17_tqvqu"), ExtResource("18_vu7ys")])
+ClearanceShape = SubResource("RectangleShape2D_mfmhu")
+
+[node name="IntakeArea" parent="LeftPort/SpawnPoint" index="0"]
+position = Vector2(140, 0)
+
+[node name="CollisionShape2D" parent="LeftPort/SpawnPoint/IntakeArea" index="0"]
+position = Vector2(0, -50)
+shape = SubResource("RectangleShape2D_th8mb")
+
+[node name="RightPort" parent="." node_paths=PackedStringArray("MachineBody") instance=ExtResource("1_port")]
+position = Vector2(830, 0)
+Mode = 1
+MachineBody = NodePath("../StaticBody2D")
+ClearanceShape = SubResource("RectangleShape2D_g7e7r")
+
+[node name="IntakeArea" parent="RightPort/SpawnPoint" index="0"]
+position = Vector2(-140, 0)
+
+[node name="CollisionShape2D" parent="RightPort/SpawnPoint/IntakeArea" index="0"]
+position = Vector2(0, -50)
+shape = SubResource("RectangleShape2D_y5bpe")
+
+[editable path="LeftPort"]
+[editable path="RightPort"]

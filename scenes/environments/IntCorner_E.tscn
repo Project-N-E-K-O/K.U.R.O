@@ -1,0 +1,70 @@
+[gd_scene load_steps=8 format=3 uid="uid://cdisrd8y78y4t"]
+
+[ext_resource type="Texture2D" uid="uid://dbqmtayvskrgr" path="res://assets/environments/scene_5_hotel/墙面.png" id="panel"]
+[ext_resource type="PackedScene" path="res://scenes/environments/Sconce_E.tscn" id="sconce"]
+[ext_resource type="Texture2D" uid="uid://uv80bpgs5hqc" path="res://assets/environments/scene_5_hotel/金属装饰条.png" id="trim"]
+[ext_resource type="Shader" uid="uid://sy1wcbveay3p" path="res://shaders/materials/rect_edge_fade.gdshader" id="shadow"]
+[ext_resource type="Script" uid="uid://ch3pldopfd7tr" path="res://scripts/effects/AreaSpriteFadeTrigger.cs" id="fade"]
+
+[sub_resource type="ShaderMaterial" id="Shadow"]
+shader = ExtResource("shadow")
+shader_parameter/fade_left = 0.35
+shader_parameter/fade_right = 0.35
+shader_parameter/fade_top = 0.3
+shader_parameter/fade_bottom = 0.3
+
+[sub_resource type="RectangleShape2D" id="FadeShape"]
+size = Vector2(440, 500)
+
+[node name="IntCorner_E" type="Node2D"]
+z_index = 2
+
+[node name="WallAnchor" type="Marker2D" parent="."]
+position = Vector2(0, -50)
+metadata/wall_footprint = Rect2(-220, -75, 440, 150)
+
+[node name="Shadow" type="ColorRect" parent="."]
+material = SubResource("Shadow")
+offset_left = -278.0
+offset_top = 70.0
+offset_right = 278.0
+offset_bottom = 480.0
+mouse_filter = 2
+color = Color(0.075, 0.044, 0.02, 0.38)
+
+[node name="Wall" type="Node2D" parent="."]
+position = Vector2(0, -50)
+
+[node name="Panel" type="Sprite2D" parent="Wall"]
+scale = Vector2(1, 1.18)
+texture = ExtResource("panel")
+region_enabled = true
+region_rect = Rect2(2324, 0, 450, 763)
+
+[node name="LeftTrim" type="Sprite2D" parent="Wall"]
+position = Vector2(-173, 0)
+scale = Vector2(1, 1.14)
+texture = ExtResource("trim")
+
+[node name="RightTrim" type="Sprite2D" parent="Wall"]
+position = Vector2(173, 0)
+scale = Vector2(1, 1.14)
+texture = ExtResource("trim")
+
+[node name="Sconce" parent="Wall" instance=ExtResource("sconce")]
+
+[node name="FadeArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 6
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="FadeArea"]
+position = Vector2(0, -360)
+shape = SubResource("FadeShape")
+
+[node name="FadeTrigger" type="Node" parent="."]
+script = ExtResource("fade")
+TriggerAreaPath = NodePath("../FadeArea")
+TargetPath = NodePath("../Wall")
+ActorGroupNames = PackedStringArray("player", "enemies")
+FadedAlpha = 0.55

@@ -1,4 +1,5 @@
 using Godot;
+using Kuros.Core;
 
 namespace Kuros.Actors.Enemies.Attacks
 {
@@ -10,16 +11,22 @@ namespace Kuros.Actors.Enemies.Attacks
 	/// </summary>
 	public partial class EnemyF1RogueAITurretSimpleMeleeAttack : EnemySimpleMeleeAttack
 	{
+		/// <summary>两台守卫同时进入核心时，重炮与长扫从预热到收招互斥。</summary>
+		[Export] public bool HeavyFire { get; set; }
+		internal virtual bool UsesHeavyFireSlot => HeavyFire;
+
+		// 离房与命中可能和动画事件同帧。检查正在出手的这一台及其目标，已离膛弹体自行结算。
+		protected bool CanFire => Enemy is EnemyF1RogueAITurret { IsAIShutdown: false } turret
+			&& !turret.IsDeadOrDying && turret.CombatTarget is { } target
+			&& AttackContext.SameRoom(turret, target) && turret.IsPlayerWithinDetectionRange();
+
 		protected override Node? ResolveEffectParent(AttackEffectEntry? entry, Node2D effect)
 		{
-			if (effect is EnergyBullet or EnergyOrbShot)
+			if (Enemy?.CombatProfile == null && effect is (EnergyBullet or EnergyOrbShot))
 			{
 				var player = Enemy?.PlayerTarget;
 				if (player != null && GodotObject.IsInstanceValid(player) && player.GetParent() is Node world)
 					return world;
-
-				if (GetTree()?.GetFirstNodeInGroup("player") is Node2D groupPlayer && groupPlayer.GetParent() is Node groupWorld)
-					return groupWorld;
 			}
 
 			return base.ResolveEffectParent(entry, effect);

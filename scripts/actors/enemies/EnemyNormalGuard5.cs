@@ -18,6 +18,7 @@ namespace Kuros.Actors.Enemies
     /// </summary>
     public partial class EnemyNormalGuard5 : SampleEnemy
     {
+        public override bool SupportsCombatProfile => !IsBoss;
         /// <summary>正面伤害减免比例（0.99 = 只吃 1%；上限 0.999，减免后最低 1 点）。</summary>
         [Export(PropertyHint.Range, "0,0.999,0.001")] public float FrontalDamageReduction = 0.99f;
 
@@ -29,6 +30,7 @@ namespace Kuros.Actors.Enemies
         public override bool TakeDamage(int damage, Vector2? attackOrigin = null, GameActor? attacker = null,
             DamageSource damageSource = DamageSource.DirectAttack, bool bypassMergeWindow = false)
         {
+            if (CombatProfile != null) return false;
             LastHitFromFront = IsFrontal(attackOrigin, attacker);
             if (LastHitFromFront)
             {
@@ -36,6 +38,7 @@ namespace Kuros.Actors.Enemies
                 // 受击反馈（纯视觉、无结算）：接触点火花 + 格挡震屏 + 闪光（闪白暂留，待替代方案定型）
                 if (IsShieldStanceDefenseActive())
                 {
+                    CombatFeedbackEvents.ReportShieldBlock(this);
                     SpawnBlockSpark(attackOrigin ?? (attacker as Node2D)?.GlobalPosition);
                     TriggerBlockShake();
                     FlashDamageEffect();

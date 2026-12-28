@@ -42,6 +42,7 @@ public partial class P2SupportExecutor
             if (amount == 0) continue;
             var patient = Player;
             var partner = Actor;
+            partner.CancelDecoy();
             var downed = patient.BeginRevival(amount, healEffect);
             if (downed == null)
             {

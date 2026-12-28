@@ -23,7 +23,11 @@ namespace Kuros.Items
 
         [ExportGroup("Presentation")]
         [Export] public Texture2D? Icon { get; set; }
+        /// <summary>玩家托举家具时，按图标或手持场景的局部像素追加偏移。正 X 向右，正 Y 向下，随画面翻转和缩放。</summary>
+        [Export] public Vector2 PlayerHoldOffset { get; set; }
         [Export(PropertyHint.File, "*.tscn")] public string HoldScenePath { get; set; } = string.Empty;
+        /// <summary>挂点随角色骨架翻转时，直接继承挂点朝向，避免手持场景再次镜像。</summary>
+        [Export] public bool HoldInheritsAnchorFacing { get; set; }
         /// <summary>同伴手部挂点下的局部偏移，不影响玩家持有和地面摆放。</summary>
         [Export] public Vector2 CompanionHoldOffset { get; set; }
         /// <summary>手持动画含玩家专属效果时，同伴优先展示静态图标。</summary>
@@ -94,6 +98,11 @@ namespace Kuros.Items
         /// <summary>一次性投掷道具档位(0=无档,1/2/3=小/中/大)。档位数值单真源 = <see cref="ThrowableTierTable"/>
         /// (CSV 列 ThrowTier);下方 Throw Physics 原始字段 >0 时作为逐项特化覆盖档位值。</summary>
         [Export(PropertyHint.Range, "0,3,1")] public int ThrowTier { get; set; } = 0;
+        [ExportGroup("Item Audio")]
+        /// <summary>武器的出手、连段、投掷及回收声音。未配置的动作沿用全局武器配置。</summary>
+        [Export] public WeaponSoundProfile? WeaponAudio { get; set; }
+        /// <summary>家具材质声音。留空不发声，其他物品及投掷武器不使用。</summary>
+        [Export] public FurnitureAudioProfile? FurnitureAudio { get; set; }
 
         /// <summary>档位枚举视图。</summary>
         public ThrowableTier Tier => (ThrowableTier)ThrowTier;

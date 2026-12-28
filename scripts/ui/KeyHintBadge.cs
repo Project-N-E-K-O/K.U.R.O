@@ -2,7 +2,7 @@ using Godot;
 
 namespace Kuros.UI;
 
-/// <summary>单个白色涂鸦徽章。每个实例独占材质参数，Shader 资源共用。</summary>
+/// <summary>单个按键提示。贴图键帽与镂空徽章共用字形和尺寸计算。</summary>
 [Tool]
 public partial class KeyHintBadge : Control
 {
@@ -12,6 +12,7 @@ public partial class KeyHintBadge : Control
     private static Shader? _shapeShader, _cutoutShader;
     private static Font? _font;
     private KeyHintGlyph? _glyph;
+    private Panel? _plate;
     private ShaderMaterial? _shapeMaterial, _composite;
 
     public static int GetMouseButton(string key) => key.Trim().ToLowerInvariant() switch
@@ -24,19 +25,33 @@ public partial class KeyHintBadge : Control
 
     public void Configure(string key, int fontSize, Color plateColor, float roughness = 1f,
         float glyphStrokeRatio = KeyHintGlyph.DefaultStrokeRatio, float keySize = 0,
-        int glyphFillAlpha = DefaultGlyphFillAlpha, Color? glyphColor = null)
+        int glyphFillAlpha = DefaultGlyphFillAlpha, Color? glyphColor = null, StyleBoxTexture? plateStyle = null)
     {
         KeyText = key;
         MouseFilter = MouseFilterEnum.Ignore;
         _font ??= GD.Load<Font>("res://assets/fonts/NotoSansSC-VF.ttf");
-        _shapeShader ??= GD.Load<Shader>("res://shaders/ui/key_badge_shape.gdshader");
-        _cutoutShader ??= GD.Load<Shader>("res://shaders/ui/key_badge_cutout.gdshader");
         float height = keySize > 0 ? Mathf.Max(20, keySize) : Mathf.Max(20, fontSize * 1.65f);
         int glyphSize = Mathf.Max(10, Mathf.RoundToInt(height * .72f));
         int mouse = GetMouseButton(key); IsMouseGlyph = mouse != 0;
         float width = mouse != 0 ? height : Mathf.Max(height,
             _font.GetStringSize(key, HorizontalAlignment.Left, -1, glyphSize).X + height * .50f);
         CustomMinimumSize = Size = new Vector2(Mathf.Ceil(width), Mathf.Ceil(height));
+        _glyph = new KeyHintGlyph { Name = "Glyph", Size = Size, PivotOffset = Size * .5f,
+            MouseFilter = MouseFilterEnum.Ignore, KeyText = key, FontSize = glyphSize, GlyphFont = _font,
+            MouseButtonIndex = mouse, GlyphStrokeRatio = glyphStrokeRatio };
+        if (plateStyle != null)
+        {
+            _plate = new Panel { Name = "Plate", Size = Size, MouseFilter = MouseFilterEnum.Ignore, SelfModulate = plateColor };
+            _plate.AddThemeStyleboxOverride("panel", plateStyle);
+            AddChild(_plate);
+            AddChild(_glyph);
+            SetGlyphColor(glyphColor ?? Colors.Black);
+            SetGlyphFillAlpha(glyphFillAlpha);
+            return;
+        }
+
+        _shapeShader ??= GD.Load<Shader>("res://shaders/ui/key_badge_shape.gdshader");
+        _cutoutShader ??= GD.Load<Shader>("res://shaders/ui/key_badge_cutout.gdshader");
         uint hash = 2166136261;
         foreach (char c in key) hash = (hash ^ c) * 16777619;
         var composite = new ShaderMaterial { Shader = _cutoutShader };
@@ -55,10 +70,7 @@ public partial class KeyHintBadge : Control
         shapeMaterial.SetShaderParameter("roughness", roughness);
         shapeMaterial.SetShaderParameter("seed", (hash % 997) * .01f);
         group.AddChild(new ColorRect { Name = "Plate", Size = Size, Material = shapeMaterial, MouseFilter = MouseFilterEnum.Ignore });
-        _glyph = new KeyHintGlyph { Name = "Glyph", Size = Size, PivotOffset = Size * .5f,
-            Rotation = Mathf.DegToRad((hash % 5) - 2f), MouseFilter = MouseFilterEnum.Ignore,
-            KeyText = key, FontSize = glyphSize, GlyphFont = _font, MouseButtonIndex = mouse,
-            GlyphStrokeRatio = glyphStrokeRatio };
+        _glyph.Rotation = Mathf.DegToRad((hash % 5) - 2f);
         group.AddChild(_glyph);
     }
 
@@ -74,7 +86,24 @@ public partial class KeyHintBadge : Control
         _shapeMaterial?.SetShaderParameter("roughness", roughness);
         _composite?.SetShaderParameter("roughness", roughness);
     }
-    public void SetPlateColor(Color color) => _composite?.SetShaderParameter("plate_color", color);
-    public void SetGlyphFillAlpha(int alpha) => _composite?.SetShaderParameter("glyph_fill_alpha", Mathf.Clamp(alpha, 0, 255) / 255f);
-    public void SetGlyphColor(Color color) => _composite?.SetShaderParameter("glyph_color", color);
+    public void SetPlateColor(Color color)
+    {
+        if (_plate != null) _plate.SelfModulate = color;
+        else _composite?.SetShaderParameter("plate_color", color);
+    }
+    public void SetGlyphFillAlpha(int alpha)
+    {
+        float opacity = Mathf.Clamp(alpha, 0, 255) / 255f;
+        if (_plate != null) _glyph!.SelfModulate = new Color(1, 1, 1, opacity);
+        else _composite?.SetShaderParameter("glyph_fill_alpha", opacity);
+    }
+    public void SetGlyphColor(Color color)
+    {
+        if (_plate == null) _composite?.SetShaderParameter("glyph_color", color);
+        else
+        {
+            _glyph!.Ink = color;
+            _glyph.QueueRedraw();
+        }
+    }
 }

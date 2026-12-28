@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="WeaponSoundProfile" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/WeaponSoundProfile.cs" id="script"]
+[ext_resource type="Resource" path="res://resources/audio/weapon/discoball.tres" id="Attack"]
+
+[resource]
+script = ExtResource("script")
+Attack = ExtResource("Attack")

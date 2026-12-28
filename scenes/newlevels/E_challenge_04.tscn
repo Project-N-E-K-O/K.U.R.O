@@ -1,0 +1,317 @@
+[gd_scene load_steps=26 format=3 uid="uid://fh8kuuh2mkc0"]
+
+[ext_resource type="Script" path="res://scripts/environments/PlatformRelayRoom.cs" id="room"]
+[ext_resource type="Resource" path="res://resources/puzzles/PlatformRelayDifficulty.tres" id="difficulty"]
+[ext_resource type="Script" path="res://scripts/environments/FallRegion.cs" id="region"]
+[ext_resource type="Script" path="res://scripts/environments/FallActivationArea.cs" id="activation"]
+[ext_resource type="Script" path="res://scripts/environments/FallHazardArea.cs" id="hazard"]
+[ext_resource type="Texture2D" path="res://assets/environments/scene_6_hotel/升降滑槽单个.png" id="track"]
+[ext_resource type="PackedScene" path="res://scenes/environments/FallMovingPlatformA.tscn" id="platform"]
+[ext_resource type="PackedScene" path="res://scenes/environments/rebound_lever.tscn" id="lever"]
+[ext_resource type="Script" path="res://scripts/environments/LeverLink2D.cs" id="link"]
+[ext_resource type="PackedScene" path="res://scenes/environments/reward_chest.tscn" id="chest"]
+[ext_resource type="Script" path="res://scripts/environments/MultiLeverChestAccess.cs" id="access"]
+[ext_resource type="PackedScene" path="res://scenes/environments/partitionE.tscn" id="divider"]
+[ext_resource type="Texture2D" path="res://assets/environments/scene_5_hotel/floor_typeB.png" id="floor"]
+[ext_resource type="Texture2D" path="res://assets/environments/scene_5_hotel/地毯.png" id="carpet"]
+[ext_resource type="PackedScene" path="res://scenes/items/Furniture_E_plantB.tscn" id="plantB"]
+[ext_resource type="PackedScene" path="res://scenes/items/Furniture_E_tableRoundD.tscn" id="tableRoundD"]
+[ext_resource type="PackedScene" path="res://scenes/items/Furniture_E_tableBedsideB.tscn" id="tableBedsideB"]
+
+[sub_resource type="NavigationPolygon" id="Navigation"]
+resource_local_to_scene = true
+vertices = PackedVector2Array(2345, -2270, 2345, 3020, 2155, 585, 2155, 165, -1780, 1045, -395, 585, -205, 525, 205, 525, 395, 585, 1780, 1045, 1780, 1685, 1740, 2497.5, 1740, 2142.5, 1810, -1327.5, 1810, -1762.5, 1780, -295, 1780, -935, 1160, 2497.5, -2345, 3020, -1190, 2542.5, -2345, -2270, 1282.5, -1808, 395, 165, -1780, -295, -2155, 585, 205, 225, -205, 225, -395, 165, -2155, 165, -1780, 1685, 1160, 2142.5, -897.5, 2062, 1190, -1327.5, -1780, -935, 1190, -1488, -1160, -1342.5, 897.5, -1488, -1740, -1342.5, -897.5, 2382, -1282.5, 2062, -1160, -1697.5, 897.5, -1808, -1282.5, 2107.5, -1810, 2107.5, -1190, 2382, 1282.5, -1762.5, -1740, -1697.5, -1810, 2542.5)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Array(4, 5, 6, 7, 8, 9), PackedInt32Array(10, 2, 1, 11, 12), PackedInt32Array(2, 10, 9), PackedInt32Array(0, 3, 13, 14), PackedInt32Array(13, 3, 15, 16), PackedInt32Array(17, 11, 1, 18, 19), PackedInt32Array(20, 0, 14, 21), PackedInt32Array(15, 3, 22, 23), PackedInt32Array(8, 2, 9), PackedInt32Array(24, 5, 4), PackedInt32Array(22, 8, 7, 25), PackedInt32Array(23, 22, 25, 26, 27), PackedInt32Array(6, 5, 27, 26), PackedInt32Array(23, 27, 28), PackedInt32Array(29, 10, 12, 30, 31), PackedInt32Array(32, 13, 16, 33), PackedInt32Array(34, 32, 33, 35, 36), PackedInt32Array(37, 35, 33), PackedInt32Array(38, 30, 17, 19), PackedInt32Array(30, 38, 31), PackedInt32Array(29, 31, 39), PackedInt32Array(36, 35, 40, 41), PackedInt32Array(39, 42, 43, 29), PackedInt32Array(19, 44, 38), PackedInt32Array(14, 45, 21), PackedInt32Array(20, 21, 41), PackedInt32Array(20, 41, 40, 46), PackedInt32Array(20, 46, 37, 33, 28), PackedInt32Array(33, 23, 28), PackedInt32Array(18, 24, 4, 29, 43), PackedInt32Array(18, 20, 28, 24), PackedInt32Array(18, 43, 47), PackedInt32Array(18, 47, 19)])
+outlines = Array[PackedVector2Array]([PackedVector2Array(-2425, -2350, 2425, -2350, 2425, 3100, -2425, 3100)])
+source_geometry_mode = 2
+agent_radius = 80.0
+
+[sub_resource type="Gradient" id="PitDepth"]
+offsets = PackedFloat32Array(0, 0.06, 0.17, 0.82, 1)
+colors = PackedColorArray(0.24, 0.19, 0.27, 1, 0.13, 0.11, 0.19, 1, 0.055, 0.05, 0.105, 1, 0.09, 0.086, 0.161, 1, 0.17, 0.145, 0.225, 1)
+
+[sub_resource type="GradientTexture2D" id="Shaft"]
+gradient = SubResource("PitDepth")
+width = 340
+height = 48
+fill_from = Vector2(0.5, 0)
+fill_to = Vector2(0.5, 1)
+
+[sub_resource type="RectangleShape2D" id="NorthYellow"]
+resource_local_to_scene = true
+size = Vector2(4720, 1090)
+
+[sub_resource type="RectangleShape2D" id="NorthRed"]
+resource_local_to_scene = true
+size = Vector2(3400, 480)
+
+[sub_resource type="RectangleShape2D" id="SouthYellow"]
+resource_local_to_scene = true
+size = Vector2(4720, 1090)
+
+[sub_resource type="RectangleShape2D" id="SouthRed"]
+resource_local_to_scene = true
+size = Vector2(3400, 480)
+
+[sub_resource type="CircleShape2D" id="OnboardRange"]
+radius = 125.0
+
+[node name="E_challenge_04" type="Node2D" node_paths=PackedStringArray("Access", "LeadPlatform", "DelayedPlatform")]
+editor_description = "双台接力"
+y_sort_enabled = true
+script = ExtResource("room")
+Profile = ExtResource("difficulty")
+Access = NodePath("RewardChest/AccessPolicy")
+LeadPlatform = NodePath("MovingPlatforms/SouthPlatform")
+DelayedPlatform = NodePath("MovingPlatforms/NorthPlatform")
+Footprint = Vector2i(1, 2)
+
+[node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+visible = false
+navigation_polygon = SubResource("Navigation")
+
+[node name="Environments" type="Node2D" parent="."]
+
+[node name="NorthFloor" type="Sprite2D" parent="Environments"]
+z_index = -11
+position = Vector2(0, -1625)
+texture = ExtResource("floor")
+
+[node name="SouthFloor" type="Sprite2D" parent="Environments"]
+z_index = -11
+position = Vector2(0, 1625)
+texture = ExtResource("floor")
+
+[node name="FloorSeam" type="Sprite2D" parent="Environments"]
+z_index = -11
+position = Vector2(0, 250)
+texture = ExtResource("floor")
+scale = Vector2(1, -1.05)
+region_enabled = true
+region_rect = Rect2(0, 964, 5750, 1824)
+
+[node name="NorthCarpet" type="Sprite2D" parent="Environments"]
+z_index = -10
+position = Vector2(0, -1540)
+texture = ExtResource("carpet")
+scale = Vector2(0.93, 0.84)
+
+[node name="SouthCarpet" type="Sprite2D" parent="Environments"]
+z_index = -10
+position = Vector2(0, 2330)
+texture = ExtResource("carpet")
+scale = Vector2(0.93, 0.84)
+
+[node name="CenterCarpet" type="Sprite2D" parent="Environments"]
+z_index = -10
+position = Vector2(0, 375)
+texture = ExtResource("carpet")
+scale = Vector2(0.84, 1)
+
+[node name="WestPanel" parent="." instance=ExtResource("divider")]
+position = Vector2(-1275, 375)
+
+[node name="EastPanel" parent="." instance=ExtResource("divider")]
+position = Vector2(1275, 375)
+
+[node name="NorthPlant" parent="." instance=ExtResource("plantB")]
+position = Vector2(-1450, -1620)
+
+[node name="NorthTable" parent="." instance=ExtResource("tableRoundD")]
+position = Vector2(1500, -1595)
+
+[node name="NorthCabinet" parent="." instance=ExtResource("tableBedsideB")]
+position = Vector2(1090, -1760)
+
+[node name="SouthPlant" parent="." instance=ExtResource("plantB")]
+position = Vector2(1450, 2220)
+
+[node name="SouthTable" parent="." instance=ExtResource("tableRoundD")]
+position = Vector2(-1500, 2275)
+
+[node name="SouthCabinet" parent="." instance=ExtResource("tableBedsideB")]
+position = Vector2(-1090, 2110)
+
+[node name="PitNorth" type="Node2D" parent="."]
+position = Vector2(0, -615)
+script = ExtResource("region")
+FallbackMarkerPaths = Array[NodePath]([NodePath("FallbackLeft"), NodePath("FallbackRight"), NodePath("FallbackTop"), NodePath("FallbackBottom")])
+
+[node name="Shaft" type="Sprite2D" parent="PitNorth"]
+z_index = -7
+scale = Vector2(10, 10)
+texture = SubResource("Shaft")
+
+[node name="Track" type="Sprite2D" parent="PitNorth"]
+modulate = Color(0.62, 0.56, 0.7, 1)
+z_index = -5
+texture_repeat = 2
+rotation = 1.5707964
+scale = Vector2(0.8, 1.094258)
+texture = ExtResource("track")
+region_enabled = true
+region_rect = Rect2(0, 0, 190, 3107)
+
+[node name="Rim" type="Line2D" parent="PitNorth"]
+z_index = -6
+points = PackedVector2Array(-1700, -240, 1700, -240, 1700, 240, -1700, 240)
+closed = true
+width = 25.0
+default_color = Color(0.97, 0.78, 0.43, 1)
+
+[node name="ActivationArea" type="Area2D" parent="PitNorth"]
+collision_layer = 131072
+collision_mask = 6
+script = ExtResource("activation")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PitNorth/ActivationArea"]
+shape = SubResource("NorthYellow")
+debug_color = Color(1, 0.85, 0, 0.2)
+
+[node name="HazardArea" type="Area2D" parent="PitNorth"]
+collision_layer = 262144
+collision_mask = 0
+monitoring = false
+script = ExtResource("hazard")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PitNorth/HazardArea"]
+shape = SubResource("NorthRed")
+debug_color = Color(1, 0.1, 0.1, 0.4)
+
+[node name="FallbackLeft" type="Marker2D" parent="PitNorth"]
+position = Vector2(-2020, 0)
+
+[node name="FallbackRight" type="Marker2D" parent="PitNorth"]
+position = Vector2(2020, 0)
+
+[node name="FallbackTop" type="Marker2D" parent="PitNorth"]
+position = Vector2(0, -380)
+
+[node name="FallbackBottom" type="Marker2D" parent="PitNorth"]
+position = Vector2(0, 380)
+
+[node name="NavigationObstacle2D" type="NavigationObstacle2D" parent="PitNorth" groups=["navigation_polygon_source_geometry_group"]]
+vertices = PackedVector2Array(1700, 240, -1700, 240, -1700, -240, 1700, -240)
+affect_navigation_mesh = true
+
+[node name="PitSouth" type="Node2D" parent="."]
+position = Vector2(0, 1365)
+script = ExtResource("region")
+FallbackMarkerPaths = Array[NodePath]([NodePath("FallbackLeft"), NodePath("FallbackRight"), NodePath("FallbackTop"), NodePath("FallbackBottom")])
+
+[node name="Shaft" type="Sprite2D" parent="PitSouth"]
+z_index = -7
+scale = Vector2(10, 10)
+texture = SubResource("Shaft")
+
+[node name="Track" type="Sprite2D" parent="PitSouth"]
+modulate = Color(0.62, 0.56, 0.7, 1)
+z_index = -5
+texture_repeat = 2
+rotation = 1.5707964
+scale = Vector2(0.8, 1.094258)
+texture = ExtResource("track")
+region_enabled = true
+region_rect = Rect2(0, 0, 190, 3107)
+
+[node name="Rim" type="Line2D" parent="PitSouth"]
+z_index = -6
+points = PackedVector2Array(-1700, -240, 1700, -240, 1700, 240, -1700, 240)
+closed = true
+width = 25.0
+default_color = Color(0.97, 0.78, 0.43, 1)
+
+[node name="ActivationArea" type="Area2D" parent="PitSouth"]
+collision_layer = 131072
+collision_mask = 6
+script = ExtResource("activation")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PitSouth/ActivationArea"]
+shape = SubResource("SouthYellow")
+debug_color = Color(1, 0.85, 0, 0.2)
+
+[node name="HazardArea" type="Area2D" parent="PitSouth"]
+collision_layer = 262144
+collision_mask = 0
+monitoring = false
+script = ExtResource("hazard")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PitSouth/HazardArea"]
+shape = SubResource("SouthRed")
+debug_color = Color(1, 0.1, 0.1, 0.4)
+
+[node name="FallbackLeft" type="Marker2D" parent="PitSouth"]
+position = Vector2(-2020, 0)
+
+[node name="FallbackRight" type="Marker2D" parent="PitSouth"]
+position = Vector2(2020, 0)
+
+[node name="FallbackTop" type="Marker2D" parent="PitSouth"]
+position = Vector2(0, -380)
+
+[node name="FallbackBottom" type="Marker2D" parent="PitSouth"]
+position = Vector2(0, 380)
+
+[node name="NavigationObstacle2D" type="NavigationObstacle2D" parent="PitSouth" groups=["navigation_polygon_source_geometry_group"]]
+vertices = PackedVector2Array(1700, 240, -1700, 240, -1700, -240, 1700, -240)
+affect_navigation_mesh = true
+
+[node name="MovingPlatforms" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="NorthPlatform" parent="MovingPlatforms" instance=ExtResource("platform")]
+z_index = -2
+position = Vector2(1150, -540)
+TravelOffset = Vector2(-2300, 0)
+Speed = 320.0
+
+[node name="Lever" parent="MovingPlatforms/NorthPlatform" instance=ExtResource("lever")]
+z_index = 4
+position = Vector2(0, -75)
+
+[node name="CollisionShape2D" parent="MovingPlatforms/NorthPlatform/Lever/InteractArea" index="0"]
+shape = SubResource("OnboardRange")
+
+[node name="CompanionHandle" parent="MovingPlatforms/NorthPlatform/Lever" index="4"]
+FollowWhileHolding = true
+
+[node name="NorthLink" type="Node2D" parent="." node_paths=PackedStringArray("Lever", "Chest")]
+z_index = -3
+script = ExtResource("link")
+Lever = NodePath("../MovingPlatforms/NorthPlatform/Lever")
+Chest = NodePath("../RewardChest")
+GaugeOffset = Vector2(-340, -225)
+
+[node name="SouthPlatform" parent="MovingPlatforms" instance=ExtResource("platform")]
+z_index = -2
+position = Vector2(-1150, 1440)
+TravelOffset = Vector2(2300, 0)
+Speed = 320.0
+
+[node name="Lever" parent="MovingPlatforms/SouthPlatform" instance=ExtResource("lever")]
+z_index = 4
+position = Vector2(0, -75)
+
+[node name="CollisionShape2D" parent="MovingPlatforms/SouthPlatform/Lever/InteractArea" index="0"]
+shape = SubResource("OnboardRange")
+
+[node name="CompanionHandle" parent="MovingPlatforms/SouthPlatform/Lever" index="4"]
+FollowWhileHolding = true
+
+[node name="SouthLink" type="Node2D" parent="." node_paths=PackedStringArray("Lever", "Chest")]
+z_index = -3
+script = ExtResource("link")
+Lever = NodePath("../MovingPlatforms/SouthPlatform/Lever")
+Chest = NodePath("../RewardChest")
+GaugeOffset = Vector2(340, 85)
+
+[node name="RewardChest" parent="." instance=ExtResource("chest")]
+position = Vector2(0, 445)
+
+[node name="AccessPolicy" type="Node" parent="RewardChest" node_paths=PackedStringArray("Levers")]
+script = ExtResource("access")
+UseOwningRoomScope = true
+Levers = [NodePath("../../MovingPlatforms/NorthPlatform/Lever"), NodePath("../../MovingPlatforms/SouthPlatform/Lever")]
+
+[editable path="MovingPlatforms/NorthPlatform/Lever"]
+[editable path="MovingPlatforms/SouthPlatform/Lever"]

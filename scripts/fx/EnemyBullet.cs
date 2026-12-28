@@ -9,14 +9,14 @@ namespace Kuros.Fx
     /// 水平追踪飞弹节点。
     ///
     /// 行为：
-    ///   - 水平方向锁定玩家左右，垂直方向仅在 ±MaxVerticalTiltDegrees 范围内微调（同 LaserBeam 朝向规则）。
+    ///   - 水平方向锁定出手朝向，垂直方向仅在 ±MaxVerticalTiltDegrees 范围内跟踪当前战斗目标。
     ///   - drag_factor 转向模型（帧率无关），在水平锁定的基础上平滑追踪。
     ///   - 视觉节点保留场景中的高度偏移；支持 rotation_angle 的材质在贴图中心转向。
-    ///   - 伤害由子节点 AttackArea（Area2D）与玩家物理体接触触发。
+    ///   - AttackArea 与实际目标接触时复核攻击权限，身体和受击区共用一次命中。
     ///   - BeamLine / GlowLine 实时渲染飞行拖尾（存储最近 N 个世界坐标）。
     ///   - 超过 Duration 后自动销毁。
     /// </summary>
-    public partial class EnemyBullet : Node2D, IFacingDirectional, IAttackerProvider
+    public partial class EnemyBullet : Node2D, IFacingDirectional, IAttackContextReceiver
     {
         // ── 导出参数 ──────────────────────────────────────────────
 
@@ -32,8 +32,9 @@ namespace Kuros.Fx
         /// 由 EnemyAttackTemplate.SpawnEffectAtEnemy 生成时自动由敌人朝向设置。
         /// </summary>
         [Export] public bool FacingRight { get; set; } = true;
-        /// <summary>由生成器在入树前注入的实际发射者，优先于父节点查找。</summary>
+        /// <summary>由生成器在入树前注入实际发射者，绝不从同级角色猜测。</summary>
         public GameActor? Attacker { get; set; }
+        public AttackContext? AttackContext { get; set; }
         /// <summary>垂直倾斜最大角度（度）。水平基础方向固定，此值限制上下偏转幅度。</summary>
         [Export(PropertyHint.Range, "0,180,0.5")] public float MaxVerticalTiltDegrees = 15f;
 
@@ -83,7 +84,6 @@ namespace Kuros.Fx
         private float   _timer;
         private bool    _initialized;
         private bool    _hit;
-        private Node2D? _player;
 
         /// <summary>拖尾历史世界坐标（队列头 = 最旧）。</summary>
         private readonly Queue<Vector2> _trail = new();
@@ -92,6 +92,16 @@ namespace Kuros.Fx
 
         public override void _Ready()
         {
+            if (AttackContext == null && Attacker is SampleEnemy enemy)
+                AttackContext = AttackContext.Capture(enemy);
+            if (AttackContext == null || AttackContext.IsCancelled)
+            {
+                QueueFree();
+                return;
+            }
+            bool self = AllowSelfDamage;
+            AttackContext.ApplyPermissions(ref TargetableFactions, ref self, directed: true);
+            AllowSelfDamage = self;
             _timer       = Duration;
             _initialized = false;
             _hit         = false;
@@ -105,7 +115,10 @@ namespace Kuros.Fx
 
             if (_attackArea != null)
             {
+                if (AttackContext.IsRestricted && AttackContext.ResolveTarget() is GameActor target)
+                    _attackArea.CollisionMask |= target.CollisionLayer | (target.CombatHitArea?.CollisionLayer ?? 0u);
                 _attackArea.BodyEntered += OnAttackAreaBodyEntered;
+                _attackArea.CollisionMask = DamageDispatcher.IncludeFeedback(_attackArea.CollisionMask, TargetableFactions);
                 _attackArea.AreaEntered += OnAttackAreaAreaEntered;
             }
 
@@ -123,8 +136,6 @@ namespace Kuros.Fx
             }
 
             SetupTrailGradients();
-
-            ResolveAttacker();
         }
 
         private void SetupSpriteRotation()
@@ -170,28 +181,14 @@ namespace Kuros.Fx
             return g;
         }
 
-        private void ResolveAttacker()
-        {
-            if (Attacker != null) return;
-            var parent = GetParent();
-            if (parent == null) return;
-            foreach (var child in parent.GetChildren())
-            {
-                if (child.IsInGroup("enemies") && child is GameActor ga)
-                {
-                    Attacker = ga;
-                    break;
-                }
-            }
-        }
+        private bool Cancelled => IsQueuedForDeletion() || AttackContext == null
+            || AttackContext.IsCancelled || EnemyAttackLifetime.IsCancelled(this);
 
         public override void _Process(double delta)
         {
+            if (Cancelled) { QueueFree(); return; }
             float dt = (float)delta;
-
-            // ─ 查找 / 缓存玩家 ─────────────────────────────────────
-            if (_player == null || !GodotObject.IsInstanceValid(_player))
-                _player = GetTree().GetFirstNodeInGroup("player") as Node2D;
+            var target = AttackContext!.ResolveTarget();
 
             // ─ 首帧初始化速度（GlobalPosition 已就位） ─────────────
             if (!_initialized)
@@ -199,7 +196,7 @@ namespace Kuros.Fx
                 _initialized = true;
 
                 // 用 LaserBeam 的水平锁定朝向规则计算初始方向
-                float initAngle = ResolveHorizontalTiltAngle(_player);
+                float initAngle = ResolveHorizontalTiltAngle(target);
                 if (InitialAngleOffset != 0f)
                     initAngle += Mathf.DegToRad(InitialAngleOffset);
 
@@ -209,9 +206,9 @@ namespace Kuros.Fx
             }
 
             // ─ 追踪转向（水平锁定 + 垂直微调，drag 模型，帧率无关）──
-            if (_player != null)
+            if (target != null)
             {
-                float desiredAngle = ResolveHorizontalTiltAngle(_player);
+                float desiredAngle = ResolveHorizontalTiltAngle(target);
                 Vector2 desiredVel = new Vector2(
                     Mathf.Cos(desiredAngle),
                     Mathf.Sin(desiredAngle)) * Speed;
@@ -258,16 +255,17 @@ namespace Kuros.Fx
 
         private void TryHit(Node collider)
         {
-            if (_hit) return;
+            if (_hit || Cancelled) return;
             if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(collider, Attacker)) return;
             var target = DamageDispatcher.ResolveDamageReceiver(collider, TargetableFactions);
-            if (target == null) return;
+            if (target == null || !AttackContext!.Allows(target)) return;
 
             bool dealt = DamageDispatcher.DealDamage(collider, Damage, GlobalPosition, Attacker,
-                DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, _attackArea, _currentVelocity);
+                DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, _attackArea, _currentVelocity,
+                impact: new(_currentVelocity.Normalized(), KnockbackDistance, KnockbackDuration));
             if (!dealt) return;
 
-            if (target is GameActor hitActor)
+            if (!Cancelled && target is GameActor hitActor)
                 ApplyKnockback(hitActor);
 
             _hit = true;
@@ -284,23 +282,15 @@ namespace Kuros.Fx
 
         // ── 私有方法 ──────────────────────────────────────────────
 
-        /// <summary>
-        /// LaserBeam 的朝向规则：
-        /// 水平基础方向由 FacingRight 决定（与玩家水平位置无关），
-        /// 垂直方向仅在 ±MaxVerticalTiltDegrees 范围内跟随玩家高度微调。
-        /// 玩家在背后时保持水平，不翻转。
-        /// </summary>
-        private float ResolveHorizontalTiltAngle(Node2D? player)
+        // 水平方向由枪口决定。失去目标时沿现有速度飞行，不切回场景里的玩家。
+        private float ResolveHorizontalTiltAngle(Node2D? target)
         {
             float baseAngle = FacingRight ? 0f : Mathf.Pi;
+            if (target == null) return baseAngle;
 
-            if (Attacker is SampleEnemy { Distracted: true } enemy) player = enemy.CombatTarget;
-            if (player == null) return baseAngle;
-
-            Vector2 toTarget = GetPlayerAimCenter(player) - GlobalPosition;
-            bool playerInFront = FacingRight ? toTarget.X >= 0f : toTarget.X <= 0f;
-
-            if (!playerInFront || toTarget == Vector2.Zero)
+            Vector2 toTarget = AttackContext.AimCenter(target) - GlobalPosition;
+            bool inFront = FacingRight ? toTarget.X >= 0f : toTarget.X <= 0f;
+            if (!inFront || toTarget == Vector2.Zero)
                 return baseAngle;
 
             float maxTiltRad = Mathf.DegToRad(MaxVerticalTiltDegrees);
@@ -331,15 +321,5 @@ namespace Kuros.Fx
             if (_glowLine != null) _glowLine.Points = pts;
         }
 
-        /// <summary>取玩家 HitArea CollisionShape2D 的世界坐标作为瞄准中心。</summary>
-        private Vector2 GetPlayerAimCenter(Node2D player)
-        {
-            var hitArea  = player.GetNodeOrNull<Area2D>("HitArea")
-                ?? player.FindChild("HitArea", recursive: true, owned: false) as Area2D;
-            var hitShape = hitArea?.GetNodeOrNull<CollisionShape2D>("CollisionShape2D");
-            return hitShape?.GlobalPosition
-                ?? hitArea?.GlobalPosition
-                ?? player.GlobalPosition;
-        }
     }
 }

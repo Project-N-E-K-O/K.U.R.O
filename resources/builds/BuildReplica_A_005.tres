@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="BuildEffectDefinition" load_steps=6 format=3 uid="uid://c7oj5mu0jfg2p"]
+
+[ext_resource type="Script" uid="uid://fd5076f50ca0" path="res://scripts/actors/enemies/attacks/AttackEffectEntry.cs" id="1_entry"]
+[ext_resource type="Script" uid="uid://3bb6nng4vb53" path="res://scripts/systems/BuildEffectDefinition.cs" id="2_def"]
+[ext_resource type="PackedScene" path="res://scenes/builds/replica/ReplicaLureEffect.tscn" id="3_scene"]
+[ext_resource type="Texture2D" uid="uid://dabxdflvss2xs" path="res://assets/art/godot_icon.png" id="4_icon"]
+
+[sub_resource type="Resource" id="CardEffect"]
+script = ExtResource("1_entry")
+Scene = ExtResource("3_scene")
+EffectOffset = Vector2(nan, nan)
+PropertyOverrides = Dictionary[String, Variant]({
+"Duration": 0.0,
+"TierValues": Array[float]([2.0, 3.0])
+})
+
+[resource]
+script = ExtResource("2_def")
+EffectId = "BuildReplica_A_005"
+DisplayName = "诱饵投影"
+Description = "每个外放投影持续吸引附近最多{0}/{1}名普通敌人。投影受击额外耗电4%，所有投影每0.5秒最多扣一次。"
+BuildClass = "Replica"
+Rarity = 1
+MaxStacks = 2
+Icon = ExtResource("4_icon")
+EffectEntries = Array[ExtResource("1_entry")]([SubResource("CardEffect")])

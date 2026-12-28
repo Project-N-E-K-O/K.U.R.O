@@ -1,4 +1,4 @@
-[gd_scene load_steps=18 format=3 uid="uid://c88kwpwoxtoev"]
+[gd_scene load_steps=17 format=3 uid="uid://c88kwpwoxtoev"]
 
 [ext_resource type="Script" uid="uid://3vrm8fkuw0da" path="res://scripts/ui/BattleHUD.cs" id="1_battle_hud"]
 [ext_resource type="Texture2D" uid="uid://dygd2n7t2oilt" path="res://assets/ui/hp&exp_bar/HP框底色.png" id="3_2bbve"]
@@ -12,7 +12,6 @@
 [ext_resource type="PackedScene" uid="uid://cx81yiwuaqfyq" path="res://scenes/ui/hud/BuildCoreHUD.tscn" id="9_core_hud"]
 [ext_resource type="PackedScene" uid="uid://dua8br48m6s27" path="res://scenes/ui/hud/BossHUD.tscn" id="10_boss_hud"]
 [ext_resource type="Script" uid="uid://d2bak4x8m7c3" path="res://scripts/ui/DashIconControl.cs" id="10_dash_icon"]
-[ext_resource type="Texture2D" uid="uid://dxuph0ta265n1" path="res://assets/ui/设置.png" id="13_thm3t"]
 [ext_resource type="Texture2D" uid="uid://d1i1q5clrs0fg" path="res://assets/ui/hp&exp_bar/HP青色.png" id="14_7e40p"]
 [ext_resource type="Texture2D" uid="uid://b0dvj74kufrt4" path="res://assets/ui/hp&exp_bar/HP白色.png" id="14_wri2h"]
 [ext_resource type="PackedScene" uid="uid://bwk85v37uychr" path="res://scenes/ui/hud/QuickBarPanel.tscn" id="16_quickbar"]
@@ -305,17 +304,6 @@ offset_right = 544.0
 offset_bottom = 111.0
 theme_override_font_sizes/font_size = 24
 text = "0"
-
-[node name="PauseButton" type="Button" parent="."]
-custom_minimum_size = Vector2(64, 64)
-layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -121.0
-offset_bottom = 122.0
-grow_horizontal = 0
-icon = ExtResource("13_thm3t")
 
 [node name="QuickBarPanel" parent="." instance=ExtResource("16_quickbar")]
 layout_mode = 1

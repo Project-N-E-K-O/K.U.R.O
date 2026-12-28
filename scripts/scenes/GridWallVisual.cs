@@ -2,7 +2,7 @@ using Godot;
 
 namespace Kuros.Scenes;
 
-[GlobalClass]
+[Tool, GlobalClass]
 public partial class GridWallVisual : Resource
 {
     public enum WallSide { North, East, South, West }
@@ -26,7 +26,12 @@ public partial class GridWallVisual : Resource
 
     internal bool HasValidLength => float.IsFinite(ReferenceLength) && ReferenceLength > 0f;
 
-    internal static GridWallVisual? Find(Godot.Collections.Array<GridWallVisual>? visuals,
+    /// <summary>先匹配房间的独立墙面，未配置时沿用楼层同方向、同边界的墙面。</summary>
+    internal static GridWallVisual? Resolve(Godot.Collections.Array<GridWallVisual>? overrides,
+        GridFloorWallSet? defaults, WallSide side, BoundaryKind boundary) =>
+        Find(overrides, side, boundary) ?? Find(defaults?.WallVisuals, side, boundary);
+
+    private static GridWallVisual? Find(Godot.Collections.Array<GridWallVisual>? visuals,
         WallSide side, BoundaryKind boundary)
     {
         if (visuals == null) return null;

@@ -1,0 +1,28 @@
+[gd_scene load_steps=4 format=3 uid="uid://b4ylsemw88j6x"]
+
+[ext_resource type="Script" uid="uid://dimsorj4710pt" path="res://scripts/environments/BeltSearchlight.cs" id="lamp"]
+[ext_resource type="Shader" uid="uid://cc6h7n5s4rq80" path="res://shaders/materials/belt_searchlight.gdshader" id="light"]
+
+[sub_resource type="ShaderMaterial" id="beam_light"]
+shader = ExtResource("light")
+shader_parameter/opacity = 0.38
+shader_parameter/top_fade = 0.31
+shader_parameter/bottom_fade = 0.22
+shader_parameter/rim_spread = 0.16
+shader_parameter/rim_width = 2.8
+
+[node name="BeltSearchlight" type="Node2D" node_paths=PackedStringArray("Beam")]
+y_sort_enabled = true
+script = ExtResource("lamp")
+Beam = NodePath("SortOrigin/Beam")
+StrokeMotionPixels = 5.0
+
+[node name="SortOrigin" type="Node2D" parent="."]
+position = Vector2(0, 1035)
+
+[node name="Beam" type="Polygon2D" parent="SortOrigin"]
+material = SubResource("beam_light")
+instance_shader_parameters/beam_size = Vector2(370, 1150)
+position = Vector2(0, -1035)
+color = Color(1, 0.0980392, 0.235294, 1)
+polygon = PackedVector2Array(0, 0, -370, 1150, 370, 1150)

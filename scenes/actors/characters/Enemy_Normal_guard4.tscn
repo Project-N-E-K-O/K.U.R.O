@@ -1,4 +1,4 @@
-[gd_scene load_steps=39 format=3 uid="uid://lymwepvi725w"]
+[gd_scene load_steps=40 format=3 uid="uid://lymwepvi725w"]
 
 [ext_resource type="Script" uid="uid://dun24iq70cbac" path="res://scripts/actors/enemies/EnemyNormalGuard4.cs" id="1_logtj"]
 [ext_resource type="Resource" uid="uid://biq1vqy017vmi" path="res://resources/loot/Enemy_NormalDrops.tres" id="2_2hp7b"]
@@ -28,6 +28,7 @@
 [ext_resource type="Script" uid="uid://dsbna0napv0bt" path="res://scripts/actors/enemies/EnemyFallController.cs" id="fall_controller"]
 [ext_resource type="PackedScene" uid="uid://bxymkx3ekrxh0" path="res://scenes/objects/Animation_enemy.tscn" id="fall_effect"]
 [ext_resource type="Script" uid="uid://isk4s1w8ixcu" path="res://scripts/actors/enemies/states/EnemyFallState.cs" id="fall_state"]
+[ext_resource type="PackedScene" uid="uid://g0iraap2g074" path="res://resources/effects/StunStars.tscn" id="stun_stars"]
 [ext_resource type="Script" uid="uid://gf6brq2akpmn" path="res://scripts/core/SpineVisualGroup.cs" id="visual_group"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_b5vhy"]
@@ -39,10 +40,12 @@ shader_parameter/shadow_color = Color(0, 0, 0, 1)
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_2j3vc"]
 resource_local_to_scene = true
 shader = ExtResource("6_y1cqs")
-shader_parameter/outline_color = Color(0.02, 0.02, 0.02, 0.85)
+shader_parameter/outline_color = Color(0.02, 0.02, 0.02, 1)
 shader_parameter/outline_size = 20.0
-shader_parameter/outline_basis = Vector4(0.33, 0, 0, 0.33)
+shader_parameter/outline_basis = Vector4(0.27272728, 0, 0, 0.27272728)
 shader_parameter/outline_samples = 12
+shader_parameter/outline_alpha_threshold = 0.0
+shader_parameter/outline_only = false
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_ooggc"]
 radius = 20000.0
@@ -89,6 +92,7 @@ DebugOverlayOffset = Vector2(-1200, 200)
 DebugOverlayFontSize = 128
 DetectionArea = NodePath("Sprite2D/ControllerDetectionArea")
 AttackArea = NodePath("Sprite2D/AttackArea")
+AllowDistraction = true
 Speed = 350.0
 AttackDamage = 20.0
 AttackCooldown = 1.0
@@ -110,8 +114,8 @@ TargetBone = NodePath("../VisualGroup/SpineSprite/SpineBoneNode")
 
 [node name="VisualGroup" type="CanvasGroup" parent="." node_paths=PackedStringArray("SpineSprite")]
 material = SubResource("ShaderMaterial_2j3vc")
-fit_margin = 9.0
-clear_margin = 9.0
+fit_margin = 8.0
+clear_margin = 8.0
 script = ExtResource("visual_group")
 SpineSprite = NodePath("SpineSprite")
 
@@ -119,8 +123,8 @@ SpineSprite = NodePath("SpineSprite")
 skeleton_data_res = ExtResource("6_logtj")
 preview_skin = "Default"
 preview_animation = "-- Empty --"
-preview_frame = true
-preview_time = 0.3
+preview_frame = false
+preview_time = 0.33
 script = ExtResource("7_2j3vc")
 
 [node name="SpineBoneNode" type="SpineBoneNode" parent="VisualGroup/SpineSprite"]
@@ -135,6 +139,10 @@ position = Vector2(22.640335, -460.8289)
 rotation = -1.6914204
 scale = Vector2(0.9999999, 1)
 bone_name = "bone3"
+
+[node name="StunStars" parent="VisualGroup/SpineSprite" instance=ExtResource("stun_stars")]
+show_behind_parent = true
+position = Vector2(500, -1400)
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 modulate = Color(0.8, 0.6, 0.5, 1)
@@ -223,7 +231,7 @@ QueuedAttackTimeout = 3.0
 
 [node name="SimpleMeleeAttack" type="Node" parent="StateMachine/Attack/AttackController"]
 script = ExtResource("13_kfcxj")
-DashSpeedMultiplier = 6.0
+DashSpeedMultiplier = 12.0
 DashDuration = 0.1
 WarmupDuration = 0.66
 ActiveDuration = 0.2
@@ -239,7 +247,7 @@ metadata/attack_weight = 75.0
 
 [node name="CounterAttack" type="Node" parent="StateMachine/Attack/AttackController"]
 script = ExtResource("25_counter")
-DashSpeedMultiplier = 10.0
+DashSpeedMultiplier = 20.0
 DashDuration = 0.2
 AttackName = "CounterAttack"
 WarmupDuration = 3.0
@@ -266,8 +274,9 @@ metadata/attack_weight = 25.0
 [node name="Hit" type="Node" parent="StateMachine"]
 script = ExtResource("17_q2oox")
 
-[node name="Frozen" type="Node" parent="StateMachine"]
+[node name="Frozen" type="Node" parent="StateMachine" node_paths=PackedStringArray("StunEffect")]
 script = ExtResource("18_dtvpj")
+StunEffect = NodePath("../../VisualGroup/SpineSprite/StunStars")
 
 [node name="CooldownFrozen" type="Node" parent="StateMachine"]
 script = ExtResource("19_j8m83")

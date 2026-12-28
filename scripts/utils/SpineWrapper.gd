@@ -24,13 +24,12 @@ func find_spine_nodes(root: Node) -> Array:
 	if primary:
 		nodes.append(primary)
 
-	# 已配置合成组时只操作本实例的主骨架，不扫描挂件或其他角色的描边副本。
-	if root.get("VisualGroup") != null:
-		return nodes
-
-	for candidate in root.find_children("OutlineSpineSprite*", "", true, false):
-		if candidate and candidate != primary and candidate.has_method("get_animation_state"):
-			nodes.append(candidate)
+	# 独立轮廓只同步动画和朝向。读取状态、受击闪白及事件仍使用主骨架。
+	var group = root.get("VisualGroup")
+	if primary and group != null and group.OutlineSource != null:
+		var source = group.ResolveOutlineSource()
+		if source:
+			nodes.append(source)
 
 	return nodes
 

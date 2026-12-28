@@ -6,7 +6,7 @@ namespace Kuros.Systems
     public static class BuildClassConstants
     {
         public const string Machine = "Machine";
-        public const string Waiter = "Waiter";
+        public const string Replica = "Replica";
         public const string Throw = "Throw";
         public const string Generic = "Generic";
     }

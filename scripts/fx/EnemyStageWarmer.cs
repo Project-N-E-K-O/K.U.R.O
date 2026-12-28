@@ -23,6 +23,10 @@ namespace Kuros.Fx
 
         private async void StartWarm()
         {
+            if (DisplayServer.GetName() == "headless") return;
+            // 先让启动场景完成首帧，避免敌人冷读阻塞标题出现。
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
             await WarmUpAllAsync();
         }
 

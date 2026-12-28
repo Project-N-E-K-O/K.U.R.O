@@ -1,4 +1,4 @@
-[gd_scene load_steps=37 format=3 uid="uid://8a1i86keweb3"]
+[gd_scene load_steps=39 format=3 uid="uid://8a1i86keweb3"]
 
 [ext_resource type="Script" uid="uid://dmqu7phxi8gbi" path="res://scripts/managers/BattleArena.cs" id="2_78pqo"]
 [ext_resource type="Script" uid="uid://cko7j0qjy4k82" path="res://scripts/scenes/GridWallVisual.cs" id="2_vtgge"]
@@ -24,6 +24,8 @@
 [ext_resource type="PackedScene" uid="uid://51x1ik7ixw7w" path="res://scenes/items/Furniture_B_counterA.tscn" id="26_4ycws"]
 [ext_resource type="PackedScene" uid="uid://kwbg3wy7rik" path="res://scenes/items/Furniture_B_chairA.tscn" id="26_f8jdg"]
 [ext_resource type="PackedScene" uid="uid://o3wponugixfj" path="res://scenes/items/Furniture_B_chairA_fwd.tscn" id="27_yshlo"]
+[ext_resource type="PackedScene" uid="uid://ddorhljtetljs" path="res://scenes/items/Furniture_C_FoodCartA.tscn" id="28_yshlo"]
+[ext_resource type="Material" path="res://shaders/materials/floors/C_diamond_b.tres" id="floor_material"]
 [ext_resource type="Script" uid="uid://d1rj05i2ikhu2" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual_script"]
 [ext_resource type="Script" uid="uid://d4besm4khxgx2" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry_config"]
 
@@ -181,6 +183,7 @@ position = Vector2(0, 150)
 
 [node name="floor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 texture = ExtResource("15_otrp3")
 script = ExtResource("floor_visual_script")
 NorthExteriorTexture = ExtResource("17_0txrs")
@@ -190,41 +193,41 @@ position = Vector2(122, -196)
 navigation_polygon = SubResource("NavigationPolygon_qym5g")
 
 [node name="FurnitureChairB2" parent="." instance=ExtResource("16_qhp4f")]
-position = Vector2(-599, 1122)
+position = Vector2(-987, 1056)
 
 [node name="FurnitureChairB4" parent="." instance=ExtResource("16_qhp4f")]
-position = Vector2(1610, 1177)
+position = Vector2(1684, 1177)
 
 [node name="FurnitureChairB_fwd2" parent="." instance=ExtResource("17_22w7h")]
-position = Vector2(-1366, 1112)
+position = Vector2(-1763, 1121)
 
 [node name="FurnitureChairB_fwd4" parent="." instance=ExtResource("17_22w7h")]
-position = Vector2(857, 1135)
+position = Vector2(963, 1094)
 
 [node name="FurnitureTableSquareA2" parent="." instance=ExtResource("18_d31wf")]
-position = Vector2(-994, 1262)
+position = Vector2(-1389, 1230)
 
 [node name="FurnitureTableSquareA4" parent="." instance=ExtResource("18_d31wf")]
-position = Vector2(1240, 1249)
+position = Vector2(1323, 1226)
 
 [node name="FurniturePlantA2" parent="." instance=ExtResource("21_lr58b")]
 position = Vector2(479, -560)
 
 [node name="FurnitureGarbageCanA3" parent="." instance=ExtResource("22_8enon")]
-position = Vector2(-866, 854)
+position = Vector2(-1010, 846)
 
 [node name="FurnitureGarbageCanA4" parent="." instance=ExtResource("22_8enon")]
 position = Vector2(1392, 923)
 
 [node name="FurnitureCautionTape_fwd" parent="." instance=ExtResource("23_qdfn1")]
-position = Vector2(-730, -579)
+position = Vector2(-709, -579)
 scale = Vector2(-1, 1)
 
 [node name="FurnitureCounterA" parent="." instance=ExtResource("26_4ycws")]
 position = Vector2(-3, -294)
 
 [node name="FurnitureCautionTape_fwd2" parent="." instance=ExtResource("23_qdfn1")]
-position = Vector2(700, -571)
+position = Vector2(665, -576)
 
 [node name="FurnitureChairA" parent="." instance=ExtResource("26_f8jdg")]
 position = Vector2(451, -21)
@@ -237,3 +240,18 @@ position = Vector2(-322, -32)
 
 [node name="FurnitureGarbageCanA" parent="." instance=ExtResource("22_8enon")]
 position = Vector2(-829, 20)
+
+[node name="FurnitureTableSquareA" parent="." instance=ExtResource("18_d31wf")]
+position = Vector2(1, 1228)
+
+[node name="FurnitureChairB" parent="." instance=ExtResource("16_qhp4f")]
+position = Vector2(-398, 1124)
+
+[node name="FurnitureChairB3" parent="." instance=ExtResource("16_qhp4f")]
+position = Vector2(51, 852)
+
+[node name="FurnitureChairB5" parent="." instance=ExtResource("16_qhp4f")]
+position = Vector2(313, 1163)
+
+[node name="FurnitureFoodCartA" parent="." instance=ExtResource("28_yshlo")]
+position = Vector2(-1231, -245)

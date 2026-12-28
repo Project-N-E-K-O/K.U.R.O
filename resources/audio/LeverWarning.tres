@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AudioCue" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/audio/AudioCue.cs" id="1_cue"]
+[ext_resource type="AudioStream" path="res://assets/audio/lever_last_second.wav" id="2_tone"]
+
+[resource]
+script = ExtResource("1_cue")
+CueId = "lever.warning"
+Stream = ExtResource("2_tone")
+VolumeDb = -6.0
+Bus = "Combat"
+Priority = 100
+MaxDistance = 4400.0

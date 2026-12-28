@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="MailSender" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/mail/MailSender.cs" id="1_sender"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/mail_hotel.svg" id="2_icon"]
+
+[resource]
+script = ExtResource("1_sender")
+DisplayName = "KURO 酒店"
+Portrait = ExtResource("2_icon")

@@ -23,9 +23,14 @@ public partial class GroundContactSensor : Node
         _gate = new FallDetectionGate { Name = "DetectionGate" };
         _gate.Configure(target, position, changed);
     }
-    public override void _Ready()
+    // 重挂不会再次调用 _Ready。每次入树都恢复查找，并丢弃原世界的同帧采样。
+    public override void _EnterTree()
     {
         _id = _target.GetInstanceId(); Sensors[_id] = this;
+        _frame = ulong.MaxValue;
+    }
+    public override void _Ready()
+    {
         AddChild(_gate);
         SetPhysicsProcess(false);
     }

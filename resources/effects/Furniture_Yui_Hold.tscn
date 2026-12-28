@@ -1,0 +1,16 @@
+[gd_scene load_steps=3 format=3 uid="uid://cvjd6fre8jphn"]
+
+[ext_resource type="SpineSkeletonDataResource" uid="uid://c5bqnijir2ye0" path="res://animations/spine/Enemy_A1_yui.tres" id="skeleton"]
+[ext_resource type="Script" uid="uid://dngytrate2q0p" path="res://scripts/fx/YuiFurnitureVisual.gd" id="visual"]
+
+[node name="YuiHeld" type="Node2D"]
+
+[node name="SpineSprite" type="SpineSprite" parent="."]
+position = Vector2(0, 300)
+skeleton_data_res = ExtResource("skeleton")
+preview_skin = "Default"
+preview_animation = "struggle"
+preview_frame = true
+preview_time = 0.0
+script = ExtResource("visual")
+clip = "struggle"

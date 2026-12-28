@@ -21,7 +21,7 @@ namespace Kuros.Actors.Enemies.Attacks
 		/// <summary>罐子被击破后炮台的眩晕时长（秒）。</summary>
 		[Export(PropertyHint.Range, "0.5,20,0.1")] public float StunSeconds { get; set; } = 7.5f;
 		[Export] public bool EnableDebugLogs { get; set; } = false;
-		[Export] public Texture2D? IndicatorIcon { get; set; }
+		[Export] public PackedScene? IndicatorScene { get; set; }
 		/// <summary>协助追踪期间播放的循环特效，由本攻击清除。</summary>
 		[Export] public PackedScene? AssistEffectScene { get; set; }
 		/// <summary>相对炮台根节点的挂点。留空时挂在炮台根节点。</summary>
@@ -32,10 +32,29 @@ namespace Kuros.Actors.Enemies.Attacks
 		private DestructibleStageController? _activeJar;
 		private CanvasLayer? _jarIndicator;
 		private Node2D? _assistEffect;
+		private AssistJarIndicator? _gauge;
+		private float _duration;
 		private float _remaining;
 		private bool _tracking;
 		private bool _resolved;
 		private bool _deathSubscribed;
+		private Marker2D? _openingMarker;
+
+		/// <summary>伴随首轮炮击生成一次，和单独选招共享唯一组、计时、打断及冷却。</summary>
+		internal void TryAssistAt(Marker2D marker)
+		{
+			if (!CanStart() || !AttackContext.SameRoom(Enemy, marker)) return;
+			_openingMarker = marker;
+			try
+			{
+				SpawnEffectAtEnemy(EffectSpawnTiming.OnActive);
+				if (_tracking) EnsureCooldown(GetCooldown());
+			}
+			finally
+			{
+				_openingMarker = null;
+			}
+		}
 
 		protected override void OnInitialized()
 		{
@@ -45,7 +64,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
 		protected override bool CanStartCore()
 		{
-			if (_tracking) return false;
+			if (Enemy?.CombatProfile != null || _tracking) return false;
 			if (Enemy is not EnemyF1RogueAITurret) return false;
 			return base.CanStartCore();
 		}
@@ -64,6 +83,7 @@ namespace Kuros.Actors.Enemies.Attacks
 		{
 			// 只生成 Effects（罐子），不调用 base（避免 PerformAttackNow 结算伤害）。
 			SpawnEffectAtEnemy(EffectSpawnTiming.OnActive);
+			DestroyBoundEffects(EffectLifecycleBinding.OnWarmupEnd);
 		}
 
 		/// <summary>以敌人为中心的世界坐标采样半径；不随 Spine 或敌人缩放。</summary>
@@ -78,7 +98,13 @@ namespace Kuros.Actors.Enemies.Attacks
 			ref Vector2 position, ref Node2D? marker)
 		{
 			if (effect is not DestructibleStageController) return base.TryResolveEffectSpawnPosition(effect, entry, ref position, ref marker);
-			marker = null; // 罐子使用独立圆形采样，不再使用 entry Marker/EffectOffset。
+			marker = null;
+			if (_openingMarker != null)
+			{
+				position = _openingMarker.GlobalPosition - SpawnGroundOffset;
+				return true;
+			}
+			// 常规选招仍使用独立圆形采样，不使用 entry Marker/EffectOffset。
 			var agent = Enemy?.GetNodeOrNull<NavigationAgent2D>(NavigationAgentPath);
 			if (agent == null) return SpawnUnavailable("缺少 NavigationAgent2D");
 			var map = agent.GetNavigationMap();
@@ -139,16 +165,25 @@ namespace Kuros.Actors.Enemies.Attacks
 			if (effect is not DestructibleStageController jar) return;
 
 			_activeJar = jar;
-			_remaining = Mathf.Max(0.1f, AssistSeconds);
+			_duration = _remaining = Mathf.Max(0.1f, AssistSeconds);
 			_tracking = true;
 			_resolved = false;
-			_jarIndicator = new CanvasLayer { Name = "JarAssistIndicatorLayer", Layer = 8 };
-			_jarIndicator.AddChild(new AssistJarIndicator
+			if (IndicatorScene?.Instantiate() is { } instance)
 			{
-				Target = jar.GetNodeOrNull<Marker2D>("IndicatorAnchor") ?? (Node2D)jar,
-				Icon = IndicatorIcon
-			});
-			AddChild(_jarIndicator);
+				if (instance is AssistJarIndicator gauge)
+				{
+					_jarIndicator = new CanvasLayer { Name = "JarAssistIndicatorLayer", Layer = 8 };
+					_jarIndicator.AddChild(gauge);
+					AddChild(_jarIndicator);
+					_gauge = gauge;
+					gauge.Bind(jar);
+				}
+				else
+				{
+					instance.Free();
+					GD.PushWarning($"[{AttackName}] IndicatorScene 的根节点必须是 AssistJarIndicator");
+				}
+			}
 			SpawnAssistEffect();
 
 			if (!_deathSubscribed)
@@ -219,6 +254,8 @@ namespace Kuros.Actors.Enemies.Attacks
 			_remaining -= (float)delta;
 			if (_remaining <= 0f)
 				ResolveSuccess();
+			else if (IsInstanceValid(_gauge))
+				_gauge!.SetProgress(_remaining / _duration);
 		}
 
 		public override void _ExitTree()
@@ -266,6 +303,7 @@ namespace Kuros.Actors.Enemies.Attacks
 				_jarIndicator.Hide();
 				_jarIndicator.QueueFree();
 			}
+			_gauge = null;
 			_jarIndicator = null;
 			_tracking = false;
 			_resolved = true;

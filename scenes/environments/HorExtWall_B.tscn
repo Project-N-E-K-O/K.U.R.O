@@ -12,12 +12,11 @@ z_index = -1
 
 [node name="WallFrame" type="Sprite2D" parent="WallLayers"]
 position = Vector2(0, -25)
-scale = Vector2(1, 0.85)
 texture = ExtResource("1_a0pbw")
 
 [node name="window_outline" type="Sprite2D" parent="WallLayers"]
 modulate = Color(0, 0, 0, 0.39215687)
-position = Vector2(-1175, 10)
+position = Vector2(-1175.3999, -13.850006)
 scale = Vector2(1.21, 1.03)
 texture = ExtResource("2_638n3")
 region_enabled = true
@@ -25,7 +24,7 @@ region_rect = Rect2(0, 0, 1996, 766)
 
 [node name="window_outline2" type="Sprite2D" parent="WallLayers"]
 modulate = Color(0, 0, 0, 0.39215687)
-position = Vector2(1185, 10)
+position = Vector2(1184.6001, -13.850006)
 rotation = 3.1415927
 scale = Vector2(1.21, -1.03)
 texture = ExtResource("2_638n3")
@@ -33,14 +32,14 @@ region_enabled = true
 region_rect = Rect2(0, 0, 1996, 766)
 
 [node name="window" type="Sprite2D" parent="WallLayers"]
-position = Vector2(-1195, 10)
+position = Vector2(-1195.3999, -13.850006)
 scale = Vector2(1.2, 1.05)
 texture = ExtResource("2_638n3")
 region_enabled = true
 region_rect = Rect2(0, 0, 1996, 766)
 
 [node name="window2" type="Sprite2D" parent="WallLayers"]
-position = Vector2(1195, 10)
+position = Vector2(1194.6001, -13.850006)
 scale = Vector2(-1.2, 1.05)
 texture = ExtResource("2_638n3")
 region_enabled = true

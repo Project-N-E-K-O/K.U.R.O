@@ -431,6 +431,7 @@ position = Vector2(0, 12)
 position = Vector2(0, -100)
 
 [node name="InteractArea" type="Area2D" parent="."]
+visible = false
 collision_layer = 0
 collision_mask = 4
 
@@ -461,6 +462,7 @@ KeySize = 120.0
 GlyphFillAlpha = 50
 
 [node name="StaticBody2D" type="StaticBody2D" parent="." groups=["flight_passable", "navigation_polygon_source_geometry_group"]]
+visible = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D"]
 position = Vector2(0, -70)

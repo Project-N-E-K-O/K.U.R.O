@@ -21,7 +21,7 @@ namespace Kuros.Actors.Enemies.Attacks
         /// <returns>本帧销毁的家具件数。</returns>
         public static int ClearAhead(SampleEnemy? enemy, Vector2 direction, float length, float height)
         {
-            if (enemy == null || !GodotObject.IsInstanceValid(enemy)) return 0;
+            if (enemy == null || !GodotObject.IsInstanceValid(enemy) || enemy.CombatProfile != null) return 0;
             if (length <= 0f || height <= 0f || direction == Vector2.Zero) return 0;
             direction = direction.Normalized();
             if (direction == Vector2.Zero) return 0;

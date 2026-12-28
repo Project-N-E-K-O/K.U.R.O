@@ -129,7 +129,8 @@ namespace Kuros.Environments
         public override bool TakeDamage(int damage, Vector2? attackOrigin = null, GameActor? attacker = null,
             DamageSource damageSource = DamageSource.DirectAttack, bool bypassMergeWindow = false)
         {
-            if (_dead || _oneShot == OneShotKind.Break || Stages == null || Stages.Count == 0) return false;
+            if (_dead || _oneShot == OneShotKind.Break || Stages == null || Stages.Count == 0
+                || !AcceptsDamageFrom(attacker)) return false;
 
             int last = Stages.Count - 1;
             int cap = Mathf.RoundToInt(Stages[_stageIndex].Threshold) - _cumulativeDamage;
@@ -168,6 +169,7 @@ namespace Kuros.Environments
                     _oneShot = OneShotKind.Break;
                 else
                     EnterCurrentStage();   // 破壳动画缺省：进入新段（Threshold<=0 会继续自动推进）
+                OnShellBroken();
                 return true;
             }
 
@@ -183,6 +185,12 @@ namespace Kuros.Environments
         {
             TakeDamage(Mathf.Max(1, Mathf.RoundToInt(damage)), null, null);
         }
+
+        // 仅在实际伤害推进非终段后通知，自动出生段和最终碎裂各走原流程。
+        protected virtual void OnShellBroken() { }
+
+        // 已出手的效果可在原攻击者退树后，按保留的来源身份再次检查权限。
+        internal virtual bool AcceptsDamageFrom(GameActor? source) => true;
 
         // ── GameActor 契约收窄 ────────────────────────────────────
 
@@ -297,7 +305,9 @@ namespace Kuros.Environments
             if (_animPlayer == null || string.IsNullOrEmpty(animName) || !_animPlayer.HasAnimation(animName))
                 return false;
 
-            _animPlayer.Stop();
+            // 命中回调内 Stop() 会同步写回动画第 0 帧的碰撞开关。保留当前帧，
+            // 下一次动画更新再应用新轨道，避免在物理查询期间修改形状。
+            _animPlayer.Stop(keepState: true);
             _animPlayer.Play(animName);
             return true;
         }

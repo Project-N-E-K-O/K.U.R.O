@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="GridFloorConfig" load_steps=9 format=3 uid="uid://ccc5qje8x0pa6"]
+
+[ext_resource type="Script" uid="uid://cg00fv45vee5d" path="res://scripts/systems/stage/GridLargeRoomRule.cs" id="2_1vgvg"]
+[ext_resource type="PackedScene" uid="uid://b3icg7y2jonp4" path="res://scenes/levels/roomA_sample.tscn" id="base"]
+[ext_resource type="Script" uid="uid://dyya75hdwfgq8" path="res://scripts/systems/stage/GridFloorConfig.cs" id="grid"]
+[ext_resource type="PackedScene" uid="uid://d2xq8kwhhnoui" path="res://scenes/levels/roomB_sample.tscn" id="horizontal"]
+[ext_resource type="Script" uid="uid://cbtrsv7r0qqwv" path="res://scripts/fx/AmbientLightProfile.cs" id="lighting"]
+[ext_resource type="PackedScene" path="res://scenes/levels/roomC_sample.tscn" id="vertical"]
+[ext_resource type="Resource" uid="uid://bfg47chbij3s5" path="res://resources/stages/floor_e_wall_set.tres" id="walls"]
+
+[sub_resource type="Resource" id="ambient"]
+script = ExtResource("lighting")
+
+[resource]
+script = ExtResource("grid")
+RoomTemplates = Array[PackedScene]([ExtResource("base"), ExtResource("horizontal"), ExtResource("vertical")])
+FloorWallSet = ExtResource("walls")
+AmbientLighting = SubResource("ambient")
+ExteriorBoundaryMode = 1

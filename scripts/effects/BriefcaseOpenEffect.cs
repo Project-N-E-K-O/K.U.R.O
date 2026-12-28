@@ -79,10 +79,17 @@ namespace Kuros.Effects
 
         public override void _ExitTree()
         {
-            // 兜底：被销毁但尚未生成时补生成一次（时长未到即被外部移除的场景）
-            if (_spawnCount == 0)
+            // 单独移除时补生成。整房卸载时父节点正在退树，不能再往它下面添加效果。
+            if (_spawnCount == 0 && !WorldIsClosing())
                 SpawnEffect();
             base._ExitTree();
+        }
+
+        private bool WorldIsClosing()
+        {
+            for (Node? parent = GetParent(); parent != null; parent = parent.GetParent())
+                if (parent.IsQueuedForDeletion() || !parent.IsInsideTree()) return true;
+            return false;
         }
 
         private void SpawnEffect()

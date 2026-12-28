@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="FurnitureAudioProfile" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/FurnitureAudioProfile.cs" id="script"]
+[ext_resource type="Resource" path="res://resources/audio/furniture/device_impact.tres" id="Impact"]
+[ext_resource type="Resource" path="res://resources/audio/furniture/device_break.tres" id="Break"]
+[ext_resource type="Resource" path="res://resources/audio/furniture/lamp.tres" id="BreakAccent"]
+
+[resource]
+script = ExtResource("script")
+Impact = ExtResource("Impact")
+Break = ExtResource("Break")
+BreakAccent = ExtResource("BreakAccent")
+SmallPitch = 1.13
+MediumPitch = 1.0
+LargePitch = 0.83

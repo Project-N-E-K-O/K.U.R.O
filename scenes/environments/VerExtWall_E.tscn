@@ -1,0 +1,41 @@
+[gd_scene load_steps=4 format=3 uid="uid://6b778jjx6fti"]
+
+[ext_resource type="Texture2D" uid="uid://dbqmtayvskrgr" path="res://assets/environments/scene_5_hotel/墙面.png" id="panel"]
+[ext_resource type="PackedScene" path="res://scenes/environments/Sconce_E.tscn" id="sconce"]
+[ext_resource type="Texture2D" uid="uid://uv80bpgs5hqc" path="res://assets/environments/scene_5_hotel/金属装饰条.png" id="trim"]
+
+[node name="VerExtWall_E" type="Node2D"]
+z_index = -2
+
+[node name="WallAnchor" type="Marker2D" parent="."]
+
+[node name="Wall" type="Sprite2D" parent="."]
+rotation = 1.5707964
+scale = Vector2(1, 0.59)
+texture = ExtResource("panel")
+region_enabled = true
+region_rect = Rect2(924, 0, 3250, 763)
+
+[node name="UpperTrim" type="Sprite2D" parent="."]
+position = Vector2(0, -730)
+rotation = 1.5707964
+scale = Vector2(0.8, 0.57)
+texture = ExtResource("trim")
+
+[node name="UpperSconce" parent="." instance=ExtResource("sconce")]
+position = Vector2(30, -200)
+
+[node name="CenterTrim" type="Sprite2D" parent="."]
+position = Vector2(0, 330)
+rotation = 1.5707964
+scale = Vector2(0.8, 0.57)
+texture = ExtResource("trim")
+
+[node name="LowerSconce" parent="." instance=ExtResource("sconce")]
+position = Vector2(30, 860)
+
+[node name="LowerTrim" type="Sprite2D" parent="."]
+position = Vector2(0, 1390)
+rotation = 1.5707964
+scale = Vector2(0.8, 0.57)
+texture = ExtResource("trim")

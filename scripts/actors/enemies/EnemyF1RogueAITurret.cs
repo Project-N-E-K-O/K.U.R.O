@@ -2,6 +2,9 @@ using Godot;
 using Kuros.Actors.Enemies.States;
 using Kuros.Core.Effects;
 using Kuros.Actors.Enemies.Attacks;
+using Kuros.Core;
+using Kuros.Managers;
+using Kuros.Scenes;
 
 namespace Kuros.Actors.Enemies
 {
@@ -27,7 +30,7 @@ namespace Kuros.Actors.Enemies
 	/// 要让某个炮位豁免间距逻辑或改用别的锚点，覆写对应成员。
 	/// </summary>
 	[GlobalClass]
-	public partial class EnemyF1RogueAITurret : SampleEnemy
+	public partial class EnemyF1RogueAITurret : SampleEnemy, IMobileRoomMember
 	{
 #if DEBUG
 		internal override bool AllowsDebugSweep => false;
@@ -49,11 +52,112 @@ namespace Kuros.Actors.Enemies
 		private RailChaseMovement? _railChase;
 		private EnemyWeakpointWindow? _weakpoint;
 		public bool IsAIShutdown { get; private set; }
+		bool IMobileRoomMember.UsesPositionForRoom => CombatProfile == null;
+		/// <summary>仅守翼场景注册为所属翼房的主罐守卫。普通炮位可与守卫同房。</summary>
+		[Export] public bool GuardWing { get; set; }
+		[Export(PropertyHint.Range, "100,12000,100")] public float ReturnSpeed { get; set; } = 5000f;
+		[Export(PropertyHint.Range, "100,60000,100")] public float ReturnAcceleration { get; set; } = 32000f;
+		[Export] public bool ReturnToFarEnd { get; set; }
+		[Export(PropertyHint.Range, "0,4000,50")] public float GuardAdvance { get; set; } = 1550f;
+		public OverloadRoom? HomeRoom { get; private set; }
+		public bool IsDefendingWing { get; private set; }
+		public bool IsReturning { get; private set; }
+		internal bool HasLiveContact => !IsAIShutdown && !IsReturning && (HomeRoom == null || CanEngage());
+		protected EnemyAttackController? Attacks { get; private set; }
+		protected bool AtWingPost { get; private set; }
+		internal virtual Node2D? PostAim => null;
+		protected bool IsTurning => _facing?.IsTurning == true;
+
+		/// <summary>子类可按房间锚点指定当前炮位。未指定时仍走原来回罐、有限前压的规则。</summary>
+		protected virtual Vector2? SelectWingPost(float dt) => null;
+		protected virtual (float Speed, float Acceleration) PostDrive => (ReturnSpeed, ReturnAcceleration);
+		private Vector2 _postVelocity;
+
+		// 两轴各自制动。预留本帧行程，再用剩余距离限制刹车速度，避免到位时突然截停。
+		private static float DriveAxis(float from, float to, float previous, float speed, float acceleration,
+			float dt, out float next)
+		{
+			float delta = to - from;
+			float dv = acceleration * dt;
+			float braking = Mathf.Sqrt(dv * dv + 2 * acceleration * Mathf.Abs(delta)) - dv;
+			float desired = Mathf.Sign(delta) * Mathf.Min(speed, braking);
+			next = Mathf.MoveToward(previous, desired, dv);
+			if (Mathf.Abs(delta) < .1f || (next * delta > 0 && Mathf.Abs(next * dt) >= Mathf.Abs(delta)))
+			{
+				next = 0;
+				return to;
+			}
+			return from + next * dt;
+		}
+
+		private bool CanEngage()
+		{
+			if (CombatProfile != null) return true;
+			if (IsAIShutdown || IsReturning || PlayerTarget is not { } target
+				|| !AttackContext.SameRoom(this, target)) return false;
+			if (HomeRoom == null) return true;
+			var room = OverloadRoom.FindAt(target);
+			return room != null && room.ContainsPoint(GlobalPosition) &&
+				(room == HomeRoom ? IsDefendingWing : !room.IsWing);
+		}
+
+		public override bool IsPlayerWithinDetectionRange()
+		{
+			bool detected = base.IsPlayerWithinDetectionRange();
+			return (detected || IsDefendingWing) && CanEngage();
+		}
+
+		// 入房先回防。指定炮位期间停用自动间距，纵轴仍由滑槽负责。
+		private bool UpdateDefense(float dt)
+		{
+			var previous = _postVelocity;
+			_postVelocity = Vector2.Zero;
+			if (CombatProfile != null || PlayerTarget is not { } player || !IsInstanceValid(player)) return false;
+			var room = HomeRoom == null ? null : OverloadRoom.FindAt(player);
+			bool defending = room != null && room == HomeRoom;
+			if (defending != IsDefendingWing)
+			{
+				previous = Vector2.Zero;
+				IsDefendingWing = IsReturning = defending;
+				_railChase?.ClearTemporaryLimits(this);
+			}
+			var postTarget = SelectWingPost(dt);
+			AtWingPost = false;
+			if (!CanEngage() && Attacks?.IsRunning == true) Attacks.Cancel(clearCooldown: true);
+			if (HomeRoom == null) return false;
+			if (!defending && room is { IsWing: false }) return false;
+			if (!IsReturning && defending && !postTarget.HasValue) return false;
+			StopSpacing();
+			if ((!IsReturning && !postTarget.HasValue) || IsSpacingBlockedState() || _railMount is not { IsResolved: true } rail
+				|| HomeRoom.JarAnchor is not { } anchor) return true;
+			float post = Mathf.Clamp(anchor.GlobalPosition.X, rail.CarriageLo, rail.CarriageHi);
+			float targetX = postTarget is { } point ? Mathf.Clamp(point.X, rail.CarriageLo, rail.CarriageHi)
+				: ReturnToFarEnd ? rail.CarriageFar : post;
+			var (speed, acceleration) = PostDrive;
+			float x = DriveAxis(GlobalPosition.X, targetX, previous.X, speed, acceleration, dt, out _postVelocity.X);
+			GlobalPosition = new Vector2(x, GlobalPosition.Y);
+			if (postTarget is { } target)
+			{
+				float y = Mathf.Clamp(rail.GetCoordinate(target), rail.SlotStart, rail.SlotEnd);
+				float step = DriveAxis(rail.CurrentRailCoordinate, y, previous.Y, speed, acceleration, dt, out _postVelocity.Y);
+				rail.SetTargetInTime(step, dt);
+				AtWingPost = Mathf.IsEqualApprox(x, targetX) && Mathf.IsEqualApprox(rail.CurrentRailCoordinate, y);
+			}
+			else rail.SetTarget(rail.GetCoordinate(anchor.GlobalPosition));
+			if (IsReturning && (postTarget.HasValue ? AtWingPost : Mathf.IsEqualApprox(x, targetX)))
+			{
+				IsReturning = false;
+				var bounds = HomeRoom.WorldBounds;
+				_railChase?.SetTemporaryLimits(this, Mathf.Max(bounds.Position.X, post - GuardAdvance),
+					Mathf.Min(bounds.End.X, post + GuardAdvance));
+			}
+			return true;
+		}
 
 		/// <summary>永久关闭本炮位 AI，保留 Idle 动画和实体，不产生死亡/击杀结算。</summary>
 		public void ShutdownAI()
 		{
-			if (IsAIShutdown || IsDeadOrDying || IsDead) return;
+			if (CombatProfile != null || IsAIShutdown || IsDeadOrDying || IsDead) return;
 			IsAIShutdown = true;
 			ResolveNodesForShutdown(this);
 			GetNodeOrNull<EnemyJarAssistStunState>("StateMachine/JarAssistStun")?.StopForShutdown();
@@ -62,8 +166,14 @@ namespace Kuros.Actors.Enemies
 			controller?.Cancel(clearCooldown: true);
 			controller?.SetPhysicsProcess(false);
 			GetNodeOrNull<EnemyEmpowerController>("EmpowerController")?.Clear();
-			if (_keepDistance != null) _keepDistance.Active = false;
 			_facing?.StopForShutdown();
+			StopSpacing();
+		}
+
+		// 起手可能晚于炮台本帧的间距更新。立即停用自动间距，避免它在帧末写回旧速度。
+		internal void StopSpacing()
+		{
+			if (_keepDistance != null) _keepDistance.Active = false;
 			Velocity = Vector2.Zero;
 			FreezeRailSlide();
 		}
@@ -95,6 +205,9 @@ namespace Kuros.Actors.Enemies
 				_forwardAnchors.Add((node, node.Position.X));
 			}
 			MirrorForwardAnchors(FacingRight);
+			Attacks = StateMachine?.GetNodeOrNull<EnemyAttackController>("Attack/AttackController");
+			if (GuardWing && CombatProfile == null) HomeRoom = OverloadRoom.BindGuard(this);
+			if (HomeRoom?.JarBroken == true) ShutdownAI();
 		}
 
 		public override void _ExitTree()
@@ -109,9 +222,7 @@ namespace Kuros.Actors.Enemies
 			base._PhysicsProcess(delta);
 			if (IsAIShutdown)
 			{
-				Velocity = Vector2.Zero;
-				if (_keepDistance != null) _keepDistance.Active = false;
-				FreezeRailSlide();
+				StopSpacing();
 				return;
 			}
 
@@ -119,6 +230,7 @@ namespace Kuros.Actors.Enemies
 			// （ExternalDrive=true，只留硬钳）→ 没有别的系统会去查 → 不在这里查一次，攻击控制器/
 			// 限位类逻辑会永远看不到玩家（PlayerTarget 恒 null）。
 			IsPlayerWithinDetectionRange();
+			if (UpdateDefense((float)delta)) return;
 
 			// 沿轨维持间距：**不只是 Attack 期间**——玩家在攻击矩形外时也要自己靠过去。
 			// 受击/冻结/眩晕/死亡期间不接管（与机械侧"被击不驱动移动"同一约定）；
@@ -143,6 +255,7 @@ namespace Kuros.Actors.Enemies
 		/// 若不冻结，滑槽会按自己的速度继续滑向最后目标——表现为"该阶段滑轨还在升降"。</summary>
 		private void FreezeRailSlide()
 		{
+			if (CombatProfile != null) return;
 			_railMount ??= SlideRailMount.FindFor(this);
 			if (_railMount == null || !GodotObject.IsInstanceValid(_railMount))
 			{
@@ -185,7 +298,7 @@ namespace Kuros.Actors.Enemies
 
 		/// <summary>转身期间不起新招（纵深防御；真正的主闸是"玩家不在前向矩形里"）。</summary>
 		public override bool CanStartAttack()
-			=> !IsAIShutdown && !(_facing?.IsTurning ?? false) && base.CanStartAttack();
+			=> CanEngage() && !IsTurning && base.CanStartAttack();
 
 		/// <summary>钉在机械桩上：击退/吸附等一切强制位移都推不动它。</summary>
 		public override void ApplyKnockbackDisplacement(Vector2 direction, float distance, float duration)
@@ -201,7 +314,7 @@ namespace Kuros.Actors.Enemies
 		/// 想让它挨打时不被硬直，给攻击配 GrantImmunities 霸体即可，那是招式的既有开关）。</summary>
 		public override bool CanBeAffected(ActorEffect? effect)
 		{
-			if (IsAIShutdown) return false;
+			if (CombatProfile != null || IsAIShutdown) return false;
 			// 罐子眩晕期间是明确的输出窗口：允许纯伤害进入判定（效果仍按原弱点规则）。
 			if (effect == null && StateMachine?.CurrentState?.Name == "JarAssistStun")
 				return true;

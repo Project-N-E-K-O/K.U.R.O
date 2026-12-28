@@ -1,0 +1,98 @@
+[gd_scene load_steps=15 format=3 uid="uid://lsw6l7mx4lfs"]
+
+[ext_resource type="Shader" uid="uid://c8pk3bgx84cqs" path="res://shaders/materials/group_outline.gdshader" id="6_srhoe"]
+[ext_resource type="Script" uid="uid://dhfq2rrha0awm" path="res://scripts/items/world/RigidBodyWorldItemEntity.cs" id="entity"]
+[ext_resource type="Script" uid="uid://dysumllfdydys" path="res://scripts/environments/GroundObjectController.cs" id="ground"]
+[ext_resource type="Resource" uid="uid://c6tav175hu2ei" path="res://resources/items/Furniture_Yui.tres" id="item"]
+[ext_resource type="Script" uid="uid://gf6brq2akpmn" path="res://scripts/core/SpineVisualGroup.cs" id="outline"]
+[ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="shadow"]
+[ext_resource type="Script" uid="uid://bp7k64w3rc75b" path="res://scripts/controllers/ShadowGroundController.cs" id="shadow_ground"]
+[ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="shadow_shader"]
+[ext_resource type="SpineSkeletonDataResource" uid="uid://c5bqnijir2ye0" path="res://animations/spine/Enemy_A1_yui.tres" id="skeleton"]
+[ext_resource type="Script" uid="uid://dngytrate2q0p" path="res://scripts/fx/YuiFurnitureVisual.gd" id="visual"]
+
+[sub_resource type="ShaderMaterial" id="shadow_material"]
+shader = ExtResource("shadow_shader")
+shader_parameter/softness = 0.35
+shader_parameter/alpha = 0.2
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_x0oa0"]
+resource_local_to_scene = true
+shader = ExtResource("6_srhoe")
+shader_parameter/outline_color = Color(0.02, 0.02, 0.02, 1)
+shader_parameter/outline_size = 20.0
+shader_parameter/outline_basis = Vector4(0.3, 0, 0, 0.3)
+shader_parameter/outline_samples = 12
+shader_parameter/outline_alpha_threshold = 0.0
+shader_parameter/outline_only = false
+
+[sub_resource type="RectangleShape2D" id="footprint"]
+size = Vector2(100, 10)
+
+[sub_resource type="RectangleShape2D" id="impact"]
+size = Vector2(10, 200)
+
+[node name="FurnitureYui" type="Node2D"]
+z_index = 2
+y_sort_enabled = true
+script = ExtResource("entity")
+ItemDefinition = ExtResource("item")
+GrabAreaPath = NodePath("RigidBody2D/CollisionArea")
+EnableGrabAreaOutlineHighlight = false
+MinDamageVelocity = 0.0
+BounceHorizontalRatio = 0.7
+DestructionAnimationDuration = 0.0
+LandingHideDelay = 0.01
+RigidBodyPath = NodePath("RigidBody2D")
+HitboxAreaPath = NodePath("RigidBody2D/AttackArea")
+ShadowPath = NodePath("RigidBody2D/Shadow")
+
+[node name="RigidBody2D" type="RigidBody2D" parent="."]
+gravity_scale = 0.0
+can_sleep = false
+freeze = true
+freeze_mode = 1
+
+[node name="Shadow" type="Sprite2D" parent="RigidBody2D"]
+material = SubResource("shadow_material")
+scale = Vector2(2.31, 0.99)
+texture = ExtResource("shadow")
+
+[node name="ShadowGroundController" type="Node" parent="RigidBody2D/Shadow"]
+script = ExtResource("shadow_ground")
+
+[node name="VisualGroup" type="CanvasGroup" parent="RigidBody2D" node_paths=PackedStringArray("SpineSprite")]
+material = SubResource("ShaderMaterial_x0oa0")
+position = Vector2(0, 30)
+scale = Vector2(0.33, 0.33)
+fit_margin = 8.0
+clear_margin = 8.0
+script = ExtResource("outline")
+SpineSprite = NodePath("SpineSprite")
+
+[node name="SpineSprite" type="SpineSprite" parent="RigidBody2D/VisualGroup" node_paths=PackedStringArray("projectile")]
+skeleton_data_res = ExtResource("skeleton")
+preview_skin = "Default"
+preview_animation = "-- Empty --"
+preview_frame = false
+preview_time = 0.0
+script = ExtResource("visual")
+projectile = NodePath("../../..")
+clip = "thrown"
+fallback_clip = "move"
+fallback_tilt_degrees = 32.0
+fallback_pivot = Vector2(0, -350)
+
+[node name="CollisionArea" type="Area2D" parent="RigidBody2D"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RigidBody2D/CollisionArea"]
+shape = SubResource("footprint")
+
+[node name="AttackArea" type="Area2D" parent="RigidBody2D"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RigidBody2D/AttackArea"]
+shape = SubResource("impact")
+
+[node name="GroundObjectController" type="Node" parent="."]
+script = ExtResource("ground")

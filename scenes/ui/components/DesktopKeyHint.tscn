@@ -1,0 +1,22 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="1_hint"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/menu_controls.png" id="skin"]
+
+[sub_resource type="StyleBoxTexture" id="Keycap"]
+texture = ExtResource("skin")
+region_rect = Rect2(4, 64, 124, 36)
+texture_margin_left = 11.0
+texture_margin_top = 11.0
+texture_margin_right = 11.0
+texture_margin_bottom = 11.0
+
+[node name="DesktopKeyHint" instance=ExtResource("1_hint")]
+texture_filter = 2
+PlateStyle = SubResource("Keycap")
+PlateColor = Color(0.73, 0.91, 1.11, 1)
+GlyphColor = Color(0.07, 0.12, 0.18, 1)
+GlyphFillAlpha = 255
+GlyphStrokeRatio = 0.1
+KeySize = 32.0
+EnablePopAnimation = false

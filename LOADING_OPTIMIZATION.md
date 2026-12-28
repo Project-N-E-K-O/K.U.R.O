@@ -13,7 +13,7 @@
 ```
 Stage_hotel.tscn（壳常驻：玩家/相机/管理器不重建）
   └─ StageGeneratorManager（统一 Catalog → StagePlan；装配/清理横向或网格楼层）
-  └─ StageSession（候选缓存 → 加载选定 StagePlan.RoomPaths → 提交同一方案）
+  └─ StageSession（候选缓存 → 校验网格已选场景或加载横版房间 → 提交同一方案）
   └─ ElevatorController（会话模式：选关 → 骑行 → 出舱 CommitPending——不再 ChangeScene）
 ```
 
@@ -54,7 +54,7 @@ Stage_hotel.tscn（壳常驻：玩家/相机/管理器不重建）
 
 ### 2.2 出租车进入酒店
 
-呼叫时加载目标壳，壳就绪即由 StageSession 后台预热网格首层的规划输入。网格规划需要从候选实例读取门位和占格，此时尚未产生选定的 RoomPaths。跳过演出仍等待资源就绪，等待期间云层保持覆盖。规划与装配仍由酒店在主线程完成，具体职责见 [酒店楼层规范](HOTEL_FLOOR_SYSTEM.md) 第 5 节。
+呼叫时后台加载目标壳，壳就绪后由 StageSession 分帧预热网格首层的规划输入。缓存命中时直接复用，未命中时每帧最多同步读取一个房间，单个大资源仍可能造成帧耗时上升。网格规划需要从候选实例读取门位和占格，此时尚未产生选定的 RoomPaths。跳过演出仍等待资源就绪，等待期间云层保持覆盖。规划与装配仍由酒店在主线程完成，具体职责见 [酒店楼层规范](HOTEL_FLOOR_SYSTEM.md) 第 5 节。
 
 ### 2.3 旧 Stage_1~4 ChangeScene 链
 
@@ -79,24 +79,24 @@ Stage_hotel.tscn（壳常驻：玩家/相机/管理器不重建）
 
 | 操作 | 线程 | 说明 |
 |---|---|---|
-| 资源加载（PackedScene/纹理/Spine） | ✅ 后台 | `ResourceLoader.LoadThreadedRequest`（引擎内部线程池）——不卡主线程 |
+| 资源加载（PackedScene/纹理/Spine） | ✅ 后台 | `ResourceLoader.LoadThreadedRequest`（引擎内部线程池） |
 | 实例化 / 建树 | ❌ 主线程 | 场景树操作非线程安全 |
 | Shader 编译 | 主线程（首次渲染） | 后台加载不编译——需预热（渲染触发） |
-| 手动开 Thread | ❌ 禁止 | 用引擎的 `LoadThreadedRequest`，不要自定义 Thread |
+| 手动开 Thread | ❌ 禁止 | 复用引擎的线程池，所有后台任务都要收尾 |
 
 ### 4.2 场景切换正确流程
 
 ```
 1. 显示加载界面 / 遮罩（LoadingScreen）
-2. LoadThreadedRequest(场景 + 其资源树 + 房间池)   ← 后台线程
-3. 轮询 LoadThreadedGetStatus 等全部完成
+2. LoadThreadedRequest(目标场景及依赖)   ← 后台线程
+3. 轮询 LoadThreadedGetStatus，酒店壳就绪后再等待首层规划输入预热
 4. ChangeSceneToPacked（主线程）——资源已缓存，切换瞬间成本 = 实例化（远小于加载）
 5. 卸载加载界面
 ```
 
 ### 4.3 预加载原则（不用 Autoload 滥用 / 不用 preload）
 
-- **唯一加载所有者**：酒店由 StageSession 加载已选 StagePlan.RoomPaths；生成器消费加载结果，电梯读取加载状态。隐藏房设置、房间和小地图不得再各自预加载同一目录。
+- 酒店的加载由 `StageSession` 调度。网格复用规划已经读入的场景，横版按选定路径分帧读取。生成器消费加载结果，电梯读取加载状态。隐藏房设置、房间和小地图不得再各自预加载同一目录。
 - **不用 `preload`**：编译时加载、启动即占内存、无法按需释放——用 `LoadThreadedRequest` / `ResourceLoader.Load`
 - **Autoload 收敛**：保留真正全局的（SaveManager/PauseManager/UIManager），预热器等"启动执行一次"的组件应挂加载界面/场景内驱动
 
@@ -126,9 +126,10 @@ Stage_hotel.tscn（壳常驻：玩家/相机/管理器不重建）
 
 ### Step 3：房间池资源预加载（核心，解决卡顿大头）——✅ 已完成（含骑行窗口）
 
-预加载对象 = 已选 `StagePlan.RoomPaths`，由 `StageSession.LoadPlanAsync` 发起。房间定义来自 StageGeneratorManager.Catalog；隐藏房通过同一次规划进入清单：
+房间定义统一来自 `StageGeneratorManager.Catalog`。隐藏房通过同一次规划进入清单。首层、正常换层和调试换层共用 `StageSession.LoadPlanAsync`。
 
-- ✅ **生成前加载**：StageSession.ApplyStageAsync 先获得方案，再 LoadPlanAsync；使用 LoadThreadedRequest 和异步帧轮询，首关、GoToStage 与调试换层共用该链路。
+- 网格直接校验 `GridLayout.PlannedScenes`，按同一批场景生成 `RoomPaths`，保持规划、预览和装配一致。横版和首层预热统一按路径分帧读取，房间本身不再逐个发出后台请求。引用的持有和清理见[酒店楼层规范第 5 节](HOTEL_FLOOR_SYSTEM.md)。
+- 命中缓存时直接使用场景。冷读时 `RoomSceneLoader` 只在有终结器排队的新回收轮次等待一次，避免 Mono 在终结期间重新获取旧脚本资源。横版已选场景可在同一次酒店会话内复用，这会增加会话内常驻内存。网格同步规划的冷读时间需包含等待终结器的耗时。
 - ✅ **骑行窗口**：SelectStage 启动待提交方案的加载；电梯播放 loading，等待 MinRideDuration 与 PendingReady，失败读取 PendingFailed；出舱 CommitPending 提交已选方案，不重新规划。
 - 资源加载可减少首次 IO/解析等待，不能据此声称实例初始化或 Shader 绘制成本已经消失。敌人/粒子预热另走各自的生命周期，参见现有预热器及会话的加载互斥保护。
 

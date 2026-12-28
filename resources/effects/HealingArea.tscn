@@ -1,14 +1,32 @@
-[gd_scene load_steps=2 format=3 uid="uid://dhlrurhxvn6na"]
+[gd_scene load_steps=4 format=3 uid="uid://dhlrurhxvn6na"]
 
-[ext_resource type="Script" uid="uid://cio7lf5ltgk72" path="res://scripts/fx/HealingParticles.cs" id="particles"]
+[ext_resource type="Shader" uid="uid://dbrdbx6dwgkpc" path="res://shaders/materials/healing_projection.gdshader" id="ink"]
+[ext_resource type="Script" uid="uid://b2b1ds2g1m114" path="res://scripts/fx/InkProjection.cs" id="particles"]
 
-[node name="HealingArea" type="Node2D" node_paths=PackedStringArray("GroundRing")]
+[sub_resource type="ShaderMaterial" id="green_ink"]
+resource_local_to_scene = true
+shader = ExtResource("ink")
+shader_parameter/projection_motion = Vector4(0, 0, 0, 0)
+
+[node name="HealingArea" type="Node2D" node_paths=PackedStringArray("ParticleLayer", "GroundRing")]
 z_index = 3
 z_as_relative = false
+material = SubResource("green_ink")
 script = ExtResource("particles")
+FrameIrregularity = 0.015
+RingWidth = 2.0
+SideWidth = 1.0
+CornerBreak = 0.15
+Retrace = 0.0
+RandomizeStrokeSeed = true
+StrokeFrameSeconds = 0.1
+StrokeMotionPixels = 2.5
+FlickerHz = 9.0
+FlickerStrength = 0.08
 Loop = true
 ParticleColor = Color(0, 1, 0, 1)
 CrossCount = 16
+ParticleLayer = NodePath("Particles")
 Radius = 220.0
 ShowRing = true
 GroundRing = NodePath("GroundRing")
@@ -16,3 +34,6 @@ GroundRing = NodePath("GroundRing")
 [node name="GroundRing" type="Node2D" parent="."]
 z_index = 1
 z_as_relative = false
+use_parent_material = true
+
+[node name="Particles" type="Node2D" parent="."]

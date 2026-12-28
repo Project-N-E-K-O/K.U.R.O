@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="RoomIconSet" load_steps=10 format=3 uid="uid://cp3orh8db4hvw"]
+
+[ext_resource type="Script" uid="uid://bmti1s4hrwjqc" path="res://scripts/ui/RoomIconSet.cs" id="1_icons"]
+[ext_resource type="Texture2D" uid="uid://blguy7fc7agfu" path="res://assets/ui/grid_minimap.png" id="2_atlas"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_Boss"]
+atlas = ExtResource("2_atlas")
+region = Rect2(78, 0, 13, 13)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_Challenge"]
+atlas = ExtResource("2_atlas")
+region = Rect2(26, 0, 13, 13)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_Combat"]
+atlas = ExtResource("2_atlas")
+region = Rect2(13, 0, 13, 13)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_Entrance"]
+atlas = ExtResource("2_atlas")
+region = Rect2(0, 0, 13, 13)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_Healing"]
+atlas = ExtResource("2_atlas")
+region = Rect2(52, 0, 13, 13)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_Hidden"]
+atlas = ExtResource("2_atlas")
+region = Rect2(65, 0, 13, 13)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_Shop"]
+atlas = ExtResource("2_atlas")
+region = Rect2(39, 0, 13, 13)
+
+[resource]
+script = ExtResource("1_icons")
+EntranceIcon = SubResource("AtlasTexture_Entrance")
+CombatIcon = SubResource("AtlasTexture_Combat")
+ChallengeIcon = SubResource("AtlasTexture_Challenge")
+ShopIcon = SubResource("AtlasTexture_Shop")
+HealingIcon = SubResource("AtlasTexture_Healing")
+HiddenIcon = SubResource("AtlasTexture_Hidden")
+BossIcon = SubResource("AtlasTexture_Boss")

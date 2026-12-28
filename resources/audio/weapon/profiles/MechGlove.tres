@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="WeaponSoundProfile" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/WeaponSoundProfile.cs" id="script"]
+[ext_resource type="Resource" path="res://resources/audio/weapon/mechglove.tres" id="Attack"]
+[ext_resource type="Script" path="res://scripts/audio/AudioCue.cs" id="cue"]
+[ext_resource type="Resource" path="res://resources/audio/weapon/mechglove_finish.tres" id="step2"]
+
+[resource]
+script = ExtResource("script")
+Attack = ExtResource("Attack")
+AttackSteps = Array[ExtResource("cue")]([null, null, ExtResource("step2")])

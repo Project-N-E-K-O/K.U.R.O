@@ -1,10 +1,11 @@
-[gd_resource type="Resource" script_class="ItemDefinition" load_steps=7 format=3 uid="uid://c3c8q3a085j6m"]
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=8 format=3 uid="uid://c3c8q3a085j6m"]
 
 [ext_resource type="Script" uid="uid://b4tcdtjy6u7ee" path="res://scripts/items/attributes/ItemAttributeEntry.cs" id="1_usfe1"]
 [ext_resource type="Script" uid="uid://bv0es4osw3x0r" path="res://scripts/items/effects/ItemEffectEntry.cs" id="2_usfe1"]
 [ext_resource type="Texture2D" uid="uid://s6eufjdhipuu" path="res://assets/weapons/光剑.png" id="3_usfe1"]
 [ext_resource type="Resource" uid="uid://cl5h53xkd6kdx" path="res://resources/items/skills/WeaponSkill_Slash_BunnySword.tres" id="4_8nlf0"]
 [ext_resource type="Script" uid="uid://dfgtff7mly02w" path="res://scripts/items/ItemDefinition.cs" id="5_8p57d"]
+[ext_resource type="Resource" path="res://resources/audio/weapon/profiles/BunnySword.tres" id="weaponaudio"]
 
 [sub_resource type="Resource" id="Resource_n7thb"]
 script = ExtResource("1_usfe1")
@@ -27,4 +28,5 @@ UnpickedLifetime = 30.0
 ThrowStartOffset = Vector2(0, -250)
 ThrowParabolicPeakHeight = 100.0
 ThrowParabolicLandingYOffset = 250.0
+WeaponAudio = ExtResource("weaponaudio")
 WorldScenePath = "uid://cnh6afaayr0iy"

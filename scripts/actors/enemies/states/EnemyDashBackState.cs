@@ -243,7 +243,7 @@ namespace Kuros.Actors.Enemies.States
 
             // 距离 + 时间驱动后撤：匀速移动（速度 = 距离 ÷ 时间），距离到或时间到即结束
             Enemy.Velocity = _dashDirection * _dashSpeed;
-            Enemy.MoveAndSlide();
+            Enemy.MoveEnemy();
 
             bool distanceReached = Enemy.GlobalPosition.DistanceTo(_startPosition) >= DashDistance;
             if (distanceReached || _timer <= 0f)

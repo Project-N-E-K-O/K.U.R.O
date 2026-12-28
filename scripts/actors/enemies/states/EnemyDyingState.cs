@@ -58,7 +58,10 @@ namespace Kuros.Actors.Enemies.States
             }
 
             if (Enemy.GetNodeOrNull<EnemyFallController>("FallController")?.HasCorpseFallen != true)
+            {
+                Enemy.NotifyDefeatedForScan();
                 SpawnEffects(StateEffectTiming.OnStateEnter);
+            }
 
             if (!CutsceneTriggerGroup.IsEmpty)
                 foreach (Node node in GetTree().GetNodesInGroup(CutsceneTriggerGroup))

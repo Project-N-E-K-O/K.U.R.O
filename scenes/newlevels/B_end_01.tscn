@@ -1,4 +1,4 @@
-[gd_scene load_steps=39 format=3 uid="uid://ci1javibdk3ak"]
+[gd_scene load_steps=40 format=3 uid="uid://ci1javibdk3ak"]
 
 [ext_resource type="Script" uid="uid://cra7y7mt0x1j8" path="res://scripts/managers/CameraZoneArea.cs" id="1_7l7a1"]
 [ext_resource type="Script" uid="uid://cbui22isww64v" path="res://scripts/systems/cutscene/CutsceneTrigger.cs" id="2_8gh1k"]
@@ -7,8 +7,9 @@
 [ext_resource type="Script" uid="uid://b3iq6dm2pc5y0" path="res://scripts/controllers/EnemySpawnManager.cs" id="5_jv2v2"]
 [ext_resource type="PackedScene" uid="uid://wqcdwpyo1nji" path="res://scenes/actors/characters/Enemy_B1_thin.tscn" id="6_yg7t8"]
 [ext_resource type="PackedScene" uid="uid://v3n56xk6n8ca" path="res://scenes/loading/Loading_elevator.tscn" id="7_v1jxu"]
-[ext_resource type="Texture2D" uid="uid://behye8vdgemoq" path="res://assets/environments/scene_2_hotel/地板.png" id="8_8hnlg"]
+[ext_resource type="Material" uid="uid://ch3nw4x6yhov4" path="res://shaders/materials/floors/B_grid.tres" id="8_rhvwu"]
 [ext_resource type="Texture2D" uid="uid://dw2alagwosewh" path="res://assets/environments/scene_2_hotel/地毯.png" id="9_550ac"]
+[ext_resource type="Texture2D" uid="uid://bkmcmiqapkghv" path="res://assets/environments/scene_2_hotel/地板new.png" id="9_rhvwu"]
 [ext_resource type="Texture2D" uid="uid://k45cthgn2dgq" path="res://assets/environments/scene_2_hotel/墙面.png" id="10_yju8f"]
 [ext_resource type="PackedScene" uid="uid://bpu8bki01p7e8" path="res://scenes/environments/elevatorGate_B.tscn" id="11_rqh1o"]
 [ext_resource type="Texture2D" uid="uid://dtmefhuw7vvci" path="res://assets/environments/scene_2_hotel/酒吧吧台.png" id="12_srfxk"]
@@ -50,7 +51,7 @@ size = Vector2(5750, 900)
 size = Vector2(5750, 150)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_u3b2w"]
-size = Vector2(450, 2300)
+size = Vector2(450, 2250)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_muy00"]
 size = Vector2(450, 600)
@@ -75,6 +76,7 @@ position = Vector2(-2600, 194)
 position = Vector2(1050, 300)
 
 [node name="AreaSize" type="Area2D" parent="."]
+visible = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AreaSize"]
 z_index = 10
@@ -82,6 +84,7 @@ shape = SubResource("RectangleShape2D_oqqdb")
 debug_color = Color(0.6431373, 0.52156866, 0.06666667, 0.19607843)
 
 [node name="CameraZone" type="Area2D" parent="."]
+visible = false
 collision_layer = 0
 collision_mask = 4
 script = ExtResource("1_7l7a1")
@@ -106,6 +109,7 @@ shape = SubResource("RectangleShape2D_g4yxj")
 debug_color = Color(1, 0, 1, 0.41960785)
 
 [node name="BattleArena" type="Area2D" parent="." node_paths=PackedStringArray("TriggerArea")]
+visible = false
 z_index = 10
 position = Vector2(0, 300)
 script = ExtResource("4_81h8k")
@@ -147,17 +151,27 @@ debug_color = Color(1, 0, 0, 0.19607843)
 position = Vector2(3925, 390)
 
 [node name="Environments" type="Node2D" parent="."]
-position = Vector2(0, 340)
 
 [node name="Floor" type="Sprite2D" parent="Environments"]
-texture = ExtResource("8_8hnlg")
+z_index = -11
+material = ExtResource("8_rhvwu")
+texture = ExtResource("9_rhvwu")
 
 [node name="Carpet" type="Sprite2D" parent="Environments"]
-scale = Vector2(1.3, 1.2)
+z_index = -11
+scale = Vector2(1.35, 0.7)
 texture = ExtResource("9_550ac")
+region_enabled = true
+region_rect = Rect2(0, 0, 4250, 723)
+
+[node name="Carpet" type="Sprite2D" parent="Environments/Carpet"]
+position = Vector2(0, 730)
+texture = ExtResource("9_550ac")
+region_enabled = true
+region_rect = Rect2(0, 123, 4250, 736)
 
 [node name="ElevatorGateB" parent="Environments" instance=ExtResource("11_rqh1o")]
-position = Vector2(2610, 270)
+position = Vector2(2610, 550)
 BattleArenaPath = NodePath("../../BattleArena")
 
 [node name="FixedWalls" type="Node2D" parent="."]
@@ -204,7 +218,7 @@ shape = SubResource("RectangleShape2D_rhvwu")
 debug_color = Color(0, 0, 0, 0.21568628)
 
 [node name="CollisionShape2D3" type="CollisionShape2D" parent="AirWall"]
-position = Vector2(2650, -475)
+position = Vector2(2650, -500)
 shape = SubResource("RectangleShape2D_u3b2w")
 debug_color = Color(0, 0, 0, 0.19607843)
 
@@ -220,6 +234,7 @@ shape = SubResource("RectangleShape2D_5sdw2")
 debug_color = Color(0, 0, 0, 0.19607843)
 
 [node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+visible = false
 navigation_polygon = SubResource("NavigationPolygon_rvxy7")
 
 [node name="columnsB" parent="." instance=ExtResource("13_f3f1d")]

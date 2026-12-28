@@ -1,0 +1,20 @@
+[plugin]
+id = "kuro_companion"
+name = "K.U.R.O. 同伴"
+description = "通过本机连接读取当前房间并向 Yui 提议任务。明确派遣需玩家在游戏中批准。"
+version = "0.1.0"
+entry = "plugin.plugins.kuro_companion:KuroCompanionPlugin"
+
+[plugin.author]
+name = "K.U.R.O."
+
+[plugin.sdk]
+recommended = ">=0.1.0,<0.2.0"
+supported = ">=0.1.0,<0.3.0"
+
+[plugin_runtime]
+enabled = true
+auto_start = false
+
+[kuro]
+port = 48917

@@ -1,0 +1,57 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/ReplicaGauge.cs" id="1_replica"]
+[ext_resource type="Shader" path="res://shaders/ui/replica_gauge.gdshader" id="2_face"]
+[ext_resource type="Texture2D" path="res://assets/builds/parcel/Replica.png" id="3_shell"]
+[ext_resource type="Texture2D" path="res://assets/builds/replica/ReplicaPortraits.png" id="4_samples"]
+
+[sub_resource type="SystemFont" id="Digits"]
+font_names = PackedStringArray("Arial")
+font_weight = 900
+subpixel_positioning = 0
+
+[sub_resource type="ShaderMaterial" id="Gauge"]
+resource_local_to_scene = true
+shader = ExtResource("2_face")
+shader_parameter/shell = ExtResource("3_shell")
+shader_parameter/portraits = ExtResource("4_samples")
+shader_parameter/deployed_opacity = 0.6
+
+[node name="ReplicaGauge" type="Control" node_paths=PackedStringArray("Art", "Disk", "Percent")]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 86.0
+offset_bottom = 68.0
+mouse_filter = 2
+script = ExtResource("1_replica")
+Art = NodePath("Art")
+Disk = NodePath("Art/Disk")
+Percent = NodePath("Art/Percent")
+
+[node name="Art" type="Node2D" parent="."]
+position = Vector2(43, 34)
+
+[node name="Disk" type="ColorRect" parent="Art"]
+material = SubResource("Gauge")
+offset_left = -32.0
+offset_top = -32.0
+offset_right = 32.0
+offset_bottom = 32.0
+mouse_filter = 2
+
+[node name="Percent" type="Label" parent="Art"]
+offset_left = -22.0
+offset_top = -1.0
+offset_right = 22.0
+offset_bottom = 21.0
+scale = Vector2(0.8, 1)
+pivot_offset = Vector2(22, 11)
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.96, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.032, 0.078, 0.2, 1)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = SubResource("Digits")
+theme_override_font_sizes/font_size = 12
+text = "100%"
+horizontal_alignment = 1
+vertical_alignment = 1

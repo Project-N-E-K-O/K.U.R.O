@@ -1,0 +1,29 @@
+[gd_scene load_steps=6 format=3 uid="uid://btnab7wkiu767"]
+
+[ext_resource type="Script" uid="uid://cmnji5xn7ea00" path="res://scripts/fx/RogueCannonFlood.cs" id="1_flood"]
+[ext_resource type="Shader" uid="uid://1o48q0sjabgt" path="res://shaders/materials/rogue_cannon_flood.gdshader" id="2_surface"]
+[ext_resource type="PackedScene" uid="uid://br23andlwm761" path="res://resources/effects/GroundWarning.tscn" id="3_warning"]
+[ext_resource type="Texture2D" uid="uid://dpaedwsaacise" path="res://assets/effect/noise/noise_combined.png" id="noise"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_liquid"]
+shader = ExtResource("2_surface")
+shader_parameter/projection_motion = Vector4(0, 0, 0, 0)
+shader_parameter/pigment_noise = ExtResource("noise")
+shader_parameter/deep = Color(0.015, 0.31, 0.13, 1)
+shader_parameter/shallow = Color(0.26, 0.9, 0.09, 1)
+shader_parameter/foam = Color(0.92, 1, 0.79, 1)
+
+[node name="RogueCannonFlood" type="Node2D" node_paths=PackedStringArray("Warning")]
+script = ExtResource("1_flood")
+Warning = NodePath("Warning")
+
+[node name="Warning" parent="." instance=ExtResource("3_warning")]
+material = SubResource("ShaderMaterial_liquid")
+instance_shader_parameters/area = Vector4(1, 600, 0.57357645, 0.81915206)
+instance_shader_parameters/brush = Vector3(12, 0.65, 0.22)
+instance_shader_parameters/frame = Vector4(0, -1210, 6020, 2420)
+instance_shader_parameters/front_irregularity = 0.45
+Kind = 1
+Size = Vector2(6020, 2420)
+FrontIrregularity = 0.45
+StrokeWidth = 12.0

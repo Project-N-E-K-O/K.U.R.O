@@ -32,13 +32,25 @@ namespace Kuros.Effects
 
         public override void _ExitTree()
         {
-            if (_triggerArea != null)
+            if (_triggerArea != null && GodotObject.IsInstanceValid(_triggerArea))
             {
                 _triggerArea.BodyEntered -= OnBodyEntered;
                 _triggerArea.BodyExited -= OnBodyExited;
             }
 
             _fadeTween?.Kill();
+            _fadeTween = null;
+            _trackedBodies.Clear();
+            if (_targetItem != null && GodotObject.IsInstanceValid(_targetItem))
+            {
+                var color = _targetItem.Modulate;
+                color.A = _baseModulate.A;
+                _targetItem.Modulate = color;
+            }
+            _triggerArea = null;
+            _targetItem = null;
+            // 同一实例重新挂回场景时，需要重新解析节点和连接信号。
+            RequestReady();
             base._ExitTree();
         }
 

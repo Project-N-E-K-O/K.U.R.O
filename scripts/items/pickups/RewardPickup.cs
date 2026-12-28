@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using Kuros.Audio;
 using Kuros.Core;
 using Kuros.Core.Interactions;
 using Kuros.Items.World;
@@ -90,7 +91,7 @@ public partial class RewardPickup : WorldActionInteractable, ICompanionCarryable
                 IsClaiming = false; _receiver = null; return false;
             }
             if (!Reward.TryGrant(actor, out _message)) { IsClaiming = false; _receiver = null; return false; }
-            Consume(); return true;
+            Consume(granted: true); return true;
         }
         catch (Exception error)
         { GD.PushWarning($"[RewardPickup] {error.Message}"); IsClaiming = false; _receiver = null; return false; }
@@ -98,21 +99,31 @@ public partial class RewardPickup : WorldActionInteractable, ICompanionCarryable
     private void CompleteChoice(RewardChoiceResult result)
     {
         if (!GodotObject.IsInstanceValid(this) || IsQueuedForDeletion() || !IsClaiming) return;
-        if (result.Outcome == RewardChoiceOutcome.Abandoned) { Consume(); return; }
+        if (result.Outcome == RewardChoiceOutcome.Abandoned) { Consume(granted: false); return; }
         if (result.Outcome == RewardChoiceOutcome.Selected && result.Choice is { } choice)
         {
             try
             {
                 var validation = choice.Validate();
                 var grant = validation.Success ? choice.Grant() : validation;
-                if (grant.Success) { Consume(); return; }
+                if (grant.Success) { Consume(granted: true); return; }
                 _message = grant.Reason;
             }
             catch (Exception error) { GD.PushWarning($"[RewardPickup] {error.Message}"); }
         }
         IsClaiming = false; _receiver = null;
     }
-    private void Consume() { IsClaimed = true; IsClaiming = false; _receiver = null; Hide(); QueueFree(); }
+    private void Consume(bool granted)
+    {
+        IsClaimed = true;
+        IsClaiming = false;
+        _receiver = null;
+        // 主动放弃也会移除地面奖励。只有直接发放或选项提交成功才确认到账。
+        if (granted && AudioManager.Instance is { } audio && audio.Cooperation?.RewardGrant is { } cue)
+            audio.PlayAt(cue, this);
+        Hide();
+        QueueFree();
+    }
     public override void _ExitTree()
     {
         if (IsClaiming && Reward is IInteractiveReward choice && GodotObject.IsInstanceValid(_receiver))

@@ -1,0 +1,124 @@
+[gd_scene load_steps=16 format=3 uid="uid://dagcljvctp4b5"]
+
+[ext_resource type="Script" uid="uid://cel4v4crnitv4" path="res://scripts/ui/ThrowChargeGauge.cs" id="1_charge"]
+[ext_resource type="Texture2D" uid="uid://bflrwndwrtpab" path="res://assets/builds/parcel/Throw.png" id="2_shell"]
+[ext_resource type="Shader" path="res://shaders/ui/throw_charge_sector.gdshader" id="3_sector"]
+[ext_resource type="Shader" path="res://shaders/ui/throw_glint.gdshader" id="10_glint"]
+[ext_resource type="Texture2D" uid="uid://b4a6sqs5wpj40" path="res://assets/ui/throw_bar/方块.png" id="4_small"]
+[ext_resource type="Texture2D" uid="uid://c8ydht4pq6k32" path="res://assets/ui/throw_bar/方块+.png" id="5_medium"]
+[ext_resource type="Texture2D" uid="uid://c401qf6kvcjbn" path="res://assets/ui/throw_bar/方块++.png" id="6_large"]
+[ext_resource type="Shader" path="res://shaders/ui/throw_furniture.gdshader" id="7_outline"]
+[ext_resource type="Resource" path="res://resources/ui/ThrowIconBounds.tres" id="8_bounds"]
+[ext_resource type="Shader" path="res://shaders/ui/throw_furniture_plate.gdshader" id="9_plate"]
+
+[sub_resource type="ShaderMaterial" id="PlateMaterial"]
+shader = ExtResource("9_plate")
+
+[sub_resource type="ShaderMaterial" id="ChargeSector"]
+resource_local_to_scene = true
+shader = ExtResource("3_sector")
+shader_parameter/charge = 1.0
+shader_parameter/segment_count = 1
+shader_parameter/holding_furniture = false
+
+[sub_resource type="ShaderMaterial" id="GlassGlint"]
+shader = ExtResource("10_glint")
+
+[sub_resource type="ShaderMaterial" id="FurnitureOutline"]
+resource_local_to_scene = true
+shader = ExtResource("7_outline")
+shader_parameter/outline_color = Color(0.94, 1, 0.96, 0.94)
+
+[sub_resource type="SystemFont" id="Digits"]
+font_names = PackedStringArray("Arial")
+font_weight = 900
+subpixel_positioning = 0
+
+[node name="ThrowChargeGauge" type="Control" node_paths=PackedStringArray("Art", "Sector", "Glint", "BlockIcon", "FurniturePlate", "FurnitureIcon", "TierLabel")]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 86.0
+offset_bottom = 68.0
+mouse_filter = 2
+script = ExtResource("1_charge")
+Art = NodePath("Art")
+Sector = NodePath("Art/Sector")
+Glint = NodePath("Glint")
+BlockIcon = NodePath("BlockIcon")
+FurniturePlate = NodePath("FurniturePlate")
+FurnitureIcon = NodePath("FurnitureIcon")
+TierLabel = NodePath("TierLabel")
+SmallBlock = ExtResource("4_small")
+MediumBlock = ExtResource("5_medium")
+LargeBlock = ExtResource("6_large")
+FurnitureBounds = ExtResource("8_bounds")
+
+[node name="FurniturePlate" type="ColorRect" parent="."]
+visible = false
+material = SubResource("PlateMaterial")
+layout_mode = 0
+offset_left = 29.0
+offset_top = 20.0
+offset_right = 57.0
+offset_bottom = 48.0
+mouse_filter = 2
+
+[node name="Art" type="Node2D" parent="."]
+position = Vector2(43, 34)
+scale = Vector2(0.25, 0.25)
+
+[node name="Shell" type="Sprite2D" parent="Art"]
+texture_filter = 2
+scale = Vector2(0.25, 0.25)
+texture = ExtResource("2_shell")
+
+[node name="Sector" type="ColorRect" parent="Art"]
+material = SubResource("ChargeSector")
+offset_left = -71.0
+offset_top = -71.0
+offset_right = 71.0
+offset_bottom = 71.0
+mouse_filter = 2
+
+[node name="BlockIcon" type="TextureRect" parent="."]
+texture_filter = 2
+layout_mode = 0
+offset_left = 27.0
+offset_top = 18.0
+offset_right = 59.0
+offset_bottom = 50.0
+mouse_filter = 2
+texture = ExtResource("4_small")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="FurnitureIcon" type="Sprite2D" parent="."]
+visible = false
+texture_filter = 2
+material = SubResource("FurnitureOutline")
+position = Vector2(43, 28)
+region_enabled = true
+
+[node name="Glint" type="ColorRect" parent="."]
+material = SubResource("GlassGlint")
+layout_mode = 0
+offset_left = 25.25
+offset_top = 16.25
+offset_right = 60.75
+offset_bottom = 51.75
+mouse_filter = 2
+
+[node name="TierLabel" type="Label" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 23.0
+offset_top = 34.0
+offset_right = 63.0
+offset_bottom = 52.0
+theme_override_colors/font_color = Color(0.98, 1, 0.93, 1)
+theme_override_colors/font_outline_color = Color(0.031, 0.07, 0.078, 1)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = SubResource("Digits")
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+vertical_alignment = 1

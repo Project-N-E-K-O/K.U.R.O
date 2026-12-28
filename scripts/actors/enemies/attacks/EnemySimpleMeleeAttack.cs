@@ -53,6 +53,8 @@ namespace Kuros.Actors.Enemies.Attacks
 
         protected override void OnAttackStarted()
         {
+            if (Enemy.CombatProfile != null && Enemy.CombatTarget is { } target)
+                Enemy.FlipFacing(target.GlobalPosition.X >= Enemy.GlobalPosition.X);
             base.OnAttackStarted();
         }
 
@@ -77,7 +79,8 @@ namespace Kuros.Actors.Enemies.Attacks
 
         private void ApplySimpleMeleeAttackKnockback()
         {
-            if (Enemy == null || Player == null)
+            // 旧近战的击退和延迟清速只适用于真实玩家。部署的控制由实际命中效果处理。
+            if (Enemy == null || Enemy.CombatProfile != null || Player == null)
             {
                 return;
             }
@@ -106,6 +109,8 @@ namespace Kuros.Actors.Enemies.Attacks
 
         private bool IsPlayerInsideHitbox()
         {
+            if (Enemy.CombatProfile != null)
+                return AttackArea == null || Enemy.TargetOverlaps(AttackArea);
             if (Player == null) return false;
             if (AttackArea == null) return true; // 未配置不增加攻击盒起手条件（支持纯召唤/特效招式）。
             return Enemy.Distracted ? Enemy.TargetOverlaps(AttackArea) : Player.IsHitByArea(AttackArea);

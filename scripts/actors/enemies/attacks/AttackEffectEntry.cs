@@ -3,6 +3,12 @@ using Kuros.Core.Effects;
 
 namespace Kuros.Actors.Enemies.Attacks
 {
+    /// <summary>仅由随招式播放的预警、连发器接收。倍率在入树前写入，不传给已离手的弹体。</summary>
+    public interface IAttackActionRateReceiver
+    {
+        float ActionRate { set; }
+    }
+
     /// <summary>攻击特效的跟随目标（生成管线统一接线，无需特效自带跟随脚本）。</summary>
     public enum EffectFollowTarget
     {

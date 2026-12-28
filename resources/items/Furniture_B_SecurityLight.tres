@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=6 format=3 uid="uid://ckwy754f40835"]
+
+[ext_resource type="Script" uid="uid://b4tcdtjy6u7ee" path="res://scripts/items/attributes/ItemAttributeEntry.cs" id="1_hwxja"]
+[ext_resource type="Script" uid="uid://bv0es4osw3x0r" path="res://scripts/items/effects/ItemEffectEntry.cs" id="2_c7vfo"]
+[ext_resource type="Texture2D" uid="uid://oss5jx5anhh0" path="res://assets/furnitures/hotel_scene5/ProjectorA.png" id="4_c7vfo"]
+[ext_resource type="Script" uid="uid://dfgtff7mly02w" path="res://scripts/items/ItemDefinition.cs" id="definition"]
+[ext_resource type="Resource" path="res://resources/audio/materials/SecurityLight.tres" id="furnitureaudio"]
+
+[resource]
+script = ExtResource("definition")
+ItemId = "Furniture_B_SecurityLight"
+DisplayName = "行李安检灯"
+Description = "沿行李传送带移动的安检设备。"
+Icon = ExtResource("4_c7vfo")
+Category = "Furniture"
+MaxStackSize = 1
+IsThrowable = true
+FurnitureAudio = ExtResource("furnitureaudio")
+WorldScenePath = "res://scenes/items/Furniture_B_SecurityLight.tscn"

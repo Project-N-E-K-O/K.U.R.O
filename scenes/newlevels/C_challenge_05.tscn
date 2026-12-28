@@ -1,0 +1,171 @@
+[gd_scene load_steps=17 format=3]
+
+[ext_resource type="Script" path="res://scripts/environments/MultiLeverRoom.cs" id="room"]
+[ext_resource type="Resource" path="res://resources/puzzles/MultiLeverDifficulty.tres" id="difficulty"]
+[ext_resource type="Script" path="res://scripts/scenes/RoomScope2D.cs" id="scope"]
+[ext_resource type="PackedScene" path="res://scenes/environments/rebound_lever.tscn" id="lever"]
+[ext_resource type="Script" path="res://scripts/environments/LeverLink2D.cs" id="link"]
+[ext_resource type="PackedScene" path="res://scenes/environments/reward_chest.tscn" id="chest"]
+[ext_resource type="Script" path="res://scripts/environments/MultiLeverChestAccess.cs" id="access"]
+[ext_resource type="Texture2D" path="res://assets/environments/scene_3_hotel/地面A.png" id="floor"]
+[ext_resource type="Texture2D" path="res://assets/environments/scene_3_hotel/地面A_反射.png" id="reflection"]
+[ext_resource type="Script" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual"]
+[ext_resource type="Material" path="res://shaders/materials/floors/C_diamond_a.tres" id="floor_material"]
+[ext_resource type="PackedScene" path="res://scenes/items/Furniture_C_tableSquareA.tscn" id="table"]
+[ext_resource type="PackedScene" path="res://scenes/items/Furniture_C_chairB.tscn" id="chair"]
+[ext_resource type="PackedScene" path="res://scenes/items/Furniture_C_chairB_fwd.tscn" id="front"]
+[ext_resource type="PackedScene" path="res://scenes/items/Furniture_B_plantA.tscn" id="plant"]
+
+[sub_resource type="NavigationPolygon" id="Navigation"]
+resource_local_to_scene = true
+vertices = PackedVector2Array(-2790, -1540, -1200, -1540, -1200, -850, -2790, -850, -2790, -300, -1200, -300, -1200, 65, -2790, 65, -1200, 375, -2790, 375, -1200, 850, -2790, 850, -2790, 1400, -1200, 1400, -1200, 1540, -2790, 1540, -210, -1540, -210, -850, -210, -300, -210, 65, -210, 375, -210, 850, -210, 1400, -210, 1540, 210, -1540, 210, -850, 210, -300, 210, 65, 210, 375, 210, 850, 210, 1400, 210, 1540, 1200, -1540, 1200, -850, 1200, -300, 1200, 65, 1200, 375, 1200, 850, 1200, 1400, 1200, 1540, 2790, -1540, 2790, -850, 2790, -300, 2790, 65, 2790, 375, 2790, 850, 2790, 1400, 2790, 1540)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Array(4, 5, 6, 7), PackedInt32Array(7, 6, 8, 9), PackedInt32Array(9, 8, 10, 11), PackedInt32Array(12, 13, 14, 15), PackedInt32Array(1, 16, 17, 2), PackedInt32Array(2, 17, 18, 5), PackedInt32Array(5, 18, 19, 6), PackedInt32Array(6, 19, 20, 8), PackedInt32Array(8, 20, 21, 10), PackedInt32Array(10, 21, 22, 13), PackedInt32Array(13, 22, 23, 14), PackedInt32Array(16, 24, 25, 17), PackedInt32Array(17, 25, 26, 18), PackedInt32Array(18, 26, 27, 19), PackedInt32Array(20, 28, 29, 21), PackedInt32Array(21, 29, 30, 22), PackedInt32Array(22, 30, 31, 23), PackedInt32Array(24, 32, 33, 25), PackedInt32Array(25, 33, 34, 26), PackedInt32Array(26, 34, 35, 27), PackedInt32Array(27, 35, 36, 28), PackedInt32Array(28, 36, 37, 29), PackedInt32Array(29, 37, 38, 30), PackedInt32Array(30, 38, 39, 31), PackedInt32Array(32, 40, 41, 33), PackedInt32Array(34, 42, 43, 35), PackedInt32Array(35, 43, 44, 36), PackedInt32Array(36, 44, 45, 37), PackedInt32Array(38, 46, 47, 39)])
+outlines = Array[PackedVector2Array]([PackedVector2Array(-2870, -1620, 2870, -1620, 2870, 1620, -2870, 1620)])
+source_geometry_mode = 2
+agent_radius = 80.0
+
+[node name="C_challenge_05" type="Node2D" node_paths=PackedStringArray("Scope", "LeftLever", "RightLever", "ExtraLever", "ExtraLink", "ExtraLever2", "ExtraLink2", "Chest", "Access")]
+y_sort_enabled = true
+script = ExtResource("room")
+Profile = ExtResource("difficulty")
+Scope = NodePath("Scope")
+LeftLever = NodePath("WestLever")
+RightLever = NodePath("EastLever")
+ExtraLever = NodePath("NorthLever")
+ExtraLink = NodePath("NorthLink")
+ExtraLever2 = NodePath("SouthLever")
+ExtraLink2 = NodePath("SouthLink")
+Chest = NodePath("RewardChest")
+Access = NodePath("RewardChest/AccessPolicy")
+
+[node name="Scope" type="Node2D" parent="."]
+script = ExtResource("scope")
+Bounds = Rect2(-2875, -1625, 5750, 3250)
+
+[node name="Environments" type="Node2D" parent="."]
+
+[node name="Floor" type="Sprite2D" parent="Environments"]
+z_index = -11
+material = ExtResource("floor_material")
+texture = ExtResource("floor")
+script = ExtResource("floor_visual")
+NorthExteriorTexture = ExtResource("reflection")
+
+[node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+visible = false
+navigation_polygon = SubResource("Navigation")
+
+[node name="WestNorthTable" parent="." instance=ExtResource("table")]
+z_as_relative = false
+position = Vector2(-1800, -530)
+
+[node name="WestNorthFront" parent="." instance=ExtResource("front")]
+z_as_relative = false
+position = Vector2(-2175, -590)
+
+[node name="WestNorthChair" parent="." instance=ExtResource("chair")]
+z_as_relative = false
+position = Vector2(-1425, -590)
+
+[node name="WestNorthPlant" parent="." instance=ExtResource("plant")]
+z_as_relative = false
+position = Vector2(-2530, -650)
+
+[node name="WestSouthTable" parent="." instance=ExtResource("table")]
+z_as_relative = false
+position = Vector2(-1800, 1180)
+
+[node name="WestSouthFront" parent="." instance=ExtResource("front")]
+z_as_relative = false
+position = Vector2(-2175, 1120)
+
+[node name="WestSouthChair" parent="." instance=ExtResource("chair")]
+z_as_relative = false
+position = Vector2(-1425, 1120)
+
+[node name="WestSouthPlant" parent="." instance=ExtResource("plant")]
+z_as_relative = false
+position = Vector2(-2530, 1060)
+
+[node name="EastNorthTable" parent="." instance=ExtResource("table")]
+z_as_relative = false
+position = Vector2(1800, -530)
+
+[node name="EastNorthFront" parent="." instance=ExtResource("front")]
+z_as_relative = false
+position = Vector2(1425, -590)
+
+[node name="EastNorthChair" parent="." instance=ExtResource("chair")]
+z_as_relative = false
+position = Vector2(2175, -590)
+
+[node name="EastNorthPlant" parent="." instance=ExtResource("plant")]
+z_as_relative = false
+position = Vector2(2530, -650)
+
+[node name="EastSouthTable" parent="." instance=ExtResource("table")]
+z_as_relative = false
+position = Vector2(1800, 1180)
+
+[node name="EastSouthFront" parent="." instance=ExtResource("front")]
+z_as_relative = false
+position = Vector2(1425, 1120)
+
+[node name="EastSouthChair" parent="." instance=ExtResource("chair")]
+z_as_relative = false
+position = Vector2(2175, 1120)
+
+[node name="EastSouthPlant" parent="." instance=ExtResource("plant")]
+z_as_relative = false
+position = Vector2(2530, 1060)
+
+[node name="WestLever" parent="." instance=ExtResource("lever")]
+position = Vector2(-1640, 300)
+
+[node name="WestLink" type="Node2D" parent="." node_paths=PackedStringArray("Lever", "Chest")]
+z_index = -1
+script = ExtResource("link")
+Lever = NodePath("../WestLever")
+Chest = NodePath("../RewardChest")
+GaugeOffset = Vector2(-315, -205)
+
+[node name="EastLever" parent="." instance=ExtResource("lever")]
+position = Vector2(1640, 300)
+
+[node name="EastLink" type="Node2D" parent="." node_paths=PackedStringArray("Lever", "Chest")]
+z_index = -1
+script = ExtResource("link")
+Lever = NodePath("../EastLever")
+Chest = NodePath("../RewardChest")
+GaugeOffset = Vector2(315, -205)
+
+[node name="NorthLever" parent="." instance=ExtResource("lever")]
+visible = false
+position = Vector2(0, -400)
+
+[node name="NorthLink" type="Node2D" parent="." node_paths=PackedStringArray("Lever", "Chest")]
+visible = false
+z_index = -1
+script = ExtResource("link")
+Lever = NodePath("../NorthLever")
+Chest = NodePath("../RewardChest")
+GaugeOffset = Vector2(285, -905)
+
+[node name="SouthLever" parent="." instance=ExtResource("lever")]
+visible = false
+position = Vector2(0, 1000)
+
+[node name="SouthLink" type="Node2D" parent="." node_paths=PackedStringArray("Lever", "Chest")]
+visible = false
+z_index = -1
+script = ExtResource("link")
+Lever = NodePath("../SouthLever")
+Chest = NodePath("../RewardChest")
+GaugeOffset = Vector2(285, 495)
+
+[node name="RewardChest" parent="." instance=ExtResource("chest")]
+position = Vector2(0, 300)
+
+[node name="AccessPolicy" type="Node" parent="RewardChest" node_paths=PackedStringArray("Scope")]
+script = ExtResource("access")
+Scope = NodePath("../../Scope")

@@ -1,0 +1,41 @@
+[gd_scene load_steps=16 format=3]
+
+[ext_resource type="Script" path="res://scripts/environments/TransBeltMachine.cs" id="1_machine"]
+[ext_resource type="Script" path="res://scripts/items/ItemDefinition.cs" id="3_definition"]
+[ext_resource type="Resource" path="res://resources/items/Furniture_B_CautionTape_fwd.tres" id="B_CautionTape_fwd"]
+[ext_resource type="Resource" path="res://resources/items/Furniture_B_CautionTape_side.tres" id="B_CautionTape_side"]
+[ext_resource type="Resource" path="res://resources/items/Furniture_B_ChairA.tres" id="B_ChairA"]
+[ext_resource type="Resource" path="res://resources/items/Furniture_B_ChairA_fwd.tres" id="B_ChairA_fwd"]
+[ext_resource type="Resource" path="res://resources/items/Furniture_B_GarbageCanA.tres" id="B_GarbageCanA"]
+[ext_resource type="Resource" path="res://resources/items/Furniture_B_PlantA.tres" id="B_PlantA"]
+[ext_resource type="Resource" path="res://resources/items/Furniture_C_ChairB.tres" id="C_ChairB"]
+[ext_resource type="Resource" path="res://resources/items/Furniture_C_ChairB_fwd.tres" id="C_ChairB_fwd"]
+[ext_resource type="Resource" path="res://resources/items/Furniture_D_ChairOfficeC.tres" id="D_ChairOfficeC"]
+[ext_resource type="Resource" path="res://resources/items/Furniture_D_Drone.tres" id="D_Drone"]
+[ext_resource type="Resource" path="res://resources/items/Furniture_D_WaterMachineA.tres" id="D_WaterMachineA"]
+
+[sub_resource type="RectangleShape2D" id="Rectangle_outlet"]
+resource_local_to_scene = true
+size = Vector2(300, 240)
+
+[sub_resource type="RectangleShape2D" id="Rectangle_intake"]
+resource_local_to_scene = true
+size = Vector2(200, 220)
+
+[node name="MachinePort" type="Node2D" node_paths=PackedStringArray("SpawnPoint", "IntakeShape")]
+script = ExtResource("1_machine")
+SpawnPoint = NodePath("SpawnPoint")
+FurniturePool = Array[ExtResource("3_definition")]([ExtResource("B_CautionTape_fwd"), ExtResource("B_CautionTape_side"), ExtResource("B_ChairA"), ExtResource("B_ChairA_fwd"), ExtResource("B_GarbageCanA"), ExtResource("B_PlantA"), ExtResource("C_ChairB"), ExtResource("C_ChairB_fwd"), ExtResource("D_ChairOfficeC"), ExtResource("D_Drone"), ExtResource("D_WaterMachineA")])
+ClearanceShape = SubResource("Rectangle_outlet")
+IntakeShape = NodePath("SpawnPoint/IntakeArea/CollisionShape2D")
+
+[node name="SpawnPoint" type="Marker2D" parent="."]
+
+[node name="IntakeArea" type="Area2D" parent="SpawnPoint"]
+collision_layer = 0
+collision_mask = 8
+monitoring = false
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="SpawnPoint/IntakeArea"]
+shape = SubResource("Rectangle_intake")

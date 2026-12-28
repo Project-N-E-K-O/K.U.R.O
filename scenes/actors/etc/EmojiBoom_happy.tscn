@@ -1,7 +1,7 @@
 [gd_scene load_steps=27 format=3 uid="uid://d2iyp7mlm7ap"]
 
 [ext_resource type="Script" uid="uid://cmg8g6kgr8yqd" path="res://scripts/effects/EmojiBoomEffect.cs" id="1_s0pwd"]
-[ext_resource type="PackedScene" uid="uid://dilq7kawig2v" path="res://scenes/actors/etc/BoomC.tscn" id="2_1umhh"]
+[ext_resource type="PackedScene" uid="uid://cmxuejgw41osm" path="res://scenes/actors/etc/BoomB.tscn" id="2_1umhh"]
 [ext_resource type="PackedScene" uid="uid://yyltmrdqmlo8" path="res://resources/effects/BoomDmgEffect.tscn" id="3_b2i5j"]
 [ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="4_jwokx"]
 [ext_resource type="Texture2D" uid="uid://cd24tjl6wpw4i" path="res://assets/objects/emoji_boom/时间轴 1_0000.png" id="4_me5wc"]
@@ -122,9 +122,10 @@ script = ExtResource("1_s0pwd")
 BoomScene = ExtResource("2_1umhh")
 BoomDmgScene = ExtResource("3_b2i5j")
 BoomSceneOverrides = Dictionary[String, Variant]({
-"ScaleSpawnWithSelf": true,
-"SpawnDelay": 0.2,
-"scale": Vector2(1.5, 1.5)
+"BlastScale": 1.66666666666667,
+"ScaleSpawnWithSelf": false,
+"ShadowScale": 1.66666666666667,
+"SpawnDelay": 0.2
 })
 BoomDmgOverrides = Dictionary[String, Variant]({
 "Damage": 100,

@@ -1,6 +1,7 @@
 using Godot;
 using Kuros.Core;
 using Kuros.Core.Effects;
+using Kuros.Core.Events;
 
 namespace Kuros.Effects
 {
@@ -48,6 +49,7 @@ namespace Kuros.Effects
             {
                 args.Damage = 0;
                 args.IsBlocked = true;
+                CombatFeedbackEvents.ReportShieldBlock(args.Target);
             }
             else
             {

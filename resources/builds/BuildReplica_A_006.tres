@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="BuildEffectDefinition" load_steps=6 format=3 uid="uid://05agc05vjndk"]
+
+[ext_resource type="Script" uid="uid://fd5076f50ca0" path="res://scripts/actors/enemies/attacks/AttackEffectEntry.cs" id="1_entry"]
+[ext_resource type="Script" uid="uid://3bb6nng4vb53" path="res://scripts/systems/BuildEffectDefinition.cs" id="2_def"]
+[ext_resource type="PackedScene" path="res://scenes/builds/replica/ReplicaLingerEffect.tscn" id="3_scene"]
+[ext_resource type="Texture2D" uid="uid://dabxdflvss2xs" path="res://assets/art/godot_icon.png" id="4_icon"]
+
+[sub_resource type="Resource" id="CardEffect"]
+script = ExtResource("1_entry")
+Scene = ExtResource("3_scene")
+EffectOffset = Vector2(nan, nan)
+PropertyOverrides = Dictionary[String, Variant]({
+"Duration": 0.0,
+"TierValues": Array[float]([1.5, 2.5])
+})
+
+[resource]
+script = ExtResource("2_def")
+EffectId = "BuildReplica_A_006"
+DisplayName = "残留指令"
+Description = "主动收回后继续战斗{0}/{1}秒，可叠加。
+残留期间暂停持续耗电，全部离场才回电。"
+BuildClass = "Replica"
+Rarity = 1
+MaxStacks = 2
+Icon = ExtResource("4_icon")
+EffectEntries = Array[ExtResource("1_entry")]([SubResource("CardEffect")])

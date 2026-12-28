@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="PuzzleDifficultyProfile" load_steps=6 format=3 uid="uid://dlryy7nhodf10"]
+
+[ext_resource type="Script" uid="uid://bdwc77rb5mxig" path="res://scripts/systems/puzzles/PuzzleModifier.cs" id="modifier"]
+[ext_resource type="Script" uid="uid://uhaydow5sgtq" path="res://scripts/systems/puzzles/PuzzleDifficultyProfile.cs" id="profile"]
+
+[sub_resource type="Resource" id="FasterPlatforms"]
+resource_name = "A 平台提速"
+script = ExtResource("modifier")
+Id = "A"
+Variable = 7
+Value = 2.0
+
+[sub_resource type="Resource" id="StaggerPlatforms"]
+resource_name = "B 平台错开"
+script = ExtResource("modifier")
+Id = "B"
+Variable = 9
+Value = 0.05
+
+[sub_resource type="Resource" id="RemovePlatforms"]
+resource_name = "C 撤去第 1、3、5 台"
+script = ExtResource("modifier")
+Id = "C"
+Variable = 8
+
+[resource]
+script = ExtResource("profile")
+Kind = 2
+BaseLeverSeconds = 8.0
+Modifiers = Array[ExtResource("modifier")]([SubResource("FasterPlatforms"), SubResource("StaggerPlatforms"), SubResource("RemovePlatforms")])

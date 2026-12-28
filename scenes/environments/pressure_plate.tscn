@@ -1,0 +1,29 @@
+[gd_scene load_steps=4 format=3 uid="uid://dnsg1hdnt742s"]
+
+[ext_resource type="Script" uid="uid://c8el0hkwwum77" path="res://scripts/environments/PressurePlate.cs" id="1_plate"]
+[ext_resource type="Script" uid="uid://c6ms8wk7f1qs" path="res://scripts/environments/PressurePlateVisual.cs" id="2_visual"]
+
+[sub_resource type="CircleShape2D" id="Circle_plate"]
+resource_local_to_scene = true
+radius = 220.0
+
+[node name="PressurePlate" type="Node2D" node_paths=PackedStringArray("Visual", "InteractArea")]
+z_index = -2
+script = ExtResource("1_plate")
+Visual = NodePath("Visual")
+InteractArea = NodePath("InteractArea")
+
+[node name="Visual" type="Node2D" parent="."]
+script = ExtResource("2_visual")
+Perspective = 0.15
+MarkerPressed = Color(2.0214916e-06, 0.69802475, 0.31357688, 1)
+
+[node name="InteractArea" type="Area2D" parent="."]
+visible = false
+scale = Vector2(1.2, 1)
+collision_layer = 0
+collision_mask = 0
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="InteractArea"]
+shape = SubResource("Circle_plate")

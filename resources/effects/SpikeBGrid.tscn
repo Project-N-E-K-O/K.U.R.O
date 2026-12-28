@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3 uid="uid://k3l5wpcaiguq"]
+
+[ext_resource type="PackedScene" uid="uid://51wpbdo64f7b" path="res://resources/effects/SpikeB.tscn" id="1"]
+
+[node name="SpikeBGrid" instance=ExtResource("1")]
+GridSize = Vector2i(4, 4)
+CellSize = Vector2(100, 70)
+Permanent = false
+StepDelay = 0.12

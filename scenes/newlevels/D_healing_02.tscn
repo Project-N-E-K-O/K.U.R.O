@@ -1,6 +1,7 @@
-[gd_scene load_steps=13 format=3 uid="uid://kx1i39hu4eyr3"]
+[gd_scene load_steps=15 format=3 uid="uid://kx1i39hu4eyr3"]
 
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_content"]
+[ext_resource type="PackedScene" path="res://scenes/environments/FloorMapConsole.tscn" id="map_console"]
 
 [ext_resource type="Texture2D" uid="uid://cgw7csa67dgn4" path="res://assets/environments/scene_4_hotel/floor2.png" id="2_2t06l"]
 
@@ -23,11 +24,16 @@
 [ext_resource type="PackedScene" uid="uid://o7ewxdu8bt76" path="res://scenes/items/Furniture_D_tableOfficeB_bwd.tscn" id="17_8bylj"]
 
 [ext_resource type="PackedScene" uid="uid://dqrmlh3reek3f" path="res://scenes/items/Furniture_B_garbageCanA.tscn" id="17_ekcsp"]
+[ext_resource type="Material" path="res://shaders/materials/floors/D_grid.tres" id="floor_material"]
 
-[node name="D_healing_02" type="Node2D"]
+[node name="D_healing_02" type="Node2D" node_paths=PackedStringArray("MapConsole")]
 y_sort_enabled = true
 script = ExtResource("1_content")
 HiddenPortalAnchors = [NodePath("HiddenEntrances/TeleportAnchor")]
+MapConsole = NodePath("FloorMapConsole")
+
+[node name="FloorMapConsole" parent="." instance=ExtResource("map_console")]
+position = Vector2(-1100, 75)
 
 [node name="HiddenEntrances" type="Node2D" parent="."]
 y_sort_enabled = true
@@ -43,6 +49,7 @@ position = Vector2(0, 150)
 
 [node name="floor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 texture = ExtResource("2_2t06l")
 
 [node name="FountainA" parent="." instance=ExtResource("5_4kcdb")]

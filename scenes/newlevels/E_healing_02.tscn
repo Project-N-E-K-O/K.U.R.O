@@ -1,0 +1,82 @@
+[gd_scene load_steps=15 format=3 uid="uid://d36ceachf2ra6"]
+
+[ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="content"]
+[ext_resource type="Script" uid="uid://cko7j0qjy4k82" path="res://scripts/scenes/GridWallVisual.cs" id="wall_type"]
+[ext_resource type="Resource" uid="uid://j45i5qwwu5d8" path="res://resources/stages/e_suite_north_partition.tres" id="north_partition"]
+[ext_resource type="Resource" uid="uid://dthtrv7cbrs4r" path="res://resources/stages/e_suite_north_wall.tres" id="suite_wall"]
+[ext_resource type="Script" uid="uid://6kgychoa52xv" path="res://scripts/scenes/HiddenPortalAnchor.cs" id="anchor"]
+[ext_resource type="Texture2D" uid="uid://digwf6obqsawj" path="res://assets/environments/scene_5_hotel/floor_typeA.png" id="12_jqnii"]
+[ext_resource type="Texture2D" uid="uid://cenoqtr4ibr6a" path="res://assets/environments/scene_5_hotel/floor_typeB.png" id="wood"]
+[ext_resource type="PackedScene" uid="uid://dgiufhuxmr0j6" path="res://scenes/environments/SuiteRug_E.tscn" id="rug"]
+[ext_resource type="PackedScene" uid="uid://c777iljtwbejv" path="res://scenes/environments/fountainA.tscn" id="spring"]
+[ext_resource type="PackedScene" uid="uid://dsfadn8x6iwkh" path="res://scenes/items/Furniture_B_plantA.tscn" id="fern"]
+[ext_resource type="PackedScene" uid="uid://bb4y5pphn78cc" path="res://scenes/items/Furniture_E_plantB.tscn" id="plant"]
+[ext_resource type="PackedScene" uid="uid://daqyp5w5n75h3" path="res://scenes/items/Furniture_E_bedB.tscn" id="bed"]
+[ext_resource type="PackedScene" uid="uid://c6yo0arts1om5" path="res://scenes/items/Furniture_E_tableBedsideB.tscn" id="side"]
+[ext_resource type="PackedScene" path="res://scenes/environments/FloorMapConsole.tscn" id="map"]
+
+[node name="E_healing_02" type="Node2D" node_paths=PackedStringArray("MapConsole")]
+editor_description = "客房水疗间"
+y_sort_enabled = true
+script = ExtResource("content")
+WallVisuals = Array[ExtResource("wall_type")]([ExtResource("north_partition"), ExtResource("suite_wall")])
+HiddenPortalAnchors = [NodePath("HiddenEntrances/TeleportAnchor")]
+MapConsole = NodePath("FloorMapConsole")
+
+[node name="HiddenEntrances" type="Node2D" parent="."]
+y_sort_enabled = true
+position = Vector2(-1650, 842)
+
+[node name="TeleportAnchor" type="Marker2D" parent="HiddenEntrances"]
+y_sort_enabled = true
+script = ExtResource("anchor")
+
+[node name="ArrivalPoint" type="Marker2D" parent="HiddenEntrances/TeleportAnchor"]
+position = Vector2(0, 150)
+
+[node name="Environments" type="Node2D" parent="."]
+
+[node name="Floor" type="Sprite2D" parent="Environments"]
+z_index = -11
+texture = ExtResource("wood")
+
+[node name="BathTiles" type="Sprite2D" parent="Environments"]
+z_index = -10
+position = Vector2(-1391.5, -50)
+texture = ExtResource("12_jqnii")
+region_enabled = true
+region_rect = Rect2(450, 885, 2067, 1380)
+
+[node name="Rug" parent="Environments" instance=ExtResource("rug")]
+position = Vector2(1385, -91)
+scale = Vector2(1, 1.13)
+
+[node name="fountainA" parent="." instance=ExtResource("spring")]
+position = Vector2(-1090, 88)
+
+[node name="Furniture_B_plantA" parent="." instance=ExtResource("fern")]
+position = Vector2(-2090, -490)
+
+[node name="Furniture_B_plantA_2" parent="." instance=ExtResource("fern")]
+position = Vector2(-1720, -487)
+
+[node name="Furniture_E_plantB" parent="." instance=ExtResource("plant")]
+position = Vector2(-190, -475)
+
+[node name="Furniture_E_bedB" parent="." instance=ExtResource("bed")]
+position = Vector2(1390, -230)
+
+[node name="Furniture_E_tableBedsideB" parent="." instance=ExtResource("side")]
+position = Vector2(940, -445)
+
+[node name="Furniture_E_tableBedsideB_2" parent="." instance=ExtResource("side")]
+position = Vector2(1840, -445)
+
+[node name="FloorMapConsole" parent="." instance=ExtResource("map")]
+position = Vector2(745, 695)
+
+[node name="Furniture_E_plantB_2" parent="." instance=ExtResource("plant")]
+position = Vector2(2010, 951)
+
+[node name="Furniture_E_plantB_3" parent="." instance=ExtResource("plant")]
+position = Vector2(1490, 949)

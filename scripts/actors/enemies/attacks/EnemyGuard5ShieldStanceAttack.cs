@@ -22,7 +22,7 @@ namespace Kuros.Actors.Enemies.Attacks
     {
         [ExportCategory("Shield Charge")]
         /// <summary>冲撞速度 = 基础 Speed × 倍率。</summary>
-        [Export(PropertyHint.Range, "0.1,10,0.1")] public float DashSpeedMultiplier = 2f;
+        [Export(PropertyHint.Range, "0.1,20,0.1")] public float DashSpeedMultiplier = 2f;
         /// <summary>冲撞持续（秒）：到时停位移，Active 由 ActiveDuration 自然收尾。</summary>
         [Export(PropertyHint.Range, "0.05,10,0.05")] public float DashDuration = 2f;
         /// <summary>冲撞期间锁朝向（出手瞬间翻转对齐冲撞方向）。</summary>
@@ -33,11 +33,13 @@ namespace Kuros.Actors.Enemies.Attacks
         [Export(PropertyHint.Range, "0,5,0.05")] public float MissStunSeconds = 0.3f;
         /// <summary>冲撞命中后给玩家的眩晕时长（秒）。≤0 = 不晕玩家。</summary>
         [Export(PropertyHint.Range, "0,5,0.05")] public float PlayerStunSeconds = 0.8f;
+        protected override float OnHitStunSeconds => PlayerStunSeconds;
 
         private Vector2 _chargeDirection = Vector2.Right;
+        protected override Vector2 ContactDirection => _chargeDirection;
         private bool _isCharging;
         private float _chargeElapsed;
-        private bool _hitPlayer;
+        private bool _hitTarget;
         private bool _standingUp;
         private bool _didCharge;
         private float _standupRemaining;
@@ -54,7 +56,7 @@ namespace Kuros.Actors.Enemies.Attacks
             base.OnAttackStarted();
             _isCharging = false;
             _chargeElapsed = 0f;
-            _hitPlayer = false;
+            _hitTarget = false;
             _standingUp = false;
             _didCharge = false;
             _standupRemaining = 0f;
@@ -70,7 +72,7 @@ namespace Kuros.Actors.Enemies.Attacks
                 // 收招起身段：挂住 Active，计时（时长 = 起身动画段长度）到点转 Recovery 正常收尾
                 if (CurrentPhase == AttackPhase.Active)
                 {
-                    _standupRemaining -= (float)delta;
+                    _standupRemaining -= (float)delta * ActionRate;
                     if (_standupRemaining <= 0f)
                         ForceEnterRecoveryPhase();
                 }
@@ -86,14 +88,14 @@ namespace Kuros.Actors.Enemies.Attacks
 
                 case AttackPhase.Active:
                     if (!_isCharging) return;
-                    _chargeElapsed += (float)delta;
-                    if (_chargeElapsed >= Mathf.Max(DashDuration, 0.05f))
+                    float stepRate = TimedDashStepRate(delta, DashDuration, ref _chargeElapsed);
+                    if (stepRate <= 0f)
                     {
                         _isCharging = false;
                         Enemy.Velocity = Vector2.Zero;
                         return;
                     }
-                    Enemy.Velocity = _chargeDirection * (Enemy.Speed * DashSpeedMultiplier);
+                    Enemy.Velocity = _chargeDirection * (Enemy.Speed * DashSpeedMultiplier * stepRate);
                     break;
             }
         }
@@ -113,7 +115,7 @@ namespace Kuros.Actors.Enemies.Attacks
             base.OnActivePhase();   // 特效 + RequireAnimationHitTrigger 的命中窗口
             _isCharging = true;
             _chargeElapsed = 0f;
-            if (Enemy != null) Enemy.Velocity = _chargeDirection * (Enemy.Speed * DashSpeedMultiplier);
+            if (Enemy != null) Enemy.Velocity = _chargeDirection * (Enemy.Speed * DashSpeedMultiplier * ActionRate);
         }
 
         /// <summary>收招期间挂住 Active（不自然流逝），由 _PhysicsProcess 的起身计时负责转 Recovery。</summary>
@@ -136,9 +138,9 @@ namespace Kuros.Actors.Enemies.Attacks
         /// <summary>出手判定 + 方向快照：玩家必须在触发区内；方向朝玩家当前位置锁定（可被侧移躲开）。</summary>
         private bool TrySnapshotChargeTarget()
         {
-            if (Enemy?.PlayerTarget == null || !IsPlayerInTriggerArea()) return false;
+            if (Enemy?.CombatTarget == null || !IsPlayerInTriggerArea()) return false;
 
-            Vector2 from = Enemy.PlayerTarget.GlobalPosition - Enemy.GlobalPosition;
+            Vector2 from = Enemy.AimPosition - Enemy.GlobalPosition;
             _chargeDirection = from.LengthSquared() < 0.0001f
                 ? (Enemy.FacingRight ? Vector2.Right : Vector2.Left)
                 : from.Normalized();
@@ -147,15 +149,19 @@ namespace Kuros.Actors.Enemies.Attacks
             return true;
         }
 
+        // 盾冲只在完全落空时自晕。沿途其他合法敌人接住这一击也算接触，哪怕格挡或当场死亡。
+        protected override void OnDeploymentContact(GameActor target, bool accepted) => _hitTarget = true;
+
         /// <summary>命中帧（动画事件）：基类结算伤害，攻击区内的玩家额外吃击退 + 眩晕，并标记已命中（不算落空）。
         /// 眩晕不顶掉受击：玩家在受击中 → 挂起（受击完整走完、时长从 hit 结束起算）；否则即时眩晕兜底。</summary>
         protected override void OnAnimationHit()
         {
             base.OnAnimationHit();
+            if (Enemy?.CombatProfile != null) return;
             if (Enemy?.PlayerTarget is not SamplePlayer player) return;
             if (DamageArea == null || !player.IsHitByArea(DamageArea)) return;
 
-            _hitPlayer = true;
+            _hitTarget = true;
             TryApplyPlayerKnockback(player, KnockbackDistance, KnockbackDuration, _chargeDirection);
             if (PlayerStunSeconds > 0f)
             {
@@ -182,7 +188,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
             // 落空（出手过、整个冲撞期间没碰到玩家）→ 延迟一帧自晕（避开状态切换流程内部）；
             // 无人收招（_didCharge=false）不算落空，不触发自晕
-            if (_didCharge && !_hitPlayer)
+            if (_didCharge && !_hitTarget)
                 Callable.From(EnterMissStun).CallDeferred();
         }
 

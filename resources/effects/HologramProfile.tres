@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="HologramProfile" load_steps=6 format=3 uid="uid://ch7djucudx8x5"]
+
+[ext_resource type="Shader" uid="uid://b6eg0r6y6jj16" path="res://shaders/materials/yui_hologram.gdshader" id="holo"]
+[ext_resource type="Shader" uid="uid://bqhoo5tssmqqc" path="res://shaders/materials/yui_hologram_composite.gdshader" id="outline"]
+[ext_resource type="Script" uid="uid://byfoo08oguk1k" path="res://scripts/fx/HologramProfile.cs" id="profile"]
+
+[sub_resource type="ShaderMaterial" id="outline_material"]
+shader = ExtResource("outline")
+shader_parameter/outline_color = Color(0.015, 0.045, 0.105, 1)
+shader_parameter/outline_size = 4.0
+shader_parameter/scan_color = Color(0.05, 0.91, 1, 1)
+shader_parameter/red_echo = Color(1, 0.025, 0.09, 1)
+shader_parameter/blue_echo = Color(0.05, 0.32, 1, 1)
+shader_parameter/warning_color = Color(0.55, 0.98, 1, 1)
+shader_parameter/warning_pulse = 0.0
+shader_parameter/reveal = 1.0
+shader_parameter/disruption = 1.0
+shader_parameter/scan_limits = Vector2(55, -1350)
+shader_parameter/beam_half_width = 470.0
+shader_parameter/separation_px = 15.0
+
+[sub_resource type="ShaderMaterial" id="projection"]
+shader = ExtResource("holo")
+shader_parameter/shadow_tint = Color(0.025, 0.17, 0.39, 1)
+shader_parameter/light_tint = Color(0.42, 0.96, 1, 1)
+shader_parameter/line_spacing = 4.0
+shader_parameter/sweep_speed = 0.32
+
+[resource]
+script = ExtResource("profile")
+Surface = SubResource("projection")
+Composite = SubResource("outline_material")

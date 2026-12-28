@@ -37,7 +37,7 @@ namespace Kuros.Actors.Enemies.States
 			}
 
 			Enemy.Velocity = Vector2.Zero;
-			Enemy.MoveAndSlide();
+			Enemy.MoveEnemy();
 
 			if (_timer > 0f)
 			{

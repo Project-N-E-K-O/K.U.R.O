@@ -36,6 +36,7 @@ public partial class InteractionBubble : Control
     private Tween? _tween;
     private long _version;
     private InteractionBubbleData? _data;
+    protected object? ContentIdentity => _data?.Identity;
     private Vector2 _anchor;
     private Vector2 _targetPosition;
     private bool _hasPlacement;
@@ -97,7 +98,7 @@ public partial class InteractionBubble : Control
         LayoutAt(_anchor);
     }
     public void SetConfirmationEnabled(bool enabled) => ConfirmButton.Disabled = !enabled || _data?.ShowAction==false;
-    public void Open()
+    public virtual void Open()
     {
         _tween?.Kill(); IsOpen = false; Show();
         _body.PivotOffset = _body.Size*.5f; SetBodyScale(Vector2.One*.3f);
@@ -108,11 +109,19 @@ public partial class InteractionBubble : Control
         _tween.TweenMethod(Callable.From<Vector2>(SetBodyScale),_body.Scale,Vector2.One,Math.Max(.001,OpenSeconds)).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
         _tween.TweenCallback(Callable.From(()=>{ IsOpen=true; Opened?.Invoke(); }));
     }
+    // 确认会话已结束。子视图可让结果停留一段时间，仍由原退出动画统一处理中断。
+    protected virtual double BeginClosing() => 0;
     public void Close(bool immediate=false)
     {
+        double hold = IsOpen ? Math.Max(0, BeginClosing()) : 0;
         _tween?.Kill(); IsOpen=false; SetConfirmationEnabled(false);
         if (immediate || !IsVisibleInTree()) { FinishClosing(); return; }
         _tween=CreateTween().SetParallel();
+        if (hold > 0)
+        {
+            _tween.TweenInterval(hold);
+            _tween.Chain();
+        }
         _tween.TweenMethod(Callable.From<Vector2>(SetBodyScale),_body.Scale,Vector2.One*.3f,Math.Max(.001,CloseSeconds));
         _tween.TweenProperty(_surface,"self_modulate:a",0f,Math.Max(.001,CloseSeconds));
         _tween.TweenProperty(_body,"modulate:a",0f,Math.Max(.001,CloseSeconds));

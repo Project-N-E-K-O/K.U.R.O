@@ -21,7 +21,7 @@ namespace Kuros.Audio
         }
 
         private Godot.Collections.Array<AudioCue> _cues = new();
-        private Dictionary<string, AudioCue>? _cache;
+        private Dictionary<string, AudioCue?>? _cache;
 
         public AudioCue? GetCue(string cueId)
         {
@@ -30,24 +30,34 @@ namespace Kuros.Audio
                 return null;
             }
 
-            EnsureCache();
-            return _cache != null && _cache.TryGetValue(cueId, out var cue) ? cue : null;
+            if (_cache == null) Rebuild();
+            return _cache!.GetValueOrDefault(cueId.Trim());
         }
 
-        private void EnsureCache()
+        /// <summary>加载和运行时编辑后调用。歧义 ID 不参与播放，避免因数组顺序选错声音。</summary>
+        public string[] Rebuild()
         {
-            if (_cache != null) return;
-
-            _cache = new Dictionary<string, AudioCue>(StringComparer.OrdinalIgnoreCase);
-            foreach (var cue in _cues)
+            var errors = new List<string>();
+            _cache = new Dictionary<string, AudioCue?>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < _cues.Count; i++)
             {
-                if (cue == null || string.IsNullOrWhiteSpace(cue.CueId) || _cache.ContainsKey(cue.CueId))
+                var cue = _cues[i];
+                if (cue == null || string.IsNullOrWhiteSpace(cue.CueId))
                 {
+                    errors.Add($"Cues[{i}] 缺少资源或 CueId");
                     continue;
                 }
-
-                _cache[cue.CueId] = cue;
+                string id = cue.CueId.Trim();
+                if (!_cache.TryAdd(id, cue))
+                {
+                    errors.Add($"重复 CueId: {id}");
+                    _cache[id] = null;
+                }
+                if (cue.Stream == null) errors.Add($"{id} 缺少音源");
+                if (!string.IsNullOrWhiteSpace(cue.Bus) && AudioServer.GetBusIndex(cue.Bus) < 0)
+                    errors.Add($"{id} 无效总线: {cue.Bus}");
             }
+            return errors.ToArray();
         }
     }
 }

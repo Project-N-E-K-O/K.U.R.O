@@ -1,0 +1,88 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/ActionProgressHUD.cs" id="hud"]
+
+[sub_resource type="StyleBoxFlat" id="Card"]
+bg_color = Color(0.112, 0.112, 0.185, 0.97)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.94, 0.94, 0.98, 1)
+corner_radius_top_left = 23
+corner_radius_top_right = 23
+corner_radius_bottom_right = 23
+corner_radius_bottom_left = 23
+shadow_color = Color(0.04, 0.04, 0.08, 0.47)
+shadow_size = 6
+shadow_offset = Vector2(0, 6)
+
+[sub_resource type="StyleBoxFlat" id="Track"]
+bg_color = Color(0.29, 0.29, 0.4, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="Fill"]
+bg_color = Color(0.27, 0.93, 0.62, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="ActionProgressHUD" type="CanvasLayer" node_paths=PackedStringArray("Progress", "Title", "Percent")]
+layer = 29
+script = ExtResource("hud")
+Progress = NodePath("Progress")
+Title = NodePath("Progress/Title")
+Percent = NodePath("Progress/Percent")
+
+[node name="Progress" type="ProgressBar" parent="."]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -201.0
+offset_top = 14.0
+offset_right = 201.0
+offset_bottom = 30.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("Track")
+theme_override_styles/fill = SubResource("Fill")
+step = 0.0
+show_percentage = false
+
+[node name="Backdrop" type="Panel" parent="Progress"]
+show_behind_parent = true
+layout_mode = 0
+offset_left = -29.0
+offset_top = -72.0
+offset_right = 431.0
+offset_bottom = 44.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Card")
+
+[node name="Title" type="Label" parent="Progress"]
+layout_mode = 0
+offset_top = -60.0
+offset_right = 270.0
+offset_bottom = -10.0
+theme_override_font_sizes/font_size = 30
+text = "操作进度"
+vertical_alignment = 1
+
+[node name="Percent" type="Label" parent="Progress"]
+layout_mode = 0
+offset_left = 270.0
+offset_top = -60.0
+offset_right = 402.0
+offset_bottom = -10.0
+theme_override_colors/font_color = Color(0.27, 0.93, 0.62, 1)
+theme_override_font_sizes/font_size = 30
+text = "0%"
+horizontal_alignment = 2
+vertical_alignment = 1

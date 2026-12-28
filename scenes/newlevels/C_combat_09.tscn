@@ -1,4 +1,4 @@
-[gd_scene load_steps=18 format=3 uid="uid://draoerejyf0or"]
+[gd_scene load_steps=19 format=3 uid="uid://draoerejyf0or"]
 
 [ext_resource type="Script" uid="uid://dmqu7phxi8gbi" path="res://scripts/managers/BattleArena.cs" id="2_gpctq"]
 [ext_resource type="Script" uid="uid://orymlwdqv2xq" path="res://scripts/controllers/WaveSpawnManager.cs" id="3_7bg64"]
@@ -13,6 +13,7 @@
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="24_grid_room_content"]
 [ext_resource type="Script" uid="uid://d1rj05i2ikhu2" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual_script"]
 [ext_resource type="Script" uid="uid://d4besm4khxgx2" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry_config"]
+[ext_resource type="Material" path="res://shaders/materials/floors/C_diamond_a.tres" id="floor_material"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_g7ifb"]
 size = Vector2(5000, 2200)
@@ -107,6 +108,7 @@ DebugLineWidth = 8.0
 
 [node name="floor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 texture = ExtResource("16_n6du7")
 script = ExtResource("floor_visual_script")
 NorthExteriorTexture = ExtResource("18_6cks2")

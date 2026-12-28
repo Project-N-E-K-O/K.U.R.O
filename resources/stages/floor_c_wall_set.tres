@@ -4,7 +4,7 @@
 [ext_resource type="Script" uid="uid://cko7j0qjy4k82" path="res://scripts/scenes/GridWallVisual.cs" id="2_wall_visual"]
 [ext_resource type="PackedScene" uid="uid://dye10t8wa1fi8" path="res://scenes/environments/HorExtWall_C.tscn" id="5_iufuc"]
 [ext_resource type="PackedScene" uid="uid://dprint71hg61s" path="res://scenes/environments/VerExtWall_C.tscn" id="6_bahbh"]
-[ext_resource type="PackedScene" uid="uid://ctdvacxdp547n" path="res://scenes/environments/IntCorner_C.tscn" id="9_interior_cover"]
+[ext_resource type="PackedScene" uid="uid://ctdvacxdp547n" path="res://scenes/environments/IntCorner_Normal.tscn" id="9_interior_cover"]
 [ext_resource type="PackedScene" uid="uid://66hsp12fkqf4" path="res://scenes/environments/HorIntWall_Normal.tscn" id="9_iufuc"]
 [ext_resource type="PackedScene" uid="uid://6twa30q5ffmg" path="res://scenes/environments/VerIntWall_Noraml.tscn" id="10_6ubht"]
 [ext_resource type="PackedScene" uid="uid://cblqol75j4eei" path="res://scenes/environments/ExtCornerL_C.tscn" id="10_exterior_corner"]

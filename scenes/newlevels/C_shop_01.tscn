@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3 uid="uid://bmgw6dn0wmjll"]
+[gd_scene load_steps=12 format=3 uid="uid://bmgw6dn0wmjll"]
 
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_content"]
 [ext_resource type="Script" uid="uid://cko7j0qjy4k82" path="res://scripts/scenes/GridWallVisual.cs" id="2_8aqmg"]
@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://scenes/environments/shop_room_display.tscn" id="5_display"]
 [ext_resource type="Texture2D" uid="uid://dbhcl6rl5ft0t" path="res://assets/environments/scene_3_hotel/地面A_反射.png" id="floor_reflection_texture"]
 [ext_resource type="Script" uid="uid://d1rj05i2ikhu2" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual_script"]
+[ext_resource type="Material" path="res://shaders/materials/floors/C_diamond_a.tres" id="floor_material"]
 
 [sub_resource type="Resource" id="Resource_lhei3"]
 script = ExtResource("2_8aqmg")
@@ -25,6 +26,7 @@ WallVisuals = Array[ExtResource("2_8aqmg")]([SubResource("Resource_lhei3")])
 
 [node name="floor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 texture = ExtResource("2_floor")
 script = ExtResource("floor_visual_script")
 NorthExteriorTexture = ExtResource("floor_reflection_texture")

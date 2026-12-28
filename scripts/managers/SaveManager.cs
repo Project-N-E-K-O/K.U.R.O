@@ -267,6 +267,8 @@ namespace Kuros.Managers
             }
 
             var data = GameSaveData.FromDictionary(dataDict);
+            // 写回以实际读取的槽位为准，兼容缺少 SlotIndex 的旧档。
+            data.SlotIndex = slotIndex;
             GD.Print($"SaveManager: 成功加载槽位 {slotIndex} (格式版本: {version}): {filePath}");
             return data;
         }
@@ -426,20 +428,23 @@ namespace Kuros.Managers
             updated.Companion = progress.Encode();
             if (record.Outcome == RunOutcome.Cleared) updated.ClearCount++;
             if (_run.CountDeath) updated.CycleCount++;
-            return CommitProgress(updated);
+            bool received = AddRunMail(updated, record.Outcome);
+            if (!CommitProgress(updated)) return false;
+            if (received) InboxChanged?.Invoke();
+            return true;
         }
 
         internal event Action? CurrentSaveSelected;
         internal event Action? EquipmentRewardsChanged;
         internal int PermanentWeaponSlots => CurrentGameData is { } data ? P2Progress.Read(data).PermanentSlots : 0;
 
-        private bool CommitProgress(GameSaveData updated)
+        private bool CommitProgress(GameSaveData updated, bool equipmentChanged = true)
         {
             updated.SaveTime = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
             updated.PlayTimeSeconds = _totalPlayTimeSeconds;
             if (!SaveGame(updated.SlotIndex, updated)) return false;
             CurrentGameData = updated;
-            EquipmentRewardsChanged?.Invoke();
+            if (equipmentChanged) EquipmentRewardsChanged?.Invoke();
             return true;
         }
 
@@ -482,10 +487,10 @@ namespace Kuros.Managers
         {
             _run = null;
             // 只在正式选档时迁移，浏览存档列表不写盘。
-            if (data != null && P2Progress.NeedsMigration(data))
+            if (data != null && P2Progress.Read(data) is { NeedsMigration: true } progress)
             {
                 var migrated = GameSaveData.FromDictionary(data.ToDictionary());
-                migrated.Companion = P2Progress.Read(data).Encode();
+                migrated.Companion = progress.Encode();
                 if (SaveGame(data.SlotIndex, migrated)) data.Companion = migrated.Companion;
                 else GD.PushWarning("Yui 进度迁移未写入，下次选档重试。");
             }
@@ -536,7 +541,10 @@ namespace Kuros.Managers
     /// </summary>
     public class InventoryTransitData
     {
-        public record SlotEntry(string ItemPath, int Quantity, float Cooldown = 0);
+        public record SlotEntry(string ItemPath, int Quantity, float Cooldown = 0)
+        {
+            internal FurnitureTransformState TransformState { get; init; }
+        }
         private int _runSlots;
 
         public List<SlotEntry?> QuickBarSlots  { get; } = new();
@@ -584,8 +592,8 @@ namespace Kuros.Managers
 
             // 家具槽
             var fs = inv.FurnitureSlotStack;
-            if (fs != null && !fs.IsEmpty && !string.IsNullOrEmpty(fs.Item.ResourcePath))
-                data.FurnitureSlot = new SlotEntry(fs.Item.ResourcePath, fs.Quantity);
+            if (fs != null && fs.Binding == null && fs.Issue == null && !fs.IsEmpty && !string.IsNullOrEmpty(fs.Item.ResourcePath))
+                data.FurnitureSlot = new SlotEntry(fs.Item.ResourcePath, fs.Quantity) { TransformState = fs.TransformState };
 
             return data;
         }
@@ -645,7 +653,8 @@ namespace Kuros.Managers
                 {
                     // 先清空家具槽，确保 AddFurnitureItem 不会因槽已占用而失败
                     inv.ClearFurnitureSlot();
-                    inv.AddItemSmart(item, FurnitureSlot.Quantity, owner, recordAcquisition: false);
+                    var stack = new InventoryItemStack(item, FurnitureSlot.Quantity) { TransformState = FurnitureSlot.TransformState };
+                    inv.AddFurnitureItem(stack, owner, recordAcquisition: false);
                 }
             }
 
@@ -710,6 +719,13 @@ namespace Kuros.Managers
         public int MaxStageReached { get => Get<int>("MaxStageReached"); set => Set("MaxStageReached", value); }
 
         // 剧情
+        internal Godot.Collections.Dictionary Inbox
+        {
+            get => _data.TryGetValue("Inbox", out var value) && value.VariantType == Variant.Type.Dictionary
+                ? value.AsGodotDictionary() : new();
+            set => _data["Inbox"] = value;
+        }
+
         public string LastStoryNodeId { get => Get<string>("LastStoryNodeId") ?? ""; set => Set("LastStoryNodeId", value); }
         public Godot.Collections.Array<string> StoryFlags    { get => GetArray("StoryFlags"); set => SetArray("StoryFlags", value); }
         public Godot.Collections.Array<string> CompletedStoryIds { get => GetArray("CompletedStoryIds"); set => SetArray("CompletedStoryIds", value); }

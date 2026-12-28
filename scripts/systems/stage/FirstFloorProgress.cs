@@ -45,7 +45,8 @@ internal sealed class FirstFloorProgress : IDisposable
                         case RoomCompletionController goal:
                             Watch(goal, RoomCompletionController.SignalName.Completed, Complete);
                             break;
-                        case TimedChestAccess gate when gate.GetParent() is RewardChest chest:
+                        case ChestAccessPolicy gate when gate is TimedChestAccess or MultiLeverChestAccess
+                            && gate.GetParent() is RewardChest chest && chest.AccessPolicy == gate:
                             Watch(chest, RewardChest.SignalName.Opened, Complete);
                             break;
                     }

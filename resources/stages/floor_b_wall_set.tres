@@ -2,7 +2,7 @@
 
 [ext_resource type="PackedScene" uid="uid://cblqol75j4eei" path="res://scenes/environments/ExtCornerL_C.tscn" id="1_arve3"]
 [ext_resource type="PackedScene" uid="uid://bfa563nx0udt3" path="res://scenes/environments/ExtCornerT_C.tscn" id="2_6rgc0"]
-[ext_resource type="PackedScene" uid="uid://ctdvacxdp547n" path="res://scenes/environments/IntCorner_C.tscn" id="3_lrpls"]
+[ext_resource type="PackedScene" uid="uid://ctdvacxdp547n" path="res://scenes/environments/IntCorner_Normal.tscn" id="3_cpn10"]
 [ext_resource type="Script" uid="uid://cko7j0qjy4k82" path="res://scripts/scenes/GridWallVisual.cs" id="4_6pe5o"]
 [ext_resource type="PackedScene" uid="uid://66hsp12fkqf4" path="res://scenes/environments/HorIntWall_Normal.tscn" id="9_6rgc0"]
 [ext_resource type="PackedScene" uid="uid://6twa30q5ffmg" path="res://scenes/environments/VerIntWall_Noraml.tscn" id="10_lrpls"]
@@ -70,4 +70,4 @@ script = ExtResource("11_oythm")
 WallVisuals = Array[ExtResource("4_6pe5o")]([SubResource("Resource_b1tr7"), SubResource("Resource_lrpls"), SubResource("Resource_w2t4k"), SubResource("Resource_arve3"), SubResource("Resource_north_interior"), SubResource("Resource_east_interior"), SubResource("Resource_south_interior"), SubResource("Resource_west_interior")])
 ExteriorCornerCover = ExtResource("1_arve3")
 ExteriorJointCover = ExtResource("2_6rgc0")
-InteriorWallCover = ExtResource("3_lrpls")
+InteriorWallCover = ExtResource("3_cpn10")

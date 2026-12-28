@@ -1,0 +1,24 @@
+[gd_scene load_steps=4 format=3 uid="uid://cteokvs1c87ul"]
+
+[ext_resource type="Shader" uid="uid://dwi65rioev5hr" path="res://shaders/materials/pseudo_3d_card.gdshader" id="card"]
+[ext_resource type="PackedScene" uid="uid://bg35anmrs8jy5" path="res://scenes/actors/etc/WarmingB.tscn" id="warning"]
+
+[sub_resource type="ShaderMaterial" id="GroundCard"]
+shader = ExtResource("card")
+shader_parameter/cull_backface = true
+shader_parameter/use_front = true
+shader_parameter/fov = 50.0000023275
+shader_parameter/rot_y_deg = 0.0
+shader_parameter/rot_x_deg = 30.000018524999973
+shader_parameter/inset = 0.0
+
+[node name="SearchlightWarning" instance=ExtResource("warning")]
+z_index = 0
+z_as_relative = true
+Duration = 0.0
+
+[node name="AnimatedSprite2D" parent="." index="0"]
+material = SubResource("GroundCard")
+scale = Vector2(0.7, 0.7)
+frame_progress = 0.6836834
+offset = Vector2(0, -50)

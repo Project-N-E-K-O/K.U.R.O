@@ -15,7 +15,7 @@ namespace Kuros.Actors.Enemies.States
     ///   · 用 GetTree().GetNodesInGroup("enemies") 扫描，绕过 DetectionArea 碰撞层限制
     ///     （ControllerDetectionArea.collision_mask=4 只检测玩家，无法感知其他敌人）
     ///   · 每 ScanInterval 秒刷新"范围内友方"集合，同时订阅其 HealthChanged 做即时重算
-    ///   · ShouldTriggerAssist() 只读缓存 bool，Idle/Walk 每帧调用无开销
+    ///   · 普通侍者缓存候选，投影只核验召唤者。开始读条后不更换受益者。
     /// </summary>
     public partial class EnemyAssistState : EnemyState
     {
@@ -33,6 +33,9 @@ namespace Kuros.Actors.Enemies.States
         [Export(PropertyHint.Range, "1,100,1")]
         public int HealPercent { get; set; } = 30;
 
+        [Export(PropertyHint.Range, "0,100,1")]
+        public int DeploymentHealPercent { get; set; } = 10;
+
         /// <summary>移动接近点固定距离（像素）：停在 目标中心 - 方向 × 此距离 处（越大停得越远）；
         /// 同时作为有效治疗距离（进入此范围内开始治疗）。</summary>
         [Export(PropertyHint.Range, "10,2000,10")]
@@ -47,7 +50,7 @@ namespace Kuros.Actors.Enemies.States
 
         [ExportCategory("Use Cooldown")]
         [Export(PropertyHint.Range, "1,20,1")]
-        public int UsesBeforeCooldown = 1; // 完成治疗多少次后进入冷却（被打断不计数）
+        public int UsesBeforeCooldown = 1; // 治疗成功和受伤眩晕打断各计一次，目标丢失不计。
 
         [Export(PropertyHint.Range, "0.5,60,0.5")]
         public float CooldownAfterUses = 10.0f;
@@ -92,13 +95,13 @@ namespace Kuros.Actors.Enemies.States
         // 当前在扫描范围内的友方集合（不含自身）
         private readonly HashSet<SampleEnemy> _nearbyAllies = new();
 
-        private SampleEnemy? _cachedTarget;
-        private bool _hasValidTarget;
+        private SampleEnemy? _candidate;
+        private GameActor? _patient;
         private float _scanTimer = 0f;
         private float _healDelayTimer;
         private bool _waitingToHeal;
-        private int _useCount;
-        private float _cooldownTimer;
+        private readonly AssistCooldown _localCooldown = new();
+        private AssistCooldown Cooldown => Enemy.CombatProfile?.SharedAssist ?? _localCooldown;
         private float _interruptRefuseTimer; // 打断后拒绝期（目标丢失/受伤眩晕后短暂不重新进入）
         private NavigationAgent2D? _navAgent;
         // 敌人碰撞忽略（Assist 期间禁用 Body 碰撞体——其他敌人推不到自己、自己穿过；避障保证不穿墙）
@@ -170,16 +173,8 @@ namespace Kuros.Actors.Enemies.States
             if (_interruptRefuseTimer > 0f)
                 _interruptRefuseTimer -= (float)delta;
 
-            // 冷却倒计时（无论激活状态始终运行）
-            if (_cooldownTimer > 0f)
-            {
-                _cooldownTimer -= (float)delta;
-                if (_cooldownTimer <= 0f)
-                {
-                    _cooldownTimer = 0f;
-                    _useCount = 0;
-                }
-            }
+            if (Enemy.CombatProfile?.SharedAssist == null) _localCooldown.Tick((float)delta);
+            if (Enemy.CombatProfile != null) return;
 
             _scanTimer -= (float)delta;
             if (_scanTimer <= 0f)
@@ -195,17 +190,14 @@ namespace Kuros.Actors.Enemies.States
         /// </summary>
         private void RefreshNearbyAllies()
         {
-            float radiusSq = ScanRadius * ScanRadius;
+            if (Enemy.CombatProfile != null) return;
             var allEnemies = GetTree().GetNodesInGroup("enemies");
 
             // 找出本次在范围内的集合
             var currentSet = new HashSet<SampleEnemy>();
             foreach (var node in allEnemies)
             {
-                if (node is not SampleEnemy other) continue;
-                if (other == Enemy) continue;
-                if (other.IsDead || other.IsDeathSequenceActive) continue;
-                if (Enemy.GlobalPosition.DistanceSquaredTo(other.GlobalPosition) <= radiusSq)
+                if (node is SampleEnemy other && IsAllyInRange(other))
                     currentSet.Add(other);
             }
 
@@ -260,9 +252,7 @@ namespace Kuros.Actors.Enemies.States
 
             foreach (var other in _nearbyAllies)
             {
-                if (!GodotObject.IsInstanceValid(other)) continue;
-                if (other.IsDead || other.IsDeathSequenceActive) continue;
-                if (other.MaxHealth <= 0) continue;
+                if (!IsAllyInRange(other)) continue;
 
                 float ratio = (float)other.CurrentHealth / other.MaxHealth;
                 if (ratio >= threshold) continue;
@@ -279,17 +269,31 @@ namespace Kuros.Actors.Enemies.States
                 }
             }
 
-            _cachedTarget   = best;
-            _hasValidTarget = best != null;
+            _candidate = best;
         }
 
         // ─── 状态接口 ────────────────────────────────────────────────────────────
 
-        /// <summary>
-        /// 供外部（Idle / Walk）查询是否应进入援助状态。只读缓存，零开销。
-        /// 冷却中或打断拒绝期内不触发。
-        /// </summary>
-        public bool ShouldTriggerAssist() => _cooldownTimer <= 0f && _interruptRefuseTimer <= 0f && _hasValidTarget && _cachedTarget != null;
+        private GameActor? Candidate => Enemy.CombatProfile?.Beneficiary ?? _candidate;
+
+        private bool IsAllyInRange(GameActor? target)
+        {
+            if (!AttackContext.Live(target) || target == Enemy || target.MaxHealth <= 0 || target.CurrentHealth <= 0 ||
+                Enemy.GlobalPosition.DistanceSquaredTo(target.GlobalPosition) > ScanRadius * ScanRadius) return false;
+            if (Enemy.CombatProfile is { } profile)
+                return DeploymentHealPercent > 0 && profile.CanSupportOwner(Enemy, target);
+            return target is SampleEnemy { CombatProfile: null } && target.IsInGroup("enemies")
+                && AttackContext.SameRoom(Enemy, target);
+        }
+
+        private bool CanHeal(GameActor? target) => Cooldown.Ready && _interruptRefuseTimer <= 0f
+            && AttackContext.Live(Enemy) && AttackContext.Live(target)
+            && target.CurrentHealth < target.MaxHealth * (HealthThresholdPercent / 100f) && IsAllyInRange(target);
+
+        public bool ShouldTriggerAssist() => CanHeal(Candidate);
+
+        // 控制器空闲时可强制选招，已开始的支援仍应优先；受击、死亡等中断照常生效。
+        public override bool CanExitTo(string nextStateName) => nextStateName != "Attack" && base.CanExitTo(nextStateName);
 
         public override void Enter()
         {
@@ -298,7 +302,8 @@ namespace Kuros.Actors.Enemies.States
 
             // 立刻做一次完整扫描，不等下一个 ScanInterval
             RefreshNearbyAllies();
-            if (_cachedTarget == null)
+            _patient = Candidate;
+            if (!CanHeal(_patient))
             {
                 ChangeState("Walk");
                 return;
@@ -306,18 +311,20 @@ namespace Kuros.Actors.Enemies.States
 
             _healDelayTimer = 0f;
             _waitingToHeal = false;
+            Enemy.Velocity = Vector2.Zero;
             _navAgent = Enemy.GetNodeOrNull<NavigationAgent2D>("NavigationAgent2D");
 
             // 治疗显示特效（跟随敌人，状态退出时销毁）
             SpawnAssistEffect();
             // Assist 期间忽略敌人碰撞（穿过其他敌人去治疗）
-            ApplyEnemyCollisionMaskOverride();
+            if (Enemy.CombatProfile == null) ApplyEnemyCollisionMaskOverride();
 
             Enemy.AnimPlayer?.Play("animations/Walk");
         }
 
         public override void Exit()
         {
+            _patient = null;
             DestroyAssistEffect();
             UnsubscribeDamageInterrupt();
             RestoreEnemyCollisionMask();
@@ -326,13 +333,8 @@ namespace Kuros.Actors.Enemies.States
 
         public override void PhysicsUpdate(double delta)
         {
-            if (_cachedTarget == null
-                || !GodotObject.IsInstanceValid(_cachedTarget)
-                || _cachedTarget.IsDead
-                || _cachedTarget.IsDeathSequenceActive)
+            if (_patient is not { } target || !CanHeal(target))
             {
-                _cachedTarget   = null;
-                _hasValidTarget = false;
                 // 目标丢失打断：设置拒绝期（防反复进出刷治疗，不消耗使用次数）
                 _interruptRefuseTimer = InterruptRefuseDuration;
                 ChangeState("Walk");
@@ -340,12 +342,12 @@ namespace Kuros.Actors.Enemies.States
             }
 
             // 有效治疗距离 = ApproachDistance（进入此范围内开始治疗）
-            float dist = Enemy.GlobalPosition.DistanceTo(_cachedTarget.GlobalPosition);
+            float dist = Enemy.GlobalPosition.DistanceTo(target.GlobalPosition);
             if (dist <= ApproachDistance)
             {
                 if (HealDelay <= 0f)
                 {
-                    ApplyHeal();
+                    ApplyHeal(target);
                     return;
                 }
 
@@ -358,7 +360,7 @@ namespace Kuros.Actors.Enemies.States
                 _healDelayTimer -= (float)delta;
                 if (_healDelayTimer <= 0f)
                 {
-                    ApplyHeal();
+                    ApplyHeal(target);
                     return;
                 }
 
@@ -369,23 +371,17 @@ namespace Kuros.Actors.Enemies.States
             _waitingToHeal = false;
             _healDelayTimer = 0f;
 
-            MoveTowardTarget();
+            MoveTowardTarget(target);
         }
 
-        private void MoveTowardTarget()
+        private void MoveTowardTarget(GameActor target)
         {
-            if (_cachedTarget == null) return;
-
-            // 已在有效治疗范围内：不移动（防御——避免接近点动态重算导致前后反转）
-            if (Enemy.GlobalPosition.DistanceTo(_cachedTarget.GlobalPosition) <= ApproachDistance)
-                return;
-
             // 接近点：目标中心 - 方向 × 固定距离——停在目标外 ApproachDistance 处，不移动到目标中心点
-            Vector2 toTarget = _cachedTarget.GlobalPosition - Enemy.GlobalPosition;
+            Vector2 toTarget = target.GlobalPosition - Enemy.GlobalPosition;
             float keepDist = Mathf.Max(ApproachDistance, 10f);
-            Vector2 approachTarget = _cachedTarget.GlobalPosition - toTarget.Normalized() * keepDist;
+            Vector2 approachTarget = target.GlobalPosition - toTarget.Normalized() * keepDist;
 
-            Vector2 dir;
+            Vector2 dir = Vector2.Zero;
             float speed = Enemy.Speed * AssistMoveSpeedMultiplier;
 
             if (_navAgent != null)
@@ -398,46 +394,34 @@ namespace Kuros.Actors.Enemies.States
                     Vector2 nextPoint = _navAgent.GetNextPathPosition();
                     dir = (nextPoint - Enemy.GlobalPosition).Normalized();
                 }
-                else
-                {
-                    dir = Enemy.GlobalPosition.DirectionTo(approachTarget);
-                }
-            }
-            else
-            {
-                dir = Enemy.GlobalPosition.DirectionTo(approachTarget);
             }
 
+            // 和普通追踪一致，导航尚未给出下一步时仍可接近。碰撞交给 MoveAndSlide。
+            if (dir.IsZeroApprox()) dir = Enemy.GlobalPosition.DirectionTo(approachTarget);
             if (dir.IsZeroApprox()) return;
 
             Enemy.Velocity = dir * speed;
             if (Mathf.Abs(dir.X) > 0.1f)
                 Enemy.FlipFacing(dir.X > 0);
-            Enemy.MoveAndSlide();
+            Enemy.MoveEnemy();
+            Enemy.Velocity = Vector2.Zero;
             Enemy.ClampPositionToScreen();
         }
 
-        private void ApplyHeal()
+        private void ApplyHeal(GameActor target)
         {
-            if (_cachedTarget == null) return;
-
-            int amount = Mathf.Max(1, Mathf.RoundToInt(_cachedTarget.MaxHealth * HealPercent / 100f));
-            Vector2 healPosition = _cachedTarget.GlobalPosition;
-            int before = _cachedTarget.CurrentHealth;
-            _cachedTarget.RestoreHealth(_cachedTarget.CurrentHealth + amount);
-            if (_cachedTarget.CurrentHealth > before)
-                Kuros.Fx.HealingBurstFx.Spawn(_cachedTarget);
-            FloatingDamageTextManager.Instance.ShowFloatingHealing(amount, healPosition, 0f);
-            _cachedTarget = null;
-            _hasValidTarget = false;
-            _waitingToHeal = false;
-
-            // 完成治疗才计数（被打断不消耗次数）——达到阈值进入冷却
-            _useCount++;
-            if (UsesBeforeCooldown > 0 && _useCount >= UsesBeforeCooldown)
-                _cooldownTimer = Mathf.Max(CooldownAfterUses, 0f);
-
-            ChangeState("Walk");
+            // 本帧已复核房间、阵营、血量和距离。RestoreHealth 同步刷新候选，不可再读候选结算。
+            int percent = Enemy.CombatProfile == null ? HealPercent : DeploymentHealPercent;
+            int amount = Mathf.Max(1, Mathf.RoundToInt(target.MaxHealth * (percent / 100f)));
+            int before = target.CurrentHealth;
+            target.RestoreHealth(before + amount);
+            if (IsInstanceValid(target) && target.CurrentHealth > before)
+            {
+                Cooldown.Record(UsesBeforeCooldown, CooldownAfterUses);
+                Kuros.Fx.HealingBurstFx.Spawn(target);
+                FloatingDamageTextManager.Instance.ShowFloatingHealing(target.CurrentHealth - before, target.GlobalPosition, 0f);
+            }
+            if (Enemy.StateMachine?.CurrentState == this) ChangeState("Walk");
         }
 
         // ─── 治疗显示特效 ──────────────────────────────────────────────────────
@@ -600,9 +584,7 @@ namespace Kuros.Actors.Enemies.States
             _interruptRefuseTimer = InterruptRefuseDuration;
 
             // 受伤眩晕打断也计一次使用（与完成治疗并列）——防"打断后立刻重新治疗"反复消耗
-            _useCount++;
-            if (UsesBeforeCooldown > 0 && _useCount >= UsesBeforeCooldown)
-                _cooldownTimer = Mathf.Max(CooldownAfterUses, 0f);
+            Cooldown.Record(UsesBeforeCooldown, CooldownAfterUses);
             var frozenState = Enemy.StateMachine?.GetNodeOrNull<EnemyFrozenState>("Frozen");
             if (frozenState != null)
                 frozenState.FrozenDuration = Mathf.Max(DamageTakenFrozenDuration, 0.1f);

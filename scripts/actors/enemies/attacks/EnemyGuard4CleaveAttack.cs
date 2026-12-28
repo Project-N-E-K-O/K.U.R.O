@@ -16,13 +16,14 @@ namespace Kuros.Actors.Enemies.Attacks
     {
         [ExportCategory("Cleave Dash")]
         /// <summary>突进速度 = 基础 Speed × 倍率（倍率语义：基础速度调整时突进自动适配）。</summary>
-        [Export(PropertyHint.Range, "0.1,10,0.1")] public float DashSpeedMultiplier = 2f;
+        [Export(PropertyHint.Range, "0.1,20,0.1")] public float DashSpeedMultiplier = 2f;
         /// <summary>突进持续（秒）：到时停位移，Active 由 ActiveDuration 自然收尾。</summary>
         [Export(PropertyHint.Range, "0.05,10,0.05")] public float DashDuration = 0.2f;
         /// <summary>突进期间锁朝向（出手瞬间翻转对齐突进方向）。</summary>
         [Export] public bool LockFacingDuringDash = true;
 
         private Vector2 _dashDirection = Vector2.Right;
+        protected override Vector2 ContactDirection => _dashDirection;
         private bool _isDashing;
         private float _dashElapsed;
 
@@ -35,8 +36,8 @@ namespace Kuros.Actors.Enemies.Attacks
             base.OnAttackStarted();
 
             // 出手瞬间快照突进方向（举起前锁定：举起期间玩家可以侧移躲开）
-            Vector2 from = Enemy != null && Enemy.PlayerTarget != null
-                ? Enemy.PlayerTarget.GlobalPosition - Enemy.GlobalPosition
+            Vector2 from = Enemy != null && Enemy.CombatTarget != null
+                ? Enemy.AimPosition - Enemy.GlobalPosition
                 : Vector2.Zero;
             _dashDirection = from.LengthSquared() < 0.0001f
                 ? (Enemy?.FacingRight == true ? Vector2.Right : Vector2.Left)
@@ -54,7 +55,7 @@ namespace Kuros.Actors.Enemies.Attacks
             base.OnActivePhase();   // 特效 + RequireAnimationHitTrigger 的命中窗口
             _isDashing = true;
             _dashElapsed = 0f;
-            if (Enemy != null) Enemy.Velocity = _dashDirection * (Enemy.Speed * DashSpeedMultiplier);
+            if (Enemy != null) Enemy.Velocity = _dashDirection * (Enemy.Speed * DashSpeedMultiplier * ActionRate);
         }
 
         public override void _PhysicsProcess(double delta)
@@ -70,14 +71,14 @@ namespace Kuros.Actors.Enemies.Attacks
 
                 case AttackPhase.Active:
                     if (!_isDashing) return;
-                    _dashElapsed += (float)delta;
-                    if (_dashElapsed >= Mathf.Max(DashDuration, 0.05f))
+                    float stepRate = TimedDashStepRate(delta, DashDuration, ref _dashElapsed);
+                    if (stepRate <= 0f)
                     {
                         _isDashing = false;
                         Enemy.Velocity = Vector2.Zero;
                         return;
                     }
-                    Enemy.Velocity = _dashDirection * (Enemy.Speed * DashSpeedMultiplier);
+                    Enemy.Velocity = _dashDirection * (Enemy.Speed * DashSpeedMultiplier * stepRate);
                     break;
             }
         }
@@ -93,7 +94,7 @@ namespace Kuros.Actors.Enemies.Attacks
         protected override void OnAnimationHit()
         {
             base.OnAnimationHit();
-            if (Enemy?.PlayerTarget is SamplePlayer player && DamageArea != null
+            if (Enemy?.CombatProfile == null && Enemy?.PlayerTarget is SamplePlayer player && DamageArea != null
                 && player.IsHitByArea(DamageArea))
             {
                 TryApplyPlayerKnockback(player, KnockbackDistance, KnockbackDuration, _dashDirection);

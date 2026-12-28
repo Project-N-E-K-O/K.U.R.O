@@ -36,6 +36,7 @@ TargetPath = NodePath(".")
 ActorGroupNames = PackedStringArray("player", "enemies")
 
 [node name="Area2D" type="Area2D" parent="."]
+visible = false
 collision_mask = 6
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D"]

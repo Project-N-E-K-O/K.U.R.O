@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="WeaponAudioProfile" load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scripts/audio/WeaponAudioProfile.cs" id="script"]
+[ext_resource type="Script" path="res://scripts/audio/AudioCue.cs" id="cue"]
+[ext_resource type="Resource" path="res://resources/audio/weapon/unarmed.tres" id="unarmed"]
+[ext_resource type="Resource" path="res://resources/audio/weapon/brawl.tres" id="brawl"]
+[ext_resource type="Resource" path="res://resources/audio/weapon/slash.tres" id="slash"]
+[ext_resource type="Resource" path="res://resources/audio/weapon/stab.tres" id="stab"]
+[ext_resource type="Resource" path="res://resources/audio/weapon/throw.tres" id="throw"]
+[ext_resource type="Resource" path="res://resources/audio/weapon/laser.tres" id="laser"]
+[ext_resource type="Resource" path="res://resources/audio/weapon/drill.tres" id="drill"]
+[ext_resource type="Resource" path="res://resources/audio/weapon/boomerang.tres" id="boomerang"]
+[ext_resource type="Resource" path="res://resources/audio/weapon/return.tres" id="return"]
+
+[resource]
+script = ExtResource("script")
+Unarmed = ExtResource("unarmed")
+Throw = ExtResource("throw")
+Return = ExtResource("return")
+SwingByTag = Dictionary[String, ExtResource("cue")]({
+"tag_brawl": ExtResource("brawl"),
+"tag_slash": ExtResource("slash"),
+"tag_stab": ExtResource("stab")
+})
+ItemOverrides = Dictionary[String, ExtResource("cue")]({
+"Weapon_Stab_LaserPointer": ExtResource("laser"),
+"Weapon_Stab_Drill": ExtResource("drill"),
+"Weapon_Throw_Boomerang": ExtResource("boomerang")
+})

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="FurnitureAudioProfile" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/FurnitureAudioProfile.cs" id="script"]
+[ext_resource type="Resource" path="res://resources/audio/furniture/metal_pickup.tres" id="Pickup"]
+[ext_resource type="Resource" path="res://resources/audio/furniture/metal_land.tres" id="Land"]
+[ext_resource type="Resource" path="res://resources/audio/furniture/metal_impact.tres" id="Impact"]
+[ext_resource type="Resource" path="res://resources/audio/furniture/metal_break.tres" id="Break"]
+[ext_resource type="Resource" path="res://resources/audio/furniture/toss_throw.tres" id="Throw"]
+[ext_resource type="Resource" path="res://resources/audio/furniture/wheel.tres" id="BreakAccent"]
+[ext_resource type="Resource" path="res://resources/audio/furniture/wheel_travel.tres" id="Travel"]
+
+[resource]
+script = ExtResource("script")
+Pickup = ExtResource("Pickup")
+Land = ExtResource("Land")
+Impact = ExtResource("Impact")
+Break = ExtResource("Break")
+Throw = ExtResource("Throw")
+BreakAccent = ExtResource("BreakAccent")
+Travel = ExtResource("Travel")
+SmallPitch = 1.13
+MediumPitch = 1.0
+LargePitch = 0.83

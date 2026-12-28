@@ -2,12 +2,20 @@ using Godot;
 
 namespace Kuros.Core
 {
+	/// <summary>物品自己声明拾取区域和无副作用的资格检查，预览和实际拾取共用。</summary>
+	internal interface IPlayerPickup
+	{
+		Area2D? PickupArea { get; }
+		bool CanPickupByActor(GameActor actor);
+		bool TryPickupByActor(GameActor actor);
+	}
+
 	/// <summary>
 	/// 拾取属性基类 - 可以被角色拾取的物品
 	/// </summary>
-	public abstract partial class PickupProperty : Node2D
+	public abstract partial class PickupProperty : Node2D, IPlayerPickup
 	{
-		private Area2D? _triggerArea;
+		[Export] public Area2D? PickupArea { get; set; }
 		private GameActor? _focusedActor;
 		private bool _isPicked;
 		
@@ -19,6 +27,7 @@ namespace Kuros.Core
 		public override void _Ready()
 		{
 			base._Ready();
+			AddToGroup("pickables");
 			SetupTriggerArea();
 			SetProcess(true);
 		}
@@ -26,18 +35,19 @@ namespace Kuros.Core
 		public override void _ExitTree()
 		{
 			base._ExitTree();
-			if (_triggerArea != null)
+			if (IsInstanceValid(PickupArea))
 			{
+				var area = PickupArea!;
 				var entered = new Callable(this, MethodName.OnBodyEntered);
 				var exited = new Callable(this, MethodName.OnBodyExited);
-				if (_triggerArea.IsConnected(Area2D.SignalName.BodyEntered, entered))
+				if (area.IsConnected(Area2D.SignalName.BodyEntered, entered))
 				{
-					_triggerArea.BodyEntered -= OnBodyEntered;
+					area.BodyEntered -= OnBodyEntered;
 				}
 
-				if (_triggerArea.IsConnected(Area2D.SignalName.BodyExited, exited))
+				if (area.IsConnected(Area2D.SignalName.BodyExited, exited))
 				{
-					_triggerArea.BodyExited -= OnBodyExited;
+					area.BodyExited -= OnBodyExited;
 				}
 			}
 		}
@@ -62,12 +72,11 @@ namespace Kuros.Core
 			}
 		}
 		
-		/// <summary>
-		/// 供外部调用的拾取方法（如 PlayerItemInteractionComponent）
-		/// </summary>
+		public virtual bool CanPickupByActor(GameActor actor) => !_isPicked && !IsQueuedForDeletion();
+
 		public bool TryPickupByActor(GameActor actor)
 		{
-			if (_isPicked)
+			if (!CanPickupByActor(actor))
 			{
 				return false;
 			}
@@ -84,15 +93,15 @@ namespace Kuros.Core
 		/// </summary>
 		private void SetupTriggerArea()
 		{
-			_triggerArea = GetNodeOrNull<Area2D>("TriggerArea");
-			if (_triggerArea == null)
+			PickupArea ??= GetNodeOrNull<Area2D>("TriggerArea");
+			if (PickupArea == null)
 			{
 				GD.PrintErr($"{Name}: 未找到 TriggerArea 节点，无法进行拾取检测");
 				return;
 			}
 
-			_triggerArea.BodyEntered += OnBodyEntered;
-			_triggerArea.BodyExited += OnBodyExited;
+			PickupArea.BodyEntered += OnBodyEntered;
+			PickupArea.BodyExited += OnBodyExited;
 		}
 
 		/// <summary>

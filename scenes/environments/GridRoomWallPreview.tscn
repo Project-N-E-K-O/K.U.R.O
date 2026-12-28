@@ -1,0 +1,20 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/scenes/GridRoomWallPreview.cs" id="preview"]
+[ext_resource type="Resource" uid="uid://cfqfibxgsuw2y" path="res://resources/stages/hotel_room_catalog.tres" id="catalog"]
+[ext_resource type="Script" uid="uid://dyya75hdwfgq8" path="res://scripts/systems/stage/GridFloorConfig.cs" id="grid"]
+[ext_resource type="Resource" uid="uid://cwxhuxj8t5c1k" path="res://resources/stages/grid_floor_b.tres" id="b"]
+[ext_resource type="Resource" uid="uid://rgg5syptcvet" path="res://resources/stages/grid_floor_c.tres" id="c"]
+[ext_resource type="Resource" uid="uid://c65httowl1enp" path="res://resources/stages/grid_floor_d.tres" id="d"]
+[ext_resource type="Resource" path="res://resources/stages/grid_floor_e.tres" id="e"]
+
+[node name="WallPreview" type="Node2D"]
+process_mode = 4
+script = ExtResource("preview")
+Catalog = ExtResource("catalog")
+Floors = Dictionary[String, ExtResource("grid")]({
+"B": ExtResource("b"),
+"C": ExtResource("c"),
+"D": ExtResource("d"),
+"E": ExtResource("e")
+})

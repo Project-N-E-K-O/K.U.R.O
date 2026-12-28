@@ -75,6 +75,12 @@ scripts/systems/cutscene/
 
 在 `Steps` 数组中添加步骤 Resource，类型与属性如下：
 
+#### DeliverMailStep
+
+在 [邮箱目录](resources/mail/inbox.tres) 注册邮件并把 `DeliverOn` 设为 `Story`。在需要送达的步骤位置添加 `DeliverMailStep`，把邮件 ID 填入 `MailId`。若后面有 `ChangeSceneStep`，投递步骤应排在换场之前。
+
+跳过演出仍投递，取消或没有当前档案时不投递。每个档案按 ID 去重。该步骤不等待玩家读信。资源字段和其他投递时机见 [编写和投递邮件](menu-flow.md#编写和投递邮件)。
+
 #### WaitStep — 等待
 ```
 类型: WaitStep

@@ -1,7 +1,6 @@
 using Godot;
 using Kuros.Core;
-using System;
-using System.Threading.Tasks;
+using Kuros.Fx;
 
 namespace Kuros.Actors.Enemies.Attacks
 {
@@ -19,7 +18,7 @@ namespace Kuros.Actors.Enemies.Attacks
     ///   - 碟子的具体行为参数（伤害、击退、飞行时间等）由 EnemyWaiterA02ProjectileInstance 控制
     /// </summary>
     [GlobalClass]
-    public partial class EnemyWaiterA02WheelAttackController : Node2D
+    public partial class EnemyWaiterA02WheelAttackController : Node2D, IAttackContextReceiver, IAttackActionRateReceiver
     {
         /// <summary>碟子副本数量。</summary>
         [Export] public int ProjectileCount { get; set; } = 8;
@@ -34,31 +33,31 @@ namespace Kuros.Actors.Enemies.Attacks
         [Export] public PackedScene? ProjectilePrefab = null;
 
         private Node2D? _templateNode;
+        private float _openingAngle;
+        private int _nextProjectile;
+        private double _untilNext;
+        private const double TimeEpsilon = 1e-6;
         private RandomNumberGenerator _rng = new RandomNumberGenerator();
-        private GameActor? _attacker;
+        public GameActor? Attacker { get; set; }
+        public AttackContext? AttackContext { get; set; }
+        public float ActionRate { get; set; } = 1f;
 
         public override void _Ready()
         {
+            SetPhysicsProcess(false);
             _rng.Randomize();
 
             if (!TemplateNodePath.IsEmpty)
                 _templateNode = GetNodeOrNull<Node2D>(TemplateNodePath);
 
-            _attacker = FindAttacker();
-
             CallDeferred(nameof(SpawnProjectiles));
         }
 
-        private GameActor? FindAttacker()
+        public override void _PhysicsProcess(double delta)
         {
-            var parent = GetParent();
-            if (parent == null) return null;
-            foreach (var child in parent.GetChildren())
-            {
-                if (child.IsInGroup("enemies") && child is GameActor ga)
-                    return ga;
-            }
-            return null;
+            // 与攻击阶段使用相同的物理步长。保留上次越过发射点的余量，避免连续定时器逐发累积一帧误差。
+            _untilNext -= delta * ActionRate;
+            if (_untilNext <= TimeEpsilon) SpawnProjectiles();
         }
 
         /// <summary>
@@ -69,29 +68,46 @@ namespace Kuros.Actors.Enemies.Attacks
         {
             float angleStep = 360f / ProjectileCount;
 
-            for (int i = 0; i < ProjectileCount; i++)
+            while (_nextProjectile < ProjectileCount)
             {
-                if (_attacker == null || !GodotObject.IsInstanceValid(_attacker) || _attacker.IsDead || _attacker.IsDeathSequenceActive)
+                if (!GodotObject.IsInstanceValid(this) || !IsInsideTree() || IsQueuedForDeletion()) return;
+                if (EnemyAttackLifetime.IsCancelled(this) || AttackContext?.IsCancelled == true
+                    || AttackContext?.Contains(this) == false
+                    || Attacker is not { } attacker || !GodotObject.IsInstanceValid(attacker)
+                    || !attacker.IsInsideTree() || attacker.IsQueuedForDeletion() || attacker.IsDead || attacker.IsDeathSequenceActive)
                 {
                     QueueFree();
                     return;
                 }
 
+                int i = _nextProjectile++;
                 float angle = angleStep * i + _rng.Randf() * 5f;
                 Vector2 direction = Vector2.FromAngle(Mathf.DegToRad(angle));
 
-                SpawnSingleProjectile(direction);
+                SpawnSingleProjectile(direction, attacker, i == 0);
 
-                if (i < ProjectileCount - 1 && SpawnIntervalPerProjectile > 0.01f)
-                    await Task.Delay((int)(SpawnIntervalPerProjectile * 1000));
+                if (_nextProjectile >= ProjectileCount || SpawnIntervalPerProjectile <= 0.01f) continue;
+                if (ActionRate == 1f)
+                {
+                    // 普通轮盘沿用原有计时方式。
+                    await ToSignal(GetTree().CreateTimer(SpawnIntervalPerProjectile, false), SceneTreeTimer.SignalName.Timeout);
+                    continue;
+                }
+                _untilNext += SpawnIntervalPerProjectile;
+                if (_untilNext > TimeEpsilon)
+                {
+                    SetPhysicsProcess(true);
+                    return;
+                }
             }
+            QueueFree();
         }
 
         /// <summary>
         /// 生成单个碟子实例。
         /// 只负责克隆和设置发射方向，碟子的具体参数由 EnemyWaiterA02ProjectileInstance 本身决定。
         /// </summary>
-        private void SpawnSingleProjectile(Vector2 direction)
+        private void SpawnSingleProjectile(Vector2 direction, GameActor attacker, bool first)
         {
             Node2D? projectileNode = null;
 
@@ -100,7 +116,7 @@ namespace Kuros.Actors.Enemies.Attacks
                 // 从预制体克隆
                 projectileNode = ProjectilePrefab.Instantiate<Node2D>();
             }
-            else if (_templateNode != null)
+            else if (_templateNode != null && _templateNode != this)
             {
                 // 从现有模板克隆
                 var duplicated = _templateNode.Duplicate();
@@ -122,25 +138,16 @@ namespace Kuros.Actors.Enemies.Attacks
                 return;
             }
 
-            // 添加到场景树
-            GetParent()?.AddChild(projectileNode);
-            projectileNode.GlobalPosition = GlobalPosition;
+            if (!AttackContext.TryBind(projectileNode, attacker, AttackContext)) { projectileNode.Free(); return; }
+            EnemyAttackLifetime.Inherit(projectileNode, this);
+            DestructionVisuals.PlaceAndAdd(projectileNode, GetParent(), GlobalPosition);
 
             if (projectileNode is EnemyWaiterA02ProjectileInstance projectile)
             {
-                if (_attacker != null)
-                    projectile.SetAttacker(_attacker);
-                projectile.SetDirectionAndDistance(direction, projectile.ProjectileDistance);
-            }
-            else
-            {
-                var instance = projectileNode.GetNodeOrNull<EnemyWaiterA02ProjectileInstance>(".");
-                if (instance != null)
-                {
-                    if (_attacker != null)
-                        instance.SetAttacker(_attacker);
-                    instance.SetDirectionAndDistance(direction, instance.ProjectileDistance);
-                }
+                // 部署只旋转整圈一次，保留每发的原始角间隔、抖动、时序和射程。
+                if (first && AttackContext is { IsRestricted: true } context && context.ResolveTarget() is { } target)
+                    _openingAngle = projectile.OpeningAngle(AttackContext.AimCenter(target));
+                projectile.SetDirectionAndDistance(direction.Rotated(_openingAngle), projectile.ProjectileDistance);
             }
         }
     }

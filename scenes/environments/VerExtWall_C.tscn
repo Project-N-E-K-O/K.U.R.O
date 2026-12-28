@@ -28,7 +28,6 @@ size = Vector2(4000, 6000)
 [node name="WallAnchor" type="Marker2D" parent="."]
 
 [node name="Windowed" type="Node2D" parent="."]
-position = Vector2(0, 50)
 
 [node name="BG" type="Sprite2D" parent="Windowed"]
 material = SubResource("ShaderMaterial_frvcl")
@@ -38,9 +37,9 @@ scale = Vector2(0.5, 0.9)
 skew = -0.9599311
 texture = ExtResource("2_frvcl")
 region_enabled = true
-region_rect = Rect2(0, 0, 5097, 612)
+region_rect = Rect2(116, 0, 4928, 612)
 script = ExtResource("3_frvcl")
-ScrollSpeed = 0.5
+ScrollSpeed = 0.15
 ScrollX = false
 ScrollY = true
 AreaPath = NodePath("../../Area2D")

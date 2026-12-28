@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3 uid="uid://b6vtwxwr715nr"]
+
+[ext_resource type="PackedScene" uid="uid://b4hlxl4q085vk" path="res://scenes/environments/HorIntWall_E.tscn" id="wall"]
+
+[node name="SuiteIntWall_E" instance=ExtResource("wall")]
+
+[node name="Wall" parent="." index="4"]
+self_modulate = Color(0.96, 0.865, 0.71, 1)

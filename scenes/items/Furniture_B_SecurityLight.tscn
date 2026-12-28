@@ -1,0 +1,79 @@
+[gd_scene load_steps=9 format=3 uid="uid://cqr0dk3up4oiu"]
+
+[ext_resource type="Texture2D" uid="uid://oss5jx5anhh0" path="res://assets/furnitures/hotel_scene5/ProjectorA.png" id="3_aj56h"]
+[ext_resource type="Resource" uid="uid://ckwy754f40835" path="res://resources/items/Furniture_B_SecurityLight.tres" id="definition"]
+[ext_resource type="Script" uid="uid://dysumllfdydys" path="res://scripts/environments/GroundObjectController.cs" id="ground"]
+[ext_resource type="Script" uid="uid://dhfq2rrha0awm" path="res://scripts/items/world/RigidBodyWorldItemEntity.cs" id="item"]
+[ext_resource type="PackedScene" path="res://scenes/environments/BeltSearchlight.tscn" id="scanner"]
+[ext_resource type="Texture2D" uid="uid://cv6ol02rd852j" path="res://assets/effect/LightEffect/spotlight_1.png" id="spot"]
+
+[sub_resource type="CanvasItemMaterial" id="Glow"]
+blend_mode = 1
+
+[sub_resource type="RectangleShape2D" id="Footprint"]
+size = Vector2(120, 86)
+
+[node name="Furniture_B_SecurityLight" type="Node2D"]
+z_index = 2
+y_sort_enabled = true
+script = ExtResource("item")
+ItemDefinition = ExtResource("definition")
+CompanionCarry = 2
+GrabAreaPath = NodePath("RigidBody2D/CollisionArea")
+AllowPlayerPickup = false
+GrabAreaCollisionMask = 0
+EnableGrabAreaOutlineHighlight = false
+RigidBodyPath = NodePath("RigidBody2D")
+HitboxAreaPath = NodePath("RigidBody2D/AttackArea")
+AllowGravityPull = false
+
+[node name="RigidBody2D" type="RigidBody2D" parent="."]
+collision_layer = 0
+collision_mask = 0
+gravity_scale = 0.0
+can_sleep = false
+freeze = true
+freeze_mode = 1
+
+[node name="Housing" type="Sprite2D" parent="RigidBody2D"]
+position = Vector2(0, 22)
+scale = Vector2(0.33, -0.33)
+texture = ExtResource("3_aj56h")
+
+[node name="Emitter" type="Sprite2D" parent="RigidBody2D"]
+self_modulate = Color(2.5, 0.06, 0.04, 1)
+material = SubResource("Glow")
+position = Vector2(0, 60)
+rotation = -0.7853982
+scale = Vector2(2, 2)
+texture = ExtResource("spot")
+
+[node name="CollisionArea" type="Area2D" parent="RigidBody2D"]
+collision_layer = 0
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RigidBody2D/CollisionArea"]
+shape = SubResource("Footprint")
+disabled = true
+
+[node name="AttackArea" type="Area2D" parent="RigidBody2D"]
+collision_layer = 0
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RigidBody2D/AttackArea"]
+shape = SubResource("Footprint")
+disabled = true
+
+[node name="StaticBody2D" type="StaticBody2D" parent="RigidBody2D"]
+collision_layer = 8
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RigidBody2D/StaticBody2D"]
+shape = SubResource("Footprint")
+
+[node name="GroundObjectController" type="Node" parent="."]
+script = ExtResource("ground")
+FallEnabled = false
+
+[node name="Scanner" parent="." instance=ExtResource("scanner")]
+position = Vector2(0, 60)

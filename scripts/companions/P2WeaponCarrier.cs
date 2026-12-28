@@ -1,4 +1,6 @@
 using Godot;
+using Kuros.Audio;
+using Kuros.Items;
 using Kuros.Items.World;
 using Kuros.Items.Pickups;
 using Kuros.Core.Interactions;
@@ -43,7 +45,6 @@ public partial class P2WeaponCarrier : Node
 
     private void AttachVisual(Node2D item)
     {
-        if (!WorldInteractionFocus.Valid(HeldVisualAnchor)) return;
         var definition = item switch
         {
             WorldItemEntity world => world.ItemDefinition,
@@ -51,6 +52,14 @@ public partial class P2WeaponCarrier : Node
             _ => null
         };
         if (definition == null) return;
+        HeldVisual = CreateHeldVisual(definition);
+        if (HeldVisual != null) item.Hide();
+    }
+
+    // 仅生成手持表现。临时支援动作自行持有返回值，不占用搬运物品或其模型。
+    internal Node2D? CreateHeldVisual(ItemDefinition definition)
+    {
+        if (!WorldInteractionFocus.Valid(HeldVisualAnchor)) return null;
         Node2D? visual = null;
         var path = definition.HoldScenePath;
         if ((!definition.CompanionPreferIcon || definition.Icon == null)
@@ -64,20 +73,21 @@ public partial class P2WeaponCarrier : Node
         if (visual != null) visual.Position += definition.CompanionHoldOffset;
         else if (definition.Icon is { } icon)
             visual = new Sprite2D { Texture = icon, Offset = IconOffset + definition.CompanionHoldOffset };
-        if (visual == null) return;
-        HeldVisualAnchor!.AddChild(visual);
-        HeldVisual = visual;
-        item.Hide();
+        if (visual != null) HeldVisualAnchor!.AddChild(visual);
+        return visual;
+    }
+
+    internal static void ReleaseHeldVisual(Node2D? visual)
+    {
+        if (!IsInstanceValid(visual)) return;
+        visual!.Hide();
+        if (!visual.IsQueuedForDeletion()) visual.QueueFree();
     }
 
     private void DetachVisual()
     {
         if (HeldVisual == null) return;
-        if (IsInstanceValid(HeldVisual))
-        {
-            HeldVisual.Hide();
-            HeldVisual.QueueFree();
-        }
+        ReleaseHeldVisual(HeldVisual);
         HeldVisual = null;
         if (IsInstanceValid(_item)) _item!.Show();
     }
@@ -96,7 +106,16 @@ public partial class P2WeaponCarrier : Node
             ? CarryAnchor!.GlobalPosition : companion.GlobalPosition) - _pointOffset;
     }
 
-    internal void Deliver(Vector2 point) => Release(point - _pointOffset);
+    internal void Deliver(Vector2 point)
+    {
+        // 只有主动送达才播放。point 是玩家附近的落地点，物件根节点可能另有偏移。
+        var item = _item;
+        Release(point - _pointOffset);
+        if (item is not Coin && WorldInteractionFocus.Valid(item) &&
+            AudioManager.Instance is { } audio && audio.Cooperation?.RewardDeliver is { } cue)
+            audio.PlayOneShotAt(cue, item!.GetWorld2D(), point);
+    }
+
     /// <summary>任务取消/召回/眩晕/新指令覆盖：物件留在当前位置，不回拾取点。</summary>
     internal void Cancel() => Release(null);
     public override void _ExitTree() => Cancel();

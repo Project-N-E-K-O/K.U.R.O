@@ -1,0 +1,30 @@
+[gd_scene load_steps=2 format=3 uid="uid://cp5tjncqrpph2"]
+
+[ext_resource type="PackedScene" path="res://scenes/environments/Footlight_E.tscn" id="lamp"]
+
+[node name="HallFootlights_E" type="Node2D"]
+z_index = -4
+
+[node name="Lamp1" parent="." instance=ExtResource("lamp")]
+position = Vector2(-2290, 0)
+scale = Vector2(0.78, 0.78)
+
+[node name="Lamp2" parent="." instance=ExtResource("lamp")]
+position = Vector2(-1370, 0)
+scale = Vector2(0.78, 0.78)
+
+[node name="Lamp3" parent="." instance=ExtResource("lamp")]
+position = Vector2(-675, 0)
+scale = Vector2(0.78, 0.78)
+
+[node name="Lamp4" parent="." instance=ExtResource("lamp")]
+position = Vector2(675, 0)
+scale = Vector2(0.78, 0.78)
+
+[node name="Lamp5" parent="." instance=ExtResource("lamp")]
+position = Vector2(1370, 0)
+scale = Vector2(0.78, 0.78)
+
+[node name="Lamp6" parent="." instance=ExtResource("lamp")]
+position = Vector2(2290, 0)
+scale = Vector2(0.78, 0.78)

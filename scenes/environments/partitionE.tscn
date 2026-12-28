@@ -1,0 +1,48 @@
+[gd_scene load_steps=7 format=3 uid="uid://rnf7thrrb25"]
+
+[ext_resource type="Texture2D" uid="uid://cwavlfjjh7kh5" path="res://assets/environments/scene_5_hotel/中墙面.png" id="panel"]
+[ext_resource type="PackedScene" path="res://scenes/environments/PanelLight_E.tscn" id="panel_light"]
+[ext_resource type="Script" path="res://scripts/effects/AreaSpriteFadeTrigger.cs" id="fade"]
+[ext_resource type="Texture2D" uid="uid://wkm4jcgntidv" path="res://assets/environments/影子.png" id="shadow"]
+
+[sub_resource type="RectangleShape2D" id="Body"]
+size = Vector2(1600, 260)
+
+[sub_resource type="RectangleShape2D" id="Behind"]
+size = Vector2(1570, 245)
+
+[node name="PartitionE" type="Node2D"]
+z_index = 2
+y_sort_enabled = true
+
+[node name="Shadow" type="Sprite2D" parent="."]
+modulate = Color(0, 0, 0, 0.28)
+position = Vector2(0, 85)
+scale = Vector2(30, 3)
+texture = ExtResource("shadow")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+scale = Vector2(0.79, 0.63)
+texture = ExtResource("panel")
+offset = Vector2(0, -185)
+script = ExtResource("fade")
+TriggerAreaPath = NodePath("../FadeArea")
+TargetPath = NodePath(".")
+ActorGroupNames = PackedStringArray("player", "enemies")
+
+[node name="PanelLight" parent="Sprite2D" instance=ExtResource("panel_light")]
+position = Vector2(0, -185)
+
+[node name="FadeArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 6
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="FadeArea"]
+position = Vector2(0, -248)
+shape = SubResource("Behind")
+
+[node name="StaticBody2D" type="StaticBody2D" parent="." groups=["flight_passable", "navigation_polygon_source_geometry_group"]]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D"]
+shape = SubResource("Body")

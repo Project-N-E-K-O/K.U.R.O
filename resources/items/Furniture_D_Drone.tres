@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ItemDefinition" load_steps=14 format=3 uid="uid://cy8k63ivvjr1o"]
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=15 format=3 uid="uid://cy8k63ivvjr1o"]
 
 [ext_resource type="Script" uid="uid://b4tcdtjy6u7ee" path="res://scripts/items/attributes/ItemAttributeEntry.cs" id="1_b4k65"]
 [ext_resource type="Script" uid="uid://bv0es4osw3x0r" path="res://scripts/items/effects/ItemEffectEntry.cs" id="2_5a8q7"]
@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" uid="uid://cigmmy13avtuu" path="res://resources/effects/DroneStunEffect.tscn" id="6_5a8q7"]
 [ext_resource type="Texture2D" uid="uid://bifkxv7ctwotp" path="res://assets/objects/drone/drone_base/时间轴 1_0000.png" id="6_b4k65"]
 [ext_resource type="Script" uid="uid://dfgtff7mly02w" path="res://scripts/items/ItemDefinition.cs" id="7_deb1n"]
+[ext_resource type="Resource" path="res://resources/audio/materials/Drone.tres" id="material_audio"]
 
 [sub_resource type="Resource" id="Resource_6qb80"]
 script = ExtResource("1_b4k65")
@@ -67,4 +68,5 @@ ThrowParabolicPeakHeight = 100.0
 ThrowHorizontalDistance = 0.0
 ThrowParabolicLandingYOffset = 250.0
 ThrowTier = 1
+FurnitureAudio = ExtResource("material_audio")
 WorldScenePath = "uid://cvdv22giw51s8"

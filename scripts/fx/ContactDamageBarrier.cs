@@ -26,8 +26,6 @@ namespace Kuros.Fx
 		/// <summary>接触击退距离（像素）；0 = 不击退。</summary>
 		[Export(PropertyHint.Range, "0,2000,10")] public float ContactKnockbackDistance { get; set; } = 150f;
 		[Export(PropertyHint.Range, "0.01,2,0.01")] public float ContactKnockbackDuration { get; set; } = 0.25f;
-		/// <summary>攻击来源（由 DirectionalSceneEffect 从 AttackEffectEntry 注入转发）。</summary>
-		public GameActor? Attacker { get; set; }
 
 		private Area2D? _contactArea;
 		private CollisionShape2D? _contactShape;
@@ -43,6 +41,7 @@ namespace Kuros.Fx
 		public override void _Ready()
 		{
 			base._Ready();
+			if (IsQueuedForDeletion()) return;
 			// 基类已把材质复制到各 Sprite2D 上；这里缓存用来直接驱动损伤表现
 			_coreDamageMaterial = (GetNodeOrNull<Sprite2D>(CoreWallPath)?.Material) as ShaderMaterial;
 			_scanDamageMaterial = (GetNodeOrNull<Sprite2D>(ScanFXPath)?.Material) as ShaderMaterial;
@@ -124,8 +123,26 @@ namespace Kuros.Fx
 
 		public override void _PhysicsProcess(double delta)
 		{
-			if (ContactDamage <= 0 || _contactStopped || _contactShape?.Shape == null) return;
+			if (ContactDamage <= 0 || _contactStopped || _contactShape?.Shape == null
+				|| IsQueuedForDeletion() || EnemyAttackLifetime.IsCancelled(this)) return;
 			if (Attacker == null || !GodotObject.IsInstanceValid(Attacker)) return;
+
+			if (AttackContext is { IsRestricted: true } context)
+			{
+				if (!context.Contains(this)) return;
+				Vector2 center = _contactArea?.GlobalPosition ?? GlobalPosition;
+				foreach (var victim in context.TargetsInShape(_contactShape.Shape, _contactShape.GlobalTransform))
+				{
+					Vector2 push = center.DirectionTo(victim.GlobalPosition);
+					if (!context.TryDamage(victim, ContactDamage, center, DamageSource.AreaEffect)) continue;
+					if (ContactKnockbackDistance > 0f && AttackContext.Live(victim) && context.Allows(victim))
+						victim.ApplyKnockbackDisplacement(push.IsZeroApprox() ? Vector2.Right : push,
+							ContactKnockbackDistance, Mathf.Max(ContactKnockbackDuration, 0.01f));
+					TriggerSelfDestruct();
+					break;
+				}
+				return;
+			}
 
 			var space = GetWorld2D()?.DirectSpaceState;
 			if (space == null) return;
@@ -137,7 +154,7 @@ namespace Kuros.Fx
 			{
 				Shape = _contactShape.Shape,
 				Transform = _contactShape.GlobalTransform,
-				CollisionMask = ContactCollisionMask,
+				CollisionMask = DamageDispatcher.IncludeFeedback(ContactCollisionMask, ContactTargetableFactions),
 				CollideWithAreas = true,
 				CollideWithBodies = true,
 			};
@@ -149,30 +166,30 @@ namespace Kuros.Fx
 
 				// 接收者不限于 GameActor：家具等世界物由 DamageDispatcher 沿父链解析到
 				// world_items 组的 TakeDamage 接收者，阵营/方向/自伤过滤统一在 dispatcher 内完成。
-				Node? receiver = DamageDispatcher.ResolveDamageReceiver(collider, ContactTargetableFactions);
-				if (receiver is not Node2D target) continue;
+				Node? receiver = DamageDispatcher.ResolveDamageReceiver(collider, ContactTargetableFactions, ContactCollisionMask);
+				if (receiver is not Node2D target || !DamageDispatcher.IsHitCollider(collider, target)
+					|| (AttackContext != null ? !AttackContext.InSourceRoom(target) : !AttackContext.SameRoom(Attacker, target))) continue;
 
 				ulong id = receiver.GetInstanceId();
 				if (!_contactSeen.Add(id)) continue; // 同帧内 body 与其子 Area 解析到同一接收者
 				if (_contactNextHit.TryGetValue(id, out double nextHit) && _contactClock < nextHit) continue;
 
+				Vector2 direction = target.GlobalPosition - origin;
+				direction = direction.LengthSquared() > 0.0001f ? direction.Normalized() : Vector2.Right;
+				float duration = Mathf.Max(ContactKnockbackDuration, 0.01f);
 				bool dealt = DamageDispatcher.DealDamage(collider, ContactDamage, origin, Attacker,
-					DamageSource.AreaEffect, ContactTargetableFactions, ContactAllowSelfDamage);
+					DamageSource.AreaEffect, ContactTargetableFactions, ContactAllowSelfDamage,
+					impact: new(direction, ContactKnockbackDistance, duration), requireAcceptedDamage: true);
+				if (dealt || receiver is IPassThroughHitReceiver { FeedbackArea: not null })
+					_contactNextHit[id] = _contactClock + Mathf.Max(ContactDamageInterval, 0.05f);
 				if (!dealt) continue;
 
-				_contactNextHit[id] = _contactClock + Mathf.Max(ContactDamageInterval, 0.05f);
-
-				// 击退只走 GameActor 统一入口（内部处理 ForcedMovement 免疫与玩家侧受击门）
 				if (ContactKnockbackDistance > 0f && target is GameActor actor)
-				{
-					Vector2 direction = actor.GlobalPosition - origin;
-					direction = direction.LengthSquared() > 0.0001f ? direction.Normalized() : Vector2.Right;
-					actor.ApplyKnockbackDisplacement(direction, ContactKnockbackDistance,
-						Mathf.Max(ContactKnockbackDuration, 0.01f));
-				}
+					actor.ApplyKnockbackDisplacement(direction, ContactKnockbackDistance, duration);
 
 				// 命中即自毁（等同受到自身 MaxHP 伤害的视觉结果）
 				TriggerSelfDestruct();
+				break;
 			}
 
 			// 离开接触区的目标不再保留冷却记录（避免长时间存活时字典无界增长）

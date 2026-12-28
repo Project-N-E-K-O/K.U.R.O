@@ -1,23 +1,134 @@
-[gd_scene load_steps=5 format=3 uid="uid://13dlp2v8e313"]
+[gd_scene load_steps=15 format=3 uid="uid://13dlp2v8e313"]
 
-[ext_resource type="Shader" uid="uid://8j5jyu7f76pe" path="res://shaders/materials/paper_cut_outline.gdshader" id="1_v1u3e"]
-[ext_resource type="Texture2D" uid="uid://dpaedwsaacise" path="res://assets/effect/noise/noise_combined.png" id="2_s0l26"]
-[ext_resource type="Texture2D" uid="uid://gd2g77t46552" path="res://assets/furnitures/home_scene1/TableOfficeA.png" id="3_v1u3e"]
+[ext_resource type="Shader" uid="uid://dorhpgooc6bey" path="res://shaders/materials/pixel_explosion.gdshader" id="1_xm5k1"]
+[ext_resource type="Texture2D" uid="uid://dccrl4lpl0t2h" path="res://icon.svg" id="2_v1u3e"]
+[ext_resource type="Shader" uid="uid://c28sye5d2rw0l" path="res://shaders/materials/cartoon_explosion.gdshader" id="3_s0l26"]
+[ext_resource type="Script" uid="uid://bqtr0c7tfp4cb" path="res://scripts/tests/InkScorchPreview.cs" id="4_preview"]
+[ext_resource type="PackedScene" path="res://resources/effects/InkScorchVariation.tscn" id="5_scorch"]
+[ext_resource type="PackedScene" uid="uid://cmxuejgw41osm" path="res://scenes/actors/etc/BoomB.tscn" id="6_boom"]
+[ext_resource type="Texture2D" uid="uid://dicvh1ct1soe" path="res://assets/effect/AttackEffect/traces/scorch_brush.png" id="8_brush"]
+[ext_resource type="Script" uid="uid://v53bcnwmdcw0" path="res://scripts/tests/FlashPreview.cs" id="9_preview"]
+[ext_resource type="PackedScene" uid="uid://ca51yutyrre3h" path="res://resources/effects/Flash_A.tscn" id="10_flash"]
+[ext_resource type="Script" uid="uid://d3a3u5tcs317s" path="res://scripts/tests/ShaderTestPages.cs" id="11_pages"]
+[ext_resource type="Script" path="res://scripts/tests/ScatterShadowPreview.cs" id="12_brush_preview"]
+[ext_resource type="PackedScene" path="res://resources/effects/ScatterShadow.tscn" id="13_shadow"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_s0l26"]
-shader = ExtResource("1_v1u3e")
-shader_parameter/outline_width = 0.010000000475
-shader_parameter/outline_tint = Color(1, 1, 1, 1)
-shader_parameter/atlas_region_pos = Vector2(0, 0)
-shader_parameter/atlas_region_size = Vector2(1, 1)
-shader_parameter/draw_size = Vector2(1, 1)
-shader_parameter/scale = Vector2(3, 3)
-shader_parameter/strength = 0.5
-shader_parameter/fps = 6.0
-shader_parameter/noise = ExtResource("2_s0l26")
+shader = ExtResource("1_xm5k1")
+shader_parameter/size_px = Vector2(400, 400)
+shader_parameter/pixel_size = 1.0
+shader_parameter/progress = 0.0
+shader_parameter/frame_rate = 12.0
+shader_parameter/lumpiness = 0.4
+shader_parameter/spark_count = 14
+shader_parameter/seed = 0.0
+shader_parameter/color_white = Color(1, 0.97, 0.85, 1)
+shader_parameter/color_yellow = Color(1, 0.8, 0.2, 1)
+shader_parameter/color_orange = Color(0.98, 0.45, 0.08, 1)
+shader_parameter/color_red = Color(0.6, 0.12, 0.08, 1)
+shader_parameter/color_smoke_light = Color(0.6, 0.58, 0.58, 1)
+shader_parameter/color_smoke_dark = Color(0.36, 0.35, 0.37, 1)
+shader_parameter/color_outline = Color(0.2, 0.19, 0.22, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_uadlo"]
+shader = ExtResource("3_s0l26")
+shader_parameter/boom_pal1 = Vector3(0.2, 0.2, 0.2)
+shader_parameter/boom_pal2 = Vector3(0.9, 0.15, 0.05)
+shader_parameter/boom_pal3 = Vector3(0.9, 0.5, 0.1)
+shader_parameter/boom_pal4 = Vector3(0.1, 0.1, 0.1)
+shader_parameter/smoke_pal1 = Vector3(0.175, 0.175, 0.175)
+shader_parameter/smoke_pal2 = Vector3(0.15, 0.15, 0.15)
+shader_parameter/smoke_pal3 = Vector3(0.5, 0.45, 0.6)
+shader_parameter/size = 5.0
+shader_parameter/disperse = 1.0
+shader_parameter/boom_repeat = 1.0
+shader_parameter/boom_shape = 12.0
+shader_parameter/boom_distortion = 0.5
+shader_parameter/boom_bubbles = 0.5
+shader_parameter/boom_bw = 0.5
+shader_parameter/smoke_repeat = 1.0
+shader_parameter/smoke_shape = 16.0
+shader_parameter/smoke_distortion = 1.5
+shader_parameter/smoke_bubbles = 0.5
+shader_parameter/smoke_bw = 0.75
+shader_parameter/disp = Vector2(0, 0)
 
 [node name="Node2D" type="Node2D"]
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 material = SubResource("ShaderMaterial_s0l26")
-texture = ExtResource("3_v1u3e")
+position = Vector2(-250, 0)
+texture = ExtResource("2_v1u3e")
+
+[node name="Sprite2D2" type="Sprite2D" parent="."]
+material = SubResource("ShaderMaterial_uadlo")
+position = Vector2(250, 0)
+scale = Vector2(5, 5)
+texture = ExtResource("2_v1u3e")
+
+[node name="FlashPreview" type="Node2D" parent="." node_paths=PackedStringArray("Flash")]
+position = Vector2(0, -1160)
+script = ExtResource("9_preview")
+Flash = NodePath("Flash")
+ReferenceRadius = 600.0
+
+[node name="Flash" parent="FlashPreview" instance=ExtResource("10_flash")]
+AutoPlay = false
+AutoFree = false
+
+[node name="ScorchPreview" type="Node2D" parent="." node_paths=PackedStringArray("Slots")]
+position = Vector2(0, 1160)
+script = ExtResource("4_preview")
+Explosion = ExtResource("6_boom")
+Scorch = ExtResource("5_scorch")
+Slots = [NodePath("Left"), NodePath("Right")]
+Brushes = [null, ExtResource("8_brush")]
+
+[node name="Camera2D" type="Camera2D" parent="ScorchPreview"]
+
+[node name="Left" type="Marker2D" parent="ScorchPreview"]
+position = Vector2(-480, -28)
+
+[node name="Trace" parent="ScorchPreview/Left" instance=ExtResource("5_scorch")]
+Persistent = true
+
+[node name="Right" type="Marker2D" parent="ScorchPreview"]
+position = Vector2(480, -28)
+
+[node name="Trace" parent="ScorchPreview/Right" instance=ExtResource("5_scorch")]
+texture = ExtResource("8_brush")
+Persistent = true
+
+[node name="BrushPreview" type="Node2D" parent="." node_paths=PackedStringArray("LeftMark", "RightMark")]
+position = Vector2(0, 2320)
+script = ExtResource("12_brush_preview")
+LeftMark = NodePath("Left")
+RightMark = NodePath("Right")
+InitialSeed = 618175
+DarkTilt = 53.0
+LightTilt = 30.0
+
+[node name="Left" parent="BrushPreview" instance=ExtResource("13_shadow")]
+position = Vector2(-480, -28)
+scale = Vector2(52, 52)
+Persistent = true
+
+[node name="Right" parent="BrushPreview" instance=ExtResource("13_shadow")]
+position = Vector2(480, -28)
+scale = Vector2(52, 52)
+Persistent = true
+
+[node name="Navigation" type="CanvasLayer" parent="."]
+
+[node name="Pages" type="OptionButton" parent="Navigation" node_paths=PackedStringArray("ViewCamera", "FlashPage", "ScorchPage", "Original", "BrushPage")]
+offset_left = 1662.0
+offset_top = 36.0
+offset_right = 1856.0
+offset_bottom = 100.0
+theme_override_font_sizes/font_size = 24
+script = ExtResource("11_pages")
+ViewCamera = NodePath("../../ScorchPreview/Camera2D")
+FlashPage = NodePath("../../FlashPreview")
+ScorchPage = NodePath("../../ScorchPreview")
+Original = NodePath("../..")
+BrushPage = NodePath("../../BrushPreview")

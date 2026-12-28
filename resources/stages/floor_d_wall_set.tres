@@ -1,12 +1,12 @@
 [gd_resource type="Resource" script_class="GridFloorWallSet" load_steps=17 format=3 uid="uid://s8h8agtmabgp"]
 
 [ext_resource type="PackedScene" uid="uid://cblqol75j4eei" path="res://scenes/environments/ExtCornerL_C.tscn" id="1_jvlul"]
-[ext_resource type="PackedScene" uid="uid://ctdvacxdp547n" path="res://scenes/environments/IntCorner_C.tscn" id="3_i0mqn"]
+[ext_resource type="PackedScene" uid="uid://cnpy8yjgo1oxm" path="res://scenes/environments/IntCorner_D.tscn" id="2_lxinu"]
 [ext_resource type="Script" uid="uid://cko7j0qjy4k82" path="res://scripts/scenes/GridWallVisual.cs" id="4_sl87v"]
 [ext_resource type="PackedScene" uid="uid://c5abl2na5665u" path="res://scenes/environments/HorExtWall_D.tscn" id="5_jvlul"]
+[ext_resource type="PackedScene" uid="uid://ncg4vnpwxk3o" path="res://scenes/environments/HorIntWall_D.tscn" id="6_i0mqn"]
 [ext_resource type="PackedScene" uid="uid://d0k1tw56if23s" path="res://scenes/environments/VerExtWall_D.tscn" id="6_j3nyt"]
-[ext_resource type="PackedScene" uid="uid://66hsp12fkqf4" path="res://scenes/environments/HorIntWall_Normal.tscn" id="7_qmfvb"]
-[ext_resource type="PackedScene" uid="uid://6twa30q5ffmg" path="res://scenes/environments/VerIntWall_Noraml.tscn" id="8_fepib"]
+[ext_resource type="PackedScene" uid="uid://bcmcbaxo51mqj" path="res://scenes/environments/VerIntWall_D.tscn" id="7_j3nyt"]
 [ext_resource type="Script" uid="uid://g1g0lif8u4yv" path="res://scripts/scenes/GridFloorWallSet.cs" id="9_mkqba"]
 
 [sub_resource type="Resource" id="Resource_6ubht"]
@@ -43,29 +43,29 @@ metadata/_custom_type_script = "uid://cko7j0qjy4k82"
 
 [sub_resource type="Resource" id="Resource_north_interior"]
 script = ExtResource("4_sl87v")
-VisualScene = ExtResource("7_qmfvb")
+VisualScene = ExtResource("6_i0mqn")
 ReferenceLength = 1600.0
 
 [sub_resource type="Resource" id="Resource_east_interior"]
 script = ExtResource("4_sl87v")
 Side = 1
-VisualScene = ExtResource("8_fepib")
+VisualScene = ExtResource("7_j3nyt")
 ReferenceLength = 1100.0
 
 [sub_resource type="Resource" id="Resource_south_interior"]
 script = ExtResource("4_sl87v")
 Side = 2
-VisualScene = ExtResource("7_qmfvb")
+VisualScene = ExtResource("6_i0mqn")
 ReferenceLength = 1600.0
 
 [sub_resource type="Resource" id="Resource_west_interior"]
 script = ExtResource("4_sl87v")
 Side = 3
-VisualScene = ExtResource("8_fepib")
+VisualScene = ExtResource("7_j3nyt")
 ReferenceLength = 1100.0
 
 [resource]
 script = ExtResource("9_mkqba")
 WallVisuals = Array[ExtResource("4_sl87v")]([SubResource("Resource_6ubht"), SubResource("Resource_lhvqs"), SubResource("Resource_iufuc"), SubResource("Resource_cyfnb"), SubResource("Resource_north_interior"), SubResource("Resource_east_interior"), SubResource("Resource_south_interior"), SubResource("Resource_west_interior")])
 ExteriorCornerCover = ExtResource("1_jvlul")
-InteriorWallCover = ExtResource("3_i0mqn")
+InteriorWallCover = ExtResource("2_lxinu")

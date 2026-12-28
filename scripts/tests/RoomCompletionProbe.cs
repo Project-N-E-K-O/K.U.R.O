@@ -166,7 +166,7 @@ public partial class ChallengeRoomProbe
     private async Task AuthoredTraversalRoomRules()
     {
         _player.GlobalPosition = new Vector2(-30000, -30000);
-        var room = GD.Load<PackedScene>("res://scenes/newlevels/C_challenge_03.tscn").Instantiate<Node2D>();
+        var room = GD.Load<PackedScene>("res://scenes/tests/BarrageCorridorFixture.tscn").Instantiate<Node2D>();
         room.Position = new Vector2(250000, 10000);
         var chest = room.GetNode<RewardChest>("RewardChest"); var authoredChestTransform = chest.Transform;
         var completion = room.GetNode<RoomCompletionController>("RoomCompletion");

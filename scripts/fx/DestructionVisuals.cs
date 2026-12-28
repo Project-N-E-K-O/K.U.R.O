@@ -51,7 +51,7 @@ public static class DestructionVisuals
         foreach (var child in node.GetChildren()) Collect(child, ref bounds);
     }
 
-    private static bool TryVisualRect(Node2D visual, out Rect2 bounds)
+    internal static bool TryVisualRect(Node2D visual, out Rect2 bounds)
     {
         Rect2 rect;
         switch (visual)

@@ -1,0 +1,19 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/fx/InkScorch.cs" id="1_script"]
+[ext_resource type="Shader" path="res://shaders/fx/scorch_variation.gdshader" id="2_ink"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ink"]
+shader = ExtResource("2_ink")
+
+[node name="InkScorch" type="Sprite2D"]
+z_index = 1
+z_as_relative = false
+texture_filter = 2
+texture_repeat = 1
+material = SubResource("ShaderMaterial_ink")
+scale = Vector2(0.5, 0.5)
+script = ExtResource("1_script")
+FadeInDuration = 0.0
+HoldDuration = 3.0
+FadeOutDuration = 1.0

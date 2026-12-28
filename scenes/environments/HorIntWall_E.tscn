@@ -1,0 +1,99 @@
+[gd_scene load_steps=10 format=3 uid="uid://b4hlxl4q085vk"]
+
+[ext_resource type="Texture2D" uid="uid://cwavlfjjh7kh5" path="res://assets/environments/scene_5_hotel/中墙面.png" id="panel"]
+[ext_resource type="PackedScene" path="res://scenes/environments/Sconce_E.tscn" id="sconce"]
+[ext_resource type="Texture2D" uid="uid://uv80bpgs5hqc" path="res://assets/environments/scene_5_hotel/金属装饰条.png" id="trim"]
+[ext_resource type="Shader" uid="uid://sy1wcbveay3p" path="res://shaders/materials/rect_edge_fade.gdshader" id="shadow"]
+[ext_resource type="Script" uid="uid://ch3pldopfd7tr" path="res://scripts/effects/AreaSpriteFadeTrigger.cs" id="fade"]
+[ext_resource type="Script" uid="uid://cc6hvt1h2v4vd" path="res://scripts/environments/WallSeamCover.cs" id="seams"]
+[ext_resource type="PackedScene" path="res://scenes/environments/PanelLight_E.tscn" id="panel_light"]
+
+[sub_resource type="ShaderMaterial" id="Shadow"]
+shader = ExtResource("shadow")
+shader_parameter/fade_left = 0.14
+shader_parameter/fade_right = 0.14
+shader_parameter/fade_top = 0.3
+shader_parameter/fade_bottom = 0.3
+
+[sub_resource type="RectangleShape2D" id="FadeShape"]
+size = Vector2(1600, 480)
+
+[node name="HorIntWall_E" type="Node2D" node_paths=PackedStringArray("LeftCheck", "RightCheck", "WallFace", "LeftSeam", "RightSeam")]
+z_index = 2
+script = ExtResource("seams")
+LeftCheck = NodePath("LeftCheck")
+RightCheck = NodePath("RightCheck")
+WallFace = NodePath("Wall")
+LeftSeam = NodePath("Wall/LeftSeam")
+RightSeam = NodePath("Wall/RightSeam")
+
+[node name="WallAnchor" type="Marker2D" parent="."]
+position = Vector2(0, -150)
+
+[node name="LeftCheck" type="Marker2D" parent="."]
+position = Vector2(-800, 0)
+
+[node name="RightCheck" type="Marker2D" parent="."]
+position = Vector2(800, 0)
+
+[node name="Shadow" type="ColorRect" parent="."]
+material = SubResource("Shadow")
+offset_left = -870.0
+offset_top = 140.0
+offset_right = 870.0
+offset_bottom = 375.0
+mouse_filter = 2
+color = Color(0.075, 0.044, 0.02, 0.38)
+
+[node name="Wall" type="Sprite2D" parent="."]
+position = Vector2(0, -150)
+scale = Vector2(0.8, 1.15)
+texture = ExtResource("panel")
+
+[node name="TopTrim" type="Sprite2D" parent="Wall"]
+position = Vector2(0, -359)
+rotation = 1.5707964
+scale = Vector2(0.62, 2.54)
+texture = ExtResource("trim")
+
+[node name="LeftTrim" type="Sprite2D" parent="Wall"]
+position = Vector2(-970, 0)
+scale = Vector2(1.4, 1)
+texture = ExtResource("trim")
+
+[node name="RightTrim" type="Sprite2D" parent="Wall"]
+position = Vector2(970, 0)
+scale = Vector2(1.4, 1)
+texture = ExtResource("trim")
+
+[node name="LeftSeam" type="Marker2D" parent="Wall"]
+visible = false
+position = Vector2(-1000, 0)
+
+[node name="Sconce" parent="Wall/LeftSeam" instance=ExtResource("sconce")]
+scale = Vector2(1.25, 1.02)
+
+[node name="RightSeam" type="Marker2D" parent="Wall"]
+visible = false
+position = Vector2(1000, 0)
+
+[node name="Sconce" parent="Wall/RightSeam" instance=ExtResource("sconce")]
+scale = Vector2(1.25, 1.02)
+
+[node name="PanelLight" parent="Wall" instance=ExtResource("panel_light")]
+
+[node name="FadeArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 6
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="FadeArea"]
+position = Vector2(0, -355)
+shape = SubResource("FadeShape")
+
+[node name="FadeTrigger" type="Node" parent="."]
+script = ExtResource("fade")
+TriggerAreaPath = NodePath("../FadeArea")
+TargetPath = NodePath("../Wall")
+ActorGroupNames = PackedStringArray("player", "enemies")
+FadedAlpha = 0.55

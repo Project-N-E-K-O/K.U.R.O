@@ -67,6 +67,20 @@ public partial class RailKeepDistanceBehavior : Node
 		if (_enemy == null || !GodotObject.IsInstanceValid(_enemy)) return;
 		if (_enemy.IsDead || _enemy.IsDeathSequenceActive) return;
 
+		if (_enemy.CombatProfile != null)
+		{
+			// 独立炮台只向目标靠近并对齐射击行，不沿虚构的轨道退到场外。
+			_enemy.Velocity = Vector2.Zero;
+			if (_enemy.CombatTarget is not { } target || IsAttackStateActive() || delta <= 0d) return;
+			Vector2 offset = target.GlobalPosition - _enemy.GlobalPosition;
+			float spacing = KeepDistance > 0f ? KeepDistance : _enemy.BehaviorConfig?.MinComfortDistance ?? 0f;
+			offset.X = Mathf.Sign(offset.X) * Mathf.Max(0f, Mathf.Abs(offset.X) - spacing);
+			if (offset.LengthSquared() <= MinDeadzone * MinDeadzone) return;
+			float approachSpeed = Speed > 0f ? Speed : _enemy.Speed;
+			_enemy.Velocity = offset.LimitLength(approachSpeed * (float)delta) / (float)delta;
+			_enemy.MoveAndSlide();
+			return;
+		}
 		var player = _enemy.PlayerTarget;
 		if (player == null || !GodotObject.IsInstanceValid(player))
 			player = GetTree()?.GetFirstNodeInGroup("player") as SamplePlayer;   // 基类引用只在检测查询里刷新，这里自己解析

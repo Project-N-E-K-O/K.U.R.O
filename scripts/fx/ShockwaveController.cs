@@ -14,7 +14,7 @@ namespace Kuros.Fx
 	/// 怎么调都对得上；投影参数直接从材质读，材质是唯一参数源。投影不可用时回退世界坐标正圆。
 	/// </summary>
 	[GlobalClass]
-	public partial class ShockwaveController : Node2D, IAttackerProvider
+	public partial class ShockwaveController : Node2D, IAttackContextReceiver
 	{
 		[ExportCategory("Wave 扩散")]
 		[Export(PropertyHint.Range, "50,6000,10")] public float MaxRadius { get; set; } = 600f;
@@ -55,6 +55,7 @@ namespace Kuros.Fx
 
 		/// <summary>攻击来源（IAttackerProvider：由生成方在 AddChild 前注入）。无来源 = 纯视觉，不结算。</summary>
 		public GameActor? Attacker { get; set; }
+		public AttackContext? AttackContext { get; set; }
 
 		/// <summary>本次冲击波生成的缺口中心角/半角（弧度，调试与无头验证用）。</summary>
 		public Godot.Collections.Array<float> GapCentersRad { get; } = new();
@@ -205,6 +206,8 @@ namespace Kuros.Fx
 
 		public override void _PhysicsProcess(double delta)
 		{
+			if (AttackContext is { IsCancelled: true } || EnemyAttackLifetime.IsCancelled(this))
+			{ QueueFree(); return; }
 			// AttackEffectEntry 的生成顺序是 AddChild → 再摆 GlobalPosition；_Ready 里读坐标会是默认值。
 			// 每帧读一次（本效果不移动）确保伤害中心与视觉中心一致。
 			_origin = GlobalPosition;
@@ -537,11 +540,21 @@ namespace Kuros.Fx
 			// 目标发现走 IntersectShape（EFFECT_STANDARD §二），不扫组；
 			// 查询圆跟随波前推进，只覆盖当前波前附近，避免每帧扫全场。
 			_queryShape.Radius = Mathf.Max(_radius + TargetHitRadius, 1f);
+			if (AttackContext is { IsRestricted: true } context)
+			{
+				if (!context.Contains(this)) return;
+				foreach (var victim in context.TargetsInShape(_queryShape, new Transform2D(0f, GlobalPosition)))
+				{
+					ulong id = victim.GetInstanceId();
+					if (!_processedTargets.Contains(id)) TryHit(victim, id);
+				}
+				return;
+			}
 			var query = new PhysicsShapeQueryParameters2D
 			{
 				Shape = _queryShape,
 				Transform = new Transform2D(0f, GlobalPosition),
-				CollisionMask = TargetCollisionMask,
+				CollisionMask = DamageDispatcher.IncludeFeedback(TargetCollisionMask, TargetableFactions),
 				CollideWithAreas = true,
 				CollideWithBodies = true,
 			};
@@ -555,9 +568,9 @@ namespace Kuros.Fx
 
 				// 接收点可以是 GameActor（玩家/敌人），也可以是非 GameActor 的 world item
 				// （WorldItem / 可破坏物走 TakeDamage(float)；目标面板的 WorldItem 分支即可命中）
-				Node? receiver = DamageDispatcher.ResolveDamageReceiver(collider, TargetableFactions);
-				if (receiver is not Node2D target) continue;
-				if (target is GameActor actor && actor.IsDeadOrDying) continue;
+				Node? receiver = DamageDispatcher.ResolveDamageReceiver(collider, TargetableFactions, TargetCollisionMask);
+				if (receiver is not Node2D target || !BeamContact.InRoom(AttackContext, Attacker, target)) continue;
+				if (target is GameActor actor && (!AttackContext.Live(actor) || !actor.CanBeAffected(null))) continue;
 				if (!AllowSelfDamage && target == Attacker) continue;
 
 				ulong id = target.GetInstanceId();
@@ -588,19 +601,18 @@ namespace Kuros.Fx
 				? offset.Normalized()
 				: Vector2.Right;
 
-			if (Damage > 0)
-			{
-				bool dealt = DamageDispatcher.DealDamage(target, Damage, _origin, Attacker,
-					DamageSource.AreaEffect, TargetableFactions, AllowSelfDamage);
-				if (!dealt) return;
-			}
+			float duration = Mathf.Max(KnockbackDuration, 0.01f);
+			if (Damage <= 0 || EnemyAttackLifetime.IsCancelled(this)) return;
+			bool dealt = AttackContext is { IsRestricted: true } context
+				? target is GameActor victim && context.TryDamage(victim, Damage, _origin, DamageSource.AreaEffect)
+				: DamageDispatcher.DealDamage(target, Damage, _origin, Attacker,
+					DamageSource.AreaEffect, TargetableFactions, AllowSelfDamage,
+					impact: new(direction, KnockbackDistance, duration), requireAcceptedDamage: true);
+			if (!dealt) return;
 
-			// 击退只适用于 GameActor；world item 没有位移接口，只结算伤害
-			if (KnockbackDistance > 0f && target is GameActor actor)
-			{
-				actor.ApplyKnockbackDisplacement(direction, KnockbackDistance,
-					Mathf.Max(KnockbackDuration, 0.01f));
-			}
+			if (KnockbackDistance > 0f && target is GameActor actor
+				&& BeamContact.InRoom(AttackContext, Attacker, actor) && AttackContext?.Allows(actor) != false)
+				actor.ApplyKnockbackDisplacement(direction, KnockbackDistance, duration);
 		}
 	}
 }

@@ -1,19 +1,19 @@
 [gd_scene load_steps=16 format=3 uid="uid://c0oyd0psq7fe1"]
 
-[ext_resource type="Script" uid="uid://dysumllfdydys" path="res://scripts/environments/GroundObjectController.cs" id="ground_object_ctrl"]
-
 [ext_resource type="Script" uid="uid://dhfq2rrha0awm" path="res://scripts/items/world/RigidBodyWorldItemEntity.cs" id="1_kw1ju"]
 [ext_resource type="Resource" uid="uid://csb5yy1f5vrux" path="res://resources/items/Furniture_B_CautionTape_fwd.tres" id="2_kw1ju"]
 [ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="3_kaxmn"]
 [ext_resource type="Shader" uid="uid://cgt8onjsoqr12" path="res://shaders/materials/sprite_outline.gdshader" id="5_jstfe"]
 [ext_resource type="Texture2D" uid="uid://djwqphcob6hvw" path="res://assets/furnitures/hotel_scene2/CautionTape_fwd.png" id="6_kw1ju"]
 [ext_resource type="PackedScene" uid="uid://dby51i7slqvd5" path="res://scenes/objects/Animation_item.tscn" id="fall_anim_item"]
+[ext_resource type="Script" uid="uid://dysumllfdydys" path="res://scripts/environments/GroundObjectController.cs" id="ground_object_ctrl"]
 [ext_resource type="Script" uid="uid://bp7k64w3rc75b" path="res://scripts/controllers/ShadowGroundController.cs" id="shadow_ground_ctrl"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_aa7cv"]
 shader = ExtResource("3_kaxmn")
 shader_parameter/softness = 0.5
 shader_parameter/alpha = 0.4
+shader_parameter/shadow_color = Color(0, 0, 0, 1)
 
 [sub_resource type="CompressedTexture2D" id="CompressedTexture2D_qvcvh"]
 load_path = "res://.godot/imported/影子.png-ff14a7a2861f691fc06fc4544603034d.ctex"
@@ -62,14 +62,20 @@ freeze_mode = 1
 
 [node name="Shadow_button" type="Sprite2D" parent="RigidBody2D"]
 material = SubResource("ShaderMaterial_aa7cv")
-position = Vector2(-22, 376)
+position = Vector2(5, 360)
 scale = Vector2(2, 1.5)
 texture = SubResource("CompressedTexture2D_qvcvh")
 
 [node name="Shadow" type="Sprite2D" parent="RigidBody2D/Shadow_button"]
 material = SubResource("ShaderMaterial_aa7cv")
-position = Vector2(-14.999998, -332.00003)
+position = Vector2(-10, -315)
 texture = SubResource("CompressedTexture2D_kw1ju")
+
+[node name="ShadowGroundController" type="Node" parent="RigidBody2D/Shadow_button/Shadow"]
+script = ExtResource("shadow_ground_ctrl")
+
+[node name="ShadowGroundController" type="Node" parent="RigidBody2D/Shadow_button"]
+script = ExtResource("shadow_ground_ctrl")
 
 [node name="Outline" type="Sprite2D" parent="RigidBody2D"]
 material = SubResource("ShaderMaterial_5sin4")
@@ -93,16 +99,10 @@ shape = SubResource("RectangleShape2D_gy46y")
 [node name="StaticBody2D" type="StaticBody2D" parent="RigidBody2D" groups=["navigation_polygon_source_geometry_group"]]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="RigidBody2D/StaticBody2D"]
-position = Vector2(-30, 125)
+position = Vector2(0, 125)
 shape = SubResource("RectangleShape2D_jyvv2")
 
 [node name="GroundObjectController" type="Node" parent="."]
 script = ExtResource("ground_object_ctrl")
 FallEffectScene = ExtResource("fall_anim_item")
 FallAnimationName = "fall_caution_tape"
-
-[node name="ShadowGroundController" type="Node" parent="RigidBody2D/Shadow_button"]
-script = ExtResource("shadow_ground_ctrl")
-
-[node name="ShadowGroundController" type="Node" parent="RigidBody2D/Shadow_button/Shadow"]
-script = ExtResource("shadow_ground_ctrl")

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ItemDefinition" load_steps=12 format=3 uid="uid://k66k844xlti7"]
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=13 format=3 uid="uid://k66k844xlti7"]
 
 [ext_resource type="Script" uid="uid://b4tcdtjy6u7ee" path="res://scripts/items/attributes/ItemAttributeEntry.cs" id="1_rsuxv"]
 [ext_resource type="Script" uid="uid://bv0es4osw3x0r" path="res://scripts/items/effects/ItemEffectEntry.cs" id="2_8ikx8"]
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" uid="uid://cmh3bnabinwi0" path="res://resources/effects/CameraShakeEffect.tscn" id="5_aboek"]
 [ext_resource type="Texture2D" uid="uid://vtyxgh8jhdyx" path="res://assets/furnitures/home_scene1/BedA.png" id="6_rsuxv"]
 [ext_resource type="Script" uid="uid://dfgtff7mly02w" path="res://scripts/items/ItemDefinition.cs" id="7_vhihu"]
+[ext_resource type="Resource" path="res://resources/audio/materials/Soft.tres" id="material_audio"]
 
 [sub_resource type="Resource" id="Resource_3x32p"]
 script = ExtResource("1_rsuxv")
@@ -41,6 +42,7 @@ ItemId = "Furniture_A_BedA"
 DisplayName = "红色单人床"
 Description = "一次性投掷道具：红色单人床"
 Icon = ExtResource("6_rsuxv")
+PlayerHoldOffset = Vector2(0, -1060)
 Category = "Furniture"
 Tags = Array[String](["tag_throw", "furniture", "tier_2"])
 MaxStackSize = 1
@@ -53,4 +55,5 @@ ThrowParabolicPeakHeight = 100.0
 ThrowHorizontalDistance = 0.0
 ThrowParabolicLandingYOffset = 250.0
 ThrowTier = 2
+FurnitureAudio = ExtResource("material_audio")
 WorldScenePath = "uid://dqb7hct2obgg5"

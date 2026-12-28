@@ -24,6 +24,7 @@ namespace Kuros.Actors.Heroes
         private readonly List<ActorEffect> _passiveEffects = new();
         /// <summary>主动技能触发时挂载的效果。换武器（ClearSkills）时与被动效果一并清理，防止跨武器污染。</summary>
         private readonly List<ActorEffect> _activeSkillEffects = new();
+        internal event Action<ItemEffectEntry, ActorEffect>? ActiveEffectApplied;
         /// <summary>最近一次冲刺攻击施加的效果（每次触发覆盖）——冲刺攻击结束时回收，
         /// 冲刺专属效果（DashEffects）只在冲刺攻击期间生效，不泄漏到普通攻击。</summary>
         private List<ActorEffect> _currentDashAttackEffects = new();
@@ -416,6 +417,13 @@ namespace Kuros.Actors.Heroes
                     }
 
                     _actor.ApplyEffect(effect);
+                    // 同 ID 刷新会复用原实例，拒绝挂载也不会接管本次新建的场景。
+                    if (!IsInstanceValid(effect)) continue;
+                    if (effect.GetParent() == null)
+                    {
+                        effect.Free();
+                        continue;
+                    }
                     applied.Add(effect);
                     if (skill.SkillType == WeaponSkillType.Passive)
                     {
@@ -424,6 +432,7 @@ namespace Kuros.Actors.Heroes
                     else
                     {
                         _activeSkillEffects.Add(effect);
+                        ActiveEffectApplied?.Invoke(entry, effect);
                     }
                 }
             }

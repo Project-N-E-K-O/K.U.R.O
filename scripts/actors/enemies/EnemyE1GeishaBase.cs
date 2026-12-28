@@ -24,6 +24,7 @@ public enum GeishaForm
 /// </summary>
 public partial class EnemyE1GeishaBase : SampleEnemy
 {
+	public override bool SupportsCombatProfile => !IsBoss;
 	[ExportGroup("Transform")]
 	/// <summary>变形触发范围（Area2D，mask 需包含玩家所在层）。留空 = 只能靠受击/攻击范围触发。</summary>
 	[Export] public NodePath TransformAreaPath { get; set; } = new("Sprite2D/TransformArea");
@@ -131,9 +132,9 @@ public partial class EnemyE1GeishaBase : SampleEnemy
 			if (IsTransforming) return;
 			// 刷新 PlayerTarget（远处/空闲时其他系统可能还没查过玩家）
 			IsPlayerWithinDetectionRange();
-			var player = PlayerTarget;
+			var player = CombatTarget;
 			if (player == null || !IsInstanceValid(player)) return;
-			if (IsPlayerInTransformOrAggroRange(player))
+			if (IsTargetInTransformOrAggroRange())
 				RequestTransform();
 			return;
 		}
@@ -144,15 +145,15 @@ public partial class EnemyE1GeishaBase : SampleEnemy
 
 	/// <summary>人形态变形触发：玩家在 TransformArea 内，或落在任意"普攻判定范围"（AggroAreaPaths）内。
 	/// 攻击范围判定同时兼容体命中（OverlapsBody）与受击盒（IsHitByArea）。</summary>
-	private bool IsPlayerInTransformOrAggroRange(SamplePlayer player)
+	private bool IsTargetInTransformOrAggroRange()
 	{
-		if (_transformArea != null && IsInstanceValid(_transformArea) && _transformArea.OverlapsBody(player))
+		if (_transformArea != null && IsInstanceValid(_transformArea) && TargetBodyOverlaps(_transformArea))
 			return true;
 
 		foreach (var area in _aggroAreas)
 		{
 			if (area == null || !IsInstanceValid(area)) continue;
-			if (area.OverlapsBody(player) || player.IsHitByArea(area))
+			if (TargetOverlaps(area))
 				return true;
 		}
 		return false;
@@ -166,8 +167,8 @@ public partial class EnemyE1GeishaBase : SampleEnemy
 		if (_dashBackArea == null || _dashBackCooldown > 0f) return;
 
 		IsPlayerWithinDetectionRange();
-		var player = PlayerTarget;
-		if (player == null || !IsInstanceValid(player) || !_dashBackArea.OverlapsBody(player)) return;
+		var player = CombatTarget;
+		if (player == null || !IsInstanceValid(player) || !TargetBodyOverlaps(_dashBackArea)) return;
 
 		string state = StateMachine?.CurrentState?.Name ?? string.Empty;
 		if (state is not ("Idle" or "Walk")) return;

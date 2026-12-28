@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="AudioCue" load_steps=3 format=3 uid="uid://cge5gjoq6om4r"]
+
+[ext_resource type="AudioStream" uid="uid://s736ludye3ga" path="res://assets/audio/cooperation/chest_ready.wav" id="s0"]
+[ext_resource type="Script" uid="uid://vq0wk6y7xvb5" path="res://scripts/audio/AudioCue.cs" id="script"]
+
+[resource]
+script = ExtResource("script")
+CueId = "chest.ready"
+Stream = ExtResource("s0")
+VolumeDb = -10.8
+Bus = "Combat"
+Priority = 87
+MaxSimultaneous = 3
+MaxDistance = 5800.0

@@ -29,6 +29,9 @@ namespace Kuros.Fx
         [Export(PropertyHint.Range, "0.01,1,0.01")] public float DragFactor        = 0.08f; 
         /// <summary>初始速度偏转角（度）。0 = 直接朝玩家；±90 = 侧向出发形成大弧。</summary>
         [Export(PropertyHint.Range, "-180,180,1")]  public float InitialAngleOffset = 0f;
+        /// <summary>大于零时只在初段修正弹道。默认追踪到寿命结束。</summary>
+        [Export(PropertyHint.Range, "0,5,0.01")] public float TrackingSeconds { get; set; }
+        [Export] public bool ExpireOutsideRoom { get; set; }
 
         [ExportCategory("Timing")]
         [Export(PropertyHint.Range, "0.5,30,0.1")] public float Duration = 6.0f;
@@ -81,7 +84,15 @@ namespace Kuros.Fx
         private float   _timer;
         private bool    _initialized;
         private bool    _hit;
-        private Node2D? _player;
+        private readonly HashSet<ulong> _passedTargets = new();
+        private Node2D? _target;
+        private AttackContext? _source;
+
+        internal void SetTrackingTarget(GameActor target, AttackContext? source)
+        {
+            _target = target;
+            _source = source;
+        }
         private bool    _fading;        // 淡出中：冻结移动，仅衰减视觉 alpha
         private float   _fadeElapsed;   // 淡出已进行时长
 
@@ -92,9 +103,18 @@ namespace Kuros.Fx
 
         public override void _Ready()
         {
+            // 此预制体只支持普通攻击。浮游炮传入其锁定目标，直接出手则沿用发射者目标。
+            if (_source is { IsRestricted: true } || Attacker is SampleEnemy { CombatProfile: not null })
+            {
+                QueueFree();
+                return;
+            }
+            if (_source == null && Attacker is SampleEnemy enemy) _source = AttackContext.Capture(enemy);
+            _target ??= _source?.ResolveTarget();
             _timer       = Duration;
             _initialized = false;
             _hit         = false;
+            _passedTargets.Clear();
             _fading      = false;
             _fadeElapsed = 0f;
 
@@ -102,6 +122,8 @@ namespace Kuros.Fx
             _beamLine   = _visual?.GetNodeOrNull<Line2D>("BeamLine");
             _glowLine   = _visual?.GetNodeOrNull<Line2D>("GlowLine");
             _attackArea = GetNodeOrNull<Area2D>("AttackArea");
+            if (_attackArea != null)
+                _attackArea.CollisionMask = DamageDispatcher.IncludeFeedback(_attackArea.CollisionMask, TargetableFactions);
             _spinNode   = SpinSpritePath.IsEmpty ? null : GetNodeOrNull<Node2D>(SpinSpritePath);
 
             if (_beamLine != null)
@@ -123,6 +145,7 @@ namespace Kuros.Fx
 
         public override void _Process(double delta)
         {
+            if (IsQueuedForDeletion() || EnemyAttackLifetime.IsCancelled(this)) return;
             float dt = (float)delta;
 
             // ─ 淡出阶段：冻结移动，视觉 alpha 原地衰减，结束后销毁 ──────
@@ -143,16 +166,20 @@ namespace Kuros.Fx
                 return;
             }
 
-            // ─ 查找 / 缓存玩家 ─────────────────────────────────────
-            if (_player == null || !GodotObject.IsInstanceValid(_player))
-                _player = GetTree().GetFirstNodeInGroup("player") as Node2D;
+            // 失去原目标后保持当前弹道，不转向其他房间或同组其他实例。
+            if (_target != null && (!BeamContact.InRoom(_source, Attacker, _target)
+                || _target is GameActor actor && !AttackContext.Live(actor)))
+            {
+                if (ExpireOutsideRoom) { StartFade(); return; }
+                _target = null;
+            }
 
             // ─ 首帧初始化速度（GlobalPosition 已就位） ─────────────
             if (!_initialized)
             {
                 _initialized = true;
-                Vector2 initDir = _player != null
-                    ? (GetPlayerAimCenter(_player) - GlobalPosition).Normalized()
+                Vector2 initDir = _target != null
+                    ? (AttackContext.AimCenter(_target) - GlobalPosition).Normalized()
                     : Vector2.Right;
                 if (InitialAngleOffset != 0f)
                     initDir = initDir.Rotated(Mathf.DegToRad(InitialAngleOffset));
@@ -160,9 +187,9 @@ namespace Kuros.Fx
             }
 
             // ─ 追踪转向（drag 模型，帧率无关）────────────────────
-            if (_player != null)
+            if (_target != null && (TrackingSeconds <= 0f || Duration - _timer < TrackingSeconds))
             {
-                Vector2 toPlayer = GetPlayerAimCenter(_player) - GlobalPosition;
+                Vector2 toPlayer = AttackContext.AimCenter(_target) - GlobalPosition;
                 if (toPlayer.LengthSquared() > 0.01f)
                 {
                     Vector2 desiredVel = toPlayer.Normalized() * Speed;
@@ -173,6 +200,8 @@ namespace Kuros.Fx
 
             // ─ 移动 ────────────────────────────────────────────────
             GlobalPosition += _currentVelocity * dt;
+            if (ExpireOutsideRoom && _source?.InSourceBounds(GlobalPosition) != true)
+            { StartFade(); return; }
 
             // ─ 旋转朝向速度方向（只转视觉层：判定点固定在地面，不随旋转偏移）──
             if (_currentVelocity.LengthSquared() > 0.1f)
@@ -264,36 +293,31 @@ namespace Kuros.Fx
             if (_attackArea == null || !_attackArea.IsInsideTree()) return;
 
             foreach (var area in _attackArea.GetOverlappingAreas())
-            {
-                var target = area.Owner ?? area;
-                if (target == null) continue;
-                if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(target, Attacker)) continue;
-
-                bool dealt = DamageDispatcher.DealDamage(target, Damage, GlobalPosition, Attacker,
-                    DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, _attackArea, _currentVelocity);
-                if (!dealt) continue;
-
-                if (area.Owner is GameActor hitActor)
-                    ApplyKnockbackTo(hitActor);
-                _hit = true;
-                StartFade();
-                return;
-            }
+                if (TryHit(area)) return;
 
             foreach (var body in _attackArea.GetOverlappingBodies())
-            {
-                if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(body, Attacker)) continue;
+                if (TryHit(body)) return;
+        }
 
-                bool dealt = DamageDispatcher.DealDamage(body, Damage, GlobalPosition, Attacker,
-                    DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, _attackArea, _currentVelocity);
-                if (!dealt) continue;
+        private bool TryHit(Node collider)
+        {
+            if (!IsInstanceValid(collider) || !AllowSelfDamage && DamageDispatcher.BelongsToActor(collider, Attacker))
+                return false;
+            var target = DamageDispatcher.ResolveDamageReceiver(collider, TargetableFactions);
+            if (target == null || !BeamContact.CanHit(_source, Attacker, collider, target)) return false;
+            // 穿透时飞弹会继续轮询重叠表。同一枚飞弹仅通知一次同伴。
+            if (target is IPassThroughHitReceiver && !_passedTargets.Add(target.GetInstanceId())) return false;
+            bool accepted = DamageDispatcher.DealDamage(collider, Damage, GlobalPosition, Attacker,
+                DamageSource.DirectAttack, TargetableFactions, AllowSelfDamage, _attackArea, _currentVelocity,
+                impact: new(_currentVelocity.Normalized(), KnockbackDistance, KnockbackDuration), requireAcceptedDamage: true);
+            // 普通飞弹命中角色即消耗。无敌或招架时不写入击退。
+            if (!accepted && target is not GameActor) return false;
 
-                if (body is GameActor hitActor)
-                    ApplyKnockbackTo(hitActor);
-                _hit = true;
-                StartFade();
-                return;
-            }
+            if (accepted && target is GameActor hitActor && BeamContact.InRoom(_source, Attacker, hitActor))
+                ApplyKnockbackTo(hitActor);
+            _hit = true;
+            StartFade();
+            return true;
         }
 
         /// <summary>击退：位移制（KnockbackDistance/Duration）。
@@ -324,15 +348,5 @@ namespace Kuros.Fx
             _currentVelocity = Vector2.Zero; // 淡出期间原地衰减，不再追踪/移动
         }
 
-        /// <summary>取玩家 HitArea CollisionShape2D 的世界坐标作为转向瞄准中心。</summary>
-        private Vector2 GetPlayerAimCenter(Node2D player)
-        {
-            var hitArea  = player.GetNodeOrNull<Area2D>("HitArea")
-                ?? player.FindChild("HitArea", recursive: true, owned: false) as Area2D;
-            var hitShape = hitArea?.GetNodeOrNull<CollisionShape2D>("CollisionShape2D");
-            return hitShape?.GlobalPosition
-                ?? hitArea?.GlobalPosition
-                ?? player.GlobalPosition;
-        }
     }
 }

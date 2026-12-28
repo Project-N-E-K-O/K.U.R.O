@@ -19,6 +19,8 @@ public partial class FallRegion : Node2D
     /// 到期后验证回退点并结算伤害；若所有回退点失效，则保持保护并每 0.1 秒重试，实际恢复可能延后。
     /// </summary>
     [Export(PropertyHint.Range, "0.1,20,0.1,or_greater")] public float FallDuration { get; set; } = 3f;
+    /// <summary>只调整本区的玩家坠落替身层级，动画自身仍按原轨道逐步下沉。</summary>
+    [Export] public int PlayerFallVisualZOffset { get; set; }
     /// <summary>单次坠落伤害占结算时当前最大生命值的比例，运行时限制为 0~1；正数伤害向上取整，0 不扣血。</summary>
     [Export(PropertyHint.Range, "0,1,0.01")] public float DamageRatio { get; set; } = 0.2f;
     /// <summary>
@@ -26,6 +28,8 @@ public partial class FallRegion : Node2D
     /// 禁止保存或使用该位置；历史安全点和兜底点均执行此验证。此参数不改变坠落触发边界，也不提供踩空容错。
     /// </summary>
     [Export(PropertyHint.Range, "1,1000,1,or_greater")] public float SafeDistance { get; set; } = 80f;
+    /// <summary>关闭后不记录或使用玩家安全点，按踩空位置选择最近的有效兜底点。适用于传送带等持续推动玩家的区域。</summary>
+    [Export] public bool UseSafeHistory { get; set; } = true;
     /// <summary>
     /// 兜底节点路径列表，相对于本 FallRegion 解析，支持 Node2D（建议 Marker2D）；节点世界位置作为玩家根节点回退坐标。
     /// 无有效历史安全点时，从通过安全验证的节点中选择最接近旧记录的位置；从未记录时按踩空位置选最近点。

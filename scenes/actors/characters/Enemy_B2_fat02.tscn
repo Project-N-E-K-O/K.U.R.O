@@ -1,5 +1,6 @@
-[gd_scene load_steps=41 format=3 uid="uid://wrebd662va23"]
+[gd_scene load_steps=42 format=3 uid="uid://wrebd662va23"]
 
+[ext_resource type="PackedScene" uid="uid://g0iraap2g074" path="res://resources/effects/StunStars.tscn" id="stun_stars"]
 [ext_resource type="Script" uid="uid://dklt5k3rq7qjb" path="res://scripts/actors/enemies/EnemyB2Fat02.cs" id="1_gvrrx"]
 [ext_resource type="Resource" uid="uid://biq1vqy017vmi" path="res://resources/loot/Enemy_NormalDrops.tres" id="2_s42mu"]
 [ext_resource type="Script" uid="uid://d6ppl6a6djpr" path="res://scripts/core/effects/EffectController.cs" id="3_6yc1u"]
@@ -95,6 +96,7 @@ collision_layer = 2
 collision_mask = 15
 motion_mode = 1
 script = ExtResource("1_gvrrx")
+AllowDistraction = true
 DebugOverlayOffset = Vector2(-1200, 200)
 DebugOverlayFontSize = 128
 DetectionArea = NodePath("Sprite2D/ControllerDetectionArea")
@@ -136,6 +138,9 @@ position = Vector2(-32.206936, -721.34863)
 rotation = -1.5865043
 scale = Vector2(0.9999999, 0.9999998)
 bone_name = "bone2"
+
+[node name="StunStars" parent="VisualGroup/SpineSprite" instance=ExtResource("stun_stars")]
+position = Vector2(100, -2390)
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 modulate = Color(0.8, 0.6, 0.5, 1)
@@ -226,14 +231,14 @@ QueuedAttackTimeout = 3.0
 
 [node name="SmashAttack" type="Node" parent="StateMachine/Attack/AttackController"]
 script = ExtResource("10_6yc1u")
-DashSpeedMultiplier = 5.0
-DashDuration = 0.6
+DashSpeedMultiplier = 10.0
+DashDuration = 0.3
 SnapshotDelaySeconds = 0.5
 DestroyFurnitureDuringDash = true
 AppliedStunDuration = 1.0
 AttackName = "SmashAttack"
 WarmupDuration = 0.7
-ActiveDuration = 0.5
+ActiveDuration = 0.6
 RecoveryDuration = 0.8
 DamageMultiplier = 1.5
 AttackAreaPath = NodePath("../../../../Sprite2D/AttackArea")
@@ -270,8 +275,9 @@ metadata/attack_weight = 70.0
 script = ExtResource("13_ey01n")
 RecoverDuration = 0.3
 
-[node name="Frozen" type="Node" parent="StateMachine"]
+[node name="Frozen" type="Node" parent="StateMachine" node_paths=PackedStringArray("StunEffect")]
 script = ExtResource("14_rru7p")
+StunEffect = NodePath("../../VisualGroup/SpineSprite/StunStars")
 
 [node name="CooldownFrozen" type="Node" parent="StateMachine"]
 script = ExtResource("15_3ftbl")

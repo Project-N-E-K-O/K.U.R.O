@@ -1,0 +1,23 @@
+[gd_scene load_steps=5 format=3 uid="uid://br23andlwm761"]
+
+[ext_resource type="Script" uid="uid://rgkaxyq65dqa" path="res://scripts/fx/GroundWarning.cs" id="indicator"]
+[ext_resource type="Shader" uid="uid://bs46xag4ed4cv" path="res://shaders/materials/ground_warning.gdshader" id="ink"]
+[ext_resource type="Texture2D" uid="uid://dpaedwsaacise" path="res://assets/effect/noise/noise_combined.png" id="noise"]
+
+[sub_resource type="ShaderMaterial" id="WarningInk"]
+shader = ExtResource("ink")
+shader_parameter/pigment_noise = ExtResource("noise")
+shader_parameter/projection_motion = Vector4(0, 0, 0, 0)
+
+[node name="GroundWarning" type="Node2D"]
+z_index = 1
+z_as_relative = false
+material = SubResource("WarningInk")
+instance_shader_parameters/area = Vector4(0, 600, 0.57357645, 0.81915206)
+instance_shader_parameters/brush = Vector3(2.5, 0.65, 0.22)
+instance_shader_parameters/charge = 0.0
+instance_shader_parameters/depth_ratio = Vector2(0.7, 0.7)
+instance_shader_parameters/frame = Vector4(0, -240.90211, 600, 481.80423)
+instance_shader_parameters/path_points = Vector4(480, -180, 1000, -250)
+script = ExtResource("indicator")
+StrokeWidth = 2.5

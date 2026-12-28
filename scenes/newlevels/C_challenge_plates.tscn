@@ -1,0 +1,104 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="PackedScene" path="res://resources/effects/TimedChestIndicator.tscn" id="indicator"]
+
+[ext_resource type="PackedScene" path="res://scenes/items/Furniture_C_ChairB.tscn" id="chair"]
+[ext_resource type="Script" path="res://scripts/environments/PressurePlateRoom.cs" id="room"]
+[ext_resource type="Script" path="res://scripts/scenes/RoomScope2D.cs" id="scope"]
+[ext_resource type="PackedScene" path="res://scenes/environments/pressure_plate.tscn" id="plate"]
+[ext_resource type="PackedScene" path="res://scenes/environments/reward_chest.tscn" id="chest"]
+[ext_resource type="Script" path="res://scripts/environments/PressurePlateChestAccess.cs" id="access"]
+[ext_resource type="Texture2D" path="res://assets/environments/scene_3_hotel/地面A.png" id="floor"]
+[ext_resource type="Texture2D" path="res://assets/environments/scene_3_hotel/地面A_反射.png" id="reflection"]
+[ext_resource type="Script" path="res://scripts/scenes/GridRoomFloorVisual.cs" id="floor_visual"]
+[ext_resource type="Material" path="res://shaders/materials/floors/C_diamond_a.tres" id="floor_material"]
+
+[sub_resource type="NavigationPolygon" id="Navigation"]
+resource_local_to_scene = true
+vertices = PackedVector2Array(-2790, -1540, 2790, -1540, 2790, 1540, -2790, 1540, -210, 65, 210, 65, 210, 375, -210, 375)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 5, 4), PackedInt32Array(1, 2, 6, 5), PackedInt32Array(2, 3, 7, 6), PackedInt32Array(3, 0, 4, 7)])
+outlines = Array[PackedVector2Array]([PackedVector2Array(-2870, -1620, 2870, -1620, 2870, 1620, -2870, 1620)])
+source_geometry_mode = 2
+agent_radius = 80.0
+
+[node name="C_challenge_plates" type="Node2D" node_paths=PackedStringArray("Scope", "Chest", "Plates")]
+y_sort_enabled = true
+script = ExtResource("room")
+Scope = NodePath("Scope")
+Chest = NodePath("RewardChest")
+Plates = [NodePath("NorthWest"), NodePath("NorthEast"), NodePath("SouthWest"), NodePath("SouthEast")]
+
+[node name="Scope" type="Node2D" parent="."]
+script = ExtResource("scope")
+Bounds = Rect2(-2875, -1625, 5750, 3250)
+
+[node name="Environments" type="Node2D" parent="."]
+
+[node name="Floor" type="Sprite2D" parent="Environments"]
+z_index = -11
+material = ExtResource("floor_material")
+texture = ExtResource("floor")
+script = ExtResource("floor_visual")
+NorthExteriorTexture = ExtResource("reflection")
+
+[node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+visible = false
+navigation_polygon = SubResource("Navigation")
+
+[node name="NorthWest" parent="." instance=ExtResource("plate")]
+position = Vector2(-1820, -620)
+
+[node name="NorthEast" parent="." instance=ExtResource("plate")]
+position = Vector2(1820, -620)
+
+[node name="SouthWest" parent="." instance=ExtResource("plate")]
+position = Vector2(-1820, 1110)
+
+[node name="SouthEast" parent="." instance=ExtResource("plate")]
+position = Vector2(1820, 1110)
+
+[node name="ChairNW" parent="." instance=ExtResource("chair")]
+position = Vector2(-1180, -350)
+
+[node name="ChairNE" parent="." instance=ExtResource("chair")]
+position = Vector2(1180, -350)
+
+[node name="ChairSW" parent="." instance=ExtResource("chair")]
+position = Vector2(-1180, 810)
+
+[node name="ChairSE" parent="." instance=ExtResource("chair")]
+position = Vector2(1180, 810)
+
+[node name="SpareChair" parent="." instance=ExtResource("chair")]
+position = Vector2(0, -850)
+
+[node name="ChestIndicatorLayer" type="CanvasLayer" parent="."]
+layer = 8
+
+[node name="ChestIndicator" parent="ChestIndicatorLayer" node_paths=PackedStringArray("Access") instance=ExtResource("indicator")]
+visible = false
+Access = NodePath("../../RewardChest/AccessPolicy")
+EdgeInset = Vector2(64, 158)
+
+[node name="RewardChest" parent="." instance=ExtResource("chest")]
+position = Vector2(0, 300)
+
+[node name="AccessPolicy" type="Node" parent="RewardChest" node_paths=PackedStringArray("Room")]
+script = ExtResource("access")
+Room = NodePath("../..")
+
+[node name="Medallion" type="Polygon2D" parent="RewardChest"]
+z_index = -3
+color = Color(0.22, 0.17, 0.24, 1)
+polygon = PackedVector2Array(-380, 0, 0, -225, 380, 0, 0, 225)
+
+[node name="Trim" type="Line2D" parent="RewardChest/Medallion"]
+points = PackedVector2Array(-354, 0, 0, -210, 354, 0, 0, 210)
+closed = true
+width = 13.0
+default_color = Color(0.91, 0.73, 0.48, 1)
+antialiased = true
+
+[node name="Inlay" type="Polygon2D" parent="RewardChest/Medallion"]
+color = Color(0.28, 0.32, 0.4, 1)
+polygon = PackedVector2Array(-322, 0, 0, -191, 322, 0, 0, 191)

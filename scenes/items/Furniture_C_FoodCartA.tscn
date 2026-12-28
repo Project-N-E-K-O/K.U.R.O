@@ -41,13 +41,14 @@ size = Vector2(300, 200)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_jyvv2"]
 size = Vector2(600, 190)
 
-[node name="FurnitureFoodCartA" type="Node2D"]
+[node name="FurnitureFoodCartA" type="Node2D" node_paths=PackedStringArray("ThrowVisualAnchor")]
 z_index = 2
 y_sort_enabled = true
 script = ExtResource("1_p5wfd")
 ItemDefinition = ExtResource("2_p5wfd")
 GrabAreaPath = NodePath("RigidBody2D/CollisionArea")
 HighlightSpritePath = NodePath("RigidBody2D/Outline")
+ThrowVisualAnchor = NodePath("RigidBody2D/Outline/Sprite2D2")
 DefaultOutlineColor = Color(0, 0, 0, 0)
 MinDamageVelocity = 0.0
 DestructionAnimationDuration = 0.0

@@ -1,5 +1,6 @@
 using Godot;
 using Kuros.Managers;
+using Kuros.Core;
 using Kuros.Fx;
 
 namespace Kuros.Actors.Enemies.Attacks
@@ -54,6 +55,9 @@ namespace Kuros.Actors.Enemies.Attacks
 
 		/// <summary>当前阶段（动画控制器据此选循环动画）。</summary>
 		public UltPhase Phase { get; private set; } = UltPhase.None;
+		[Export(PropertyHint.Range, "0,90,1")] public float DeploymentSweepDegrees { get; set; } = 35f;
+		private RogueAIOverloadBeam? _deploymentBeam;
+		private float _aimAngle;
 
 		private SlideRailMount? _rail;
 		private RailChaseMovement? _drive;
@@ -73,6 +77,7 @@ namespace Kuros.Actors.Enemies.Attacks
 		private float _roomChargeTimeout;
 		private bool _roomChargeStarted;
 		private bool _roomChargeComplete;
+		private Kuros.UI.OverloadWarning? _edgeWarning;
 
 		protected override void OnInitialized()
 		{
@@ -81,6 +86,7 @@ namespace Kuros.Actors.Enemies.Attacks
 			if (ChargeDuration > 0f) WarmupDuration = ChargeDuration;
 			if (DashDuration > 0f) ActiveDuration = DashDuration;
 
+			if (Enemy?.CombatProfile != null) return;
 			_rail = SlideRailMount.FindFor(Enemy);
 			_drive = Enemy?.GetNodeOrNull<RailChaseMovement>("RailChaseMovement");
 		}
@@ -91,7 +97,7 @@ namespace Kuros.Actors.Enemies.Attacks
 			if (Enemy == null) return false;
 			if (Enemy.IsDeathSequenceActive || Enemy.IsDead) return false;
 			return !IsRunning && !IsOnCooldown
-				&& (!UseRoomSweep || FindRoomRoute(out _, out _, out _));
+				&& (Enemy.CombatProfile != null || !UseRoomSweep || FindRoomRoute(out _, out _, out _));
 		}
 
 		private bool FindRoomRoute(out OverloadRoom room, out float start, out float end)
@@ -104,30 +110,26 @@ namespace Kuros.Actors.Enemies.Attacks
 
 			float railMin = Mathf.Min(rail.CarriageNear, rail.CarriageFar);
 			float railMax = Mathf.Max(rail.CarriageNear, rail.CarriageFar);
-			foreach (var node in GetTree().GetNodesInGroup(OverloadRoom.GroupName))
-			{
-				if (node is not OverloadRoom candidate || candidate.IsQueuedForDeletion()
-					|| candidate.GetWorld2D() != Enemy.GetWorld2D() || !candidate.CanLock(player)) continue;
-				var leftMarker = candidate.GetNodeOrNull<Marker2D>("SweepLeft");
-				var rightMarker = candidate.GetNodeOrNull<Marker2D>("SweepRight");
-				if (leftMarker == null || rightMarker == null) continue;
-				float left = Mathf.Max(railMin, leftMarker.GlobalPosition.X);
-				float right = Mathf.Min(railMax, rightMarker.GlobalPosition.X);
-				if (right - left <= ArriveDeadzone * 2f) continue;
-
-				float current = RailCoordinate(Enemy.GlobalPosition);
-				bool startLeft = Mathf.Abs(current - left) <= Mathf.Abs(current - right);
-				start = startLeft ? left : right;
-				end = startLeft ? right : left;
-				room = candidate;
-				return true;
-			}
-			return false;
+			if (OverloadRoom.FindAt(player) is not { } candidate || !candidate.CanLock(player)
+				|| candidate.GetWorld2D() != Enemy.GetWorld2D()
+				|| Enemy is EnemyF1RogueAIPart2 part && !part.OwnsRoom(candidate)) return false;
+			var leftMarker = candidate.GetNodeOrNull<Marker2D>("SweepLeft");
+			var rightMarker = candidate.GetNodeOrNull<Marker2D>("SweepRight");
+			if (leftMarker == null || rightMarker == null) return false;
+			float left = Mathf.Max(railMin, leftMarker.GlobalPosition.X);
+			float right = Mathf.Min(railMax, rightMarker.GlobalPosition.X);
+			if (right - left <= ArriveDeadzone * 2f) return false;
+			float current = RailCoordinate(Enemy.GlobalPosition);
+			bool startLeft = Mathf.Abs(current - left) <= Mathf.Abs(current - right);
+			start = startLeft ? left : right;
+			end = startLeft ? right : left;
+			room = candidate;
+			return true;
 		}
 
 		protected override bool TryPrepareStart()
 		{
-			if (!UseRoomSweep) return true;
+			if (Enemy.CombatProfile != null || !UseRoomSweep) return true;
 			if (!FindRoomRoute(out var room, out float start, out float end)
 				|| Player is not { } player || !room.TryLock(this, player)) return false;
 
@@ -148,8 +150,20 @@ namespace Kuros.Actors.Enemies.Attacks
 		protected override bool ShouldHoldWarmupPhase()
 			=> _lockedRoom != null && !_roomChargeComplete;
 
+		protected override bool TryResolveEffectSpawnPosition(Node2D effect, AttackEffectEntry? entry,
+			ref Vector2 position, ref Node2D? marker)
+			=> Enemy.CombatProfile == null || effect is not Kuros.Effects.SustainedCameraShakeEffect;
+
 		protected override void OnAttackEffectSpawned(Node2D effect, AttackEffectEntry? entry)
 		{
+			if (Enemy.CombatProfile != null && effect is RogueAIOverloadBeam deployed
+				&& Enemy.CombatTarget is { } target)
+			{
+				// 独立部署原地绕出手时的目标扫射，不占用、封锁或移动任何关卡机关。
+				_deploymentBeam = deployed;
+				_aimAngle = Mathf.RadToDeg(deployed.ToLocal(AttackContext.AimCenter(target)).Angle());
+				deployed.AngleDegrees = _aimAngle - DeploymentSweepDegrees;
+			}
 			if (_lockedRoom != null && effect is RogueAIOverloadBeam beam)
 				beam.RestrictToRoom(_lockedRoom, this);
 			base.OnAttackEffectSpawned(effect, entry);
@@ -157,7 +171,13 @@ namespace Kuros.Actors.Enemies.Attacks
 
 		protected override void OnWarmupStarted()
 		{
-			base.OnWarmupStarted();     // 基类：生成 OnWarmup 特效 + Velocity 归零
+			if (_lockedRoom == null) base.OnWarmupStarted();
+			else Enemy.Velocity = Vector2.Zero;
+			if (Enemy.CombatProfile != null)
+			{
+				Phase = UltPhase.Charge;
+				return;
+			}
 			EnsureRailResolved();
 
 			_chargeAtFar = GD.Randf() < 0.5f;   // 随机蓄力端（Near / Far 各 50%）
@@ -176,6 +196,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
 		protected override void OnActivePhase()
 		{
+			_edgeWarning?.Hide();
 			base.OnActivePhase();       // 基类：生成 OnActive 特效
 			Phase = UltPhase.Dash;
 			_dashElapsed = 0f;
@@ -183,7 +204,7 @@ namespace Kuros.Actors.Enemies.Attacks
 		}
 
 		/// <summary>把 Active 挂起到冲刺用尽（由 <see cref="Phase"/> 自己结束，见 _PhysicsProcess）。</summary>
-		protected override bool ShouldHoldActivePhase() => Phase == UltPhase.Dash;
+		protected override bool ShouldHoldActivePhase() => Enemy.CombatProfile == null && Phase == UltPhase.Dash;
 
 		protected override void OnRecoveryStarted()
 		{
@@ -196,6 +217,7 @@ namespace Kuros.Actors.Enemies.Attacks
 		protected override void OnAttackFinished()
 		{
 			Phase = UltPhase.None;
+			_deploymentBeam = null;
 			SetExternalDrive(false);
 			base.OnAttackFinished();    // 基类收尾（写 CD / 还原免疫 / 清绑定特效）放最后
 			ReleaseRoom();
@@ -205,6 +227,7 @@ namespace Kuros.Actors.Enemies.Attacks
 		protected override void OnDamageTakenInterrupt()
 		{
 			Phase = UltPhase.None;
+			_deploymentBeam = null;
 			SetExternalDrive(false);
 			ReleaseRoom();
 		}
@@ -216,6 +239,15 @@ namespace Kuros.Actors.Enemies.Attacks
 				&& (!IsInstanceValid(_lockedRoom) || _lockedRoom.IsQueuedForDeletion())))
 			{
 				AbortRoomSweep();
+				return;
+			}
+			if (Enemy.CombatProfile != null)
+			{
+				if (Phase != UltPhase.Dash || !IsInstanceValid(_deploymentBeam)) return;
+				_dashElapsed += (float)delta;
+				float t = Mathf.Clamp(_dashElapsed / Mathf.Max(ActiveDuration, 0.01f), 0f, 1f);
+				if (ReturnOnActive) t = 1f - Mathf.Abs(2f * t - 1f);
+				_deploymentBeam!.AngleDegrees = _aimAngle + DeploymentSweepDegrees * (2f * t - 1f);
 				return;
 			}
 			if (Phase != UltPhase.Charge && Phase != UltPhase.Dash) return;
@@ -246,6 +278,14 @@ namespace Kuros.Actors.Enemies.Attacks
 				if (!_roomChargeStarted)
 				{
 					_roomChargeStarted = true;
+					base.OnWarmupStarted();
+					if (_edgeWarning == null)
+					{
+						var layer = new CanvasLayer { Layer = 8 };
+						AddChild(layer);
+						_edgeWarning = new Kuros.UI.OverloadWarning();
+						layer.AddChild(_edgeWarning);
+					}
 					// 入场后才启用限位，避免把房外的 Boss 瞬移进房间。
 					_drive?.SetTemporaryLimits(this, _roomStart, _roomEnd);
 					float travel = Mathf.Abs(_roomStart - RailCoordinate(Enemy.GlobalPosition));
@@ -254,6 +294,7 @@ namespace Kuros.Actors.Enemies.Attacks
 					_roomChargeTimeout = Mathf.Max(WarmupDuration, travel / _chargeSpeed) + 2f;
 				}
 				_roomChargeRemaining -= (float)delta;
+				_edgeWarning?.ShowCharge(Enemy, 1 - _roomChargeRemaining / Mathf.Max(.01f, WarmupDuration));
 				_roomChargeTimeout -= (float)delta;
 				float distanceToCharge = _roomStart - RailCoordinate(Enemy.GlobalPosition);
 				bool arrived = Mathf.Abs(distanceToCharge) <= ArriveDeadzone;
@@ -357,6 +398,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
 		private void ReleaseRoom()
 		{
+			if (IsInstanceValid(_edgeWarning)) _edgeWarning!.Hide();
 			if (_drive != null && IsInstanceValid(_drive)) _drive.ClearTemporaryLimits(this);
 			if (_lockedRoom != null && IsInstanceValid(_lockedRoom)) _lockedRoom.Release(this);
 			_lockedRoom = null;

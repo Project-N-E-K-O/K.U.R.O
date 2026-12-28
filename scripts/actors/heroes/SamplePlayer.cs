@@ -26,7 +26,7 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 	[Export] public Area2D? HitArea { get; private set; }
 	[Export] public bool SyncMainAttackAreaWithEquippedWeaponArea { get; set; } = true;	
 	[Export] public bool FollowSyncedAttackAreaWithAttackBoneMotion { get; set; } = true;	
-	[Export] public NodePath AttackMotionBonePath { get; set; } = new("SpineSprite/SpineBoneNode");	
+	[Export] public NodePath AttackMotionBonePath { get; set; } = new();
 	private CollisionShape2D? _attackCollisionShape;
 	private Area2D? _cachedAttackAreaOwner;
 	private CollisionShape2D? _mainAttackCollisionShape;	
@@ -151,6 +151,7 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 	public override void _Ready()
 	{
 		base._Ready();
+		if (GetCollisionMaskValue(3)) CollisionMask |= ReplicaBodyMask;
 		AddToGroup("player");
 		// 长按阈值与长按标志从设置读取（设置菜单可调）：
 		// 白名单动作全部注册进仲裁器——同键时长按动作阈值触发、短按动作按下即触发
@@ -191,10 +192,8 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 		// 连接快捷栏变化信号，确保左手物品与选中槽位严格对应
 		ConnectQuickBarSignals();
 		
-		// 设置左手默认选中快捷栏2（索引1）
-		// 使用 CallDeferred 确保在快捷栏初始化完成后再设置
+		// 快捷栏初始化后同步左手，武器技能和空手回退由 PlayerWeaponSkillController 统一处理。
 		CallDeferred(MethodName.InitializeLeftHandSelection);
-		CallDeferred(MethodName.ApplyUnarmedSkillIfEmpty);
 		
 		UpdateStatsUI();
 		//UpdateDebugOverlayText();
@@ -466,23 +465,9 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 			return;
 		}
 
-		if (AttackMotionBonePath != null && !AttackMotionBonePath.IsEmpty)
-		{
-			_attackMotionBoneNode = GetNodeOrNull<Node2D>(AttackMotionBonePath);
-			if (_attackMotionBoneNode != null)
-			{
-				return;
-			}
-
-			_attackMotionBoneNode = GetNodeOrNull<Node2D>($"../{AttackMotionBonePath}");
-			if (_attackMotionBoneNode != null)
-			{
-				return;
-			}
-		}
-
-		_attackMotionBoneNode = GetNodeOrNull<Node2D>("SpineSprite/SpineBoneNode")
-			?? FindChild("SpineBoneNode", recursive: true, owned: false) as Node2D;
+		// 只采用本角色明确指定的挂点，避免路径失效时绑定到挂件或相邻实例。
+		var bone = AttackMotionBonePath?.IsEmpty == false ? GetNodeOrNull<Node2D>(AttackMotionBonePath) : null;
+		_attackMotionBoneNode = bone != null && IsAncestorOf(bone) ? bone : null;
 	}
 
 	private void ApplyAttackAreaFacingTransform(bool faceRight)
@@ -505,17 +490,6 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 		_mainAttackCollisionShape.Rotation = faceRight
 			? _currentAttackShapeBaseRotation
 			: -_currentAttackShapeBaseRotation;
-	}
-
-	private void ApplyUnarmedSkillIfEmpty()
-	{
-		if (InventoryComponent == null) return;
-		//if (InventoryComponent.GetActiveCombatWeaponDefinition() == null)
-		if (InventoryComponent.GetSelectedBackpackStack() == null)
-
-		{
-			WeaponSkillController?.ApplyUnarmedFallback();
-		}
 	}
 
 	public override void _UnhandledInput(InputEvent @event)
@@ -710,9 +684,20 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 	}
 
 	/// <summary>拾取/放置输入屏蔽(A_010 瞄准模式:右键被征用为"取消")——
-	/// take_up/place 的全部消费点(Idle/RunHolding 短按拾取、ItemInteraction 长按放置/短按拾取)
+	/// ItemInteraction 统一处理 take_up/place 的短按拾取和长按放置，
 	/// 都经 WasActionShortPressed / WasActionLongPressTriggered,置位期间这两个方法对 take_up/place 返回 false。</summary>
 	public bool SuppressInteractInput { get; set; }
+
+	// 状态机给出本帧移动意图。同行者先独立移动，再限制本体向它靠近的速度。受击等外力不走此入口。
+	internal delegate void MovementRequest(Vector2 input, ref Vector2 ownerVelocity);
+	internal event MovementRequest? MovementRequested;
+	internal void MoveFromInput()
+	{
+		var requested = Velocity;
+		MovementRequested?.Invoke(Velocity, ref requested);
+		Velocity = requested;
+		MoveAndSlide();
+	}
 
 	public Vector2 GetControlledMovementInput()
 	{
@@ -1090,7 +1075,7 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 		if (LeftHandAttachmentPath?.IsEmpty == false)
 		{
 			var nodeFromPath = GetNodeOrNull<Node2D>(LeftHandAttachmentPath);
-			if (nodeFromPath != null)
+			if (nodeFromPath != null && IsAncestorOf(nodeFromPath))
 			{
 				_cachedLeftHandAttachment = nodeFromPath;
 				GD.Print($"GetLeftHandAttachment: Found attachment point via editor path: {LeftHandAttachmentPath}");
@@ -1098,6 +1083,8 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 			}
 		}
 		
+		if (VisualGroup != null) return null;
+
 		// 方法2：使用 FindChild 按名稱搜索（後備機制）
 		if (!string.IsNullOrEmpty(LeftHandAttachmentName))
 		{
@@ -1319,6 +1306,10 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 		}
 	}
 
+	// 每段攻击独立通知，空挥同样有判定。本体与所有残留分身共享已判定控制的目标，伤害仍逐人结算。
+	// 本体实际造成正伤的目标只读，不能被后续分身写入，否则分身之间也会被算作夹击。
+	internal event Action<Area2D, float, ISet<GameActor>, IReadOnlySet<GameActor>, IReadOnlySet<GameActor>?>? AttackFrameResolved;
+
 	protected int ApplyDamageWithArea(float damageAmount, Action<GameActor, bool>? onHit)
 	{
 		var activeAttackArea = ResolveAttackAreaForHitDetection();
@@ -1327,15 +1318,32 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 			return 0;
 		}
 
-		int hitCount = ApplyDamageWithSpecificArea(activeAttackArea, damageAmount, onHit);
+		var mirror = AttackFrameResolved;
+		HashSet<GameActor>? contacts = mirror == null ? null : new();
+		HashSet<GameActor>? accepted = mirror == null ? null : new();
+		HashSet<GameActor>? rejected = null;
+		void ResolveHit(GameActor target, bool fallback)
+		{
+			// 格挡同样占据正面。受击前记录，后续分身不能改写这一段的方向选择。
+			bool enemy = mirror != null && DamageDispatcher.GetFaction(target) == TargetableFactions.Enemy
+				&& AttackContext.Live(target);
+			if (DealDamageToTarget(target, damageAmount) && enemy)
+				accepted?.Add(target);
+			else if (enemy)
+				(rejected ??= new()).Add(target);
+			contacts?.Add(target);
+			onHit?.Invoke(target, fallback);
+		}
+		int hitCount = ApplyDamageWithSpecificArea(activeAttackArea, damageAmount, ResolveHit);
 		// GameLogger.Info(nameof(SamplePlayer), $"AttackArea hit test: {activeAttackArea.GetPath()} -> {hitCount} hit(s)");
 		if (hitCount == 0 && AttackArea != null && activeAttackArea != AttackArea)
 		{
 			// GameLogger.Info(nameof(SamplePlayer), $"WeaponArea produced 0 hit(s), fallback to PlayerArea: {AttackArea.GetPath()}");
-			hitCount = ApplyDamageWithSpecificArea(AttackArea, damageAmount, onHit);
+			hitCount = ApplyDamageWithSpecificArea(AttackArea, damageAmount, ResolveHit);
 			// GameLogger.Info(nameof(SamplePlayer), $"PlayerArea fallback hit test: {AttackArea.GetPath()} -> {hitCount} hit(s)");
 		}
 
+		mirror?.Invoke(activeAttackArea, damageAmount, contacts!, accepted!, rejected);
 		return hitCount;
 	}
 
@@ -1443,17 +1451,17 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 		return null;
 	}
 
-	private int ApplyDamageWithSpecificArea(Area2D attackArea, float damageAmount, Action<GameActor, bool>? onHit)
+	private int ApplyDamageWithSpecificArea(Area2D attackArea, float damageAmount, Action<GameActor, bool> resolveHit)
 	{
 		CacheAttackCollisionShape(attackArea);
-		int hitCount = DealDamageFromHitAreas(attackArea, damageAmount, onHit);
+		int hitCount = DealDamageFromHitAreas(attackArea, resolveHit);
 		if (hitCount == 0)
 		{
-			hitCount = DealDamageViaShapeQuery(attackArea, damageAmount, onHit);
+			hitCount = DealDamageViaShapeQuery(attackArea, resolveHit);
 		}
 		if (hitCount == 0)
 		{
-			hitCount = DealDamageFromBodies(attackArea, damageAmount, onHit);
+			hitCount = DealDamageFromBodies(attackArea, resolveHit);
 		}
 
 		if (hitCount == 0)
@@ -1526,7 +1534,7 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 		}
 	}
 
-	private int DealDamageFromHitAreas(Area2D attackArea, float damageAmount, Action<GameActor, bool>? onHit)
+	private int DealDamageFromHitAreas(Area2D attackArea, Action<GameActor, bool> resolveHit)
 	{
 		var overlappingAreas = attackArea.GetOverlappingAreas();
 		int hitCount = 0;
@@ -1559,15 +1567,14 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 				continue;
 			}
 
-			DealDamageToTarget(actor, damageAmount);
+			resolveHit(actor, false);
 			hitCount++;
-			onHit?.Invoke(actor, false);
 		}
 
 		return hitCount;
 	}
 
-	private int DealDamageFromBodies(Area2D attackArea, float damageAmount, Action<GameActor, bool>? onHit)
+	private int DealDamageFromBodies(Area2D attackArea, Action<GameActor, bool> resolveHit)
 	{
 		var bodies = attackArea.GetOverlappingBodies();
 		int hitCount = 0;
@@ -1579,15 +1586,14 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 				uniqueTargets.Add(actor) &&
 				IsConfirmedActorHit(attackArea, actor, null))
 			{
-				DealDamageToTarget(actor, damageAmount);
+				resolveHit(actor, false);
 				hitCount++;
-				onHit?.Invoke(actor, false);
 			}
 		}
 		return hitCount;
 	}
 
-	private int DealDamageViaShapeQuery(Area2D attackArea, float damageAmount, Action<GameActor, bool>? onHit)
+	private int DealDamageViaShapeQuery(Area2D attackArea, Action<GameActor, bool> resolveHit)
 	{
 		if (_attackCollisionShape == null || _attackCollisionShape.Shape == null)
 		{
@@ -1644,9 +1650,8 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 					continue;
 				}
 
-				DealDamageToTarget(actor, damageAmount);
+				resolveHit(actor, true);
 				hitCount++;
-				onHit?.Invoke(actor, true);
 			}
 		}
 
@@ -1827,16 +1832,16 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 	/// GameActor 化的世界物（如 DestructibleStageController 的 gate，world_items 组）否则近战永远打不到。</summary>
 	protected virtual bool IsValidAttackTarget(GameActor candidate)
 	{
-		if (candidate == this) return false;
+		if (candidate == this || !AttackContext.SameRoom(this, candidate)) return false;
 		return DamageDispatcher.ResolveDamageReceiver(candidate, CurrentAttackTargetableFactions) != null;
 	}
 
-	private void DealDamageToTarget(GameActor target, float damageAmount)
+	private bool DealDamageToTarget(GameActor target, float damageAmount)
 	{
 		int finalDamage = Mathf.Max(0, Mathf.RoundToInt(damageAmount));
 		if (finalDamage <= 0)
 		{
-			return;
+			return false;
 		}
 
 		var stack = InventoryComponent?.GetSelectedQuickBarStack();
@@ -1844,7 +1849,7 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 		var source = isThrowable
 			? Kuros.Core.Events.DamageSource.ThrowableDirectAttack
 			: Kuros.Core.Events.DamageSource.DirectAttack;
-	target.TakeDamage(finalDamage, GlobalPosition, this, source);
+		return target.TakeDamage(finalDamage, GlobalPosition, this, source);
 	}
 
 	private void DealDamageToDestructiblesViaShape(Area2D attackArea, float damageAmount)
@@ -1875,7 +1880,8 @@ public partial class SamplePlayer : GameActor, IPlayerStatsSource, IThrowableMod
 
 			var factions = CurrentAttackTargetableFactions;
 			var root = DamageDispatcher.ResolveDamageReceiver(collider, factions);
-			if (root == null || root is GameActor || !damaged.Add(root.GetInstanceId())) continue;
+			if (root == null || root is GameActor || !AttackContext.SameRoom(this, root as Node2D ?? collider as Node2D)
+				|| !damaged.Add(root.GetInstanceId())) continue;
 
 			DamageDispatcher.DealDamage(collider, damageAmount,
 				attackArea.GlobalPosition, attacker, DamageSource.DirectAttack, factions);

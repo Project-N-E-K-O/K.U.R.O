@@ -74,6 +74,7 @@ namespace Kuros.Controllers
 					AddChild(newActor);
 					newActor.GlobalPosition = actor.GlobalPosition;
 					InitializeActor(newActor);
+					Kuros.Core.Events.CombatFeedbackEvents.ReportSpawn(newActor);
 				}
 			};
 		}

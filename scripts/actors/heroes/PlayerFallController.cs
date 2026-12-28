@@ -15,10 +15,13 @@ public partial class PlayerFallController : FallController
 {
     [Export(PropertyHint.Range, "0.01,1,0.01")] public float SampleInterval { get; set; } = 0.1f;
     [Export] public string[] ImmuneStates { get; set; } = { "Dash" };
-    [Export(PropertyHint.Layers2DPhysics)] public uint ObstacleMask { get; set; } = 3;
+    [Export(PropertyHint.Layers2DPhysics)] public uint ObstacleMask { get; set; } = 3 | GameActor.ReplicaBodyMask;
     public bool HasPendingFall => _pending != null;
     public bool Completing { get; private set; }
-    public Vector2? LastSafePosition => _tracking != null && _safe.TryGetValue(_tracking, out var point) ? point : null;
+    public Vector2? LastSafePosition => GetSafePosition(_tracking);
+
+    private Vector2? GetSafePosition(FallRegion? region)
+        => region is { UseSafeHistory: true } && _safe.TryGetValue(region, out var point) ? point : null;
 
     private MainCharacter _player = null!;
     private readonly Dictionary<FallRegion, Vector2> _safe = new();
@@ -70,7 +73,7 @@ public partial class PlayerFallController : FallController
             foreach (var oldRegion in new List<FallRegion>(_safe.Keys))
                 if (!IsInstanceValid(oldRegion) || !oldRegion.IsInsideTree()) _safe.Remove(oldRegion);
         _sampleTimer -= (float)delta;
-        if (activation != null && (entered || _sampleTimer <= 0))
+        if (activation is { UseSafeHistory: true } && (entered || _sampleTimer <= 0))
         {
             _sampleTimer = Mathf.Max(0.01f, SampleInterval);
             if (!supported && IsSafe(activation, _player.GlobalPosition))
@@ -119,9 +122,10 @@ public partial class PlayerFallController : FallController
 
     private bool ResolveReturn(FallRegion region, out Vector2 point)
     {
-        bool hasRecord = _safe.TryGetValue(region, out point);
-        Vector2 fallbackReference = hasRecord ? point : _entryPoint;
-        if (hasRecord && IsSafe(region, point)) return true;
+        Vector2? record = GetSafePosition(region);
+        Vector2 fallbackReference = record ?? _entryPoint;
+        point = fallbackReference;
+        if (record.HasValue && IsSafe(region, point)) return true;
         bool found = false;
         float distance = float.PositiveInfinity;
         foreach (var path in region.FallbackMarkerPaths)
@@ -202,6 +206,7 @@ public partial class PlayerFallController : FallController
         if (FallEffectScene == null) GD.PushWarning("[Fall] 未配置动画替身，恢复流程仍会运行。");
         _visual = FallPhysics.SpawnVisual(this, FallEffectScene, FallAnimationName,
             _entryPoint + FallEffectOffset, _duration, _player.FacingRight, autoCleanup: false);
+        if (_visual != null && _pending != null) _visual.ZIndex += _pending.PlayerFallVisualZOffset;
     }
     public void TickFall(float delta)
     {

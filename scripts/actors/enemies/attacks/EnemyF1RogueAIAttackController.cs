@@ -46,6 +46,9 @@ namespace Kuros.Actors.Enemies.Attacks
 		[Export] public string MeleeAttackNameSecond { get; set; } = "";
 		// 调试开关用基类 EnemyAttackController.EnableDebugLogs（此前子类又声明了一份同名导出：CS0108 + 编辑器只显示一个）
 
+		// 无关卡进度与部件血条的独立部署，按本体出招次数积攒过载。
+		[Export(PropertyHint.Range, "0,12,1")] public int DeploymentAttacksPerOverload { get; set; } = 3;
+		private int _deploymentAttacks;
 		private KillProgressAscendController? _progress;
 		protected float[] _sortedThresholds = System.Array.Empty<float>();
 		private int _consumedUltimates;
@@ -60,9 +63,26 @@ namespace Kuros.Actors.Enemies.Attacks
 		public int ConsumedUltimates => _consumedUltimates;
 		/// <summary>是否还有"已跨过但没放"的阈值（调试/无头验证用）。</summary>
 		public bool HasPendingUltimate => ShouldTriggerUltimate();
+		internal bool Sweeping => _ultimateInFlight;
+
+		internal void PrioritizeSweep()
+		{
+			// 部件碎裂抢占普通招。正在执行或排队等待间隔的横扫不能因再次碎罐而重启。
+			if (_ultimateInFlight || Enemy?.CombatProfile != null) return;
+			Cancel(clearCooldown: true);
+			ConfigureNextAttack();
+		}
 
 		public override void Initialize(SampleEnemy enemy)
 		{
+			_deploymentAttacks = 0;
+			if (enemy.CombatProfile != null)
+			{
+				// 本体悬挂朝下，固定朝向不限制左右选敌。真实攻击区仍由每个招式校验。
+				MaxAllowedAngleToPlayer = 180f;
+				foreach (var child in GetChildren())
+					if (child is EnemyAttackTemplate attack) attack.MaxAllowedAngleToPlayer = 180f;
+			}
 			base.Initialize(enemy);   // 基类按 metadata/attack_weight 缓存原始权重
 
 			_consumedUltimates = 0;
@@ -113,6 +133,8 @@ namespace Kuros.Actors.Enemies.Attacks
 		{
 			base.OnChildAttackStarted(attack);   // 疲劳逻辑（连续同招降权 / 换招还原）
 
+			if (Enemy?.CombatProfile != null)
+				_deploymentAttacks = IsUltimate(attack.Name) ? 0 : _deploymentAttacks + 1;
 			if (IsUltimate(attack.Name))
 			{
 				_ultimateInFlight = true;
@@ -125,6 +147,8 @@ namespace Kuros.Actors.Enemies.Attacks
 		protected override void OnAttackFinished()
 		{
 			base.OnAttackFinished();
+			if (_ultimateInFlight && Enemy is EnemyF1RogueAIPart2 { CombatProfile: null })
+				_ultRetriggerTimer = ShouldTriggerUltimate() ? UltimateRetriggerDelay : 0f;
 			_ultimateInFlight = false;
 			ConfigureNextAttack();   // 攻击期间进度可能又跨了阈值
 		}
@@ -134,6 +158,12 @@ namespace Kuros.Actors.Enemies.Attacks
 		protected override void OnAttackInterrupted(EnemyAttackTemplate attack)
 		{
 			base.OnAttackInterrupted(attack);
+			if (Enemy?.CombatProfile != null)
+			{
+				// 目标失效导致前摇取消时，不白攒次数，也不吞掉还没放完的过载。
+				_deploymentAttacks = IsUltimate(attack.Name)
+					? DeploymentAttacksPerOverload : Mathf.Max(0, _deploymentAttacks - 1);
+			}
 
 			if (IsUltimate(attack.Name) && _ultimateInFlight)
 			{
@@ -169,12 +199,17 @@ namespace Kuros.Actors.Enemies.Attacks
 
 			if (Enemy == null || !GodotObject.IsInstanceValid(Enemy)) return false;
 			if (Enemy.IsDead || Enemy.IsDeathSequenceActive) return false;
-			if (Enemy.PlayerTarget == null) return false;
-			if (!Enemy.IsPlayerWithinDetectionRange()) return false;
+			if (Enemy.CombatTarget == null) return false;
+			// 本体仅允许待执行的封房横扫越过感知范围。具体房间与门线由招式复核。
+			if (Enemy is EnemyF1RogueAIPart2 { CombatProfile: null } part)
+			{
+				if (_ultRetriggerTimer > 0f || !part.CanPrepareSweep) return false;
+			}
+			else if (!Enemy.IsPlayerWithinDetectionRange()) return false;
 			if (IsRunning || IsOnCooldown) return false;
 
 			// 队列里还排着别的招（如普攻）→ 先换成大招，本帧不放行（否则进了 Attack 起手的会是普攻）
-			if (!IsUltimate(QueuedAttackName))
+			if (!IsAttack(QueuedAttackName, ActiveUltimateName))
 			{
 				ForceQueueNextAttack("UltimateArmed");
 				return false;
@@ -187,6 +222,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
 		private void BindProgress()
 		{
+			if (Enemy?.CombatProfile != null) return;
 			if (_progress != null && GodotObject.IsInstanceValid(_progress)) return;
 
 			_progress = KillProgressAscendController.Find(this);
@@ -209,6 +245,10 @@ namespace Kuros.Actors.Enemies.Attacks
 		/// protected virtual：子类可换判据源（二阶段本体换回血量阈值，见 EnemyF1RogueAIPart2AttackController）。</summary>
 		protected virtual bool ShouldTriggerUltimate()
 		{
+			if (Enemy?.CombatProfile != null)
+				return DeploymentAttacksPerOverload > 0 && _deploymentAttacks >= DeploymentAttacksPerOverload
+					&& !string.IsNullOrEmpty(UltimateAttackName)
+					&& GetNodeOrNull<EnemyF1RogueAIUltimateAttack>(UltimateAttackName) != null;
 			if (_sortedThresholds.Length == 0) return false;
 			if (_consumedUltimates >= _sortedThresholds.Length) return false;
 			if (_progress == null || !GodotObject.IsInstanceValid(_progress)) return false;   // 无进度源 = 没有大招
@@ -253,7 +293,7 @@ namespace Kuros.Actors.Enemies.Attacks
 				// 站在它的判定列内）——排队攻击没进冷却时空闲循环不会重新选招，大招会被永久卡住。
 				// 所以武装瞬间把陈旧队列踢掉，让空闲循环按新权重（只有大招有权重）重新选；代价是一次呼吸窗。
 				if (!IsRunning && !string.IsNullOrEmpty(QueuedAttackName)
-					&& !IsUltimate(QueuedAttackName))
+					&& !IsAttack(QueuedAttackName, ActiveUltimateName))
 				{
 					Log($"清掉陈旧队列（{QueuedAttackName}）→ 让大招上位");
 					ForceQueueNextAttack("UltimateArmed");

@@ -20,25 +20,46 @@ namespace Kuros.Builds.Throw
 
         private int _tier = 1;
         private bool _applied;
+        private PlayerInventoryComponent? _inventory;
         private ImmunityFlags _storedImmunities;
         private bool _storedIgnoreHitState;
         private float _storedDamageMultiplier = 1f;
+
+        protected override void OnApply() => RefreshHolding();
 
         protected override void OnStackRefreshed()
         {
             _tier = Mathf.Min(_tier + 1, TierValues.Length);
             // 持有时升级:立即按新层重算减伤
-            if (_applied && Actor != null)
+            if (_applied && IsInstanceValid(Actor))
                 Actor.IncomingDamageMultiplier = _storedDamageMultiplier * ReductionFactor;
         }
 
-        protected override void OnTick(double delta)
-        {
-            if (Actor == null) return;
+        // 家具入槽和离手必须在同帧生效。保留轮询处理快捷栏切换、武器冷却和背包晚于效果就绪。
+        protected override void OnTick(double delta) => RefreshHolding();
 
-            bool holding = IsHoldingThrowable();
-            if (holding && !_applied) Apply();
-            else if (!holding && _applied) Restore();
+        private void RefreshHolding()
+        {
+            if (!IsInstanceValid(Actor) || !IsInsideTree() || IsQueuedForDeletion()) return;
+
+            var inventory = (Actor as SamplePlayer)?.InventoryComponent;
+            BindInventory(IsInstanceValid(inventory) && inventory!.IsInsideTree() && !inventory.IsQueuedForDeletion()
+                ? inventory : null);
+
+            // 与 PlayerState 使用同一持物判定，GetSelectedQuickBarStack 已优先返回家具。
+            if (_inventory?.GetSelectedQuickBarStack() is
+                { IsEmpty: false, IsThrowOnCooldown: false, Item.IsThrowable: true })
+                Apply();
+            else
+                Restore();
+        }
+
+        private void BindInventory(PlayerInventoryComponent? inventory)
+        {
+            if (ReferenceEquals(_inventory, inventory)) return;
+            if (_inventory != null) _inventory.FurnitureSlotChanged -= RefreshHolding;
+            _inventory = inventory;
+            if (_inventory != null) _inventory.FurnitureSlotChanged += RefreshHolding;
         }
 
         /// <summary>当前减伤倍率(1 = 无减免)。</summary>
@@ -52,24 +73,9 @@ namespace Kuros.Builds.Throw
             }
         }
 
-        /// <summary>持有投掷道具:家具槽优先(举起的一次性投掷物),否则当前选中快捷栏位;
-        /// 投掷冷却中(武器已出手)不算持有——与持物状态机判定同源。</summary>
-        private bool IsHoldingThrowable()
-        {
-            if (Actor is not SamplePlayer player) return false;
-            var inventory = player.InventoryComponent;
-            if (inventory == null) return false;
-
-            var stack = inventory.HasFurnitureItem
-                ? inventory.FurnitureSlotStack
-                : inventory.GetSelectedQuickBarStack();
-            if (stack == null || stack.IsEmpty || stack.IsThrowOnCooldown) return false;
-            return stack.Item.IsThrowable;
-        }
-
         private void Apply()
         {
-            if (Actor == null || _applied) return;
+            if (_applied) return;
             _storedImmunities = Actor.ActiveImmunities;
             _storedIgnoreHitState = Actor.IgnoreHitStateOnDamage;
             _storedDamageMultiplier = Actor.IncomingDamageMultiplier;
@@ -81,7 +87,7 @@ namespace Kuros.Builds.Throw
 
         private void Restore()
         {
-            if (Actor == null || !_applied) return;
+            if (!_applied || !IsInstanceValid(Actor)) return;
             Actor.ActiveImmunities = _storedImmunities;
             Actor.IgnoreHitStateOnDamage = _storedIgnoreHitState;
             Actor.IncomingDamageMultiplier = _storedDamageMultiplier;
@@ -90,6 +96,7 @@ namespace Kuros.Builds.Throw
 
         public override void OnRemoved()
         {
+            BindInventory(null);
             Restore(); // 效果被移除(死亡清理/换核心)时兜底还原
             base.OnRemoved();
         }

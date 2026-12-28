@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3 uid="uid://ch7507iroiljg"]
 
 [ext_resource type="Script" uid="uid://j8pkrbqnjh1d" path="res://scripts/ui/EscapeHUD.cs" id="1"]
-[ext_resource type="PackedScene" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="key_hint_display"]
+[ext_resource type="PackedScene" uid="uid://c827qhlnkfo6p" path="res://scenes/ui/components/InteractionKeyHint.tscn" id="key_hint_display"]
 
 [node name="EscapeHud" type="Control"]
 z_index = 10
@@ -49,11 +49,18 @@ grow_vertical = 2
 theme_override_constants/separation = 18
 
 [node name="Instruction" type="Label" parent="Overlay/CenterContainer/Panel/VBox"]
+visible = false
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 48
 text = "按 A 和 D 挣脱"
 horizontal_alignment = 1
+
+[node name="KeyHintDisplay" parent="Overlay/CenterContainer/Panel/VBox/Instruction" instance=ExtResource("key_hint_display")]
+texture_filter = 2
+layout_mode = 1
+pivot_offset = Vector2(153.5, 33.5)
+PreviewKey = "A"
 
 [node name="TimerBar" type="ProgressBar" parent="Overlay/CenterContainer/Panel/VBox"]
 layout_mode = 2
@@ -62,6 +69,7 @@ max_value = 1.0
 value = 1.0
 
 [node name="TimerLabel" type="Label" parent="Overlay/CenterContainer/Panel/VBox"]
+visible = false
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 28
@@ -86,6 +94,14 @@ mouse_filter = 1
 theme_override_font_sizes/font_size = 96
 text = "A"
 
+[node name="KeyHintDisplay" parent="Overlay/CenterContainer/Panel/VBox/HBox/LeftBox/ButtonLeft" instance=ExtResource("key_hint_display")]
+texture_filter = 2
+layout_mode = 1
+pivot_offset = Vector2(100, 80)
+KeyOnly = true
+ActionName = "move_left"
+PreviewKey = "A"
+
 [node name="LeftCounter" type="Label" parent="Overlay/CenterContainer/Panel/VBox/HBox/LeftBox"]
 layout_mode = 2
 size_flags_horizontal = 4
@@ -105,22 +121,17 @@ mouse_filter = 1
 theme_override_font_sizes/font_size = 96
 text = "D"
 
+[node name="KeyHintDisplay" parent="Overlay/CenterContainer/Panel/VBox/HBox/RightBox/ButtonRight" instance=ExtResource("key_hint_display")]
+texture_filter = 2
+layout_mode = 1
+pivot_offset = Vector2(100, 80)
+KeyOnly = true
+ActionName = "move_right"
+PreviewKey = "D"
+
 [node name="RightCounter" type="Label" parent="Overlay/CenterContainer/Panel/VBox/HBox/RightBox"]
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 28
 text = "0/0"
 horizontal_alignment = 1
-
-[node name="KeyHintDisplay" parent="Overlay/CenterContainer/Panel/VBox/Instruction" instance=ExtResource("key_hint_display")]
-PreviewKey = "A"
-
-[node name="KeyHintDisplay" parent="Overlay/CenterContainer/Panel/VBox/HBox/LeftBox/ButtonLeft" instance=ExtResource("key_hint_display")]
-KeyOnly = true
-ActionName = "move_left"
-PreviewKey = "A"
-
-[node name="KeyHintDisplay" parent="Overlay/CenterContainer/Panel/VBox/HBox/RightBox/ButtonRight" instance=ExtResource("key_hint_display")]
-KeyOnly = true
-ActionName = "move_right"
-PreviewKey = "D"

@@ -1,4 +1,4 @@
-[gd_scene load_steps=61 format=3 uid="uid://dstgcw0tto5oa"]
+[gd_scene load_steps=71 format=3 uid="uid://dstgcw0tto5oa"]
 
 [ext_resource type="Script" uid="uid://cra7y7mt0x1j8" path="res://scripts/managers/CameraZoneArea.cs" id="1_7ummj"]
 [ext_resource type="Script" uid="uid://cbui22isww64v" path="res://scripts/systems/cutscene/CutsceneTrigger.cs" id="2_o3k7i"]
@@ -15,6 +15,7 @@
 [ext_resource type="Texture2D" uid="uid://dme4jeu32g0kg" path="res://assets/environments/scene_1_home/房间2洞洞板.png" id="12_0qijd"]
 [ext_resource type="PackedScene" uid="uid://mwpdlx1yup0k" path="res://scenes/actors/etc/EnemySpawnConsole.tscn" id="13_2vmef"]
 [ext_resource type="PackedScene" uid="uid://b2qglqqxo0c4b" path="res://scenes/builds/CoreParcel.tscn" id="14_o3k7i"]
+[ext_resource type="PackedScene" uid="uid://ioxt8k1lnsxw" path="res://scenes/environments/trans_belt_fwd.tscn" id="15_4812a"]
 [ext_resource type="PackedScene" uid="uid://dmqi6co8gtn0l" path="res://scenes/weapons/Weapon_Brawl_discoBall.tscn" id="17_oobfl"]
 [ext_resource type="PackedScene" uid="uid://ctpw5uqly3yu5" path="res://scenes/weapons/Weapon_Brawl_mechGlove.tscn" id="18_4812a"]
 [ext_resource type="PackedScene" uid="uid://bhjc0grsl76ep" path="res://scenes/weapons/Weapon_Brawl_riotBracer.tscn" id="19_lu3nq"]
@@ -36,16 +37,21 @@
 [ext_resource type="PackedScene" uid="uid://dco3a60ge2arj" path="res://scenes/weapons/Weapon_Throw_briefcase.tscn" id="35_7ysab"]
 [ext_resource type="PackedScene" uid="uid://elnc1v25l2w1" path="res://scenes/weapons/Weapon_Throw_eCore.tscn" id="36_2h5mv"]
 [ext_resource type="Script" uid="uid://b2ljc7aqvo6al" path="res://scripts/environments/ElevatorSceneLoader.cs" id="37_6h2kq"]
-[ext_resource type="PackedScene" uid="uid://dqb7hct2obgg5" path="res://scenes/items/Furniture_A_bedA.tscn" id="38_fdxhs"]
-[ext_resource type="PackedScene" uid="uid://xr3dxjuou057" path="res://scenes/items/Furniture_A_chairOfficeA.tscn" id="39_3yao7"]
-[ext_resource type="PackedScene" uid="uid://daox4k6bu5oqt" path="res://scenes/items/Furniture_A_sofaB.tscn" id="40_7gqg0"]
 [ext_resource type="Texture2D" uid="uid://brjaqxel52a2o" path="res://assets/BuildIcon/icon.svg" id="40_21m0k"]
-[ext_resource type="PackedScene" uid="uid://dugfq8qy1okf1" path="res://scenes/items/Furniture_A_chairOfficeB.tscn" id="41_y44s2"]
-[ext_resource type="PackedScene" uid="uid://dnd4yojmot241" path="res://scenes/environments/HorIntWalll_Normal_Destroyable.tscn" id="42_hxrfn"]
-[ext_resource type="PackedScene" uid="uid://dd1hyy3hp10h6" path="res://scenes/environments/VerIntWall_Normal_Destroyable.tscn" id="43_mfk2f"]
-[ext_resource type="PackedScene" uid="uid://d7oxw7fsq2i3" path="res://scenes/environments/jar_mozhua.tscn" id="45_4812a"]
-[ext_resource type="PackedScene" uid="uid://dljq0wjncyrhy" path="res://scenes/environments/reward_chest.tscn" id="46_4812a"]
-[ext_resource type="PackedScene" uid="uid://cb18akw16kvqe" path="res://resources/effects/Coin.tscn" id="47_lu3nq"]
+[ext_resource type="Script" uid="uid://dfgtff7mly02w" path="res://scripts/items/ItemDefinition.cs" id="40_nr150"]
+[ext_resource type="Resource" uid="uid://csb5yy1f5vrux" path="res://resources/items/Furniture_B_CautionTape_fwd.tres" id="41_qipqx"]
+[ext_resource type="Resource" uid="uid://dk0elp4npvlfe" path="res://resources/items/Furniture_B_CautionTape_side.tres" id="42_aurgl"]
+[ext_resource type="Resource" uid="uid://cn21pfck4kphv" path="res://resources/items/Furniture_B_ChairA.tres" id="43_d37ep"]
+[ext_resource type="Resource" uid="uid://bfd5mxwktenr7" path="res://resources/items/Furniture_B_ChairA_fwd.tres" id="44_e0l6p"]
+[ext_resource type="Resource" uid="uid://c418pn4l18277" path="res://resources/items/Furniture_B_GarbageCanA.tres" id="45_1daij"]
+[ext_resource type="PackedScene" uid="uid://docr1ekudkrj8" path="res://scenes/environments/trans_belt.tscn" id="45_oobfl"]
+[ext_resource type="Resource" uid="uid://da0dr55uniohf" path="res://resources/items/Furniture_B_PlantA.tres" id="46_uhgxd"]
+[ext_resource type="Resource" uid="uid://20fihucb0unh" path="res://resources/items/Furniture_C_ChairB.tres" id="47_cgmc7"]
+[ext_resource type="Resource" uid="uid://ch74ri6rwmyfb" path="res://resources/items/Furniture_C_ChairB_fwd.tres" id="48_l6k0d"]
+[ext_resource type="PackedScene" uid="uid://43h70wufo0rw" path="res://scenes/environments/trans_belt_machine_fwd.tscn" id="48_o6peg"]
+[ext_resource type="Resource" uid="uid://byor6k72b6wme" path="res://resources/items/Furniture_D_ChairOfficeC.tres" id="49_avsrj"]
+[ext_resource type="Resource" uid="uid://cy8k63ivvjr1o" path="res://resources/items/Furniture_D_Drone.tres" id="50_7ysab"]
+[ext_resource type="Resource" uid="uid://bi2hceu27x35e" path="res://resources/items/Furniture_D_WaterMachineA.tres" id="51_2h5mv"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1mlw7"]
 size = Vector2(5800, 3050)
@@ -92,6 +98,22 @@ polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Arr
 outlines = Array[PackedVector2Array]([PackedVector2Array(-2769, -1183, 2486, -1224, 2485, 1762, -2791, 1767)])
 source_geometry_mode = 2
 agent_radius = 80.0
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_mfmhu"]
+resource_local_to_scene = true
+size = Vector2(300, 240)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_g7e7r"]
+resource_local_to_scene = true
+size = Vector2(300, 240)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_7r2as"]
+resource_local_to_scene = true
+size = Vector2(300, 240)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_nr150"]
+resource_local_to_scene = true
+size = Vector2(300, 240)
 
 [node name="Test_begin" type="Node2D"]
 y_sort_enabled = true
@@ -236,6 +258,7 @@ LoadDistance = 2000.0
 position = Vector2(0, 340)
 
 [node name="floor" type="Sprite2D" parent="Environments"]
+z_index = -11
 texture = SubResource("CompressedTexture2D_k6rem")
 
 [node name="wall1" type="Sprite2D" parent="Environments"]
@@ -302,6 +325,7 @@ position = Vector2(-2880, 1361.5)
 shape = SubResource("RectangleShape2D_jy3vb")
 
 [node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
+visible = false
 position = Vector2(122, -196)
 navigation_polygon = SubResource("NavigationPolygon_ka7vx")
 
@@ -312,7 +336,7 @@ PlayerRespawnPointPath = NodePath("../PlayerSpawnPoint")
 SpawnedEnemiesDropLoot = true
 
 [node name="CoreParcel" parent="." instance=ExtResource("14_o3k7i")]
-position = Vector2(-1690, 574)
+position = Vector2(-1884, 1035)
 
 [node name="center" type="Sprite2D" parent="."]
 z_index = 10
@@ -321,45 +345,55 @@ texture = ExtResource("40_21m0k")
 
 [node name="WeaponBrawlDiscoBall" parent="." instance=ExtResource("17_oobfl")]
 position = Vector2(-2146, -1036)
-
-[node name="WeaponBrawlDiscoBall2" parent="." instance=ExtResource("17_oobfl")]
-position = Vector2(-2156, -692)
+UnpickedLifetime = 300.0
 
 [node name="WeaponBrawlMechGlove" parent="." instance=ExtResource("18_4812a")]
 position = Vector2(-2162, -894)
+UnpickedLifetime = 300.0
 
 [node name="WeaponBrawlRiotBracer" parent="." instance=ExtResource("19_lu3nq")]
 position = Vector2(-1875, -1042)
+UnpickedLifetime = 300.0
 
 [node name="WeaponBrawlRiotGlove" parent="." instance=ExtResource("20_o6peg")]
 position = Vector2(-1884, -897)
+UnpickedLifetime = 300.0
 
 [node name="WeaponSlashBaguette" parent="." instance=ExtResource("21_e5wt5")]
 position = Vector2(-1546, -881)
+UnpickedLifetime = 300.0
 
 [node name="WeaponSlashBarrierGate" parent="." instance=ExtResource("22_bsvo7")]
 position = Vector2(-1374, -1038)
+UnpickedLifetime = 300.0
 
 [node name="WeaponSlashBunnySword" parent="." instance=ExtResource("23_5frih")]
 position = Vector2(-927, -886)
+UnpickedLifetime = 300.0
 
 [node name="WeaponSlashExpandBaton" parent="." instance=ExtResource("24_7r2as")]
 position = Vector2(-1221, -876)
+UnpickedLifetime = 300.0
 
 [node name="WeaponSlashViolinBow" parent="." instance=ExtResource("25_nr150")]
 position = Vector2(-660, -880)
+UnpickedLifetime = 300.0
 
 [node name="WeaponStabCorkscrew" parent="." instance=ExtResource("26_qipqx")]
 position = Vector2(-367, -874)
+UnpickedLifetime = 300.0
 
 [node name="WeaponStabDrill" parent="." instance=ExtResource("27_aurgl")]
 position = Vector2(-377, -1030)
+UnpickedLifetime = 300.0
 
 [node name="WeaponStabUmbrella" parent="." instance=ExtResource("28_d37ep")]
 position = Vector2(-803, -1014)
+UnpickedLifetime = 300.0
 
 [node name="WeaponStabLaserPointer" parent="." instance=ExtResource("29_e0l6p")]
 position = Vector2(-22, -898)
+UnpickedLifetime = 300.0
 
 [node name="WeaponThrowGravityGrenade" parent="." instance=ExtResource("30_1daij")]
 position = Vector2(-27, -1039)
@@ -379,73 +413,63 @@ position = Vector2(1480, -973.0001)
 [node name="WeaponThrowBriefcase" parent="." instance=ExtResource("35_7ysab")]
 position = Vector2(1924, -921.0001)
 
-[node name="WeaponThrowBriefcase2" parent="." instance=ExtResource("35_7ysab")]
-position = Vector2(1744, -642)
-
 [node name="WeaponThrowECore" parent="." instance=ExtResource("36_2h5mv")]
 position = Vector2(2205, -940)
 
-[node name="WeaponThrowECore2" parent="." instance=ExtResource("36_2h5mv")]
-position = Vector2(2208, -705)
+[node name="trans_belt_machine_fwd" parent="." node_paths=PackedStringArray("LeftSpawnPoint", "LeftIntakeShape", "RightSpawnPoint", "RightIntakeShape") instance=ExtResource("48_o6peg")]
+position = Vector2(1907, -12)
+LeftMode = 0
+LeftEnabled = true
+LeftSpawnPoint = NodePath("LeftPort/SpawnPoint")
+LeftIntervalSeconds = 5.0
+LeftFurniturePool = Array[ExtResource("40_nr150")]([ExtResource("42_aurgl"), ExtResource("43_d37ep"), ExtResource("44_e0l6p"), ExtResource("45_1daij"), ExtResource("46_uhgxd"), ExtResource("47_cgmc7"), ExtResource("48_l6k0d"), ExtResource("49_avsrj"), ExtResource("50_7ysab"), ExtResource("51_2h5mv")])
+LeftClearanceShape = SubResource("RectangleShape2D_mfmhu")
+LeftObstacleMask = 15
+LeftIntakeShape = NodePath("LeftPort/SpawnPoint/IntakeArea/CollisionShape2D")
+LeftIntakeSeconds = 0.35
+RightMode = 2
+RightEnabled = true
+RightSpawnPoint = NodePath("RightPort/SpawnPoint")
+RightIntervalSeconds = 3.0
+RightFurniturePool = Array[ExtResource("40_nr150")]([ExtResource("41_qipqx"), ExtResource("42_aurgl"), ExtResource("43_d37ep"), ExtResource("44_e0l6p"), ExtResource("45_1daij"), ExtResource("46_uhgxd"), ExtResource("47_cgmc7"), ExtResource("48_l6k0d"), ExtResource("49_avsrj"), ExtResource("50_7ysab"), ExtResource("51_2h5mv")])
+RightClearanceShape = SubResource("RectangleShape2D_g7e7r")
+RightObstacleMask = 15
+RightIntakeShape = NodePath("RightPort/SpawnPoint/IntakeArea/CollisionShape2D")
+RightIntakeSeconds = 0.35
 
-[node name="FurnitureBedA" parent="." instance=ExtResource("38_fdxhs")]
-position = Vector2(-2246, 972)
+[node name="trans_belt" parent="." instance=ExtResource("45_oobfl")]
+position = Vector2(529, 63)
 
-[node name="FurnitureChairOfficeA" parent="." instance=ExtResource("39_3yao7")]
-position = Vector2(-1428, -418)
+[node name="trans_belt_fwd" parent="." instance=ExtResource("15_4812a")]
+position = Vector2(1319, -50)
+Direction = Vector2(-1, 0)
 
-[node name="FurnitureSofaB" parent="." instance=ExtResource("40_7gqg0")]
-position = Vector2(1606, 1234)
+[node name="trans_belt_fwd2" parent="." instance=ExtResource("15_4812a")]
+position = Vector2(710, 845)
 
-[node name="WeaponThrowEmojiBomb2" parent="." instance=ExtResource("33_l6k0d")]
-position = Vector2(793, -689)
+[node name="trans_belt2" parent="." instance=ExtResource("45_oobfl")]
+position = Vector2(531, 496)
 
-[node name="FurnitureChairOfficeB" parent="." instance=ExtResource("41_y44s2")]
-position = Vector2(-1625, 1071)
+[node name="trans_belt_fwd3" parent="." instance=ExtResource("15_4812a")]
+position = Vector2(1670, 846)
 
-[node name="Jar_mozhua" parent="." instance=ExtResource("45_4812a")]
-position = Vector2(1343, -147)
-
-[node name="Coin" parent="." instance=ExtResource("47_lu3nq")]
-position = Vector2(-1095, 771)
-
-[node name="Coin2" parent="." instance=ExtResource("47_lu3nq")]
-position = Vector2(-810, 748)
-
-[node name="Coin3" parent="." instance=ExtResource("47_lu3nq")]
-position = Vector2(-1114, 1024)
-
-[node name="Coin4" parent="." instance=ExtResource("47_lu3nq")]
-position = Vector2(-838, 955)
-
-[node name="Coin5" parent="." instance=ExtResource("47_lu3nq")]
-position = Vector2(-990, 459)
-
-[node name="Coin6" parent="." instance=ExtResource("47_lu3nq")]
-position = Vector2(-981, 808)
-
-[node name="HorIntWall_C_Destroyable" parent="." instance=ExtResource("42_hxrfn")]
-position = Vector2(-763, -2)
-
-[node name="VerIntWall_C_Destroyable" parent="." instance=ExtResource("43_mfk2f")]
-position = Vector2(410, 530)
-
-[node name="RewardChest" parent="." instance=ExtResource("46_4812a")]
-position = Vector2(-476, 575)
-StartsLocked = false
-
-[node name="RewardChest2" parent="." instance=ExtResource("46_4812a")]
-position = Vector2(-1288, 573)
-StartsLocked = false
-
-[node name="RewardChest3" parent="." instance=ExtResource("46_4812a")]
-position = Vector2(25, 580)
-StartsLocked = false
-
-[node name="RewardChest4" parent="." instance=ExtResource("46_4812a")]
-position = Vector2(-880, 578)
-StartsLocked = false
-
-[node name="RewardChest5" parent="." instance=ExtResource("46_4812a")]
-position = Vector2(-817, 1169)
-StartsLocked = false
+[node name="trans_belt_machine_fwd2" parent="." node_paths=PackedStringArray("LeftSpawnPoint", "LeftIntakeShape", "RightSpawnPoint", "RightIntakeShape") instance=ExtResource("48_o6peg")]
+position = Vector2(1923, 896)
+LeftMode = 1
+LeftEnabled = true
+LeftSpawnPoint = NodePath("LeftPort/SpawnPoint")
+LeftIntervalSeconds = 3.0
+LeftFurniturePool = Array[ExtResource("40_nr150")]([ExtResource("42_aurgl"), ExtResource("43_d37ep"), ExtResource("44_e0l6p"), ExtResource("45_1daij"), ExtResource("46_uhgxd"), ExtResource("47_cgmc7"), ExtResource("48_l6k0d"), ExtResource("49_avsrj"), ExtResource("50_7ysab"), ExtResource("51_2h5mv")])
+LeftClearanceShape = SubResource("RectangleShape2D_7r2as")
+LeftObstacleMask = 15
+LeftIntakeShape = NodePath("LeftPort/SpawnPoint/IntakeArea/CollisionShape2D")
+LeftIntakeSeconds = 0.35
+RightMode = 2
+RightEnabled = true
+RightSpawnPoint = NodePath("RightPort/SpawnPoint")
+RightIntervalSeconds = 3.0
+RightFurniturePool = Array[ExtResource("40_nr150")]([ExtResource("41_qipqx"), ExtResource("42_aurgl"), ExtResource("43_d37ep"), ExtResource("44_e0l6p"), ExtResource("45_1daij"), ExtResource("46_uhgxd"), ExtResource("47_cgmc7"), ExtResource("48_l6k0d"), ExtResource("49_avsrj"), ExtResource("50_7ysab"), ExtResource("51_2h5mv")])
+RightClearanceShape = SubResource("RectangleShape2D_nr150")
+RightObstacleMask = 15
+RightIntakeShape = NodePath("RightPort/SpawnPoint/IntakeArea/CollisionShape2D")
+RightIntakeSeconds = 0.35

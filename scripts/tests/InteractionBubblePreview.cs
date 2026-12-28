@@ -1,6 +1,5 @@
 using Godot;
 using System.Linq;
-using Kuros.Core.Interactions;
 using Kuros.UI;
 using Kuros.Fx;
 

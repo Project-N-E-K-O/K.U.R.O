@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="AudioCue" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/audio/AudioCue.cs" id="script"]
+[ext_resource type="AudioStream" path="res://assets/audio/cooperation/coin_credit1.wav" id="s0"]
+[ext_resource type="AudioStream" path="res://assets/audio/cooperation/coin_credit2.wav" id="s1"]
+[ext_resource type="AudioStream" path="res://assets/audio/cooperation/coin_credit3.wav" id="s2"]
+
+[resource]
+script = ExtResource("script")
+CueId = "coin.credit"
+Stream = ExtResource("s0")
+Variants = Array[AudioStream]([ExtResource("s1"), ExtResource("s2")])
+VolumeDb = -11.6
+PitchJitter = 0.036
+Bus = "SFX"
+Priority = 58
+MaxSimultaneous = 3
+MinIntervalSeconds = 0.075
+Spatial = false

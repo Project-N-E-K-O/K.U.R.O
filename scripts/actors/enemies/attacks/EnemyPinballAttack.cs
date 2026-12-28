@@ -1,11 +1,12 @@
 using Godot;
+using System.Collections.Generic;
 using Kuros.Core;
 using Kuros.Core.Events;
 
 namespace Kuros.Actors.Enemies.Attacks
 {
 	/// <summary>
-	/// 弹球攻击。敌人自身化为弹球，朝玩家方向高速冲刺。
+	/// 弹球攻击。施放者朝当前行动目标高速冲刺。
 	/// 接触碰撞体后按入射角反射，每次命中造成伤害，持续时间结束后收尾。
 	/// </summary>
 	public partial class EnemyPinballAttack : EnemyAttackTemplate
@@ -28,11 +29,17 @@ namespace Kuros.Actors.Enemies.Attacks
 
 		private bool _isDashing;
 		private Vector2 _dashDirection = Vector2.Right;
+		protected override Vector2 ContactDirection => _dashDirection;
 		private float _currentSpeed;
+		// 衰减、反弹重置和速度上下限都使用动作时间。提交物理速度时才换算一次。
+		private Vector2 DashVelocity => _dashDirection * (_currentSpeed * ActionRate);
 		private int _bounceCount;
 		private float _bounceCooldownRemaining;
 		private bool _canDealDamage;
 		private float _dashTimeElapsed;
+		private AttackContext? _dashContext;
+		private HashSet<ulong> _contacts = new();
+		private HashSet<ulong> _currentContacts = new();
 
 		protected override void OnInitialized()
 		{
@@ -40,7 +47,7 @@ namespace Kuros.Actors.Enemies.Attacks
 			SetPhysicsProcess(true);
 		}
 
-		/// <summary>选招用的检测：玩家在 TriggerAreaPath 指定的区内（未配置 = 不限制）。</summary>
+		/// <summary>选招时检查当前目标是否处于已配置的触发区。</summary>
 		protected override bool IsPlayerInDetectionRangeCore() => IsPlayerInTriggerArea();
 
 		protected override void OnAttackStarted()
@@ -53,7 +60,7 @@ namespace Kuros.Actors.Enemies.Attacks
 			_canDealDamage = MinBounceTimeBeforeDamage <= 0f;
 			_dashTimeElapsed = 0f;
 
-			ConnectAttackAreaSignals();
+			_contacts.Clear();
 			GameActor.AnyDamageTaken += OnAnyDamageTaken;
 		}
 
@@ -65,35 +72,96 @@ namespace Kuros.Actors.Enemies.Attacks
 				Enemy.Velocity = Vector2.Zero;
 		}
 
-		// 生效阶段：计算朝玩家方向、设初速、启动弹射、处理已在区域内的对象
+		// 弹射启动时锁定方向，处理已在区域内的对象。
 		protected override void OnActivePhase()
 		{
 			if (Enemy == null) return;
 
-			Vector2 toPlayer = Player != null
-				? (Player.GlobalPosition - Enemy.GlobalPosition).Normalized()
+			_dashContext = Enemy.CombatProfile == null ? null : AttackContext.Capture(Enemy);
+			if (Enemy.CombatProfile != null && _dashContext == null) return;
+			Vector2 direction = Enemy.CombatTarget is { } target
+				? (target.GlobalPosition - Enemy.GlobalPosition).Normalized()
 				: (Enemy.FacingRight ? Vector2.Right : Vector2.Left);
-			if (toPlayer == Vector2.Zero)
-				toPlayer = Enemy.FacingRight ? Vector2.Right : Vector2.Left;
+			if (direction == Vector2.Zero)
+				direction = Enemy.FacingRight ? Vector2.Right : Vector2.Left;
 
-			_dashDirection = toPlayer;
+			_dashDirection = direction;
 			_currentSpeed = PinballMaxSpeed;
-			Enemy.Velocity = _dashDirection * _currentSpeed;
+			Enemy.Velocity = DashVelocity;
 			_isDashing = true;
 
-			ProcessInitialOverlaps();
+			CheckContacts();
 		}
 
-		// 处理信号连接前已处于 PinballArea 内的对象（BodyEntered/AreaEntered 只对新进入者触发）
-		private void ProcessInitialOverlaps()
+		// 启动帧和飞行帧使用同一批重叠数据。以接收者为单位记住接触，整帧离开后才可再次命中。
+		private void CheckContacts()
 		{
-			if (AttackArea == null || Enemy == null) return;
+			if (!IsInstanceValid(AttackArea) || !AttackArea!.IsInsideTree()) return;
+			_currentContacts.Clear();
+			if (_dashContext is { } context)
+			{
+				foreach (var actor in context.TargetsInArea(AttackArea))
+				{
+					if (!_isDashing) break;
+					if (!NewContact(actor)) continue;
+					if (_bounceCooldownRemaining <= 0f)
+						Reflect(ResolveBounceNormal(actor, actor.GlobalPosition));
+					if (_canDealDamage)
+						ResolveDeploymentContact(context, actor, GetDamage(), Enemy.GlobalPosition,
+							(actor.GlobalPosition - Enemy.GlobalPosition).Normalized());
+				}
+			}
+			else
+			{
+				foreach (var body in AttackArea.GetOverlappingBodies())
+					CheckContact(body);
+				foreach (var area in AttackArea.GetOverlappingAreas())
+					CheckContact(area);
+			}
+			(_contacts, _currentContacts) = (_currentContacts, _contacts);
+		}
 
-			foreach (var body in AttackArea.GetOverlappingBodies())
-				OnAttackAreaBodyEntered(body);
+		private bool NewContact(Node receiver)
+		{
+			ulong id = receiver.GetInstanceId();
+			return _currentContacts.Add(id) && !_contacts.Contains(id);
+		}
 
-			foreach (var area in AttackArea.GetOverlappingAreas())
-				OnAttackAreaAreaEntered(area);
+		private void CheckContact(Node2D collider)
+		{
+			if (!_isDashing || !IsInstanceValid(collider) || collider.IsQueuedForDeletion()
+				|| !AllowSelfDamage && DamageDispatcher.BelongsToActor(collider, Enemy)) return;
+
+			var receiver = DamageDispatcher.ResolveDamageReceiver(collider, TargetableFactions);
+			// 保留无伤害接收器的实体墙反弹。警戒、攻击、抓取等附属 Area 不参与。
+			if (receiver == null)
+			{
+				if (collider is Area2D or GameActor) return;
+				receiver = collider;
+			}
+			if (!AttackContext.SameRoom(Enemy, receiver as Node2D ?? collider)) return;
+
+			if (receiver is IPassThroughHitReceiver { FeedbackArea: { } hit })
+			{
+				if (hit == collider && NewContact(receiver) && _canDealDamage)
+					DamageDispatcher.DealDamage(hit, GetDamage(), Enemy.GlobalPosition, Enemy,
+						DamageSource.MeleeContact, TargetableFactions, AllowSelfDamage, AttackArea, _dashDirection,
+						impact: ContactImpact(hit));
+				return;
+			}
+
+			if (receiver is GameActor actor)
+			{
+				if (!AttackContext.Live(actor) || (collider is Area2D && collider != actor.CombatHitArea)
+					|| !actor.IsHitByArea(AttackArea)) return;
+			}
+			if (!NewContact(receiver)) return;
+			if (_bounceCooldownRemaining <= 0f)
+				Reflect(ResolveBounceNormal(receiver, collider.GlobalPosition));
+			if (_canDealDamage && DamageDispatcher.DealDamage(collider, GetDamage(), Enemy.GlobalPosition, Enemy,
+				DamageSource.MeleeContact, TargetableFactions, AllowSelfDamage, AttackArea, _dashDirection,
+				requireAcceptedDamage: true) && IsInstanceValid(receiver))
+				TryApplyKnockback(receiver);
 		}
 
 		// 恢复阶段：停止弹射与移动
@@ -105,17 +173,19 @@ namespace Kuros.Actors.Enemies.Attacks
 				Enemy.Velocity = Vector2.Zero;
 		}
 
-		// 攻击完全结束：断开信号、取消事件订阅
+		// 攻击完全结束：清除接触记录、取消事件订阅
 		protected override void OnAttackFinished()
 		{
 			base.OnAttackFinished();
+			_dashContext = null;
+			_contacts.Clear();
 			// 清冲刺状态与残留速度：dash 中被打断（眩晕/冰冻）会跳过 Recovery，
 			// _isDashing 残留 true 会让 _PhysicsProcess 在后续攻击期间持续运行
 			_isDashing = false;
 			if (Enemy != null)
 				Enemy.Velocity = Vector2.Zero;
 			GameActor.AnyDamageTaken -= OnAnyDamageTaken;
-			DisconnectAttackAreaSignals();
+			_currentContacts.Clear();
 		}
 
 		// 每帧更新：速度衰减、墙壁反弹（GetLastSlideCollision）、超时结束、维护速度
@@ -130,14 +200,14 @@ namespace Kuros.Actors.Enemies.Attacks
 
 			if (!_isDashing) return;
 
-			float dt = (float)delta;
+			float dt = (float)delta * ActionRate;
 			_bounceCooldownRemaining -= dt;
 			_dashTimeElapsed += dt;
 
 			if (!_canDealDamage && _dashTimeElapsed >= MinBounceTimeBeforeDamage)
 				_canDealDamage = true;
 
-			if (_dashTimeElapsed >= PinballDuration)
+			if (_dashTimeElapsed >= PinballDuration || _dashContext?.IsCancelled == true)
 			{
 				FinishDash();
 				return;
@@ -145,6 +215,8 @@ namespace Kuros.Actors.Enemies.Attacks
 
 			// 速度衰减：每秒减少 SpeedDecayPerSecond，不低于 PinballMinSpeed
 			_currentSpeed = Mathf.Max(PinballMinSpeed, _currentSpeed - SpeedDecayPerSecond * dt);
+			CheckContacts();
+			if (!_isDashing) return;
 
 			// 墙壁反弹：利用 MoveAndSlide 物理引擎的实际碰撞法线（全向覆盖）
 			if (AllowWallBounce && _bounceCooldownRemaining <= 0f)
@@ -158,65 +230,11 @@ namespace Kuros.Actors.Enemies.Attacks
 				}
 			}
 
-			Enemy.Velocity = _dashDirection * _currentSpeed;
+			Enemy.Velocity = DashVelocity;
 		}
 
 		// 弹射期间挂起 Active 阶段（由 _isDashing 控制退出时机）
 		protected override bool ShouldHoldActivePhase() => _isDashing;
-
-		// Body 进入 PinballArea：HitArea 守卫 → 解析法线 → 弹射 → 伤害 → 击退
-		private void OnAttackAreaBodyEntered(Node body)
-		{
-			if (!_isDashing || Enemy == null) return;
-
-			if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(body, Enemy)) return;
-
-			// 只对命中目标 HitArea 的接触产生反应（忽略 GrabArea 等非受击区域）
-			if (body is GameActor actor && AttackArea != null && !actor.IsHitByArea(AttackArea))
-				return;
-
-			Vector2 enemyPos = Enemy.GlobalPosition;
-			Vector2 hitPos = body is Node2D nd ? nd.GlobalPosition : enemyPos;
-			Vector2 normal = ResolveBounceNormal(body, hitPos);
-
-			if (_bounceCooldownRemaining <= 0f)
-				Reflect(normal);
-
-			if (!_canDealDamage) return;
-
-			bool dealt = DamageDispatcher.DealDamage(body, GetDamage(), enemyPos, Enemy,
-				DamageSource.MeleeContact, TargetableFactions, AllowSelfDamage, AttackArea, _dashDirection);
-			if (!dealt) return;
-
-			TryApplyKnockback(body);
-		}
-
-		// Area 进入 PinballArea：HitArea 守卫 → 解析法线 → 弹射 → 伤害 → 击退
-		private void OnAttackAreaAreaEntered(Area2D area)
-		{
-			if (!_isDashing || Enemy == null) return;
-
-			var target = area.Owner ?? area;
-			if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(target, Enemy)) return;
-
-			// 只对命中目标 HitArea 的接触产生反应（跳过 GrabArea 等非受击区域）
-			if (target is GameActor actor && AttackArea != null && !actor.IsHitByArea(AttackArea))
-				return;
-
-			Vector2 enemyPos = Enemy.GlobalPosition;
-			Vector2 normal = ResolveBounceNormal(target, area.GlobalPosition);
-
-			if (_bounceCooldownRemaining <= 0f)
-				Reflect(normal);
-
-			if (!_canDealDamage) return;
-
-			bool dealt = DamageDispatcher.DealDamage(target, GetDamage(), enemyPos, Enemy,
-				DamageSource.MeleeContact, TargetableFactions, AllowSelfDamage, AttackArea, _dashDirection);
-			if (!dealt) return;
-
-			TryApplyKnockback(area.Owner);
-		}
 
 		// enemy 在弹射期间受到伤害时：弹射速度重置为满速
 		private void OnAnyDamageTaken(GameActor victim, GameActor? attacker, int damage)
@@ -253,7 +271,7 @@ namespace Kuros.Actors.Enemies.Attacks
 
 			_currentSpeed = PinballMaxSpeed;
 			if (Enemy != null)
-				Enemy.Velocity = _dashDirection * _currentSpeed;
+				Enemy.Velocity = DashVelocity;
 		}
 
 		// 对被命中目标施加位移驱动击退（duration 内滑完 distance，受击方 Hit 状态消费）
@@ -278,32 +296,10 @@ namespace Kuros.Actors.Enemies.Attacks
 			ForceEnterRecoveryPhase();
 		}
 
-		// 连接接触判定带（基类 AttackAreaPath 解析结果）的 BodyEntered/AreaEntered 信号
-		private bool _attackAreaSignalsConnected;
-		private void ConnectAttackAreaSignals()
-		{
-			if (_attackAreaSignalsConnected || AttackArea == null || !IsInstanceValid(AttackArea)) return;
-			AttackArea.BodyEntered += OnAttackAreaBodyEntered;
-			AttackArea.AreaEntered += OnAttackAreaAreaEntered;
-			_attackAreaSignalsConnected = true;
-		}
-
-		// 断开 PinballArea 的 BodyEntered/AreaEntered 信号
-		private void DisconnectAttackAreaSignals()
-		{
-			if (_attackAreaSignalsConnected && IsInstanceValid(AttackArea))
-			{
-				AttackArea!.BodyEntered -= OnAttackAreaBodyEntered;
-				AttackArea.AreaEntered -= OnAttackAreaAreaEntered;
-			}
-			_attackAreaSignalsConnected = false;
-		}
-
-		// 节点退出时清理信号连接与事件订阅
 		public override void _ExitTree()
 		{
 			GameActor.AnyDamageTaken -= OnAnyDamageTaken;
-			DisconnectAttackAreaSignals();
+			_currentContacts.Clear();
 			base._ExitTree();
 		}
 	}

@@ -1,4 +1,5 @@
 using Godot;
+using Kuros.Core;
 
 namespace Kuros.Actors.Enemies.Attacks
 {
@@ -13,6 +14,8 @@ namespace Kuros.Actors.Enemies.Attacks
     /// </summary>
     public partial class EnemyF1RogueAITurretAttackController : EnemyFatigueAttackControllerBase
     {
+        internal event System.Action? ChildWarmupStarted;
+
         [ExportCategory("Empower Attack Selection")]
         /// <summary>仅普通状态允许的攻击名。留空保持未接入强化的炮位原行为。</summary>
         [Export] public string[] NormalOnlyAttackNames { get; set; } = System.Array.Empty<string>();
@@ -27,11 +30,37 @@ namespace Kuros.Actors.Enemies.Attacks
         public int NormalAttacksBeforeJarAssist { get; set; } = 3;
 
         private int _normalAttacksSinceJarAssist;
+        private const string HeavyFireGroup = "rogue_turret_heavy_fire";
+        /// <summary>仅回防时启用的附加形状。核心、独立炮台和投影保留原来的有效射程。</summary>
+        [Export] public Godot.Collections.Array<CollisionShape2D> WingDetectionShapes { get; set; } = new();
+        private bool _wingRange;
+
+        public override void _PhysicsProcess(double delta)
+        {
+            bool defending = Enemy is EnemyF1RogueAITurret { IsDefendingWing: true, IsAIShutdown: false };
+            if (_wingRange != defending)
+            {
+                _wingRange = defending;
+                foreach (var shape in WingDetectionShapes)
+                    if (IsInstanceValid(shape)) shape.Disabled = !defending;
+            }
+            base._PhysicsProcess(delta);
+        }
+
+        private bool CoreHeavyFire(EnemyAttackTemplate attack)
+            => attack is EnemyF1RogueAITurretSimpleMeleeAttack { UsesHeavyFireSlot: true }
+            && Enemy is EnemyF1RogueAITurret { CombatProfile: null, HomeRoom: not null, IsDefendingWing: false };
 
         protected override bool IsAttackAllowed(EnemyAttackTemplate attack)
         {
             if (!base.IsAttackAllowed(attack)) return false;
-            if (attack is JarAssistAttack && _normalAttacksSinceJarAssist < NormalAttacksBeforeJarAssist)
+            // 选招和真正起手均会调用，覆盖同帧已各自排队的两台守卫。过载不占此组。
+            if (CoreHeavyFire(attack))
+                foreach (var node in GetTree().GetNodesInGroup(HeavyFireGroup))
+                    if (node is EnemyF1RogueAITurretAttackController other && other != this && other.IsRunning
+                        && AttackContext.SameRoom(Enemy, other.Enemy)) return false;
+            if (attack is JarAssistAttack && (Enemy?.CombatProfile != null ||
+                _normalAttacksSinceJarAssist < NormalAttacksBeforeJarAssist))
                 return false;
             if (RequireMeleeReadyBeforeQueue && attack is EnemyF1RogueAITurretMeleeAttack
                 && !attack.CanStart()) return false;
@@ -46,12 +75,20 @@ namespace Kuros.Actors.Enemies.Attacks
 
         protected override void OnChildAttackStarted(EnemyAttackTemplate attack)
         {
+            if (attack.CurrentPhase == AttackPhase.Warmup) ChildWarmupStarted?.Invoke();
+            if (CoreHeavyFire(attack)) AddToGroup(HeavyFireGroup);
             if (attack is JarAssistAttack)
                 _normalAttacksSinceJarAssist = 0;
-            else if (attack.AttackName is "SimpleMeleeAttack" or "MeleeAttack")
+            else if (System.Array.IndexOf(NormalOnlyAttackNames, attack.AttackName) >= 0)
                 _normalAttacksSinceJarAssist++;
 
             base.OnChildAttackStarted(attack);
+        }
+
+        protected override void OnAttackFinished()
+        {
+            if (IsInGroup(HeavyFireGroup)) RemoveFromGroup(HeavyFireGroup);
+            base.OnAttackFinished();
         }
 
         public EnemyF1RogueAITurretAttackController()

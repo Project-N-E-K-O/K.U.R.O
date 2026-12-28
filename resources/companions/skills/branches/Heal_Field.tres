@@ -19,5 +19,5 @@ HandlerId = "heal"
 script = ExtResource("branch")
 OverrideHandler = SubResource("field_handler")
 Id = "quick"
-Description = "生命低于 1/3 时，Yui 持续跟随玩家，靠近后生成随自身移动的治疗圈，持续 10 秒。圈内每秒恢复 6 点，冷却 60 秒。"
+Description = "生命低于 1/3 时，Yui 靠近并跟随治疗。待命时，玩家走进范围即可原地开圈。持续 10 秒，圈内每秒恢复 6 点，冷却 60 秒。"
 Title = "持续治疗圈"

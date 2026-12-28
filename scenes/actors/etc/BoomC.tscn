@@ -21,7 +21,7 @@
 [ext_resource type="Texture2D" uid="uid://b836q6ihghi2m" path="res://assets/effect/AttackEffect/boom_b/boom_b0019.png" id="19_7ixpl"]
 [ext_resource type="Texture2D" uid="uid://dsl8gqxvftd13" path="res://assets/effect/AttackEffect/boom_b/boom_b0020.png" id="20_uxm80"]
 [ext_resource type="Script" uid="uid://5tqak7y4n1s0" path="res://scripts/effects/EffectAutoDestroy.cs" id="21_uo0qt"]
-[ext_resource type="PackedScene" uid="uid://dv6nbmv1yc02i" path="res://scenes/actors/etc/BoomTraces.tscn" id="22_rsncq"]
+[ext_resource type="PackedScene" uid="uid://c5ty7raeqfxs4" path="res://resources/effects/ScatterShadow.tscn" id="22_0oo64"]
 [ext_resource type="Script" uid="uid://dysumllfdydys" path="res://scripts/environments/GroundObjectController.cs" id="23_ke6yj"]
 [ext_resource type="Script" uid="uid://lp00o6veicth" path="res://scripts/core/effects/EffectSpawnConfig.cs" id="fx_config"]
 
@@ -92,6 +92,11 @@ animations = [{
 "name": &"default",
 "speed": 30.0
 }]
+
+[sub_resource type="Resource" id="Resource_boom_traces"]
+script = ExtResource("fx_config")
+Scene = ExtResource("22_0oo64")
+EffectOffset = Vector2(nan, nan)
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_53pmk"]
 animations = [{
@@ -365,10 +370,6 @@ animations = [{
 "speed": 30.0
 }]
 
-[sub_resource type="Resource" id="Resource_boom_traces"]
-script = ExtResource("fx_config")
-Scene = ExtResource("22_rsncq")
-
 [node name="BoomC" type="AnimatedSprite2D"]
 z_index = 3
 z_as_relative = false
@@ -376,7 +377,7 @@ y_sort_enabled = true
 sprite_frames = SubResource("SpriteFrames_rnm45")
 autoplay = "default"
 script = ExtResource("21_uo0qt")
-SpawnOnDestroyEntries = Array[ExtResource("fx_config")]([SubResource("Resource_boom_traces")])
+SpawnOnDestroyEntries = [SubResource("Resource_boom_traces")]
 SpawnDelay = 0.1
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]

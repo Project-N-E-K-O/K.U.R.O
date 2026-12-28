@@ -11,8 +11,7 @@ namespace Kuros.Items.World
     /// </summary>
     public static class WorldItemSpawner
     {
-        /// <summary>动态世界道具组：换关（stage Regenerate）前统一清场用——所有 spawn 物都挂
-        /// 全局 World 容器、不被房间级清理覆盖,须按组追踪。见 ClearStageWorldItems。</summary>
+        /// <summary>动态世界道具组。换关时统一清理全局和房间内的动态道具。</summary>
         public const string StageWorldItemsGroup = "stage_world_items";
 
         private const string DefaultSceneDirectory = "res://scenes/items/";
@@ -42,10 +41,12 @@ namespace Kuros.Items.World
         }
 
         public static IWorldItemEntity? SpawnFromStack(Node context, InventoryItemStack stack, Vector2 globalPosition,
-            Action<Node2D>? beforeAddToTree = null)
+            Action<Node2D>? beforeAddToTree = null, Node? parent = null)
         {
             if (context == null) throw new ArgumentNullException(nameof(context));
             if (stack == null) throw new ArgumentNullException(nameof(stack));
+            // 受击脱手可延迟到物理帧结束。只允许已离手、尚未落入世界的有效借用栈生成一次。
+            if (stack.Issue is { CanDeploy: false }) return null;
 
             var scene = ResolveScene(stack.Item);
             if (scene == null)
@@ -59,8 +60,9 @@ namespace Kuros.Items.World
             // 优先把物品加到带有 y_sort_enabled 的 "World" 容器节点下，
             // 保证动态放置的物品与玩家/敌人参与同一层 Y-sort 排序。
             // 若场景中找不到符合条件的容器，则退回到 CurrentScene 根节点。
-            Node worldNode = currentScene;
-            if (currentScene.FindChild("World", recursive: false, owned: false) is Node2D worldContainer
+            // 房间设备可指定所属房间，生成物随该实例卸载。
+            Node worldNode = parent ?? currentScene;
+            if (parent == null && currentScene.FindChild("World", recursive: false, owned: false) is Node2D worldContainer
                 && worldContainer.YSortEnabled)
             {
                 worldNode = worldContainer;

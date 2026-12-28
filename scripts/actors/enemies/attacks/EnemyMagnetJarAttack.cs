@@ -22,6 +22,7 @@ namespace Kuros.Actors.Enemies.Attacks
             // 玩家引用缺失（生成早于玩家解析）也不该让循环停摆。
             if (Enemy == null) return false;
             if (Enemy.IsDeathSequenceActive || Enemy.IsDead) return false;
+            if (Enemy.CombatProfile != null) return Enemy.IsPlayerInAttackRange();
             if (!HasDeliverableContent()) return false;   // 两轴皆放满 → 不再起投（SimpleMeleeAttack 不触发）
             return !IsRunning && !IsOnCooldown;
         }
@@ -30,6 +31,13 @@ namespace Kuros.Actors.Enemies.Attacks
         /// （<see cref="Kuros.Actors.Enemies.EnemyF1RogueAIMagnet.AreDeliveryDutiesDrained"/>：
         /// 敌人轴 + 家具轴皆放满 = 已尽），与相位循环共用、两处不会漂移。
         /// 机械解析不到（非磁铁）→ 视为可投（行为同旧）。</summary>
+        // 暖身箱仅为跟随贴图。落地的关卡投放器和全局震屏都不进入独立部署。
+        protected override void SpawnEffectAtEnemy(EffectSpawnTiming? timing = null)
+        {
+            if (Enemy.CombatProfile == null || timing == EffectSpawnTiming.OnWarmup)
+                base.SpawnEffectAtEnemy(timing);
+        }
+
         private bool HasDeliverableContent()
             => (Enemy as Kuros.Actors.Enemies.EnemyF1RogueAIMagnet)?.AreDeliveryDutiesDrained() != true;
 

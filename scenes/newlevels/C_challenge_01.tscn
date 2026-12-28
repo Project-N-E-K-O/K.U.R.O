@@ -1,4 +1,4 @@
-[gd_scene load_steps=38 format=3 uid="uid://ccs5qev5k8ax7"]
+[gd_scene load_steps=39 format=3 uid="uid://ccs5qev5k8ax7"]
 
 [ext_resource type="Script" path="res://scripts/systems/challenges/ChallengeAdjustment.cs" id="intrusion"]
 [ext_resource type="Resource" path="res://resources/companions/skills/Ease.tres" id="ease"]
@@ -36,6 +36,7 @@
 [ext_resource type="Resource" uid="uid://cvhal8lkhgm7c" path="res://resources/challenges/TimedClear.tres" id="timed"]
 [ext_resource type="Script" uid="uid://orymlwdqv2xq" path="res://scripts/controllers/WaveSpawnManager.cs" id="waves"]
 [ext_resource type="Script" uid="uid://d4besm4khxgx2" path="res://scripts/controllers/WaveSpawnEntry.cs" id="wave_entry"]
+[ext_resource type="Material" path="res://shaders/materials/floors/C_diamond_a.tres" id="floor_material"]
 
 [sub_resource type="Resource" id="Wave1"]
 script = ExtResource("wave_entry")
@@ -84,6 +85,7 @@ position = Vector2(0, 150)
 
 [node name="floor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 texture = ExtResource("2_floor")
 script = ExtResource("floor_visual_script")
 NorthExteriorTexture = ExtResource("floor_reflection_texture")

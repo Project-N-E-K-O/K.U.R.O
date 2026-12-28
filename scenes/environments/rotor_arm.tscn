@@ -1,0 +1,58 @@
+[gd_scene load_steps=7 format=3 uid="uid://cux045aer1vu4"]
+
+[ext_resource type="Script" uid="uid://dahb2xprr0oxx" path="res://scripts/environments/RotorArm.cs" id="arm"]
+[ext_resource type="Script" uid="uid://qkvh8f5jlq8v" path="res://scripts/environments/RotorHitArea.cs" id="contact"]
+[ext_resource type="Script" uid="uid://cwt8hdjwwsp5u" path="res://scripts/environments/RotorRearSector.cs" id="sector"]
+[ext_resource type="Script" uid="uid://d4kbeaisvp6oj" path="res://scripts/environments/RotorArmVisual.cs" id="visual"]
+
+[sub_resource type="RectangleShape2D" id="Bar"]
+resource_local_to_scene = true
+size = Vector2(1700, 300)
+
+[sub_resource type="RectangleShape2D" id="Contact"]
+resource_local_to_scene = true
+size = Vector2(1320, 364)
+
+[node name="RotorArm" type="Node2D" node_paths=PackedStringArray("Pivot", "Visual", "RearSector", "Dock", "Bar", "HitArea")]
+script = ExtResource("arm")
+Pivot = NodePath("Pivot")
+Visual = NodePath("Pivot/Visual")
+RearSector = NodePath("Pivot/RearSector")
+Dock = NodePath("Pivot/Dock")
+DegreesPerSecond = 30.0
+InnerSpeedMultiplier = 5.0
+TrackingDeceleration = 60.0
+Bar = NodePath("Pivot/Body/CollisionShape2D")
+HitArea = NodePath("Pivot/HitArea")
+FitHitAreaToBar = false
+
+[node name="Pivot" type="Node2D" parent="."]
+z_index = -6
+
+[node name="Visual" type="Node2D" parent="Pivot"]
+script = ExtResource("visual")
+FrameIrregularity = 0.01
+
+[node name="Body" type="StaticBody2D" parent="Pivot"]
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Pivot/Body"]
+shape = SubResource("Bar")
+
+[node name="RearSector" type="Node2D" parent="Pivot"]
+script = ExtResource("sector")
+
+[node name="Dock" type="Marker2D" parent="Pivot"]
+position = Vector2(700, 0)
+
+[node name="HitArea" type="Area2D" parent="Pivot" node_paths=PackedStringArray("ContactShape")]
+collision_layer = 0
+collision_mask = 12
+monitoring = false
+monitorable = false
+script = ExtResource("contact")
+ContactShape = NodePath("CollisionShape2D")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Pivot/HitArea"]
+position = Vector2(-220, 0)
+shape = SubResource("Contact")

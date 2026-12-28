@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="AudioCue" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/audio/AudioCue.cs" id="script"]
+[ext_resource type="AudioStream" path="res://assets/audio/combat/start.wav" id="s0"]
+
+[resource]
+script = ExtResource("script")
+CueId = "combat.start"
+Stream = ExtResource("s0")
+VolumeDb = -10.0
+Bus = "Combat"
+Priority = 67
+MaxSimultaneous = 1
+MinIntervalSeconds = 0.15
+Spatial = false

@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="GridWallVisual" load_steps=3 format=3 uid="uid://j45i5qwwu5d8"]
+
+[ext_resource type="Script" uid="uid://cko7j0qjy4k82" path="res://scripts/scenes/GridWallVisual.cs" id="visual"]
+[ext_resource type="PackedScene" uid="uid://b6vtwxwr715nr" path="res://scenes/environments/SuiteIntWall_E.tscn" id="wall"]
+
+[resource]
+script = ExtResource("visual")
+VisualScene = ExtResource("wall")
+ReferenceLength = 1600.0

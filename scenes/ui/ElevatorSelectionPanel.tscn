@@ -1,7 +1,9 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/ElevatorSelectionPanel.cs" id="panel"]
+[ext_resource type="Resource" path="res://resources/ui/RoomIconSet.tres" id="icons"]
 
 [node name="ElevatorSelectionPanel" type="CanvasLayer"]
 layer = 30
 script = ExtResource("panel")
+IconSet = ExtResource("icons")

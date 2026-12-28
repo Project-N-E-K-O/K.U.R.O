@@ -19,6 +19,8 @@ namespace Kuros.Actors.Enemies
 	[GlobalClass]
 	public partial class EnemyF1RogueAIMagnet : SampleEnemy
 	{
+		public override bool SupportsCombatProfile => true;
+
 #if DEBUG
 		internal override bool AllowsDebugSweep => false;
 #endif
@@ -150,7 +152,7 @@ namespace Kuros.Actors.Enemies
 		public override void _EnterTree()
 		{
 			base._EnterTree();
-			AddToGroup(DeliveryGroup);
+			if (CombatProfile == null) AddToGroup(DeliveryGroup);
 		}
 
 		public override void _Ready()
@@ -163,12 +165,19 @@ namespace Kuros.Actors.Enemies
 		/// <summary>常态免伤：伤害与效果一律拒绝，血量只为控制台能识别/销毁。</summary>
 		public override bool CanBeAffected(ActorEffect? effect) => false;
 
-		/// <summary>没有攻击 AI：何时"投送罐子"由相位决定，禁止 Idle/Walk 自动进 Attack。</summary>
-		public override bool CanStartAttack() => false;
+		/// <summary>关卡投放由相位驱动。独立砸击只在原攻击区重叠且收招结束时起手。</summary>
+		public override bool CanStartAttack()
+			=> CombatProfile != null && _settleRemaining <= 0f && !IsMovementBlocked()
+				&& !IsAttackStateActive() && base.CanStartAttack();
 
 		public override void _PhysicsProcess(double delta)
 		{
 			base._PhysicsProcess(delta);
+			if (CombatProfile != null)
+			{
+				TickDeployment((float)delta);
+				return;
+			}
 
 			EnsureResolved();
 			EnsureProgressResolved();
@@ -183,6 +192,31 @@ namespace Kuros.Actors.Enemies
 
 		/// <summary>进度满（上升到底）→ 收工：退掉没走完的投放，退回**生成点**并停在那里（或按配置自毁）；
 		/// 之后不再解析玩家、不再进/退场（`_finished` 后 TickPhase 直接早退，只剩归位移动）。</summary>
+		// 脱离轨道后，由本体追到真实攻击区再进入原有携箱预备和砸击。
+		// 预备开始后不追踪，目标能躲开。Attack 状态负责推进模板与位移。
+		private void TickDeployment(float delta)
+		{
+			Velocity = Vector2.Zero;
+			if (IsMovementBlocked() || IsAttackStateActive()) return;
+			_settleRemaining = Mathf.Max(0f, _settleRemaining - delta);
+			if (CombatTarget is not { } target || !IsPlayerWithinDetectionRange())
+			{
+				if (StateMachine?.CurrentState?.Name == "Walk") StateMachine.ChangeState("Idle");
+				return;
+			}
+			if (_settleRemaining > 0f) return;
+			if (CanStartAttack())
+			{
+				if (StateMachine?.ChangeState("Attack") == true)
+					_settleRemaining = Mathf.Max(ReleaseSettleSeconds, AttackCooldown);
+				return;
+			}
+			if (StateMachine?.CurrentState?.Name != "Walk") StateMachine?.ChangeState("Walk");
+			Vector2 offset = target.GlobalPosition - GlobalPosition;
+			Velocity = offset.LimitLength(ApproachSpeed * delta) / Mathf.Max(delta, 0.0001f);
+			MoveAndSlide();
+		}
+
 		private void BeginFinish()
 		{
 			_finished = true;

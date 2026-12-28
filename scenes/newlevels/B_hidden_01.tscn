@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3 uid="uid://bhid2w7nak3x5"]
+[gd_scene load_steps=14 format=3 uid="uid://bhid2w7nak3x5"]
 
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_content"]
 [ext_resource type="Texture2D" uid="uid://bkmcmiqapkghv" path="res://assets/environments/scene_2_hotel/地板new.png" id="2_floor"]
@@ -11,6 +11,8 @@
 [ext_resource type="PackedScene" uid="uid://dmg1hgmpmsc05" path="res://scenes/items/Furniture_B_coffeeMachineA.tscn" id="9_coffee"]
 [ext_resource type="PackedScene" uid="uid://c5bi1g6rymvgo" path="res://scenes/items/Furniture_B_vendingMachineA.tscn" id="10_vending"]
 [ext_resource type="PackedScene" uid="uid://dqrmlh3reek3f" path="res://scenes/items/Furniture_B_garbageCanA.tscn" id="11_garbage"]
+[ext_resource type="Material" path="res://shaders/materials/floors/B_grid.tres" id="floor_material"]
+[ext_resource type="PackedScene" path="res://scenes/environments/BlackCardTable.tscn" id="black_table"]
 
 [node name="B_hidden_01" type="Node2D"]
 y_sort_enabled = true
@@ -21,6 +23,7 @@ HiddenPortalAnchors = [NodePath("HiddenEntrances/TeleportAnchor")]
 
 [node name="Floor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 texture = ExtResource("2_floor")
 
 [node name="Carpet" type="Sprite2D" parent="Environments"]
@@ -70,3 +73,6 @@ script = ExtResource("4_portal_anchor")
 
 [node name="ArrivalPoint" type="Marker2D" parent="HiddenEntrances/TeleportAnchor"]
 position = Vector2(0, 150)
+
+[node name="BlackCardTable" parent="." instance=ExtResource("black_table")]
+position = Vector2(850, -225)

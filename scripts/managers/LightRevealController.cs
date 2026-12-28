@@ -1,12 +1,12 @@
 using Godot;
+using Kuros.Fx;
 
 namespace Kuros.Managers
 {
     /// <summary>
     /// 逐盏亮灯控制器（暗层 + 光圈坐标窗口版）：
     /// - 暗层：单个 Sprite2D 黑色贴图覆盖整个房间，挂 dark_mask shader 模拟关灯状态。
-    /// - 光圈：N 个节点（任意 Node2D/Sprite2D）只提供世界坐标——暗层 shader 把光圈位置处的
-    ///   圆形区域 alpha 归零（完全露出场景），其余保持暗影。
+    /// - 光圈节点提供世界坐标。DarkCoverMask 统一处理椭圆投影与边缘柔化。
     ///   玩家进入触发区后，光圈半径依次从 0 扩散到目标值 → 房间被一盏一盏真正照亮。
     /// </summary>
     [GlobalClass]
@@ -23,6 +23,8 @@ namespace Kuros.Managers
         [Export] public Shader? DarkMaskShader { get; set; }
         /// <summary>阴影色（圆外暗影；圆内 alpha 归零露出场景）。</summary>
         [Export] public Color DarkColor { get; set; } = new(0f, 0f, 0f, 0.85f);
+        /// <summary>纵向半径与横向半径之比。1 保持原正圆。半径和软边均使用暗层贴图的局部单位。</summary>
+        [Export(PropertyHint.Range, "0.1,1,0.01")] public float DepthRatio { get; set; } = 1;
         /// <summary>第一段（预热）灯光半径：触发后先扩散到此半径，预热结束后进入第二段全亮。</summary>
         [Export(PropertyHint.Range, "0,3000,5")] public float PreheatRadius { get; set; } = 200f;
         /// <summary>第一段（预热）圆边缘柔化宽度（px）。预热结束后过渡到 Softness。</summary>
@@ -44,13 +46,14 @@ namespace Kuros.Managers
         /// <summary>全亮序列：相邻两组的开始间隔（秒）；同样自动顺延避免重叠。</summary>
         [Export(PropertyHint.Range, "0,20,0.05")] public float SpotIntervalSeconds { get; set; } = 1f;
 
-        private const string DefaultMaskShaderPath = "res://shaders/materials/dark_mask.gdshader";
-        private const int MaxLights = 16;
+        private const int MaxLights = DarkCoverMask.Capacity;
         private bool _started;
         private Sprite2D? _darkLayer;
-        private ShaderMaterial? _maskMaterial;
-        private readonly Godot.Collections.Array<Node2D> _spots = new();
-        private readonly Godot.Collections.Array<int> _spotGroups = new();
+        private DarkCoverMask? _mask;
+        private Area2D? _trigger;
+        private readonly System.Collections.Generic.List<Node2D> _spots = new();
+        private readonly System.Collections.Generic.List<int> _spotGroups = new();
+        private readonly System.Collections.Generic.List<Tween> _fades = new();
         private readonly float[] _radii = new float[MaxLights];
         private readonly float[] _softnesses = new float[MaxLights];
 
@@ -68,15 +71,13 @@ namespace Kuros.Managers
 
             _darkLayer.Modulate = new Color(1f, 1f, 1f, 1f); // 颜色由 shader 统一控制
 
-            var shader = DarkMaskShader ?? GD.Load<Shader>(DefaultMaskShaderPath);
-            if (shader == null)
+            _mask = DarkCoverMask.Attach(_darkLayer, DarkMaskShader);
+            if (_mask == null)
             {
-                GD.PrintErr($"[LightReveal] 遮罩 shader 加载失败: {DefaultMaskShaderPath}");
+                GD.PrintErr("[LightReveal] 遮罩 shader 加载失败");
                 return;
             }
-
-            _maskMaterial = new ShaderMaterial { Shader = shader };
-            _darkLayer.Material = _maskMaterial;
+            _mask.Submit(DarkColor);
 
             int index = 0;
             for (int groupIndex = 0; groupIndex < SpotGroups.Count; groupIndex++)
@@ -97,48 +98,37 @@ namespace Kuros.Managers
                 }
             }
 
-            BindTrigger();
+            if (TriggerAreaPath != null && !TriggerAreaPath.IsEmpty)
+                _trigger = GetNodeOrNull<Area2D>(TriggerAreaPath);
+            if (_trigger != null) _trigger.BodyEntered += OnTriggerBodyEntered;
         }
 
-        private void BindTrigger()
+        public override void _ExitTree()
         {
-            Area2D? trigger = null;
-            if (TriggerAreaPath != null && !TriggerAreaPath.IsEmpty)
-            {
-                trigger = GetNodeOrNull<Area2D>(TriggerAreaPath);
-            }
-            if (trigger == null)
-            {
-                trigger = GetParent()?.GetNodeOrNull<Area2D>("LightTrigger");
-            }
-            if (trigger != null)
-            {
-                trigger.BodyEntered += OnTriggerBodyEntered;
-            }
+            if (IsInstanceValid(_trigger)) _trigger!.BodyEntered -= OnTriggerBodyEntered;
+            foreach (var tween in _fades)
+                if (IsInstanceValid(tween) && tween.IsValid()) tween.Kill();
+            _fades.Clear();
+            _trigger = null;
+            _darkLayer = null;
+            _spots.Clear();
+            _spotGroups.Clear();
+            _mask = null;
+            _started = false;
+            RequestReady();
         }
 
         public override void _Process(double delta)
         {
-            if (_maskMaterial == null || _darkLayer == null || _spots.Count == 0)
-            {
-                return;
-            }
-
-            // 每帧同步光圈世界坐标（转暗层局部空间）、当前半径与软度到 shader
-            var positions = new Godot.Collections.Array<Vector2>();
-            var radii = new Godot.Collections.Array<float>();
-            var softnesses = new Godot.Collections.Array<float>();
+            if (!_started || _mask == null || !IsInstanceValid(_darkLayer) || !_darkLayer!.IsInsideTree()) return;
             for (int i = 0; i < _spots.Count; i++)
             {
-                positions.Add(_darkLayer.ToLocal(_spots[i].GlobalPosition));
-                radii.Add(_radii[i]);
-                softnesses.Add(_softnesses[i]);
+                var spot = _spots[i];
+                if (!IsInstanceValid(spot) || !spot.IsInsideTree() || spot.IsQueuedForDeletion()
+                    || spot.GetWorld2D() != _darkLayer.GetWorld2D()) continue;
+                _mask.Add(_darkLayer.ToLocal(spot.GlobalPosition), _radii[i], DepthRatio, _softnesses[i]);
             }
-            _maskMaterial.SetShaderParameter("light_count", _spots.Count);
-            _maskMaterial.SetShaderParameter("light_positions", positions);
-            _maskMaterial.SetShaderParameter("light_radii", radii);
-            _maskMaterial.SetShaderParameter("light_softness", softnesses);
-            _maskMaterial.SetShaderParameter("dark_color", DarkColor);
+            _mask.Submit(DarkColor);
         }
 
         private void OnTriggerBodyEntered(Node2D body)
@@ -193,6 +183,7 @@ namespace Kuros.Managers
                 int index = i; // 捕获局部副本
                 int group = _spotGroups[i];
                 var tween = CreateTween();
+                _fades.Add(tween);
                 tween.TweenInterval(preheatStart[group]);
                 // 预热：radius 先变（短）
                 tween.TweenMethod(Callable.From<float>(value => _radii[index] = value), 0f, PreheatRadius, RadiusFadeSeconds)

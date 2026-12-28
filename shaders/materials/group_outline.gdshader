@@ -8,6 +8,8 @@ uniform float outline_size : hint_range(0.0, 64.0, 0.25) = 4.0;
 // 默认仍是固定像素、12 点采样。角色组件按需传入局部坐标到屏幕的两个基向量。
 uniform vec4 outline_basis = vec4(1.0, 0.0, 0.0, 1.0);
 uniform int outline_samples : hint_range(4, 16, 4) = 12;
+uniform float outline_alpha_threshold : hint_range(0.0, 0.99, 0.01) = 0.0;
+uniform bool outline_only = false;
 
 void fragment() {
     vec4 base = textureLod(screen_texture, SCREEN_UV, 0.0);
@@ -20,9 +22,17 @@ void fragment() {
             vec2 offset = basis * vec2(cos(angle), sin(angle)) * radius;
             coverage = max(coverage, textureLod(screen_texture, SCREEN_UV + offset, 0.0).a);
         }
+        // 只过滤描边来源，保留画面本身的透明度。
+        if (outline_alpha_threshold > 0.0) {
+            coverage = smoothstep(outline_alpha_threshold, 1.0, coverage);
+        }
     }
     // 组纹理存储预乘颜色。将描边放在其后，再还原为普通透明度混合。
     float rim = coverage * (1.0 - base.a) * outline_color.a;
-    float alpha = base.a + rim;
-    COLOR *= vec4((base.rgb + outline_color.rgb * rim) / max(alpha, 0.0001), alpha);
+    if (outline_only) {
+        COLOR *= vec4(outline_color.rgb, rim);
+    } else {
+        float alpha = base.a + rim;
+        COLOR *= vec4((base.rgb + outline_color.rgb * rim) / max(alpha, 0.0001), alpha);
+    }
 }

@@ -1,0 +1,38 @@
+[gd_scene load_steps=16 format=3]
+
+[ext_resource type="Script" path="res://scripts/audio/AudioManager.cs" id="1_manager"]
+[ext_resource type="Resource" path="res://resources/audio/GameAudio.tres" id="2_library"]
+[ext_resource type="Resource" path="res://resources/audio/Weapons.tres" id="weapons"]
+[ext_resource type="Resource" path="res://resources/audio/Cooperation.tres" id="cooperation"]
+[ext_resource type="Script" path="res://scripts/audio/CombatAudio.cs" id="combat"]
+[ext_resource type="Resource" path="res://resources/audio/combat/start.tres" id="start"]
+[ext_resource type="Resource" path="res://resources/audio/combat/end.tres" id="end"]
+[ext_resource type="Resource" path="res://resources/audio/combat/spawn.tres" id="spawn"]
+[ext_resource type="Resource" path="res://resources/audio/combat/hit.tres" id="hit"]
+[ext_resource type="Resource" path="res://resources/audio/combat/hurt.tres" id="hurt"]
+[ext_resource type="Resource" path="res://resources/audio/combat/defeat.tres" id="defeat"]
+[ext_resource type="Resource" path="res://resources/audio/combat/down.tres" id="down"]
+[ext_resource type="Resource" path="res://resources/audio/combat/counter.tres" id="counter"]
+[ext_resource type="Resource" path="res://resources/audio/combat/shield.tres" id="shield"]
+[ext_resource type="Resource" path="res://resources/audio/combat/warning.tres" id="warning"]
+
+[node name="AudioManager" type="Node"]
+script = ExtResource("1_manager")
+CueLibrary = ExtResource("2_library")
+Weapons = ExtResource("weapons")
+Cooperation = ExtResource("cooperation")
+OneShotPlayerCount = 4
+MaxPlayersPerPool = 16
+
+[node name="CombatAudio" type="Node" parent="."]
+script = ExtResource("combat")
+BattleStart = ExtResource("start")
+BattleEnd = ExtResource("end")
+Spawn = ExtResource("spawn")
+EnemyHit = ExtResource("hit")
+PlayerHurt = ExtResource("hurt")
+EnemyDefeat = ExtResource("defeat")
+PlayerDefeat = ExtResource("down")
+Counter = ExtResource("counter")
+Shield = ExtResource("shield")
+Warning = ExtResource("warning")

@@ -36,18 +36,14 @@ func configure_hint(style_name: String, character_path: String) -> void:
 	change_mouse_filter(mouse_filter)
 	set_message("[center]...[/center]")
 
-var _message_id := 0
-
 func set_message(message: String) -> void:
-	_message_id += 1
-	var version := _message_id
 	text.text = message
 	modulate.a = 0.0
-	var content_size := await get_base_content_size()
-	if version != _message_id or not is_inside_tree():
-		return
+	_measure_content(false)
+
+func _resize_bubble(content_size: Vector2, _popup := false) -> void:
 	content_size.x = maxf(content_size.x, content_size.y * minimum_width_in_lines)
-	_resize_bubble(content_size)
+	super._resize_bubble(content_size)
 	modulate.a = 1.0
 	_sync_visibility()
 

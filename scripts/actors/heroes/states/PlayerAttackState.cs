@@ -123,7 +123,7 @@ namespace Kuros.Actors.Heroes.States
 
 		_activeTemplate.Tick(delta);
 
-			Player.MoveAndSlide();
+			Player.MoveFromInput();
 			Player.ClampPositionToScreen();
 
 			if (!_activeTemplate.IsRunning)

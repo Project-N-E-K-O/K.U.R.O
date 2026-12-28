@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="MailCatalog" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/mail/MailCatalog.cs" id="1_catalog"]
+[ext_resource type="Script" path="res://scripts/systems/mail/MailDefinition.cs" id="2_letter"]
+[ext_resource type="Resource" path="res://resources/mail/letters/check_in.tres" id="3_permit"]
+
+[resource]
+script = ExtResource("1_catalog")
+Letters = Array[ExtResource("2_letter")]([ExtResource("3_permit")])

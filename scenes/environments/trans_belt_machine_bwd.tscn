@@ -1,0 +1,32 @@
+[gd_scene load_steps=6 format=3 uid="uid://bthoh3qbgyrb"]
+
+[ext_resource type="PackedScene" uid="uid://cnfom5b2gu6rq" path="res://scenes/environments/trans_belt_machine.tscn" id="1_machine"]
+[ext_resource type="Texture2D" uid="uid://btab00jtg6an7" path="res://assets/objects/trans_belt_machine/trans_belt_machine_bwd.png" id="2_body"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_cos4a"]
+resource_local_to_scene = true
+size = Vector2(300, 240)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_6tjpf"]
+resource_local_to_scene = true
+size = Vector2(700, 220)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_hn6ig"]
+resource_local_to_scene = true
+size = Vector2(800, 700)
+
+[node name="trans_belt_machine_bwd" instance=ExtResource("1_machine")]
+Mode = 1
+ClearanceShape = SubResource("RectangleShape2D_cos4a")
+
+[node name="SpawnPoint" parent="." index="0"]
+position = Vector2(0, -500)
+
+[node name="CollisionShape2D" parent="SpawnPoint/IntakeArea" index="0"]
+shape = SubResource("RectangleShape2D_6tjpf")
+
+[node name="Sprite2D" parent="." index="2"]
+texture = ExtResource("2_body")
+
+[node name="CollisionShape2D" parent="StaticBody2D" index="0"]
+shape = SubResource("RectangleShape2D_hn6ig")

@@ -32,7 +32,8 @@ func _disable_plugin() -> void:
 
 
 func _enter_tree() -> void:
-	add_autoload_singleton(PLUGIN_NAME, PLUGIN_HANDLER_PATH)
+	if ProjectSettings.get_setting("autoload/" + PLUGIN_NAME, "") != "*" + PLUGIN_HANDLER_PATH:
+		add_autoload_singleton(PLUGIN_NAME, PLUGIN_HANDLER_PATH)
 
 	editor_view = MainPanel.instantiate()
 	editor_view.plugin_reference = self

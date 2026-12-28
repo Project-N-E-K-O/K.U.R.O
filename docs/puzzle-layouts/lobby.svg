@@ -1,0 +1,346 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1190" viewBox="0 0 1920 1190" role="img" aria-labelledby="room-title" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">
+<title id="room-title">行李安检 · 大堂   /   改变巡扫路线，再找机会穿行</title>
+<defs>
+<marker id="player" viewBox="0 0 12 12" refX="10" refY="6" markerUnits="userSpaceOnUse" markerWidth="21" markerHeight="21" orient="auto-start-reverse">
+<path fill="#2858cf" d="M0 0 L12 6 L0 12 L3 6Z"/>
+</marker>
+<marker id="yui" viewBox="0 0 12 12" refX="10" refY="6" markerUnits="userSpaceOnUse" markerWidth="21" markerHeight="21" orient="auto-start-reverse">
+<path fill="#00796f" d="M0 0 L12 6 L0 12 L3 6Z"/>
+</marker>
+<marker id="alarm" viewBox="0 0 12 12" refX="10" refY="6" markerUnits="userSpaceOnUse" markerWidth="21" markerHeight="21" orient="auto-start-reverse">
+<path fill="#c54134" d="M0 0 L12 6 L0 12 L3 6Z"/>
+</marker>
+<marker id="ferry" viewBox="0 0 12 12" refX="10" refY="6" markerUnits="userSpaceOnUse" markerWidth="21" markerHeight="21" orient="auto-start-reverse">
+<path fill="#9f5c13" d="M0 0 L12 6 L0 12 L3 6Z"/>
+</marker>
+<marker id="motion" viewBox="0 0 12 12" refX="10" refY="6" markerUnits="userSpaceOnUse" markerWidth="21" markerHeight="21" orient="auto-start-reverse">
+<path fill="#192f39" d="M0 0 L12 6 L0 12 L3 6Z"/>
+</marker>
+<pattern id="tile" patternUnits="userSpaceOnUse" width="58" height="58">
+<rect width="58" height="58" fill="#f4efe3"/>
+<path d="M0 58V0H58" stroke="#d9d3c5" stroke-width="1.6" fill="none"/>
+<path d="M0 5L5 0H0Z M53 0H58V5Z M0 53V58H5Z M53 58H58V53Z" fill="#e2daca"/>
+</pattern>
+<pattern id="hatch" patternUnits="userSpaceOnUse" width="13" height="13" patternTransform="rotate(35)">
+<rect width="13" height="13" fill="#c6c1b2"/>
+<rect width="3" height="13" fill="#aaa79c"/>
+</pattern>
+<pattern id="void" patternUnits="userSpaceOnUse" width="22" height="22" patternTransform="rotate(40)">
+<rect width="22" height="22" fill="#213740"/>
+<rect width="3" height="22" fill="#2c464e"/>
+</pattern>
+<pattern id="warning" patternUnits="userSpaceOnUse" width="25" height="25" patternTransform="rotate(-40)">
+<rect width="25" height="25" fill="#ebc276"/>
+<rect width="12" height="25" fill="#3c3d39"/>
+</pattern>
+<pattern id="brass" patternUnits="userSpaceOnUse" width="18" height="18">
+<rect width="18" height="18" fill="#eed8aa"/>
+<path d="M1 0V18" stroke="#b9965c" stroke-width="2"/>
+</pattern>
+</defs>
+<g id="heading">
+<rect x="0" y="0" width="1920" height="1190" fill="#faf7ef" stroke="none" stroke-width="0" rx="0" />
+<rect x="0" y="0" width="1920" height="11" fill="#98541d" stroke="none" stroke-width="0" rx="0" />
+<text x="70" y="57" fill="#526469" font-size="20" font-weight="700" text-anchor="start" letter-spacing="2">K.U.R.O.    /    HOTEL     +     CO-OP PUZZLES</text>
+<text x="70" y="129" fill="#192f39" font-size="59" font-weight="900" text-anchor="start" >行李安检</text>
+<text x="345" y="124" fill="#526469" font-size="25" font-weight="600" text-anchor="start" >大堂   /   改变巡扫路线，再找机会穿行</text>
+<text x="1849" y="57" fill="#526469" font-size="20" font-weight="600" text-anchor="end" >关卡设计稿     01  /  03</text>
+<rect x="1623" y="82.5" width="224" height="49" fill="#f8e9cc" stroke="#98541d" stroke-width="1.6" rx="6" />
+<text x="1735" y="114.59" fill="#98541d" font-size="22" font-weight="700" text-anchor="middle" >可单人完成</text>
+<path d="M70 155 L1849 155" stroke="#364a50" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<g id="legend">
+<g class="flow player">
+<path d="M71 199H131" stroke="#2858cf" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#player)"  />
+</g>
+<text x="146" y="207" fill="#192f39" font-size="21" font-weight="600" text-anchor="start" >玩家</text>
+<g class="flow yui">
+<path d="M249 199H310" stroke="#00796f" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#yui)" stroke-dasharray="13 10" />
+</g>
+<text x="327" y="207" fill="#192f39" font-size="21" font-weight="600" text-anchor="start" >Yui</text>
+<g class="flow alarm">
+<path d="M408 199H470" stroke="#c54134" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#alarm)" stroke-dasharray="6 8" marker-start="url(#alarm)"/>
+</g>
+<text x="489" y="207" fill="#192f39" font-size="21" font-weight="600" text-anchor="start" >探灯轨迹</text>
+<rect x="636" y="186" width="36" height="24" fill="url(#hatch)" stroke="#364a50" stroke-width="2" rx="3" />
+<text x="687" y="207" fill="#192f39" font-size="21" font-weight="600" text-anchor="start" >阻挡</text>
+<g transform="translate(808 197)" >
+<g transform="translate(0 0)" >
+<path d="M-8 1 V-9 A8 8 0 0 1 8 -9 V1" stroke="#192f39" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="-15" y="-3" width="30" height="22" fill="#efc777" stroke="#192f39" stroke-width="3" rx="4" />
+<circle cx="0" cy="7" r="3" fill="#192f39" stroke="none" stroke-width="0" />
+</g>
+</g>
+<text x="834" y="207" fill="#192f39" font-size="21" font-weight="600" text-anchor="start" >开箱条件</text>
+<text x="1230" y="206" fill="#526469" font-size="22" font-weight="700" text-anchor="end" >1 × 1    单格</text>
+</g>
+<g id="plan" transform="translate(70 243)">
+<rect x="0" y="0" width="1160" height="660" fill="url(#tile)" stroke="#192f39" stroke-width="0" rx="9" />
+<rect x="6" y="6" width="1148" height="648" fill="none" stroke="#192f39" stroke-width="12" rx="7" />
+<rect x="20" y="20" width="1120" height="620" fill="none" stroke="#9e947b" stroke-width="1" rx="0" />
+<rect x="0" y="355" width="24" height="198" fill="#f4efe3" stroke="none" stroke-width="0" rx="0" />
+<rect x="0" y="346" width="29" height="12" fill="#364a50" stroke="none" stroke-width="0" rx="0" />
+<rect x="0" y="553" width="29" height="12" fill="#364a50" stroke="none" stroke-width="0" rx="0" />
+<path d="M12 360 L12 548" stroke="#b59a70" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 7"/>
+<text x="49" y="450" fill="#526469" font-size="18" font-weight="600" text-anchor="middle" >入</text>
+<text x="49" y="473" fill="#526469" font-size="18" font-weight="600" text-anchor="middle" >口</text>
+<g transform="translate(65 69)" >
+<g transform="scale(0.85)">
+<circle cx="0" cy="4" r="32" fill="#0002" stroke="none" stroke-width="0" />
+<circle cx="0" cy="0" r="27" fill="#dda56e" stroke="#364a50" stroke-width="3" />
+<circle cx="0" cy="0" r="20" fill="#634f42" stroke="none" stroke-width="0" />
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(0)" stroke="#355951" stroke-width="2.3" fill="#86ae80"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(51.43)" stroke="#355951" stroke-width="2.3" fill="#63977a"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(102.86)" stroke="#355951" stroke-width="2.3" fill="#86ae80"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(154.29)" stroke="#355951" stroke-width="2.3" fill="#63977a"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(205.72)" stroke="#355951" stroke-width="2.3" fill="#86ae80"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(257.15)" stroke="#355951" stroke-width="2.3" fill="#63977a"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(308.58)" stroke="#355951" stroke-width="2.3" fill="#86ae80"/>
+<circle cx="0" cy="0" r="9" fill="#c1c980" stroke="#355951" stroke-width="2" />
+</g>
+</g>
+<g transform="translate(1093 68)" >
+<g transform="scale(0.86)">
+<circle cx="0" cy="4" r="32" fill="#0002" stroke="none" stroke-width="0" />
+<circle cx="0" cy="0" r="27" fill="#dda56e" stroke="#364a50" stroke-width="3" />
+<circle cx="0" cy="0" r="20" fill="#634f42" stroke="none" stroke-width="0" />
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(0)" stroke="#355951" stroke-width="2.3" fill="#86ae80"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(51.43)" stroke="#355951" stroke-width="2.3" fill="#63977a"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(102.86)" stroke="#355951" stroke-width="2.3" fill="#86ae80"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(154.29)" stroke="#355951" stroke-width="2.3" fill="#63977a"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(205.72)" stroke="#355951" stroke-width="2.3" fill="#86ae80"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(257.15)" stroke="#355951" stroke-width="2.3" fill="#63977a"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(308.58)" stroke="#355951" stroke-width="2.3" fill="#86ae80"/>
+<circle cx="0" cy="0" r="9" fill="#c1c980" stroke="#355951" stroke-width="2" />
+</g>
+</g>
+<g transform="translate(65 591)" >
+<g transform="scale(0.8)">
+<circle cx="0" cy="4" r="32" fill="#0002" stroke="none" stroke-width="0" />
+<circle cx="0" cy="0" r="27" fill="#dda56e" stroke="#364a50" stroke-width="3" />
+<circle cx="0" cy="0" r="20" fill="#634f42" stroke="none" stroke-width="0" />
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(0)" stroke="#355951" stroke-width="2.3" fill="#86ae80"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(51.43)" stroke="#355951" stroke-width="2.3" fill="#63977a"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(102.86)" stroke="#355951" stroke-width="2.3" fill="#86ae80"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(154.29)" stroke="#355951" stroke-width="2.3" fill="#63977a"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(205.72)" stroke="#355951" stroke-width="2.3" fill="#86ae80"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(257.15)" stroke="#355951" stroke-width="2.3" fill="#63977a"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(308.58)" stroke="#355951" stroke-width="2.3" fill="#86ae80"/>
+<circle cx="0" cy="0" r="9" fill="#c1c980" stroke="#355951" stroke-width="2" />
+</g>
+</g>
+<g transform="translate(1098 586)" >
+<g transform="scale(0.73)">
+<circle cx="0" cy="4" r="32" fill="#0002" stroke="none" stroke-width="0" />
+<circle cx="0" cy="0" r="27" fill="#dda56e" stroke="#364a50" stroke-width="3" />
+<circle cx="0" cy="0" r="20" fill="#634f42" stroke="none" stroke-width="0" />
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(0)" stroke="#355951" stroke-width="2.3" fill="#86ae80"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(51.43)" stroke="#355951" stroke-width="2.3" fill="#63977a"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(102.86)" stroke="#355951" stroke-width="2.3" fill="#86ae80"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(154.29)" stroke="#355951" stroke-width="2.3" fill="#63977a"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(205.72)" stroke="#355951" stroke-width="2.3" fill="#86ae80"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(257.15)" stroke="#355951" stroke-width="2.3" fill="#63977a"/>
+<ellipse rx="11" ry="20" cx="0" cy="-16" transform="rotate(308.58)" stroke="#355951" stroke-width="2.3" fill="#86ae80"/>
+<circle cx="0" cy="0" r="9" fill="#c1c980" stroke="#355951" stroke-width="2" />
+</g>
+</g>
+<rect x="367" y="62" width="595" height="235" fill="#1d39432c" stroke="none" stroke-width="0" rx="8" />
+<rect x="367" y="56" width="595" height="235" fill="#dbd8c9" stroke="#364a50" stroke-width="3" rx="8" />
+<rect x="373" y="62" width="583" height="223" fill="none" stroke="#fff7e0" stroke-width="2" rx="4" />
+<rect x="392" y="112" width="546" height="137" fill="#7d8d87" stroke="#364a50" stroke-width="3" rx="9" />
+<rect x="403" y="122" width="14" height="116" fill="#adb8ad" stroke="#364a50" stroke-width="1.3" rx="6" />
+<rect x="427" y="122" width="14" height="116" fill="#adb8ad" stroke="#364a50" stroke-width="1.3" rx="6" />
+<rect x="451" y="122" width="14" height="116" fill="#adb8ad" stroke="#364a50" stroke-width="1.3" rx="6" />
+<rect x="475" y="122" width="14" height="116" fill="#adb8ad" stroke="#364a50" stroke-width="1.3" rx="6" />
+<rect x="499" y="122" width="14" height="116" fill="#adb8ad" stroke="#364a50" stroke-width="1.3" rx="6" />
+<rect x="523" y="122" width="14" height="116" fill="#adb8ad" stroke="#364a50" stroke-width="1.3" rx="6" />
+<rect x="547" y="122" width="14" height="116" fill="#adb8ad" stroke="#364a50" stroke-width="1.3" rx="6" />
+<rect x="571" y="122" width="14" height="116" fill="#adb8ad" stroke="#364a50" stroke-width="1.3" rx="6" />
+<rect x="595" y="122" width="14" height="116" fill="#adb8ad" stroke="#364a50" stroke-width="1.3" rx="6" />
+<rect x="619" y="122" width="14" height="116" fill="#adb8ad" stroke="#364a50" stroke-width="1.3" rx="6" />
+<rect x="643" y="122" width="14" height="116" fill="#adb8ad" stroke="#364a50" stroke-width="1.3" rx="6" />
+<rect x="667" y="122" width="14" height="116" fill="#adb8ad" stroke="#364a50" stroke-width="1.3" rx="6" />
+<rect x="691" y="122" width="14" height="116" fill="#adb8ad" stroke="#364a50" stroke-width="1.3" rx="6" />
+<rect x="715" y="122" width="14" height="116" fill="#adb8ad" stroke="#364a50" stroke-width="1.3" rx="6" />
+<rect x="739" y="122" width="14" height="116" fill="#adb8ad" stroke="#364a50" stroke-width="1.3" rx="6" />
+<rect x="763" y="122" width="14" height="116" fill="#adb8ad" stroke="#364a50" stroke-width="1.3" rx="6" />
+<rect x="787" y="122" width="14" height="116" fill="#adb8ad" stroke="#364a50" stroke-width="1.3" rx="6" />
+<rect x="811" y="122" width="14" height="116" fill="#adb8ad" stroke="#364a50" stroke-width="1.3" rx="6" />
+<rect x="835" y="122" width="14" height="116" fill="#adb8ad" stroke="#364a50" stroke-width="1.3" rx="6" />
+<rect x="859" y="122" width="14" height="116" fill="#adb8ad" stroke="#364a50" stroke-width="1.3" rx="6" />
+<rect x="883" y="122" width="14" height="116" fill="#adb8ad" stroke="#364a50" stroke-width="1.3" rx="6" />
+<rect x="907" y="122" width="14" height="116" fill="#adb8ad" stroke="#364a50" stroke-width="1.3" rx="6" />
+<text x="661" y="93" fill="#364a50" font-size="22" font-weight="700" text-anchor="middle" >北侧行李带   ·   禁止通行</text>
+<rect x="366" y="279" width="599" height="56" fill="#0002" stroke="none" stroke-width="0" rx="5" />
+<rect x="366" y="273" width="599" height="56" fill="url(#hatch)" stroke="#364a50" stroke-width="3" rx="5" />
+<path d="M370 277 L961 277" stroke="#fff9" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="671" y="310" fill="#192f39" font-size="21" font-weight="800" text-anchor="middle" >安检隔断</text>
+<rect x="365" y="328" width="54" height="72" fill="#0002" stroke="none" stroke-width="0" rx="5" />
+<rect x="365" y="322" width="54" height="72" fill="url(#hatch)" stroke="#364a50" stroke-width="3" rx="5" />
+<path d="M369 326 L415 326" stroke="#fff9" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="911" y="328" width="54" height="72" fill="#0002" stroke="none" stroke-width="0" rx="5" />
+<rect x="911" y="322" width="54" height="72" fill="url(#hatch)" stroke="#364a50" stroke-width="3" rx="5" />
+<path d="M915 326 L961 326" stroke="#fff9" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M297 161 H345 V300 H512" stroke="#00796f" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 9"/>
+<circle cx="233" cy="167" r="55" fill="#924f2730" stroke="none" stroke-width="0" />
+<circle cx="233" cy="161" r="53" fill="#f4c375" stroke="#192f39" stroke-width="3" />
+<circle cx="233" cy="161" r="44" fill="#225c59" stroke="#192f39" stroke-width="3" />
+<circle cx="233" cy="161" r="36" fill="#9ce4c0" stroke="#00796f" stroke-width="3" />
+<text x="233" y="171" fill="#00796f" font-size="30" font-weight="900" text-anchor="middle" >A</text>
+<rect x="165" y="55" width="134" height="36" fill="#f1fff7" stroke="#00796f" stroke-width="1.6" rx="6" />
+<text x="232" y="80.245" fill="#00796f" font-size="21" font-weight="700" text-anchor="middle" >分流踏板</text>
+<g transform="translate(231 321)" >
+<rect x="-30" y="-38" width="60" height="79" fill="#9f6940" stroke="#192f39" stroke-width="3" rx="9" />
+<rect x="-13" y="-47" width="26" height="13" fill="none" stroke="#192f39" stroke-width="4" rx="5" />
+<rect x="-30" y="-36" width="60" height="71" fill="#db8655" stroke="#192f39" stroke-width="3" rx="7" />
+<rect x="-20" y="-35" width="7" height="68" fill="#f6c579" stroke="#192f39" stroke-width="1.5" rx="1" />
+<rect x="13" y="-35" width="7" height="68" fill="#f6c579" stroke="#192f39" stroke-width="1.5" rx="1" />
+<rect x="-9" y="-17" width="17" height="26" fill="#fff5d9" stroke="#364a50" stroke-width="1" rx="2" />
+<path d="M-21 42 L-16 42" stroke="#192f39" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M16 42 L21 42" stroke="#192f39" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="229" y="392" fill="#526469" font-size="19" font-weight="600" text-anchor="middle" >备用行李</text>
+<g class="flow ferry">
+<path d="M231 264 V227" stroke="#9f5c13" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ferry)" stroke-dasharray="5 6" />
+</g>
+<g class="flow yui">
+<path d="M115 373 V199 Q115 162 152 162 H169" stroke="#fffcf5" stroke-width="11" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M115 373 V199 Q115 162 152 162 H169" stroke="#00796f" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#yui)" stroke-dasharray="14 11" />
+</g>
+<circle cx="115" cy="397" r="26" fill="#fffcf5" stroke="#00796f" stroke-width="2" />
+<circle cx="115" cy="397" r="21" fill="#00796f" stroke="none" stroke-width="0" />
+<text x="115" y="405" fill="#fff" font-size="24" font-weight="800" text-anchor="middle" >Y</text>
+<rect x="454" y="364" width="116" height="255" fill="#d4413211" stroke="#c54134" stroke-width="2.5" rx="56" stroke-dasharray="9 8"/>
+<circle cx="512" cy="413" r="45" fill="none" stroke="#c54134" stroke-width="2.3" stroke-dasharray="8 8"/>
+<circle cx="511" cy="299" r="22" fill="#364a50" stroke="#faf7ef" stroke-width="3" />
+<circle cx="511" cy="299" r="10" fill="#ff8f56" stroke="none" stroke-width="0" />
+<g class="flow alarm">
+<path d="M511 269V225" stroke="#c54134" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#alarm)"  />
+</g>
+<circle cx="505" cy="181" r="44" fill="#c541341c" stroke="#c54134" stroke-width="2.5" />
+<circle cx="505" cy="181" r="30.36" fill="none" stroke="#c54134" stroke-width="2" stroke-dasharray="6 7"/>
+<circle cx="505" cy="181" r="12" fill="#c54134" stroke="#fffcf5" stroke-width="2.5" />
+<circle cx="502" cy="178" r="3" fill="#fff" stroke="none" stroke-width="0" />
+<g class="flow alarm">
+<path d="M462 181H854" stroke="#c54134" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#alarm)" stroke-dasharray="8 6" marker-start="url(#alarm)"/>
+</g>
+<rect x="589" y="163" width="216" height="36" fill="#fff6ec" stroke="#c54134" stroke-width="1.6" rx="6" />
+<text x="697" y="187.555" fill="#c54134" font-size="19" font-weight="700" text-anchor="middle" >压住 A 后改扫这里</text>
+<rect x="431" y="592" width="162" height="36" fill="#fff9ee" stroke="#c54134" stroke-width="1.6" rx="6" />
+<text x="512" y="616.555" fill="#c54134" font-size="19" font-weight="700" text-anchor="middle" >入口灯原轨迹</text>
+<rect x="777" y="357" width="128" height="251" fill="#d4413212" stroke="#c54134" stroke-width="2.4" rx="60" stroke-dasharray="9 8"/>
+<circle cx="841" cy="414" r="52" fill="#c541341c" stroke="#c54134" stroke-width="2.5" />
+<circle cx="841" cy="414" r="35.879999999999995" fill="none" stroke="#c54134" stroke-width="2" stroke-dasharray="6 7"/>
+<circle cx="841" cy="414" r="12" fill="#c54134" stroke="#fffcf5" stroke-width="2.5" />
+<circle cx="838" cy="411" r="3" fill="#fff" stroke="none" stroke-width="0" />
+<g class="flow alarm">
+<path d="M841 378V571" stroke="#c54134" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#alarm)" stroke-dasharray="9 6" marker-start="url(#alarm)"/>
+</g>
+<rect x="751.5" y="594" width="179" height="36" fill="#fff9ee" stroke="#c54134" stroke-width="1.6" rx="6" />
+<text x="841" y="618.555" fill="#c54134" font-size="19" font-weight="700" text-anchor="middle" >出口灯持续巡扫</text>
+<rect x="609" y="365" width="126" height="84" fill="#d5ebe1" stroke="#00796f" stroke-width="2" rx="9" stroke-dasharray="6 6"/>
+<text x="672" y="403" fill="#00796f" font-size="20" font-weight="700" text-anchor="middle" >等候区</text>
+<text x="672" y="430" fill="#00796f" font-size="17" font-weight="500" text-anchor="middle" >观察右灯</text>
+<g class="flow player">
+<path d="M145 500 H579 Q610 500 643 456" stroke="#fffcf5" stroke-width="11" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M145 500 H579 Q610 500 643 456" stroke="#2858cf" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#player)"  />
+</g>
+<circle cx="661" cy="449" r="15" fill="#2858cf" stroke="#fffcf5" stroke-width="3" />
+<text x="661" y="454.55" fill="#fff" font-size="16.05" font-weight="800" text-anchor="middle" >2</text>
+<g class="flow player">
+<path d="M682 449 Q713 541 761 541 H943 Q997 541 1000 503 V477" stroke="#fffcf5" stroke-width="11" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M682 449 Q713 541 761 541 H943 Q997 541 1000 503 V477" stroke="#2858cf" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#player)"  />
+</g>
+<circle cx="115" cy="500" r="26" fill="#fffcf5" stroke="#2858cf" stroke-width="2" />
+<circle cx="115" cy="500" r="21" fill="#2858cf" stroke="none" stroke-width="0" />
+<text x="115" y="508" fill="#fff" font-size="24" font-weight="800" text-anchor="middle" >P</text>
+<rect x="216.5" y="529" width="163" height="36" fill="#f4f6ff" stroke="#2858cf" stroke-width="1.6" rx="6" />
+<text x="298" y="553.555" fill="#2858cf" font-size="19" font-weight="700" text-anchor="middle" >踏板保持受压</text>
+<g transform="translate(1048 418)" >
+<rect x="-50" y="-22" width="100" height="68" fill="#182f372e" stroke="none" stroke-width="0" rx="15" />
+<rect x="-43" y="-33" width="86" height="68" fill="#d68d3e" stroke="#192f39" stroke-width="4" rx="9" />
+<rect x="-42" y="-34" width="84" height="38" fill="#ffe09b" stroke="#192f39" stroke-width="4" rx="11" />
+<rect x="-35" y="-27" width="70" height="22" fill="#ffc360" stroke="#9f5c13" stroke-width="1.5" rx="6" />
+<rect x="-32" y="-32" width="9" height="64" fill="#98632a" stroke="#192f39" stroke-width="2" rx="2" />
+<rect x="23" y="-32" width="9" height="64" fill="#98632a" stroke="#192f39" stroke-width="2" rx="2" />
+<path d="M-41 3 L41 3" stroke="#192f39" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="-11" y="-6" width="22" height="24" fill="#ffe3a0" stroke="#192f39" stroke-width="3" rx="3" />
+<circle cx="0" cy="5" r="4" fill="#192f39" stroke="none" stroke-width="0" />
+<path d="M0 5 L0 11" stroke="#192f39" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<rect x="995" y="326" width="106" height="36" fill="#fffcf5" stroke="#192f39" stroke-width="1.6" rx="6" />
+<text x="1048" y="350.555" fill="#192f39" font-size="19" font-weight="700" text-anchor="middle" >奖励箱</text>
+<circle cx="1092" cy="454" r="16" fill="#192f39" stroke="#fffcf5" stroke-width="3" />
+<text x="1092" y="459.92" fill="#fff" font-size="17.12" font-weight="800" text-anchor="middle" >3</text>
+<circle cx="279" cy="118" r="16" fill="#00796f" stroke="#fffcf5" stroke-width="3" />
+<text x="279" y="123.92" fill="#fff" font-size="17.12" font-weight="800" text-anchor="middle" >1</text>
+<g transform="translate(1046 218)" >
+<g transform="translate(0 -36)" >
+<path d="M-8 1 V-9 A8 8 0 0 1 8 -9 V1" stroke="#192f39" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="-15" y="-3" width="30" height="22" fill="#efc777" stroke="#192f39" stroke-width="3" rx="4" />
+<circle cx="0" cy="7" r="3" fill="#192f39" stroke="none" stroke-width="0" />
+</g>
+<text x="0" y="7" fill="#192f39" font-size="19" font-weight="700" text-anchor="middle" >A 受压</text>
+<text x="0" y="33" fill="#192f39" font-size="18" font-weight="600" text-anchor="middle" >才能开箱</text>
+</g>
+</g>
+<g id="steps">
+<g transform="translate(1290 189)" >
+<rect x="0" y="0" width="560" height="250" fill="#fff6e6" stroke="#d6c7ab" stroke-width="1.5" rx="10" />
+<svg x="16" y="1" width="528" height="248" viewBox="0 0 1024 505" preserveAspectRatio="xMidYMid meet" overflow="hidden">
+<image href="mechanisms.png" x="0" y="0" width="1024" height="1536"/>
+</svg>
+</g>
+<rect x="1290" y="459" width="560" height="72" fill="#f8e9cc" stroke="none" stroke-width="0" rx="9" />
+<circle cx="1326" cy="495" r="21" fill="#00796f" stroke="none" stroke-width="0" />
+<text x="1326" y="503" fill="#fff" font-size="22" font-weight="800" text-anchor="middle" >Y</text>
+<text x="1361" y="503" fill="#00796f" font-size="22" font-weight="700" text-anchor="start" id="quote">“我去踩分流板，你看右边那盏灯。”</text>
+<g transform="translate(1290 570)" >
+<circle cx="22" cy="19" r="21" fill="#00796f" stroke="#fffcf5" stroke-width="3" />
+<text x="22" y="26.77" fill="#fff" font-size="22.470000000000002" font-weight="800" text-anchor="middle" >01</text>
+<text x="64" y="27" fill="#192f39" font-size="27" font-weight="800" text-anchor="start" >Yui 压住分流板</text>
+<text x="64" y="64" fill="#526469" font-size="21" font-weight="500" text-anchor="start" >她站上 A，入口灯就转向北侧行李带。</text>
+<text x="64" y="92" fill="#526469" font-size="21" font-weight="500" text-anchor="start" >出口灯仍在南侧通道来回移动。</text>
+</g>
+<g transform="translate(1290 687)" >
+<circle cx="22" cy="19" r="21" fill="#2858cf" stroke="#fffcf5" stroke-width="3" />
+<text x="22" y="26.77" fill="#fff" font-size="22.470000000000002" font-weight="800" text-anchor="middle" >02</text>
+<text x="64" y="27" fill="#192f39" font-size="27" font-weight="800" text-anchor="start" >玩家穿过安检</text>
+<text x="64" y="64" fill="#526469" font-size="21" font-weight="500" text-anchor="start" >先到两灯之间的等候区。等右灯向北</text>
+<text x="64" y="92" fill="#526469" font-size="21" font-weight="500" text-anchor="start" >扫过，再贴南侧边缘穿行。</text>
+</g>
+<g transform="translate(1290 804)" >
+<circle cx="22" cy="19" r="21" fill="#192f39" stroke="#fffcf5" stroke-width="3" />
+<text x="22" y="26.77" fill="#fff" font-size="22.470000000000002" font-weight="800" text-anchor="middle" >03</text>
+<text x="64" y="27" fill="#192f39" font-size="27" font-weight="800" text-anchor="start" >保持受压，玩家开箱</text>
+<text x="64" y="64" fill="#526469" font-size="21" font-weight="500" text-anchor="start" >抵达右侧后确认 A 仍亮着，手动开箱。</text>
+<text x="64" y="92" fill="#526469" font-size="21" font-weight="500" text-anchor="start" >开箱成功后两灯停机，原路返回。</text>
+</g>
+</g>
+<g id="modes">
+<path d="M70 950 L1850 950" stroke="#364a50" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M627 977 L627 1115" stroke="#c9c5b9" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M1257 977 L1257 1115" stroke="#c9c5b9" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<g transform="translate(70 979)" >
+<rect x="0" y="1" width="7" height="26" fill="#98541d" stroke="none" stroke-width="0" rx="0" />
+<text x="19" y="23" fill="#192f39" font-size="24" font-weight="800" text-anchor="start" >单人备选</text>
+<text x="0" y="66" fill="#192f39" font-size="21" font-weight="500" text-anchor="start" >先把备用行李放在 A 上，再穿过通道。</text>
+<text x="0" y="99" fill="#192f39" font-size="21" font-weight="500" text-anchor="start" >行李必须落稳，拿起或抛过都不计入。</text>
+</g>
+<g transform="translate(674 979)" >
+<rect x="0" y="1" width="7" height="26" fill="#c54134" stroke="none" stroke-width="0" rx="0" />
+<text x="19" y="23" fill="#192f39" font-size="24" font-weight="800" text-anchor="start" >触警与重试</text>
+<text x="0" y="66" fill="#192f39" font-size="21" font-weight="500" text-anchor="start" >任一角色触光都会报警。退回等候区再试。</text>
+<text x="0" y="99" fill="#192f39" font-size="21" font-weight="500" text-anchor="start" >A 松开时入口灯复位，未开启的箱子重新上锁。</text>
+</g>
+<g transform="translate(1304 979)" >
+<rect x="0" y="1" width="7" height="26" fill="#00796f" stroke="none" stroke-width="0" rx="0" />
+<text x="19" y="23" fill="#192f39" font-size="24" font-weight="800" text-anchor="start" >断线后 · 手动指挥</text>
+<text x="0" y="66" fill="#192f39" font-size="21" font-weight="500" text-anchor="start" >已踩住时保持原位。未到位时，手动指挥</text>
+<text x="0" y="99" fill="#192f39" font-size="21" font-weight="500" text-anchor="start" >Yui 驻守 A，或改用行李。旧指令作废。</text>
+</g>
+<path d="M70 1121 L1850 1121" stroke="#c9c5b9" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="70" y="1162" fill="#526469" font-size="19" font-weight="600" text-anchor="start" id="status">AIKuro 在线时先提示再行动，玩家可随时召回。解题与开箱均由玩家决定。</text>
+<text x="1850" y="1162" fill="#526469" font-size="19" font-weight="600" text-anchor="end" >俯视示意    /    格数按宽 × 高    /    门位可镜像</text>
+</g>
+</svg>

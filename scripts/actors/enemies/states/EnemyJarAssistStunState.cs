@@ -1,4 +1,5 @@
 using Godot;
+using Kuros.Effects;
 using Kuros.Actors.Enemies.Attacks;
 
 namespace Kuros.Actors.Enemies.States
@@ -7,6 +8,9 @@ namespace Kuros.Actors.Enemies.States
 	/// 动画分为 Down → Loop → Up，三个阶段合计仍为 Duration。</summary>
 	public partial class EnemyJarAssistStunState : EnemyState
 	{
+		[Export] public StunVisualEffect? StunEffect { get; set; }
+		private readonly StunVisualPlayback _visual = new();
+
 		[Export(PropertyHint.Range, "0,20,0.1")] public float Duration { get; set; } = 7.5f;
 		[Export(PropertyHint.Range, "0,5,0.01")] public float DownDuration { get; set; } = 0.67f;
 		[Export(PropertyHint.Range, "0,5,0.01")] public float UpDuration { get; set; } = 0.67f;
@@ -30,6 +34,7 @@ namespace Kuros.Actors.Enemies.States
 
 		public override void Enter()
 		{
+			_visual.Start(Enemy, StunEffect);
 			if (_running)
 			{
 				// Hit 返回不重播起步，也不重新计时；临近结束时直接进入恢复段。
@@ -65,6 +70,7 @@ namespace Kuros.Actors.Enemies.States
 
 		public override void Exit()
 		{
+			_visual.Stop();
 			// Exit 执行时 CurrentState 仍是本状态，延后检查才能识别目标是否为 Hit。
 			Callable.From(ReconcileExit).CallDeferred();
 		}
@@ -80,6 +86,7 @@ namespace Kuros.Actors.Enemies.States
 		{
 			if (!_running) return;
 			_running = false;
+			_visual.Stop();
 			Enemy.IgnoreHitStateOnDamage = _previousIgnoreHitStateOnDamage;
 			if (_controller != null && GodotObject.IsInstanceValid(_controller))
 				_controller.SetPhysicsProcess(true);

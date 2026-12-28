@@ -1,4 +1,5 @@
 using Godot;
+using Kuros.Effects;
 using Kuros.Core.Effects;
 
 namespace Kuros.Actors.Enemies.States
@@ -8,6 +9,9 @@ namespace Kuros.Actors.Enemies.States
     /// </summary>
     public partial class EnemyFrozenState : EnemyState
     {
+        [Export] public StunVisualEffect? StunEffect { get; set; }
+        private readonly StunVisualPlayback _visual = new();
+
         [Export(PropertyHint.Range, "0.1,10,0.1")]
         public float FrozenDuration = 0.1f;
 
@@ -32,6 +36,7 @@ namespace Kuros.Actors.Enemies.States
 
         public override void Enter()
         {
+            _visual.Start(Enemy, StunEffect);
             // 优先从活跃的 FreezeEffect 中读取剩余时长（由外部效果如StunEnemiesEffect控制）
             var freeze = Enemy.EffectController?.GetEffect<FreezeEffect>();
             if (freeze != null)
@@ -80,6 +85,7 @@ namespace Kuros.Actors.Enemies.States
 
         public override void Exit()
         {
+            _visual.Stop();
             // 只有在被外部打断（仍有剩余时间）的情况下才保存
             // 正常完成的 Frozen（由 FreezeEffect 或计时器结束）不应保存任何时间
             if (_timer > 0f)
@@ -111,7 +117,7 @@ namespace Kuros.Actors.Enemies.States
         public override void PhysicsUpdate(double delta)
         {
             Enemy.Velocity = Vector2.Zero;
-            Enemy.MoveAndSlide();
+            Enemy.MoveEnemy();
 
             // 若当前存在 FreezeEffect 控制此状态，则由 FreezeEffect.OnRemoved 负责退出，
             // 跳过自身计时器，避免 FrozenDuration 抢先结束眩晕。

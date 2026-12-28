@@ -1,0 +1,24 @@
+[gd_scene load_steps=5 format=3 uid="uid://dq8xpxaf8bml2"]
+
+[ext_resource type="Shader" path="res://shaders/materials/Replica.gdshader" id="energy"]
+[ext_resource type="Texture2D" path="res://assets/builds/parcel/Replica.png" id="shell"]
+[ext_resource type="Texture2D" path="res://assets/builds/parcel/ReplicaProjection.png" id="projection"]
+
+[sub_resource type="ShaderMaterial" id="globe"]
+shader = ExtResource("energy")
+shader_parameter/projection = ExtResource("projection")
+shader_parameter/speed = 1.0
+
+[node name="ReplicaOrb" type="Node2D"]
+
+[node name="Energy" type="ColorRect" parent="."]
+material = SubResource("globe")
+offset_left = -80.0
+offset_top = -80.0
+offset_right = 80.0
+offset_bottom = 80.0
+mouse_filter = 2
+
+[node name="Shell" type="Sprite2D" parent="."]
+scale = Vector2(0.25, 0.25)
+texture = ExtResource("shell")

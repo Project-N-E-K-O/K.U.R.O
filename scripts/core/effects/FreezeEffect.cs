@@ -14,12 +14,16 @@ namespace Kuros.Core.Effects
 
         [Export] public bool ResumePreviousState = true;
 
+        // 可中途撤销的抓取由 Frozen / Hit 限制行动，不接管受害者自身的攻击冷却。
+        internal bool ManageAttackCooldown { get; init; } = true;
+
         /// <summary>
         /// EnemyFrozenState 被 Hit 等外部状态打断时，将剩余时间保存于此，
         /// 以便 Hit 结束后重新进入 Frozen 时恢复正确时长。
         /// </summary>
         public float PendingRemainingTime { get; set; } = 0f;
 
+        private bool _applied;
         private string _previousState = string.Empty;
         private EnemyAttackController? _cachedAttackController;
 
@@ -27,18 +31,18 @@ namespace Kuros.Core.Effects
         {
             base.OnApply();
 
-            if (Actor.StateMachine == null) return;
+            if (Actor.StateMachine == null || !AttackContext.Live(Actor)
+                || Actor.ActiveImmunities.HasFlag(ImmunityFlags.Stun)) return;
 
-            // 免疫眩晕（ImmunityFlags.Stun）：直接跳过冻结（效果挂载但无效，
-            // Duration 到期 OnRemoved 因当前状态非 Frozen 自动跳过状态恢复）
-            if (Actor.ActiveImmunities.HasFlag(ImmunityFlags.Stun)) return;
+            _applied = true;
 
             _previousState = Actor.StateMachine.CurrentState?.Name ?? FallbackStateName;
-            Actor.StateMachine.ChangeState(FrozenStateName);//？
+            if (_previousState != FrozenStateName)
+                Actor.StateMachine.ChangeState(FrozenStateName);
 
             Actor.Velocity = Vector2.Zero;
             Actor.MoveAndSlide();
-            if (Actor.AttackTimer < Duration)
+            if (ManageAttackCooldown && Actor.AttackTimer < Duration)
             {
                 Actor.AttackTimer = Duration;
             }
@@ -48,7 +52,16 @@ namespace Kuros.Core.Effects
 
         public override void OnRemoved()
         {
-            bool skipStateRecovery = Actor.IsDeathSequenceActive || Actor.IsDead;
+            // 重叠区域各自持有一份效果。仅最后一份同状态的有效来源能恢复行动。
+            bool skipStateRecovery = !_applied || !AttackContext.Live(Actor);
+            _applied = false;
+            if (!skipStateRecovery)
+                Controller.ForEachEffect<FreezeEffect>(other =>
+                {
+                    if (other._applied && other.FrozenStateName == FrozenStateName)
+                        skipStateRecovery = true;
+                });
+
 
             if (!skipStateRecovery && Actor.StateMachine != null)
             {
@@ -66,11 +79,11 @@ namespace Kuros.Core.Effects
                         targetState = _previousState;
                     }
 
-                    Actor.AttackTimer = 0f;
+                    if (ManageAttackCooldown) Actor.AttackTimer = 0f;
                     Actor.FrozenStateRemainingTime = 0f;
                     Actor.StateMachine.ChangeState(targetState);
                     Actor.FrozenStateRemainingTime = 0f;
-                    TryForceQueueNextAttack("FreezeRemoved");
+                    if (ManageAttackCooldown) TryForceQueueNextAttack("FreezeRemoved");
                 }
             }
 

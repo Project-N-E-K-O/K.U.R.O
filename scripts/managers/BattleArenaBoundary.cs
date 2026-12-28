@@ -14,8 +14,9 @@ namespace Kuros.Managers
     [GlobalClass]
     public partial class BattleArenaBoundary : Node2D
     {
-        /// <summary>战斗区域矩形（世界坐标）。</summary>
+        /// <summary>直接创建时为世界坐标。BattleArena 创建的边界使用局部矩形。</summary>
         public Rect2 ArenaRect { get; set; }
+        internal bool RectIsLocal { get; init; }
 
         /// <summary>墙体厚度（向内缩进多少）。</summary>
         public float WallThickness { get; set; } = 2f;
@@ -279,14 +280,15 @@ namespace Kuros.Managers
                 SetIgnoringWalls(state, true);
         }
 
-        private static bool TryGetBodyBounds(PhysicsBody2D body, out Rect2 bounds)
+        private bool TryGetBodyBounds(PhysicsBody2D body, out Rect2 bounds)
         {
             bounds = default;
             bool found = false;
+            var pose = RectIsLocal ? GlobalTransform.AffineInverse() * body.GlobalTransform : body.GlobalTransform;
             foreach (uint owner in body.GetShapeOwners())
             {
                 if (body.IsShapeOwnerDisabled(owner)) continue;
-                var transform = body.GlobalTransform * body.ShapeOwnerGetTransform(owner);
+                var transform = pose * body.ShapeOwnerGetTransform(owner);
                 for (int i = 0; i < body.ShapeOwnerGetShapeCount(owner); i++)
                 {
                     var shape = body.ShapeOwnerGetShape(owner, i);
@@ -384,7 +386,8 @@ namespace Kuros.Managers
             body.AddChild(shape);
             AddChild(body);
 
-            body.GlobalPosition = wallCenter;
+            if (RectIsLocal) body.Position = wallCenter;
+            else body.GlobalPosition = wallCenter;
             _walls.Add(body);
 
             return body;

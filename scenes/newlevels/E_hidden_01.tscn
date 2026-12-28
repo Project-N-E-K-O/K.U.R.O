@@ -1,0 +1,78 @@
+[gd_scene load_steps=13 format=3 uid="uid://dxqod20pujqc4"]
+
+[ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="content"]
+[ext_resource type="Script" uid="uid://cko7j0qjy4k82" path="res://scripts/scenes/GridWallVisual.cs" id="wall_type"]
+[ext_resource type="Resource" uid="uid://j45i5qwwu5d8" path="res://resources/stages/e_suite_north_partition.tres" id="north_partition"]
+[ext_resource type="Resource" uid="uid://dthtrv7cbrs4r" path="res://resources/stages/e_suite_north_wall.tres" id="suite_wall"]
+[ext_resource type="Script" uid="uid://6kgychoa52xv" path="res://scripts/scenes/HiddenPortalAnchor.cs" id="anchor"]
+[ext_resource type="Texture2D" uid="uid://cenoqtr4ibr6a" path="res://assets/environments/scene_5_hotel/floor_typeB.png" id="wood"]
+[ext_resource type="PackedScene" uid="uid://dgiufhuxmr0j6" path="res://scenes/environments/SuiteRug_E.tscn" id="rug"]
+[ext_resource type="PackedScene" uid="uid://f3pt4e5c4hbp" path="res://scenes/environments/fountainB.tscn" id="well"]
+[ext_resource type="PackedScene" uid="uid://bb4y5pphn78cc" path="res://scenes/items/Furniture_E_plantB.tscn" id="plant"]
+[ext_resource type="PackedScene" uid="uid://dsfadn8x6iwkh" path="res://scenes/items/Furniture_B_plantA.tscn" id="fern"]
+[ext_resource type="PackedScene" uid="uid://c6yo0arts1om5" path="res://scenes/items/Furniture_E_tableBedsideB.tscn" id="side"]
+[ext_resource type="PackedScene" path="res://scenes/environments/BlackCardTable.tscn" id="black_table"]
+
+[node name="E_hidden_01" type="Node2D"]
+editor_description = "隐秘花房"
+y_sort_enabled = true
+script = ExtResource("content")
+WallVisuals = Array[ExtResource("wall_type")]([ExtResource("north_partition"), ExtResource("suite_wall")])
+HiddenPortalAnchors = [NodePath("HiddenEntrances/TeleportAnchor")]
+
+[node name="HiddenEntrances" type="Node2D" parent="."]
+y_sort_enabled = true
+position = Vector2(-1330, 520)
+
+[node name="TeleportAnchor" type="Marker2D" parent="HiddenEntrances"]
+y_sort_enabled = true
+script = ExtResource("anchor")
+
+[node name="ArrivalPoint" type="Marker2D" parent="HiddenEntrances/TeleportAnchor"]
+position = Vector2(0, 150)
+
+[node name="Environments" type="Node2D" parent="."]
+
+[node name="Floor" type="Sprite2D" parent="Environments"]
+z_index = -11
+texture = ExtResource("wood")
+
+[node name="Rug" parent="Environments" instance=ExtResource("rug")]
+position = Vector2(0, 245)
+scale = Vector2(1.2, 1.58)
+
+[node name="fountainB" parent="." instance=ExtResource("well")]
+position = Vector2(0, 205)
+
+[node name="Furniture_E_plantB" parent="." instance=ExtResource("plant")]
+position = Vector2(-1650, -515)
+
+[node name="Furniture_E_plantB_2" parent="." instance=ExtResource("plant")]
+position = Vector2(1650, -515)
+
+[node name="Furniture_B_plantA" parent="." instance=ExtResource("fern")]
+position = Vector2(-2080, -457)
+
+[node name="Furniture_B_plantA_2" parent="." instance=ExtResource("fern")]
+position = Vector2(2080, -457)
+
+[node name="Furniture_E_tableBedsideB" parent="." instance=ExtResource("side")]
+position = Vector2(-965, -483)
+
+[node name="Furniture_E_tableBedsideB_2" parent="." instance=ExtResource("side")]
+position = Vector2(965, -483)
+
+[node name="Furniture_E_tableBedsideB_3" parent="." instance=ExtResource("side")]
+position = Vector2(-957, 937)
+
+[node name="Furniture_E_tableBedsideB_4" parent="." instance=ExtResource("side")]
+position = Vector2(957, 937)
+
+[node name="Furniture_E_plantB_3" parent="." instance=ExtResource("plant")]
+position = Vector2(-1880, 970)
+
+[node name="Furniture_E_plantB_4" parent="." instance=ExtResource("plant")]
+position = Vector2(1880, 970)
+
+[node name="BlackCardTable" parent="." instance=ExtResource("black_table")]
+position = Vector2(1300, 300)

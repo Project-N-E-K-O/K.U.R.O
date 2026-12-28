@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="PuzzleDifficultyProfile" load_steps=6 format=3 uid="uid://dfq261a7qfrr"]
+
+[ext_resource type="Script" uid="uid://bdwc77rb5mxig" path="res://scripts/systems/puzzles/PuzzleModifier.cs" id="modifier"]
+[ext_resource type="Script" uid="uid://uhaydow5sgtq" path="res://scripts/systems/puzzles/PuzzleDifficultyProfile.cs" id="profile"]
+
+[sub_resource type="Resource" id="FasterPlatforms"]
+resource_name = "A 双台提速"
+script = ExtResource("modifier")
+Id = "A"
+Variable = 7
+Value = 1.25
+
+[sub_resource type="Resource" id="ShorterWindow"]
+resource_name = "B 缩短双杆回弹"
+script = ExtResource("modifier")
+Id = "B"
+Variable = 1
+Value = 8.0
+
+[sub_resource type="Resource" id="Stagger"]
+resource_name = "C 错开到站时间"
+script = ExtResource("modifier")
+Id = "C"
+Variable = 9
+Value = 0.1
+
+[resource]
+script = ExtResource("profile")
+Kind = 3
+BaseLeverSeconds = 10.0
+Modifiers = Array[ExtResource("modifier")]([SubResource("FasterPlatforms"), SubResource("ShorterWindow"), SubResource("Stagger")])

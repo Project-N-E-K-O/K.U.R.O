@@ -1,4 +1,4 @@
-[gd_scene load_steps=21 format=3 uid="uid://bsiak4m2w7r3d"]
+[gd_scene load_steps=22 format=3 uid="uid://bsiak4m2w7r3d"]
 
 [ext_resource type="Script" uid="uid://pr7r8ny61xfw" path="res://scripts/scenes/GridRoomContent.cs" id="1_content"]
 [ext_resource type="Texture2D" uid="uid://bkmcmiqapkghv" path="res://assets/environments/scene_2_hotel/地板new.png" id="2_floor"]
@@ -19,6 +19,7 @@
 [ext_resource type="PackedScene" uid="uid://cqpk38oxthrr1" path="res://scenes/items/Furniture_B_tableRoundA.tscn" id="17_table_a"]
 [ext_resource type="PackedScene" uid="uid://o3wponugixfj" path="res://scenes/items/Furniture_B_chairA_fwd.tscn" id="18_chair_fwd"]
 [ext_resource type="PackedScene" uid="uid://kwbg3wy7rik" path="res://scenes/items/Furniture_B_chairA.tscn" id="19_chair"]
+[ext_resource type="Material" path="res://shaders/materials/floors/B_grid.tres" id="floor_material"]
 
 [sub_resource type="NavigationPolygon" id="NavigationPolygon_room"]
 vertices = PackedVector2Array(-2300, -650, 2300, -650, 2300, 1250, -2300, 1250)
@@ -47,6 +48,7 @@ position = Vector2(0, 150)
 
 [node name="Floor" type="Sprite2D" parent="Environments"]
 z_index = -11
+material = ExtResource("floor_material")
 texture = ExtResource("2_floor")
 
 [node name="Carpet" type="Sprite2D" parent="Environments"]

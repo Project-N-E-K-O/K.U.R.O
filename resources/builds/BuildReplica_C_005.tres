@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="BuildEffectDefinition" load_steps=6 format=3 uid="uid://wymm7lui6rpx"]
+
+[ext_resource type="Script" uid="uid://fd5076f50ca0" path="res://scripts/actors/enemies/attacks/AttackEffectEntry.cs" id="1_entry"]
+[ext_resource type="Script" uid="uid://3bb6nng4vb53" path="res://scripts/systems/BuildEffectDefinition.cs" id="2_def"]
+[ext_resource type="PackedScene" path="res://scenes/builds/replica/ReplicaSignatureEffect.tscn" id="3_scene"]
+[ext_resource type="Texture2D" uid="uid://dabxdflvss2xs" path="res://assets/art/godot_icon.png" id="4_icon"]
+
+[sub_resource type="Resource" id="CardEffect"]
+script = ExtResource("1_entry")
+Scene = ExtResource("3_scene")
+EffectOffset = Vector2(nan, nan)
+PropertyOverrides = Dictionary[String, Variant]({
+"Duration": 0.0,
+"TierValues": Array[float]([1.0])
+})
+
+[resource]
+script = ExtResource("2_def")
+EffectId = "BuildReplica_C_005"
+DisplayName = "预载指令"
+Description = "敌人投影登场时优先使用该型号的招牌技。无法施放时按原有方式攻击。"
+BuildClass = "Replica"
+Rarity = 1
+Icon = ExtResource("4_icon")
+EffectEntries = Array[ExtResource("1_entry")]([SubResource("CardEffect")])

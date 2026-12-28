@@ -20,14 +20,12 @@ public partial class P2TaskProbe : Node2D
     }
     private static bool PlayingOnPartner(P2CompanionController partner, string expected)
     {
-        var outlines = partner.GetNode(partner.OutlinePath).GetChildren().Where(n => n.HasMethod("get_state")).ToArray();
-        return outlines.Length > 0 && outlines.Append(partner.GetNode(partner.SpritePath)).All(sprite =>
-        {
-            var state = sprite.Call("get_state").AsGodotObject();
-            var entry = state?.Call("get_current", 0).AsGodotObject();
-            var animation = entry?.Call("get_animation").AsGodotObject();
-            return animation?.Call("get_name").AsString() == expected;
-        });
+        var sprite = partner.ResolveSpineSprite();
+        if (sprite == null || partner.VisualGroup is not { OutlineEnabled: true }) return false;
+        var state = sprite.Call("get_state").AsGodotObject();
+        var entry = state?.Call("get_current", 0).AsGodotObject();
+        var animation = entry?.Call("get_animation").AsGodotObject();
+        return animation?.Call("get_name").AsString() == expected;
     }
 
     private void SavePreview(string fileName)
@@ -63,8 +61,21 @@ public partial class P2TaskProbe : Node2D
         if (!_isolated) { GD.PushError("Run via RunP2Checks.ps1"); GetTree().Quit(1); return; }
         try
         {
-            await Run();
-            await CheckDialogueLifecycle();
+            if (OS.GetCmdlineUserArgs().Contains("--map-console")) await CheckMapConsole();
+            else if (OS.GetCmdlineUserArgs().Contains("--healing"))
+            {
+                CheckStandaloneHealingEffects();
+                await CheckHealingBranches(GD.Load<P2SupportSkillDefinition>("res://resources/companions/skills/Heal.tres"));
+            }
+            else
+            {
+                bool combatOnly = OS.GetCmdlineUserArgs().Contains("--combat-reaction");
+                if (!combatOnly) await Run();
+                await CheckStunAttacks();
+                await CheckImpact();
+                await CheckCombatReactions();
+                if (!combatOnly) await CheckDialogueLifecycle();
+            }
             // 让已卸载的场景与脚本资源在引擎关闭 Mono 前释放。
             await Frames(2);
             GC.Collect();
@@ -80,6 +91,7 @@ public partial class P2TaskProbe : Node2D
     {
         await CheckMarkerScenes();
         await CheckLeverPreview();
+        await CheckDecoyRescue();
         var world = new Node2D { Name = "OtherWorld" };
         AddChild(world);
         var player = GD.Load<PackedScene>("res://scenes/actors/characters/main_character.tscn").Instantiate<SamplePlayer>();
@@ -87,11 +99,14 @@ public partial class P2TaskProbe : Node2D
         world.AddChild(player);
         var p2 = GD.Load<PackedScene>("res://scenes/actors/characters/P2.tscn").Instantiate<P2CompanionController>();
         p2.Name = "Partner";
+        var rig = p2.ResolveSpineSprite()!;
+        p2.VisualGroup!.Name = "PartnerVisual";
+        rig.Name = "PartnerRig";
         p2.PlayerPath = new NodePath("../Hero");
         p2.EnableFreeRoam = false;
         p2.FollowSpeed = 4000;
         p2.FollowSmoothing = 25;
-        p2.StunDuration = 0.2f;
+        p2.HitInvincibilityDuration = .2f;
         var dialogue = p2.GetNode<P2DialogueController>("AI_Dialogue");
         // 只测指令 HUD，避免随机闲聊的 Dialogic 时间线跨测试场景存活。
         dialogue.EnableHints = false;
@@ -108,10 +123,16 @@ public partial class P2TaskProbe : Node2D
         await Frames(5);
         Check(tasks.CanCommand && commands.Companion == p2 && tasks.Carrier != null && p2.Player == player && provider.Companion == p2,
             "production scene bindings work under renamed nodes");
+        Check(p2.ResolveSpineSprite() == rig && p2.FindChildren("*", "SpineSprite").Count == 1
+            && rig.IsAncestorOf(tasks.Carrier!.HeldVisualAnchor) && !p2.VisualGroup.IsAncestorOf(p2.FlightShadow)
+            && p2.VisualGroup.Material is ShaderMaterial, "single companion rig with held item anchor and separate shadow");
         Check(InputMap.HasAction(InputActions.CompanionCommand) && commands.KeyHint?.ActionName == commands.ActionName
             && InputActions.RebindableActions.Any(pair => pair.Action == commands.ActionName), "companion action is rebindable");
         Check(exec.EquippedSupportSkillId == "" && !exec.TryExecute(SupportDecision.TriggerSupportSkill("probe", "empty"))
             && !exec.TryExecute(SupportDecision.FetchWeapon("probe", "automatic")), "empty loadout and no automatic fetch");
+        await CheckStandbySupport(world, player, p2, commands);
+        await CheckStandbyRescue();
+        await CheckThrowSupport(world, player, p2, exec.SupportSkills.Single(s => s.Handler is P2ThrowSkillHandler));
         await CheckModularSkills(world, player, p2, exec, commands);
         var poses = p2.GetNode<Kuros.Systems.FSM.StateMachine>(p2.StateMachinePath);
         var wasFollowing = p2.IsFollowingMode;
@@ -184,14 +205,26 @@ public partial class P2TaskProbe : Node2D
         await Frames(18);
         Check(!coin.IsCollected && starts == 1 && stops == 0, "coins never interrupt hold");
         int health = player.CurrentHealth;
-        bool intercepted = DamageDispatcher.DealDamage(p2.GetNode("HitArea"), 123, allowedFactions: TargetableFactions.Player);
+        var hitArea = p2.SkillHitArea!;
+        DamageDispatcher.DealDamage(hitArea, 123, attacker: player);
+        DamageDispatcher.DealDamage(hitArea, 0, allowedFactions: TargetableFactions.Player);
+        Check(!p2.IsHit && !p2.IsStunned && target.Holder == p2 && stops == 0,
+            "friendly and zero damage leave the partner on the lever");
+        bool intercepted = DamageDispatcher.DealDamage(hitArea, 123, allowedFactions: TargetableFactions.Player);
         var state = provider.CaptureGameState().Companions.Single();
-        Check(!intercepted && p2.IsStunned && state.Stunned && !state.Available && stops == 1 && health == player.CurrentHealth,
-            "stun releases once, does not consume the hit, and is visible in game state");
-        Check(!tasks.TryCommand(P2TaskKind.MoveTo, Vector2.Zero), "stunned actor rejects commands");
+        Check(!intercepted && stops == 1 && target.Holder == null && !tasks.Active && health == player.CurrentHealth,
+            "damage passes through the partner and releases the lever once");
+        Check(p2.IsHit && !p2.IsStunned && PlayingOnPartner(p2, "hit") && !state.Stunned && !state.Available
+            && !tasks.TryCommand(P2TaskKind.MoveTo, Vector2.Zero), "hit blocks commands without reporting stun to AI");
+        await Frames(3);
+        Check(p2.IsHit && p2.GlobalPosition.IsEqualApprox(holdPoint), "follow stays paused during an ordinary hit");
         var duringStun = SpawnCoin(p2.GlobalPosition);
         duringStun.PickupDelay = 0;
         p2.Stun(0.45f);
+        state = provider.CaptureGameState().Companions.Single();
+        Check(!p2.IsHit && p2.IsStunned && PlayingOnPartner(p2, "stun") && state.Stunned && !state.Available
+            && !tasks.TryCommand(P2TaskKind.MoveTo, Vector2.Zero) && stops == 1,
+            "explicit stun replaces hit, reports stun to AI and rejects commands");
         await Frames(14);
         Check(p2.IsStunned && duringStun.IsCollected && player.GetGold() == beforeHold + 2,
             "stun blocks commands but leaves the coin magnet available");
@@ -218,6 +251,15 @@ public partial class P2TaskProbe : Node2D
         await Frames(32);
         Check(collections == 1 && player.GetGold() == sharedGold + 1, "overlapping player and companion collect only once");
         var heldId = tasks.TaskId;
+        p2.TakeDamage(1);
+        await Frames(3);
+        Check(p2.IsHit && !p2.IsStunned && tasks.Stage == P2TaskStage.Suspended && PlayingOnPartner(p2, "hit"),
+            "hit suspends standby while the reaction plays");
+        await Until(() => !p2.IsHit && tasks.Stage == P2TaskStage.Holding);
+        p2.TakeDamage(1);
+        Check(!p2.IsHit && !p2.IsStunned && !PlayingOnPartner(p2, "hit") && tasks.TaskId == heldId
+            && tasks.Stage == P2TaskStage.Holding && tasks.CanCommand && provider.CaptureGameState().Companions.Single().Available,
+            "hit recovers directly to the original standby order with post-hit protection");
         Input.ActionPress(commands.ActionName);
         await Frames(30);
         Check(commands.Menu.Visible, "long press opens command menu");
@@ -265,10 +307,10 @@ public partial class P2TaskProbe : Node2D
         long resumeId = tasks.TaskId;
         p2.TriggerAction();
         Check(poses.CurrentState.Name == "Hold", "active mechanism hold takes precedence over action");
-        Check(PlayingOnPartner(p2, "hold"), "hold animation on partner and outlines");
+        Check(PlayingOnPartner(p2, "hold"), "hold animation on outlined partner");
         p2.Stun(0.1f);
         Check(tasks.Stage == P2TaskStage.Suspended && toggle.Holder == null, "opt-in hold releases during stun");
-        Check(poses.CurrentState.Name == "Stun", "stun replaces hold");
+        Check(poses.CurrentState.Name == "Stun" && !p2.IsHit && PlayingOnPartner(p2, "stun"), "stun replaces hold directly");
         await Until(() => toggle.Holder == p2);
         Check(tasks.TaskId == resumeId && tasks.Stage == P2TaskStage.Holding, "opt-in hold resumes after revalidation");
         Check(poses.CurrentState.Name == "Hold", "resumed mechanism restores pose");
@@ -338,6 +380,16 @@ public partial class P2TaskProbe : Node2D
         disco.QueueFree();
         await Choose(commands.Recall);
         await Until(() => !tasks.Active);
+        // 本测试没有 BattleHUD。补上正常对局的快捷栏后，送到脚下的武器才有可用拾取槽位。
+        var inventory = player.InventoryComponent!;
+        if (inventory.QuickBar == null)
+        {
+            var deliveryBar = new Kuros.Systems.Inventory.InventoryContainer
+                { Name = "DeliveryBar", SlotCount = inventory.GetUnlockedWeaponSlots() };
+            world.AddChild(deliveryBar);
+            inventory.SetQuickBar(deliveryBar);
+            player.ConnectQuickBarSignals();
+        }
         foreach (var scene in new[] { "Weapon_Slash_baguette", "Weapon_Throw_briefcase" })
         {
             var original = new Vector2(850, 250);
@@ -374,7 +426,7 @@ public partial class P2TaskProbe : Node2D
             await Until(() => cargo.IsBeingCarried);
             Check(!White(weapon), scene + " carry clears outline before processing stops");
             Check(poses.CurrentState.Name == "Carry", "physical pickup starts carry");
-            Check(PlayingOnPartner(p2, "carry"), "carry animation on partner and outlines");
+            Check(PlayingOnPartner(p2, "carry"), "carry animation on outlined partner");
             var carrier = tasks.Carrier!;
             Check(!weapon.Visible && carrier.HeldVisual is { } held && held.IsVisibleInTree()
                 && held.GetParent() == carrier.HeldVisualAnchor && held is Sprite2D,

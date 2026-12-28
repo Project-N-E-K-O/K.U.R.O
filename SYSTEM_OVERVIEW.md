@@ -59,7 +59,7 @@
   - 独立的世界拾取物，使用 `assets/effect/coin/金币_000.png`～`金币_004.png` 五张独立序列帧。`Visual/AnimatedSprite2D` 的 default 动画循环播放，当前场景设置为 15 FPS；速度在 SpriteFrames 的 default 动画中设置。静态 UI 金币图标独立配置。
   - 漂浮由拾取脚本控制，翻转由帧动画控制，不再用横向缩放模拟转动；领取时停止帧动画，播放消失反馈。放入房间或 World 后即可运行，不占背包槽，不要求按键，也不作为可投掷/可受伤的 WorldItem。
   - Inspector 中 `CoinAmount` 为金额（默认 1），`AttractionRadius` 为吸附范围（默认 240），`AttractionSpeed` 为速度（默认 900），`CollectionDistance` 为领取距离（默认 40），`PickupDelay` 为出生后等待时间（默认 0.15 秒）。实例化时在入树前设置参数；每个实例单独配置检测 Shape。
-  - `CheckObstacles` 默认开启，按 `ObstacleMask`（默认环境层 1）阻止隔墙吸附/领取。只向存活、可处理、可见且不在坠落中的 player 组 SamplePlayer 发放。
+  - `CheckObstacles` 默认开启，按 `ObstacleMask`（默认环境层 1）阻止隔墙吸附和领取。射线从金币位置发出，允许金币从包住起点的碰撞体内移出。金币落在宝箱背后或与拾取者之间另有墙体时仍受阻。只向存活、可处理、可见且不在坠落中的 player 组 SamplePlayer 发放。
   - 领取前锁定一次性状态，统一调用 `player.AddGold(CoinAmount)`；现有 GoldChanged 更新 HUD，并由玩家接口记录本局累计收入。反馈播放后自行释放；Collected 信号供外部奖励反馈使用。
   - 金币拾取不显示金额飘字，场景不自带 Label，也不生成 FloatingDamageText；后续若需要飘字，统一复用 FloatingDamageText 场景。
   - 加入现有 `stage_world_items` 清理组；不新增另一份余额，不修改 WorldItem 基础判定。金币场景不是 ActorEffect 或 ItemDefinition，不能直接当作 ItemEffectEntry 或通过 WorldItemSpawner.SpawnFromStack 使用；敌人掉落通过 CoinLootContent 直接生成独立 Coin 实例。
@@ -82,6 +82,7 @@
 - `scripts/items/world/WorldItemEntity.cs`、`WorldItemSpawner.cs`  
   - `WorldItemEntity` 继承 `CharacterBody2D`，负责地面物品的触发检测、拾取、属性/效果传播、投掷阻尼。  
   - `WorldItemSpawner.SpawnFromStack()` 将 `InventoryItemStack` 实例化为场景节点；拾取成功会调用 `ApplyItemEffects()` 把配置效果赋给拾取者。
+  - 工厂默认将物品加入可排序的 World 容器或当前场景。调用方可传入 `parent` 指定归属节点。[出货机](PLATFORM_CARRY_USAGE.md#出货机和可选拉杆) 在分房场景下将家具加入所属房间，随房间卸载，同时保留 `stage_world_items` 换关清理。
 - `scripts/systems/loot/` + `resources/loot/*.tres`
   - 职责链：`GameActor.LootTable → LootDropSystem → LootDropTable.Pools → LootDropPool.Entries → LootDropEntry.Content`。角色仅在死亡结算时调用入口，系统统一抽取、计算位置及实例数量，内容资源负责生成，拾取场景负责领取；新增奖励内容不向死亡入口增加类型分支。
   - `LootDropPool`：每组有独立的 TriggerChance、SelectionMode、MaxDrops、Presentation 和 SpawnOffset。PickOne 按 Weight 互斥选择一个条目，Sequential 按 Chance 逐条独立判定；两种模式的参数分开。MaxDrops 为成功生成的掉落实例上限，0 为不限，五枚金币计五个实例；出生特效不占掉落数量。
@@ -94,7 +95,8 @@
   - 出生特效配置在 Presentation.SpawnEffects，每项 LootSpawnEffect 配置 Scene、PositionOffset、Scale、Lifetime。某条目首个实例成功生成后，在出生点整批播放一次；无掉落和全失败不播放。特效独立放到 World，入树前设置最终位置及缩放，默认 2 秒兜底释放，Lifetime=0 由特效自身结束，并加入 stage_world_items 参与换关清理。默认资源已配置 shaders/smoke_drop.tscn：6 枚小型分散烟团（0.55 秒）配 8 枚短促 Sparks（0.32 秒，沿用 LaserBeamBTipSplash/Sparks 的细长渐变形状和速度对齐方式），场景 0.9 秒自销毁，资源另设 1.2 秒兜底；不会继承烟雾弹的坠落/伤害逻辑。
   - `NoDropLootContent` 是参与权重的合法空结果，选中后结束该次抽取；空结果或生成失败都不重抽，失败不占成功实例上限。要扩展奖励种类，继承 LootDropContent，或继承 SceneLootContent 并在 ConfigureInstance 中设置入树前参数。
   - 普通表为一个互斥池：普通武器 20%、1 枚金币 30%、无掉落 50%；精英表为稀有武器 50%、5 枚金币 50%、无掉落 0%。每枚 CoinAmount=1，两表 GlobalDropChance/池 TriggerChance 均为 1，不重复乘概率。保留原来的 12/8 个武器候选及表 UID，金币与武器不会在该次抽取中同时生成。
-  - EnemySpawnConsole.SpawnedEnemiesDropLoot 默认 false，统一在 SpawnEnemyDirect 入树前清空所生成 GameActor 实例的 LootTable；直接调用和异步窗口生成遵循同一开关，禁用覆盖金币、武器、独立场景及旧版掉落表，不修改共享掉落资源。Test_begin 不再覆盖此项为 true；开启后保留敌人原本的掉落表。
+  - 战斗测试控制台的「友军」开关按批次生效，默认关闭。仅支持声明了 `SupportsCombatProfile` 的型号，目前有 [15 种常规敌人和 5 种 RogueAI](EFFECT_STANDARD.md#friendly-roster)。友军在同房测试区内主动索敌，勾选「暂停AI」则待命。「清除」会取消待生成批次、收回本机友军及其在途攻击，并消灭同房测试区内的普通敌人。详见[手动验证步骤](EFFECT_STANDARD.md#attack-checks)。
+  - `EnemySpawnConsole.SpawnedEnemiesDropLoot` 默认关闭，`Test_begin` 对普通敌人开启。直接生成和窗口生成都在入树前按开关处理实例的 `LootTable`，不修改共享掉落资源。友军始终禁用掉落和计分。
   - `Enemy_SpecialDrops.tres` 保留原文件、原候选和必掉一件武器规则。旧表的 Entries/Item/DropChance 等序列化字段仍可读取，由兼容入口适配为一个池并执行同一套生成逻辑；Pools 非空时只使用新配置，不同时执行旧条目。
   - 概率是长期期望，没有固定每 N 次必出的保底。金额入账、HUD、拾取资格与拾取飘字约定继续由 Coin 和玩家现有接口负责。
 
@@ -134,11 +136,13 @@
   - 主动技能效果：枚举 `enemies` 组逐一 `TakeDamage(int.MaxValue)`，同时在拥有者的 `Meta` 上累计使用次数，超过阈值后生成 `AcceptDialog` 警告并在玩家确认/关闭时强制退出游戏。
 
 - 交互/拾取/放下/投掷流程：  
-  - 地图物品：`WorldItemEntity` 挂在 tscn 中，`TryTransferToActor()` 经 `AddItemSmart()` 放入（选中快捷栏 → 同类合并 → 最左空槽 → 溢出背包，武器受 `MaxCarriedWeaponCount` 限制），随后触发 `PlayerInventoryComponent.ItemPicked` 并按 `ItemDefinition.EffectEntries` 应用拾取效果。  
+  - 地图物品由 `TryTransferToActor()` 经 `AddItemSmart()` 放入选中快捷栏、同类堆叠或最左空槽。家具使用家具槽，武器受 `MaxCarriedWeaponCount` 限制，装不下的部分留在地面。入手后按 `ItemDefinition.EffectEntries` 应用拾取效果。
   - 快捷键：`PlayerItemInteractionComponent` 监听 `put_down` / `throw`，以 `GetSelectedQuickBarStack()` 为源槽，通过 `WorldItemSpawner` 生成实体；投掷武器（`IsThrowWeapon`）飞行期间预留原快捷栏槽位（`ReservedQuickBarSlots`），冷却结束后自动归还。  
   - 骨骼绑定：`PlayerItemAttachment` 订阅 `ItemPicked`/`ItemRemoved` 与 `ActiveBackpackSlotChanged`/`QuickBarSlotChanged`，始终展示当前选中物品，放下/投掷时自动清除。  
 - 拾取/投掷动画链路：  
-  - `PlayerItemInteractionComponent` 会在 `take_up` 输入时切入 `PlayerPickUpState`，播放 `animations/pickup`（Spine/AnimationPlayer），动画结束后才实际执行拾取。  
+  - `PlayerItemInteractionComponent` 统一处理短按 `take_up`。高亮与拾取使用同一个目标筛选方法。主角的 `GrabArea` 必须与物品声明的拾取区重叠，且目标属于当前房间、可以拾取、能放入对应槽位。隔空抓取和可投掷同伴保留各自的范围规则。
+  - 待机、走路、跑步、持物待机和持物移动时，有目标才进入 `PickUp`。前闪、后闪及其后摇允许直接拾取，保留 `Dash`。其余状态拒绝拾取请求。
+  - 在主角的 `PlayerPickUpState` 配置 `SpinePickAnimation`、原始时长（秒）`PickUpAnimationTotalTime` 和倍速 `PickUpAnimationSpeed`。动画名留空时在下一物理帧提交。提交时只复核进入状态时锁定的对象，受击中断、对象卸载或复核失败会丢弃请求。
   - 投掷流程同理：按下 `throw` 时先切换到 `PlayerThrowState` 播放投掷动画，动画完成后 `TryTriggerThrowAfterAnimation()` 生成并抛出物品。
 
 ## 3. 战斗系统
@@ -167,7 +171,7 @@
 ## 4. 动画与骨骼系统
 
 - Spine 相关资源位于 `addons/spine` 与 `animations/spine`，收拢骨骼动画。  
-  - 玩家/敌人场景 (`scenes/actors/*`) 中一般含 `SpineCharacter`，配合 `GameActor` 的 `FlipFacing()` 统一处理左右翻转。  
+  - 玩家和敌人通过 `GameActor.VisualGroup` 绑定 `SpineVisualGroup`，由 `ResolveSpineSprite()` 获取主骨架，`FlipFacing()` 统一处理左右翻转。独立轮廓骨架按需配置在 `OutlineSource` 中。
   - 自定义插槽脚本 `addons/spine/插槽.gd` 辅助控制骨骼附件。
 
 ## 5. 状态机系统
@@ -178,10 +182,10 @@
 
 ## 6. 其他关键系统
 
-- 音频：`scripts/audio/AudioManager.cs` + `AudioCue*.cs`  
-  - `AudioCue` 资源定义单个音效/BGM 的 AudioStream、音量、音高随机、播放总线等参数；`AudioCueLibrary` 则在 Inspector 中集中维护一组 Cue，运行时可通过 `GetCue(id)` 取出。  
-  - `AudioManager` 负责统一播放，内部维护 BGM 播放器与一组可复用的 `AudioStreamPlayer` / `AudioStreamPlayer2D` 池，提供 `PlaySfx(string cueId, Vector2? position)`、`PlayCue(AudioCue cue)`、`PlayBgm()`、`StopBgm(fade)` 等接口；建议作为 Autoload 节点挂在根场景，使任意地方都能调用。  
-  - 使用方式：在 Inspector 中给 `AudioManager` 设置 `AudioCueLibrary` 资源，并在资源中配置 CueId → AudioStream 的映射，之后只需要调用 `AudioManager.PlaySfx("player_attack")` 或 `PlayBgm("battle_theme")` 即可；如需 3D/2D 方位感，传入世界坐标即可由 `AudioStreamPlayer2D` 播放。
+- 音频由 [AudioManager 常驻场景](scenes/managers/AudioManager.tscn)统一管理，详见[阶段 A 接入方法](KURO_IMPLEMENTATION_ROADMAP.md#阶段-a-接入方法)。
+  - 在 Inspector 中配置 [AudioCue](scripts/audio/AudioCue.cs)，加入[正式声音库](resources/audio/GameAudio.tres)。可调整总线、音量、音高、听距、并发与优先级。
+  - 用 `AudioManager.Instance?.PlayAt(cue, source)` 播放房间音，保存返回句柄以便中断。全局提示走 `PlayGlobal`，音乐走 `PlayBgm` 和 `StopBgm`。
+  - [GameSettingsManager](scripts/managers/GameSettingsManager.cs) 负责保存和恢复 Master、Music、SFX 三条[总线](default_bus_layout.tres)的音量。
 
 - UI：`scripts/ui/*` 与 `scenes/ui/*` 管理 HUD、菜单、窗口。  
   - `UIManager`、`BattleHUD` 等类负责显示角色状态、战斗指令。

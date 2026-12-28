@@ -1,10 +1,11 @@
-[gd_scene load_steps=34 format=3 uid="uid://baq1ujdk2e22i"]
+[gd_scene load_steps=49 format=3 uid="uid://baq1ujdk2e22i"]
 
 [ext_resource type="Script" uid="uid://cra7y7mt0x1j8" path="res://scripts/managers/CameraZoneArea.cs" id="1_h2apx"]
 [ext_resource type="Script" uid="uid://cbui22isww64v" path="res://scripts/systems/cutscene/CutsceneTrigger.cs" id="2_s4dnd"]
 [ext_resource type="Resource" uid="uid://cy43ghwhy0ams" path="res://resources/cutscene/F_c1_intro.tres" id="3_h2apx"]
 [ext_resource type="Texture2D" uid="uid://beckwcg3wjhwn" path="res://assets/environments/scene_6_hotel/地板完整.png" id="4_4vmrx"]
 [ext_resource type="Texture2D" uid="uid://kohvycrlmg3h" path="res://assets/environments/scene_6_hotel/地板前面遮挡升降机.png" id="4_7qbdi"]
+[ext_resource type="Shader" uid="uid://2nsspwkeh6lf" path="res://shaders/materials/trans_belt_machine.gdshader" id="4_my2dc"]
 [ext_resource type="Texture2D" uid="uid://dt6kjqhtksjpi" path="res://assets/environments/scene_6_hotel/背景墙2.png" id="5_7c6k6"]
 [ext_resource type="Texture2D" uid="uid://dbn8b1atk6ngd" path="res://assets/environments/scene_6_hotel/背景墙.png" id="5_7qbdi"]
 [ext_resource type="Texture2D" uid="uid://cb4cka2jcljmq" path="res://assets/environments/scene_6_hotel/黑色遮蔽覆盖.png" id="6_7c6k6"]
@@ -13,16 +14,30 @@
 [ext_resource type="Texture2D" uid="uid://dxrn8y2or0pgc" path="res://assets/environments/scene_6_hotel/右墙壁.png" id="7_h2apx"]
 [ext_resource type="PackedScene" uid="uid://da4f3288xy4h5" path="res://scenes/environments/Pipe180.tscn" id="9_8f36w"]
 [ext_resource type="Texture2D" uid="uid://dpcp3yjik2nx0" path="res://assets/environments/scene_6_hotel/右墙壁纯色.png" id="13_7xcxc"]
-[ext_resource type="PackedScene" uid="uid://v6k338a22m4w" path="res://scenes/environments/FallRegion_F_c1.tscn" id="13_t41q2"]
+[ext_resource type="PackedScene" uid="uid://docr1ekudkrj8" path="res://scenes/environments/trans_belt.tscn" id="26_pr2nf"]
+[ext_resource type="Script" uid="uid://dv6cc660xs2wu" path="res://scripts/environments/FallActivationArea.cs" id="fall_activation"]
+[ext_resource type="Script" uid="uid://dtlh7op6q4uex" path="res://scripts/environments/FallHazardArea.cs" id="fall_hazard"]
+[ext_resource type="Script" uid="uid://bxk0txq4kyb38" path="res://scripts/environments/FallRegion.cs" id="fall_region"]
+[ext_resource type="Script" uid="uid://dfgtff7mly02w" path="res://scripts/items/ItemDefinition.cs" id="item_type"]
+[ext_resource type="PackedScene" uid="uid://dxpolkx35jbp" path="res://scenes/environments/FallMovingPlatformA.tscn" id="moving_platform"]
 [ext_resource type="PackedScene" uid="uid://bkhpog7n64g7e" path="res://scenes/environments/BattleExitGate.tscn" id="overload_gate"]
 [ext_resource type="Script" uid="uid://de45v6bgrx2yc" path="res://scripts/managers/OverloadRoom.cs" id="overload_room"]
 [ext_resource type="Resource" uid="uid://ddpujdj0t2jbe" path="res://resources/cutscene/F_c1_2_intro.tres" id="part2_intro"]
+[ext_resource type="Resource" uid="uid://brme3pwalkfxq" path="res://resources/items/Furniture_F_Shield.tres" id="shield"]
+[ext_resource type="PackedScene" uid="uid://cnfom5b2gu6rq" path="res://scenes/environments/trans_belt_machine.tscn" id="shield_machine"]
+[ext_resource type="Script" uid="uid://bx0lp105sgm5e" path="res://scripts/environments/RoomFurnitureSupply.cs" id="supply"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1mlw7"]
-size = Vector2(7030, 4070)
+size = Vector2(8230, 4070)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_5prnb"]
-size = Vector2(7030, 4070)
+size = Vector2(8230, 4070)
+
+[sub_resource type="RectangleShape2D" id="FallActivationShape"]
+size = Vector2(5000, 4000)
+
+[sub_resource type="RectangleShape2D" id="FallHazardShape"]
+size = Vector2(2950, 3000)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1d5w0"]
 size = Vector2(5000, 2000)
@@ -43,7 +58,7 @@ size = Vector2(4000, 500)
 size = Vector2(1400, 500)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_dicvm"]
-size = Vector2(1400, 500)
+size = Vector2(2600, 500)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_2b2oa"]
 size = Vector2(800, 500)
@@ -52,12 +67,12 @@ size = Vector2(800, 500)
 size = Vector2(800, 500)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ao0lv"]
-size = Vector2(8000, 500)
+size = Vector2(9200, 500)
 
 [sub_resource type="NavigationPolygon" id="NavigationPolygon_ka7vx"]
-vertices = PackedVector2Array(-3531, -708.4297, -2997, -968.8906, -2997, 1350, -3531, -677, -3595.4375, -677, -4776.461, 1350, -3646.7031, -652, -4781.508, -677, -3658.9219, -677, 767.72656, -602.1797, 788.96094, -639, 1916, -639, 1916, 1350, 113, 1350, 113, -977, 118.53906, -977)
+vertices = PackedVector2Array(-3531, -708.4297, -2997, -968.8906, -2997, 1350, -3531, -677, -3595.4375, -677, -4776.461, 1350, -3646.7031, -652, -4781.508, -677, -3658.9219, -677, 767.72656, -602.1797, 788.96094, -639, 3116, -639, 3116, 1350, 113, 1350, 113, -977, 118.53906, -977)
 polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Array(4, 3, 2, 5, 6), PackedInt32Array(6, 5, 7, 8), PackedInt32Array(9, 10, 11, 12, 13), PackedInt32Array(9, 13, 14, 15)])
-outlines = Array[PackedVector2Array]([PackedVector2Array(-4863, -1275, 2093, -1319, 2102, 1505, -4856, 1532)])
+outlines = Array[PackedVector2Array]([PackedVector2Array(-4863, -1275, 3293, -1319, 3302, 1505, -4856, 1532)])
 source_geometry_mode = 2
 agent_radius = 80.0
 
@@ -98,6 +113,32 @@ _data = {
 &"up": SubResource("Animation_c1bnv")
 }
 
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ec4rh"]
+resource_local_to_scene = true
+size = Vector2(300, 240)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_1sjwd"]
+resource_local_to_scene = true
+size = Vector2(800, 220)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_pqptj"]
+resource_local_to_scene = true
+shader = ExtResource("4_my2dc")
+shader_parameter/drive = Vector4(-1, 1, 0, 0)
+shader_parameter/intake_ports = Vector2(0, 0)
+shader_parameter/mouth_a = Vector4(0.5, 1, 0, 1)
+shader_parameter/mouth_b = Vector4(1, 0.6, 1, 0)
+shader_parameter/vibration_px = 4.0
+shader_parameter/vibration_hz = 8.0
+shader_parameter/bulge_px = 100.0
+shader_parameter/dispense_bulge_px = 115.0
+shader_parameter/pinch = 0.48
+shader_parameter/mouth_width = 0.38
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_0fjiw"]
+resource_local_to_scene = true
+size = Vector2(800, 700)
+
 [node name="F_c1" type="Node2D"]
 y_sort_enabled = true
 
@@ -105,10 +146,14 @@ y_sort_enabled = true
 position = Vector2(0, 1060)
 
 [node name="SlideRailSpawnPoint" type="Node2D" parent="."]
-position = Vector2(3280, 100)
+position = Vector2(4480, 100)
 
 [node name="JarSpawnPoint" type="Node2D" parent="."]
 position = Vector2(2850, 1000)
+
+[node name="ShieldSupply" type="Node" parent="." node_paths=PackedStringArray("Port")]
+script = ExtResource("supply")
+Port = NodePath("../trans_belt_machine")
 
 [node name="SlideRailSpawnPoint3" type="Node2D" parent="."]
 position = Vector2(1245, 100)
@@ -118,7 +163,7 @@ visible = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AreaSize"]
 z_index = 10
-position = Vector2(50, 100)
+position = Vector2(650, 100)
 shape = SubResource("RectangleShape2D_1mlw7")
 debug_color = Color(0.6428762, 0.52304673, 0.06685588, 0.41960785)
 
@@ -134,12 +179,15 @@ ZoomLevel = 0.35000000000000003
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="CameraZone"]
 z_index = 10
-position = Vector2(50, 100)
+position = Vector2(650, 100)
 shape = SubResource("RectangleShape2D_5prnb")
 debug_color = Color(0, 1, 0, 0.41960785)
 
-[node name="OverloadRoom" type="Node2D" parent="." groups=["overload_room"]]
+[node name="OverloadRoom" type="Node2D" parent="." node_paths=PackedStringArray("RoomBounds", "JarAnchor") groups=["overload_room"]]
 script = ExtResource("overload_room")
+RoomBounds = NodePath("../AreaSize/CollisionShape2D")
+JarAnchor = NodePath("../JarSpawnPoint")
+IsWing = true
 
 [node name="SweepLeft" type="Marker2D" parent="OverloadRoom"]
 position = Vector2(-3000, 0)
@@ -148,10 +196,52 @@ position = Vector2(-3000, 0)
 position = Vector2(-3413, 100)
 
 [node name="SweepRight" type="Marker2D" parent="OverloadRoom"]
-position = Vector2(2900, 0)
+position = Vector2(4100, 0)
 
-[node name="FallRegion_F_c1" parent="." instance=ExtResource("13_t41q2")]
+[node name="FallRegion" type="Node2D" parent="."]
 position = Vector2(-108, 975)
+script = ExtResource("fall_region")
+FallbackMarkerPaths = Array[NodePath]([NodePath("FallbackLeft"), NodePath("FallbackRight")])
+
+[node name="ActivationArea" type="Area2D" parent="FallRegion"]
+collision_layer = 131072
+collision_mask = 6
+script = ExtResource("fall_activation")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="FallRegion/ActivationArea"]
+shape = SubResource("FallActivationShape")
+debug_color = Color(1, 0.85, 0, 0.2)
+
+[node name="HazardArea" type="Area2D" parent="FallRegion"]
+collision_layer = 262144
+collision_mask = 0
+monitoring = false
+script = ExtResource("fall_hazard")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="FallRegion/HazardArea"]
+shape = SubResource("FallHazardShape")
+debug_color = Color(1, 0.1, 0.1, 0.4)
+
+[node name="FallbackLeft" type="Marker2D" parent="FallRegion"]
+position = Vector2(-2000, 0)
+
+[node name="FallbackRight" type="Marker2D" parent="FallRegion"]
+position = Vector2(2000, 0)
+
+[node name="NavigationObstacle2D" type="NavigationObstacle2D" parent="FallRegion" groups=["navigation_polygon_source_geometry_group"]]
+vertices = PackedVector2Array(1475, 1500, -1475, 1500, -1475, -1500, 1475, -1500)
+affect_navigation_mesh = true
+
+[node name="MovingPlatforms" type="Node2D" parent="."]
+position = Vector2(-108, 975)
+
+[node name="FallMovingPlatformA" parent="MovingPlatforms" instance=ExtResource("moving_platform")]
+position = Vector2(-700, 800)
+TravelOffset = Vector2(0, -1600)
+
+[node name="FallMovingPlatformA2" parent="MovingPlatforms" instance=ExtResource("moving_platform")]
+position = Vector2(700, -800)
+TravelOffset = Vector2(0, 1600)
 
 [node name="CutsceneTrigger" type="Area2D" parent="."]
 z_index = 10
@@ -185,7 +275,7 @@ debug_color = Color(1, 0, 1, 0.41960785)
 position = Vector2(0, 1060)
 
 [node name="BG" type="Sprite2D" parent="Environments"]
-z_index = -10
+z_index = -20
 position = Vector2(-72, -1213)
 texture = ExtResource("4_7qbdi")
 
@@ -195,7 +285,7 @@ position = Vector2(0, 927)
 texture = ExtResource("5_7c6k6")
 
 [node name="BlackRect" type="Sprite2D" parent="Environments"]
-z_index = -3
+z_index = -14
 position = Vector2(0, 1100)
 rotation = -1.5707964
 scale = Vector2(3, 2)
@@ -206,35 +296,44 @@ z_index = 1
 position = Vector2(-75, -2330)
 texture = ExtResource("5_7qbdi")
 
+[node name="RightPanel" type="Sprite2D" parent="Environments/Wall"]
+position = Vector2(4119, 0)
+texture = ExtResource("5_7qbdi")
+region_enabled = true
+region_rect = Rect2(0, 0, 1340, 2565)
+
 [node name="Floor" type="Sprite2D" parent="Environments"]
+z_index = -11
 position = Vector2(-2570, -295)
 texture = ExtResource("4_4vmrx")
 region_enabled = true
 region_rect = Rect2(0, 0, 1800, 2722)
 
 [node name="Floor2" type="Sprite2D" parent="Environments/Floor"]
-position = Vector2(4930, 0)
+position = Vector2(5530, 0)
 texture = ExtResource("4_4vmrx")
 region_enabled = true
-region_rect = Rect2(0, 0, 1800, 2722)
+region_rect = Rect2(0, 0, 3000, 2722)
 
 [node name="WarmingBelt" type="Sprite2D" parent="Environments"]
+z_index = -11
 position = Vector2(-1650, 0)
 rotation = 1.5707964
 texture = ExtResource("6_8f36w")
 
 [node name="WarmingBelt2" type="Sprite2D" parent="Environments"]
+z_index = -11
 position = Vector2(1440, 0)
 rotation = 1.5707964
 texture = ExtResource("6_8f36w")
 
 [node name="LeftRail" type="Sprite2D" parent="Environments"]
-position = Vector2(3285, 105)
+position = Vector2(4485, 105)
 texture = ExtResource("6_h2apx")
 
 [node name="LeftWall" type="Sprite2D" parent="Environments"]
 z_index = 1
-position = Vector2(3495, -1085)
+position = Vector2(4695, -1085)
 texture = ExtResource("7_h2apx")
 
 [node name="Pipe180" parent="Environments" instance=ExtResource("9_8f36w")]
@@ -243,14 +342,14 @@ SpawnTag = "JarRight"
 
 [node name="LeftWall2" type="Sprite2D" parent="Environments"]
 modulate = Color(0.38928655, 0.38928664, 0.3892865, 1)
-z_index = -5
+z_index = -15
 position = Vector2(1385, 660)
 scale = Vector2(0.5, 1)
 texture = SubResource("CompressedTexture2D_7xcxc")
 
 [node name="RightWall" type="Sprite2D" parent="Environments"]
 modulate = Color(0.38928655, 0.38928664, 0.3892865, 1)
-z_index = -5
+z_index = -15
 position = Vector2(-1595, 660)
 scale = Vector2(0.5, 1)
 texture = ExtResource("13_7xcxc")
@@ -260,7 +359,7 @@ flip_h = true
 z_index = 10
 
 [node name="CollisionShape2D8" type="CollisionShape2D" parent="AirWall"]
-position = Vector2(3580, 657)
+position = Vector2(4780, 657)
 shape = SubResource("RectangleShape2D_kj57q")
 
 [node name="CollisionShape2D9" type="CollisionShape2D" parent="AirWall"]
@@ -272,7 +371,7 @@ position = Vector2(-2977, -297)
 shape = SubResource("RectangleShape2D_ypy4e")
 
 [node name="CollisionShape2D11" type="CollisionShape2D" parent="AirWall"]
-position = Vector2(2765, -259)
+position = Vector2(3365, -259)
 shape = SubResource("RectangleShape2D_dicvm")
 
 [node name="CollisionShape2D12" type="CollisionShape2D" parent="AirWall"]
@@ -286,7 +385,7 @@ rotation = 0.5235988
 shape = SubResource("RectangleShape2D_bkvq7")
 
 [node name="CollisionShape2D15" type="CollisionShape2D" parent="AirWall"]
-position = Vector2(0, 2390)
+position = Vector2(600, 2390)
 shape = SubResource("RectangleShape2D_ao0lv")
 
 [node name="NavigationRegion2D" type="NavigationRegion2D" parent="." groups=["navigation_polygon_source_geometry_group"]]
@@ -298,3 +397,26 @@ navigation_polygon = SubResource("NavigationPolygon_ka7vx")
 libraries = {
 &"": SubResource("AnimationLibrary_aolv4")
 }
+
+[node name="trans_belt_machine" parent="." instance=ExtResource("shield_machine")]
+position = Vector2(-2014, -157)
+IntervalSeconds = 1.0
+FurniturePool = Array[ExtResource("item_type")]([ExtResource("shield")])
+ClearanceShape = SubResource("RectangleShape2D_ec4rh")
+
+[node name="SpawnPoint" parent="trans_belt_machine" index="0"]
+position = Vector2(0, 640)
+
+[node name="CollisionShape2D" parent="trans_belt_machine/SpawnPoint/IntakeArea" index="0"]
+shape = SubResource("RectangleShape2D_1sjwd")
+
+[node name="Sprite2D" parent="trans_belt_machine" index="2"]
+material = SubResource("ShaderMaterial_pqptj")
+
+[node name="CollisionShape2D" parent="trans_belt_machine/StaticBody2D" index="0"]
+shape = SubResource("RectangleShape2D_0fjiw")
+
+[node name="trans_belt" parent="." instance=ExtResource("26_pr2nf")]
+position = Vector2(-2014, 340)
+
+[editable path="trans_belt_machine"]

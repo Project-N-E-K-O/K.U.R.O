@@ -91,9 +91,8 @@ scale_min = 0.75
 scale_max = 2.0
 scale_curve = SubResource("CurveTex_large_scale")
 color_ramp = SubResource("GradientTex_large")
-turbulence_enabled = true
-turbulence_noise_strength = 0.3
-turbulence_noise_scale = 2.5
+tangential_accel_min = -24.0
+tangential_accel_max = 24.0
 
 [sub_resource type="Gradient" id="Gradient_small"]
 offsets = PackedFloat32Array(0, 0.2, 1)

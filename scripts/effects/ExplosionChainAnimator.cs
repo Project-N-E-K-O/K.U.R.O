@@ -9,7 +9,7 @@ namespace Kuros.Effects
 	/// <see cref="SpawnExplosionAt"/>(下标)，在对应 Marker2D 的世界位置实例化导出的爆炸场景。
 	/// 落点由 Marker 摆放决定，不随敌人/玩家移动；每发爆炸各自结算伤害与击退。
 	/// </summary>
-	public partial class ExplosionChainAnimator : Node2D, IAttackerProvider
+	public partial class ExplosionChainAnimator : Node2D, IAttackContextReceiver
 	{
 		/// <summary>每个落点实例化的爆炸场景（视觉与伤害/击退由该场景自己负责）。</summary>
 		[Export] public PackedScene? ExplosionScene { get; set; }
@@ -35,6 +35,7 @@ namespace Kuros.Effects
 
 		/// <summary>伤害归属，由攻击模板在 AddChild 前注入。</summary>
 		public GameActor? Attacker { get; set; }
+		public AttackContext? AttackContext { get; set; }
 
 		private bool _finishedConnected;
 
@@ -42,6 +43,11 @@ namespace Kuros.Effects
 		{
 			// AttackEffectEntry 的生成时序是 AddChild → 再摆 GlobalPosition，
 			// 延后到本帧末尾再开始，确保首帧落点已就位。
+			if (AttackContext is { IsRestricted: true } context)
+			{
+				if (context.ResolveTarget() is not { } target) { QueueFree(); return; }
+				GlobalPosition = target.GlobalPosition;
+			}
 			if (AutoPlayOnSpawn)
 				Callable.From(AutoPlay).CallDeferred();
 		}
@@ -92,7 +98,9 @@ namespace Kuros.Effects
 			if (IndicatorScene == null || Markers == null || index < 0 || index >= Markers.Length) return;
 
 			var marker = Markers[index];
-			if (marker == null || !IsInstanceValid(marker)) return;
+			if (marker == null || !IsInstanceValid(marker) || IsQueuedForDeletion()
+				|| EnemyAttackLifetime.IsCancelled(this) || AttackContext is { IsCancelled: true }
+				|| AttackContext is { IsRestricted: true } context && !context.Contains(marker)) return;
 
 			var instantiated = IndicatorScene.Instantiate();
 			if (instantiated is not Node2D indicator)
@@ -102,6 +110,8 @@ namespace Kuros.Effects
 			}
 
 			Node parent = GetParent() ?? this;
+			if (!AttackContext.TryBind(indicator, Attacker, AttackContext)) { indicator.Free(); return; }
+			EnemyAttackLifetime.Inherit(indicator, this);
 			parent.AddChild(indicator);
 			indicator.TopLevel = true;   // 世界坐标上的一个点，不跟滑槽/敌人移动
 			indicator.GlobalPosition = marker.GlobalPosition;
@@ -113,9 +123,6 @@ namespace Kuros.Effects
 				landing.WarningDuration = Mathf.Max(0.1f, IndicatorLeadTime);
 				landing.Start();
 			}
-
-			if (indicator is IAttackerProvider provider)
-				provider.Attacker = Attacker;
 		}
 
 		/// <summary>AnimationPlayer 方法轨道入口（参数只能是基础 Variant，所以传下标）。</summary>
@@ -125,7 +132,9 @@ namespace Kuros.Effects
 			if (ExplosionScene == null || Markers == null || index < 0 || index >= Markers.Length) return;
 
 			var marker = Markers[index];
-			if (marker == null || !IsInstanceValid(marker)) return;
+			if (marker == null || !IsInstanceValid(marker) || IsQueuedForDeletion()
+				|| EnemyAttackLifetime.IsCancelled(this) || AttackContext is { IsCancelled: true }
+				|| AttackContext is { IsRestricted: true } context && !context.Contains(marker)) return;
 
 			var instantiated = ExplosionScene.Instantiate();
 			if (instantiated is not Node2D visual)
@@ -136,16 +145,9 @@ namespace Kuros.Effects
 
 			// 挂到父级（世界层），不继承本节点的变换；落点取固定 Marker 的世界坐标。
 			Node parent = GetParent() ?? this;
-			parent.AddChild(visual);
-			visual.GlobalPosition = marker.GlobalPosition;
-
-			// 伤害归属：兼容接口与同族既有属性。
-			if (visual is IAttackerProvider provider)
-				provider.Attacker = Attacker;
-			else if (visual is EffectAutoDestroy autoDestroy)
-				autoDestroy.Attacker = Attacker;
-			else if (visual is BoomDmgEffect boom)
-				boom.Attacker = Attacker;
+			if (!AttackContext.TryBind(visual, Attacker, AttackContext)) { visual.Free(); return; }
+			EnemyAttackLifetime.Inherit(visual, this);
+			DestructionVisuals.PlaceAndAdd(visual, parent, marker.GlobalPosition);
 		}
 	}
 }

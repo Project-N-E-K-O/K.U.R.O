@@ -1,6 +1,6 @@
 extends Node
 
-@export var sprite_path: NodePath = "../SpineSprite"
+@export var sprite_path: NodePath
 @export var is_spine: bool = true
 @export_range(0.01, 0.5, 0.01) var interval: float = 0.05
 @export_range(0.1, 2.0, 0.05) var lifetime: float = 0.3
@@ -24,7 +24,7 @@ func stop():
 	_clear_ghosts()
 
 func _physics_process(delta):
-	if not _active or _source == null:
+	if not _active or not is_instance_valid(_source):
 		return
 	_timer -= delta
 	if _timer <= 0.0:
@@ -52,8 +52,8 @@ func _spawn_ghost():
 
 	var ghost = _source.duplicate()
 	ghost.top_level = true
-	ghost.global_position = _source.global_position
-	ghost.scale = enemy.scale * _source.scale
+	# 残影冻结当前世界姿态，包含视觉组的升降、旋转以及上级的非均匀缩放。
+	ghost.global_transform = _source.global_transform
 	ghost.modulate = Color(
 		ghost_color.r, ghost_color.g, ghost_color.b,
 		ghost_color.a * start_alpha

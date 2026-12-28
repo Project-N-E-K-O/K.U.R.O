@@ -1,12 +1,16 @@
-[gd_scene load_steps=22 format=3 uid="uid://8rs7e4hggg8u"]
+[gd_scene load_steps=28 format=3 uid="uid://8rs7e4hggg8u"]
 
 [ext_resource type="Script" uid="uid://ci352ttyu8of3" path="res://scripts/scenes/DesktopMenu.cs" id="1_desktop"]
-[ext_resource type="Texture2D" uid="uid://dabxdflvss2xs" path="res://assets/art/godot_icon.png" id="2_icon"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/desktop_protocol.svg" id="icon_protocol"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/desktop_compendium.png" id="icon_compendium"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/desktop_mail.png" id="icon_mail"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/desktop_settings.png" id="icon_settings"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/desktop_history.png" id="icon_history"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/taskbar_app.png" id="task_surface"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/compendium_book.png" id="task_compendium"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/history_folder.png" id="task_history"]
 [ext_resource type="PackedScene" uid="uid://brvsg7qyyl8tg" path="res://scenes/ui/menus/SaveSlotSelection.tscn" id="3_profiles"]
-[ext_resource type="PackedScene" uid="uid://dlneh4fvslb5q" path="res://scenes/ui/menus/SettingsMenu.tscn" id="4_settings"]
-[ext_resource type="PackedScene" path="res://scenes/ui/windows/CompendiumWindow.tscn" id="5_compendium"]
 [ext_resource type="Texture2D" uid="uid://bgw3x6acrxa6t" path="res://assets/ui/menu/任务栏.png" id="7_taskbar"]
-[ext_resource type="PackedScene" uid="uid://c8wgqwbhgjv45" path="res://scenes/ui/menus/RunHistoryApp.tscn" id="9_run_history"]
 [ext_resource type="Texture2D" uid="uid://dmnkmsw3ogkh4" path="res://assets/ui/menu/开始.png" id="10_launcher"]
 [ext_resource type="Texture2D" uid="uid://b8vmm8ra070b1" path="res://assets/ui/menu/开始图标.png" id="11_power_icon"]
 [ext_resource type="Texture2D" uid="uid://1jg2f2qewho6" path="res://assets/ui/menu/关机窗口.png" id="12_action_window"]
@@ -29,7 +33,26 @@ content_margin_right = 0.0
 content_margin_bottom = 0.0
 texture = ExtResource("10_launcher")
 
+[sub_resource type="StyleBoxTexture" id="StyleBox_task"]
+content_margin_left = 36.0
+content_margin_top = 10.0
+content_margin_right = 30.0
+content_margin_bottom = 10.0
+texture = ExtResource("task_surface")
+
 [sub_resource type="StyleBoxEmpty" id="StyleBox_empty"]
+
+[sub_resource type="StyleBoxFlat" id="UnreadDot"]
+bg_color = Color(0.98, 0.39, 0.35, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.09, 0.08, 0.1, 1)
+corner_radius_top_left = 13
+corner_radius_top_right = 13
+corner_radius_bottom_right = 13
+corner_radius_bottom_left = 13
 
 [sub_resource type="Theme" id="Theme_action_icons"]
 Button/colors/icon_disabled_color = Color(0.55, 0.55, 0.55, 0.65)
@@ -48,9 +71,11 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_desktop")
 SaveSlotsScene = ExtResource("3_profiles")
-SettingsScene = ExtResource("4_settings")
-CompendiumScene = ExtResource("5_compendium")
-RunHistoryScene = ExtResource("9_run_history")
+SettingsScenePath = "res://scenes/ui/menus/DesktopSettingsMenu.tscn"
+CompendiumScenePath = "res://scenes/ui/windows/CompendiumWindow.tscn"
+RunHistoryScenePath = "res://scenes/ui/menus/RunHistoryApp.tscn"
+MailScenePath = "res://scenes/ui/menus/MailApp.tscn"
+BlackCardScenePath = "res://scenes/ui/windows/BlackCardApp.tscn"
 
 [node name="Desktop" type="Control" parent="."]
 layout_mode = 1
@@ -75,54 +100,79 @@ theme_override_font_sizes/font_size = 26
 horizontal_alignment = 1
 
 [node name="Apps" type="VBoxContainer" parent="Desktop"]
+texture_filter = 2
 layout_mode = 1
-offset_left = 24.0
+offset_left = 32.0
 offset_top = 24.0
-offset_right = 140.0
-offset_bottom = 300.0
+offset_right = 128.0
+offset_bottom = 396.0
 theme_override_constants/separation = 12
 
-[node name="Compendium" type="Button" parent="Desktop/Apps"]
-custom_minimum_size = Vector2(116, 84)
+[node name="BlackCard" type="Button" parent="Desktop/Apps"]
+visible = false
+custom_minimum_size = Vector2(96, 84)
 layout_mode = 2
 theme_type_variation = &"DesktopShortcut"
 disabled = true
-text = "图鉴"
-icon = ExtResource("2_icon")
+tooltip_text = "协议移植"
+accessibility_name = "协议移植"
+icon = ExtResource("icon_protocol")
 icon_alignment = 1
-vertical_icon_alignment = 0
+expand_icon = true
+
+[node name="Compendium" type="Button" parent="Desktop/Apps"]
+custom_minimum_size = Vector2(96, 84)
+layout_mode = 2
+theme_type_variation = &"DesktopShortcut"
+disabled = true
+tooltip_text = "图鉴"
+accessibility_name = "图鉴"
+icon = ExtResource("icon_compendium")
+icon_alignment = 1
 expand_icon = true
 
 [node name="Mail" type="Button" parent="Desktop/Apps"]
-custom_minimum_size = Vector2(116, 84)
+custom_minimum_size = Vector2(96, 84)
 layout_mode = 2
-tooltip_text = "邮箱尚未开放"
 theme_type_variation = &"DesktopShortcut"
 disabled = true
-text = "邮箱"
-icon = ExtResource("2_icon")
+tooltip_text = "邮箱"
+accessibility_name = "邮箱"
+icon = ExtResource("icon_mail")
 icon_alignment = 1
-vertical_icon_alignment = 0
 expand_icon = true
 
+[node name="Unread" type="Panel" parent="Desktop/Apps/Mail"]
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -27.0
+offset_top = 2.0
+offset_right = -2.0
+offset_bottom = 27.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("UnreadDot")
+
 [node name="Settings" type="Button" parent="Desktop/Apps"]
-custom_minimum_size = Vector2(116, 84)
+custom_minimum_size = Vector2(96, 84)
 layout_mode = 2
 theme_type_variation = &"DesktopShortcut"
-text = "设置"
-icon = ExtResource("2_icon")
+tooltip_text = "设置"
+accessibility_name = "设置"
+icon = ExtResource("icon_settings")
 icon_alignment = 1
-vertical_icon_alignment = 0
 expand_icon = true
 
 [node name="RunHistory" type="Button" parent="Desktop/Apps"]
-custom_minimum_size = Vector2(116, 84)
+custom_minimum_size = Vector2(96, 84)
 layout_mode = 2
 theme_type_variation = &"DesktopShortcut"
-text = "记录"
-icon = ExtResource("2_icon")
+tooltip_text = "记录"
+accessibility_name = "记录"
+icon = ExtResource("icon_history")
 icon_alignment = 1
-vertical_icon_alignment = 0
 expand_icon = true
 
 [node name="Taskbar" type="Control" parent="Desktop"]
@@ -163,6 +213,77 @@ theme_override_constants/icon_max_width = 38
 theme_override_styles/normal = SubResource("StyleBox_launcher")
 toggle_mode = true
 icon = ExtResource("11_power_icon")
+expand_icon = true
+
+[node name="Tasks" type="HBoxContainer" parent="Desktop/Taskbar"]
+layout_mode = 1
+anchors_preset = -1
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 222.0
+offset_top = -31.0
+offset_right = 940.0
+offset_bottom = 31.0
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 14
+
+[node name="BlackCard" type="Button" parent="Desktop/Taskbar/Tasks"]
+visible = false
+custom_minimum_size = Vector2(250, 62)
+layout_mode = 2
+tooltip_text = "恢复协议移植窗口"
+accessibility_name = "恢复协议移植窗口"
+mouse_default_cursor_shape = 2
+theme_override_constants/icon_max_width = 56
+theme_override_constants/h_separation = 14
+theme_override_font_sizes/font_size = 23
+theme_override_styles/normal = SubResource("StyleBox_task")
+disabled = true
+text = "协议移植"
+icon = ExtResource("icon_protocol")
+expand_icon = true
+
+[node name="RunHistory" type="Button" parent="Desktop/Taskbar/Tasks"]
+visible = false
+custom_minimum_size = Vector2(226, 62)
+layout_mode = 2
+tooltip_text = "恢复记录窗口"
+mouse_default_cursor_shape = 2
+theme_override_constants/icon_max_width = 56
+theme_override_constants/h_separation = 14
+theme_override_font_sizes/font_size = 23
+theme_override_styles/normal = SubResource("StyleBox_task")
+text = "记录"
+icon = ExtResource("task_history")
+expand_icon = true
+
+[node name="Compendium" type="Button" parent="Desktop/Taskbar/Tasks"]
+visible = false
+custom_minimum_size = Vector2(226, 62)
+layout_mode = 2
+tooltip_text = "恢复图鉴窗口"
+mouse_default_cursor_shape = 2
+theme_override_constants/icon_max_width = 56
+theme_override_constants/h_separation = 14
+theme_override_font_sizes/font_size = 23
+theme_override_styles/normal = SubResource("StyleBox_task")
+text = "图鉴"
+icon = ExtResource("task_compendium")
+expand_icon = true
+
+[node name="Mail" type="Button" parent="Desktop/Taskbar/Tasks"]
+visible = false
+custom_minimum_size = Vector2(226, 62)
+layout_mode = 2
+tooltip_text = "恢复邮箱窗口"
+mouse_default_cursor_shape = 2
+theme_override_constants/icon_max_width = 56
+theme_override_constants/h_separation = 14
+theme_override_font_sizes/font_size = 23
+theme_override_styles/normal = SubResource("StyleBox_task")
+text = "邮箱"
+icon = ExtResource("icon_mail")
 expand_icon = true
 
 [node name="ActionMenu" type="Control" parent="Desktop"]
@@ -330,6 +451,7 @@ horizontal_alignment = 1
 [node name="QuitConfirmation" type="ConfirmationDialog" parent="."]
 oversampling_override = 1.0
 title = "退出游戏"
+min_size = Vector2i(300, 140)
 theme = ExtResource("menu_theme")
 ok_button_text = "退出"
 dialog_text = "确定要退出游戏吗？"

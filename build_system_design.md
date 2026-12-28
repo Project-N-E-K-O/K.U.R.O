@@ -57,7 +57,7 @@
    ```
    默认：`{"Common": 3.0, "Rare": 1.0, "Epic": 0.3}`
 
-**验证**：加权随机分布合理、MaxStacks 到期卡牌不再出现、MachineCore 下不出现 Waiter/Throw 卡牌
+**验证**：加权随机分布合理、MaxStacks 到期卡牌不再出现、MachineCore 下不出现 Replica/Throw 卡牌
 
 **涉及文件**：
 - `scripts/managers/BuildSelectionManager.cs`
@@ -105,7 +105,7 @@
 
 ### Phase 4：20 张 Machine 卡牌 + 3 个 Core 的 .tres 批量生成 ✅
 
-**已完成。实际生成 20 张（A_001-A_010 + B_001-B_010），3 个 Core（MachineCore / WaiterCore / ThrowCore）。**
+**已完成。实际生成 20 张（A_001-A_010 + B_001-B_010），3 个 Core（MachineCore / ReplicaCore / ThrowCore）。**
 
 #### 现状：已有 13 个 .tres，存在以下问题
 
@@ -142,7 +142,7 @@
 | 卡类 | 脚本路径 | 场景路径 |
 |---|---|---|
 | Machine | `scripts/builds/machine/` | `scenes/builds/machine/` |
-| Waiter（未来） | `scripts/builds/waiter/` | `scenes/builds/waiter/` |
+| [Replica](CORE_DELIVERY.md#replicacore)（A001–A006、B001–B007、C001–C007 已接入） | `scripts/builds/replica/` | `scenes/builds/replica/` |
 | Throw（未来） | `scripts/builds/throw/` | `scenes/builds/throw/` |
 | Normal/Generic | `scripts/builds/normal/` | `scenes/builds/normal/` |
 

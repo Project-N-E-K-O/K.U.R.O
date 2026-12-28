@@ -52,7 +52,7 @@ namespace Kuros.Fx
 	/// 生命周期：所有束同相位 → 先后到点自毁；全部销毁后本节点自毁。
 	/// 兜底时长 <see cref="Lifetime"/> ≤ 0 时自动推导，正数按手动值（过短会告警）。
 	/// </summary>
-	public partial class FanBeam : Node2D, IFollowAnchor, IAttackerProvider, IAnchorDirectional
+	public partial class FanBeam : Node2D, IFollowAnchor, IAttackContextReceiver, IAnchorDirectional
 	{
 		/// <summary>两侧束相对中束的夹角上限（度）：cos 趋于 0 时推导长度发散。导出 Range 与运行时钳制都用它。</summary>
 		private const float MaxSpreadDegrees = 75f;
@@ -244,6 +244,8 @@ namespace Kuros.Fx
 		}
 
 		/// <summary>攻击来源（生成方注入）：转发给全部束（自伤保护 / 阵营过滤 / 击退来源）。</summary>
+		public AttackContext? AttackContext { get; set; }
+
 		public GameActor? Attacker
 		{
 			get => _attacker;
@@ -255,6 +257,16 @@ namespace Kuros.Fx
 		/// 不加到根节点变换上（束系脚本假设根不旋转：转根会破坏束轴方向判定/焦痕/溅射的世界向假设）。</summary>
 		public float AnchorAngleDegrees { get; set; }
 
+		public override void _EnterTree()
+		{
+			foreach (var child in GetChildren())
+				if (child is RogueAIOverloadBeam beam)
+				{
+					beam.AttackContext = AttackContext;
+					beam.Attacker = _attacker;
+				}
+		}
+
 		public override void _Ready()
 		{
 			if (!ResolveTemplate())
@@ -264,11 +276,21 @@ namespace Kuros.Fx
 				return;
 			}
 
+			if (AttackContext is { IsRestricted: true } context)
+			{
+				if (context.ResolveTarget() is not { } target) { QueueFree(); return; }
+				// 定向出手，后续束宽、阶段、角速度与命中时窗沿用原配置。
+				Vector2 local = ToLocal(AttackContext.AimCenter(target));
+				if (!local.IsZeroApprox()) AngleDegrees = Mathf.RadToDeg(local.Angle());
+				AnchorAngleDegrees = 0f;
+			}
 			PushConfig();
 		}
 
 		public override void _Process(double delta)
 		{
+			if (AttackContext is { IsCancelled: true } || EnemyAttackLifetime.IsCancelled(this))
+			{ QueueFree(); return; }
 			if (_beams.Count == 0) return;
 
 			// 所有束同相位 → 到点先后自毁；全部销毁后本节点自毁（自身不另开生命周期时钟）
@@ -456,6 +478,7 @@ namespace Kuros.Fx
 			beam.TruncateOnHit = TruncateOnHit;   // 命中截断：每条束各自按自己的轴截（扇束侧只转发）
 			beam.KnockbackDistance = KnockbackDistance;
 			beam.KnockbackDuration = KnockbackDuration;
+			beam.AttackContext = AttackContext;
 			beam.Attacker = _attacker;
 		}
 
@@ -596,6 +619,7 @@ namespace Kuros.Fx
 				if (trail == null || !GodotObject.IsInstanceValid(trail))
 				{
 					trail = ScorchTrailScene.Instantiate<LaserScorchTrail>();
+					EnemyAttackLifetime.Inherit(trail, this);
 					GetParent()?.AddChild(trail);
 					_trails[i] = trail;
 				}
@@ -702,6 +726,8 @@ namespace Kuros.Fx
 			{
 				var dup = (RogueAIOverloadBeam)_templateBeam!.Duplicate();
 				dup.Name = $"{_templateBeam.Name}_{i}";
+				dup.AttackContext = AttackContext;
+				dup.Attacker = _attacker;
 				AddChild(dup);
 				existing.Add(dup);
 			}

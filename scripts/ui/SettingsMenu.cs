@@ -5,27 +5,39 @@ using Godot;
 using Kuros.Core;
 using Kuros.Managers;
 using Kuros.Systems.AI;
+using DisplayMode = Kuros.Managers.GameSettingsManager.DisplayMode;
+using AudioChannel = Kuros.Managers.GameSettingsManager.AudioChannel;
 
 namespace Kuros.UI
 {
     /// <summary>
-    /// 设置菜单（书签式）：顶部 TabContainer 切换 画面/音量/API/输入 四类设置，同一场景内切换不跳转。
+    /// 设置菜单（书签式）：顶部 TabContainer 切换 画面/音量/输入/API 四类设置，同一场景内切换不跳转。
     /// - 音量/窗口/CRT/语言：原有逻辑保留（改动即生效）
     /// - API：平台/端点/Key/模型/启用/测试连接（内嵌 ApiTab，原独立菜单已删除）
-    /// - 输入：改键设置（白名单动作，捕获按键 → InputMap 即时应用 → GameSettingsManager 持久化）
+    /// - 输入：改键设置（白名单动作，捕获按键 → 确认并检查冲突 → GameSettingsManager 持久化）
     /// </summary>
     public partial class SettingsMenu : Control
     {
         /// <summary>动态改键行的按键模板；输入页说明使用自身的 KeyHintDisplay 实例。</summary>
         [Export] public PackedScene? KeyHintScene { get; set; }
         [ExportCategory("UI References")]
+        [Export] public TabContainer? SettingsTabs { get; private set; }
+        /// <summary>可选的图文页签，顺序与 SettingsTabs 的页面一致。留空时使用原生页签。</summary>
+        [Export] public Button[] TabButtons { get; private set; } = Array.Empty<Button>();
         [Export] public Button BackButton { get; private set; } = null!;
         [Export] public HSlider MasterVolumeSlider { get; private set; } = null!;
         [Export] public HSlider MusicVolumeSlider { get; private set; } = null!;
         [Export] public HSlider SFXVolumeSlider { get; private set; } = null!;
         [Export] public OptionButton WindowModeOption { get; private set; } = null!;
+        [Export] public OptionButton ResolutionOption { get; private set; } = null!;
+        [Export] public Label ResolutionLabel { get; private set; } = null!;
         [Export] public OptionButton LanguageOption { get; private set; } = null!;
         [Export] public CheckButton? CrtToggle { get; private set; }
+        [Export] public Label? CrtStateLabel { get; private set; }
+        [Export] public TextureRect? CrtSwitchHandle { get; private set; }
+        [Export] public Label? MasterVolumeValue { get; private set; }
+        [Export] public Label? MusicVolumeValue { get; private set; }
+        [Export] public Label? SFXVolumeValue { get; private set; }
 
         // API 设置
         [Export] public OptionButton AIProviderOption { get; private set; } = null!;
@@ -45,15 +57,15 @@ namespace Kuros.UI
         [Export] public Label HoldThresholdValueLabel { get; private set; } = null!;
         [Export] public Label HintLabel { get; private set; } = null!;
         [Export] public Button ConfirmBindingsButton { get; private set; } = null!;
+        /// <summary>动作、键位、改键按钮、长按开关各列的最小宽度。</summary>
+        [Export] public Vector4 BindingColumnWidths { get; set; } = new(130, 100, 100, 72);
 
         // 信号
         [Signal] public delegate void BackRequestedEventHandler();
         [Signal] public delegate void SettingsChangedEventHandler();
 
-        private bool _suppressWindowSelection;
         private bool _suppressSave;      // API 恢复显示时防递归
         private bool _testing;           // 测试连接进行中
-        private bool _suppressHoldThreshold; // 长按阈值恢复防递归
         private string _capturingAction = string.Empty; // 当前捕获按键的动作（空 = 未捕获）
 
         // 改键列表控件缓存：action → (键名Label, 改键Button, 长按开关)
@@ -91,6 +103,14 @@ namespace Kuros.UI
             if (!optionButton.IsConnected(OptionButton.SignalName.ItemSelected, callable))
             {
                 optionButton.Connect(OptionButton.SignalName.ItemSelected, callable);
+                // 弹出窗口独立接收输入。项目用 Return 返回，ui_cancel 与文本确认共键。
+                var popup = optionButton.GetPopup();
+                popup.WindowInput += input =>
+                {
+                    if (!input.IsActionPressed("Return")) return;
+                    popup.SetInputAsHandled();
+                    popup.Hide();
+                };
             }
         }
 
@@ -108,7 +128,7 @@ namespace Kuros.UI
         {
             ProcessMode = ProcessModeEnum.Always;
 
-            var tabs = GetNodeOrNull<TabContainer>("MenuPanel/VBoxContainer/SettingsTabs");
+            var tabs = SettingsTabs ?? GetNodeOrNull<TabContainer>("MenuPanel/VBoxContainer/SettingsTabs");
             if (tabs != null)
             {
                 // Tab 标题用中文（默认是节点名 VideoTab/AudioTab/InputTab/ApiTab）
@@ -116,33 +136,30 @@ namespace Kuros.UI
                 tabs.SetTabTitle(1, "音量");
                 tabs.SetTabTitle(2, "输入");
                 tabs.SetTabTitle(3, "API");
+                for (int i = 0; i < TabButtons.Length; i++)
+                {
+                    int page = i;
+                    TabButtons[i].Pressed += () => tabs.CurrentTab = page;
+                }
+                if (TabButtons.Length > 0)
+                {
+                    tabs.TabChanged += SyncTabButtons;
+                    SyncTabButtons(tabs.CurrentTab);
+                }
             }
 
             // ── 音量 ──
-            if (MasterVolumeSlider == null)
-                MasterVolumeSlider = GetNodeOrNull<HSlider>("MenuPanel/VBoxContainer/SettingsTabs/AudioTab/Margin/VBox/MasterVolumeSlider");
-            if (MasterVolumeSlider != null)
-            {
-                ConnectSliderSignal(MasterVolumeSlider, nameof(OnMasterVolumeChanged));
-                MasterVolumeSlider.Value = 100.0;
-            }
-            if (MusicVolumeSlider == null)
-                MusicVolumeSlider = GetNodeOrNull<HSlider>("MenuPanel/VBoxContainer/SettingsTabs/AudioTab/Margin/VBox/MusicVolumeSlider");
-            if (MusicVolumeSlider != null)
-            {
-                ConnectSliderSignal(MusicVolumeSlider, nameof(OnMusicVolumeChanged));
-                MusicVolumeSlider.Value = 100.0;
-            }
-            if (SFXVolumeSlider == null)
-                SFXVolumeSlider = GetNodeOrNull<HSlider>("MenuPanel/VBoxContainer/SettingsTabs/AudioTab/Margin/VBox/SFXVolumeSlider");
-            if (SFXVolumeSlider != null)
-            {
-                ConnectSliderSignal(SFXVolumeSlider, nameof(OnSFXVolumeChanged));
-                SFXVolumeSlider.Value = 100.0;
-            }
+            ConnectSliderSignal(MasterVolumeSlider, nameof(OnMasterVolumeChanged));
+            ConnectSliderSignal(MusicVolumeSlider, nameof(OnMusicVolumeChanged));
+            ConnectSliderSignal(SFXVolumeSlider, nameof(OnSFXVolumeChanged));
 
             // ── 画面 ──
-            SetupWindowModeOption();
+            WindowModeOption.Clear();
+            WindowModeOption.AddItem("窗口", (int)DisplayMode.Windowed);
+            WindowModeOption.AddItem("无边框窗口", (int)DisplayMode.Borderless);
+            WindowModeOption.AddItem("全屏", (int)DisplayMode.Fullscreen);
+            ConnectOptionButtonSignal(WindowModeOption, nameof(OnWindowModeSelected));
+            ConnectOptionButtonSignal(ResolutionOption, nameof(OnResolutionSelected));
 
             if (LanguageOption == null)
                 LanguageOption = GetNodeOrNull<OptionButton>("MenuPanel/VBoxContainer/SettingsTabs/VideoTab/Margin/VBox/LanguageOption");
@@ -160,7 +177,6 @@ namespace Kuros.UI
                 CrtToggle = GetNodeOrNull<CheckButton>("MenuPanel/VBoxContainer/SettingsTabs/VideoTab/Margin/VBox/CrtToggle");
             if (CrtToggle != null)
             {
-                CrtToggle.ButtonPressed = GameSettingsManager.Instance?.CrtEnabled ?? false;
                 var callable = new Callable(this, nameof(OnCrtToggled));
                 if (!CrtToggle.IsConnected(CheckButton.SignalName.Toggled, callable))
                     CrtToggle.Connect(CheckButton.SignalName.Toggled, callable);
@@ -217,7 +233,6 @@ namespace Kuros.UI
                     AIEnableToggle.Connect(CheckButton.SignalName.Toggled, aiCallable);
             }
             ConnectButtonSignal(TestButton, nameof(OnTestPressed));
-            RestoreApiFromSettings();
 
             // ── 输入改键 ──
             if (RebindList == null)
@@ -236,19 +251,13 @@ namespace Kuros.UI
                 HoldThresholdSlider = GetNodeOrNull<HSlider>("MenuPanel/VBoxContainer/SettingsTabs/InputTab/Margin/VBox/HoldThresholdSlider");
             if (HoldThresholdValueLabel == null)
                 HoldThresholdValueLabel = GetNodeOrNull<Label>("MenuPanel/VBoxContainer/SettingsTabs/InputTab/Margin/VBox/HoldThresholdValueLabel");
-            if (HoldThresholdSlider != null)
-            {
-                ConnectSliderSignal(HoldThresholdSlider, nameof(OnHoldThresholdChanged));
-                var hs = GameSettingsManager.Instance;
-                _suppressHoldThreshold = true;
-                HoldThresholdSlider.Value = hs?.HoldThresholdSeconds ?? 0.35f;
-                _suppressHoldThreshold = false;
-                UpdateHoldThresholdLabel(hs?.HoldThresholdSeconds ?? 0.35f);
-            }
+            ConnectSliderSignal(HoldThresholdSlider, nameof(OnHoldThresholdChanged));
 
             var settings = GameSettingsManager.Instance;
             if (settings != null)
             {
+                settings.DisplaySettingsChanged += RefreshDisplayOptions;
+                settings.AudioSettingsChanged += RefreshVolumeSliders;
                 settings.InputBindingsChanged += RefreshRebindList;
             }
 
@@ -256,73 +265,127 @@ namespace Kuros.UI
             if (BackButton == null)
                 BackButton = GetNodeOrNull<Button>("MenuPanel/VBoxContainer/BackButton");
             ConnectButtonSignal(BackButton, nameof(OnBackPressed));
+            VisibilityChanged += OnMenuVisibilityChanged;
+            RefreshFromSettings();
+        }
+
+        private void OnMenuVisibilityChanged()
+        {
+            if (IsVisibleInTree())
+            {
+                RefreshFromSettings();
+                return;
+            }
+
+            // 关闭或被隐藏时结束这次编辑。换页只隐藏子页，不丢弃待确认的改键。
+            if (_pendingBindings.Count == 0 && string.IsNullOrEmpty(_capturingAction)) return;
+            _capturingAction = string.Empty;
+            _pendingBindings.Clear();
+            ClearConflictHighlight();
+            RefreshRebindList();
+        }
+
+        // 暂停菜单和电脑各自缓存场景实例。重新显示时只读设置，不触发保存或重新接线。
+        private void RefreshFromSettings()
+        {
+            var settings = GameSettingsManager.Instance;
+            if (settings == null) return;
+
+            RefreshVolumeSliders();
+            RefreshDisplayOptions();
+            CrtToggle?.SetPressedNoSignal(settings.CrtEnabled);
+            UpdateCrtState(settings.CrtEnabled);
+            RestoreApiFromSettings();
+            HoldThresholdSlider?.SetValueNoSignal(settings.HoldThresholdSeconds);
+            UpdateHoldThresholdLabel(settings.HoldThresholdSeconds);
+            RefreshRebindList();
         }
 
         public override void _ExitTree()
         {
+            VisibilityChanged -= OnMenuVisibilityChanged;
             var settings = GameSettingsManager.Instance;
             if (settings != null)
             {
+                settings.DisplaySettingsChanged -= RefreshDisplayOptions;
+                settings.AudioSettingsChanged -= RefreshVolumeSliders;
                 settings.InputBindingsChanged -= RefreshRebindList;
             }
             base._ExitTree();
         }
 
+        private void SyncTabButtons(long page)
+        {
+            if (page >= 0 && page < TabButtons.Length)
+                TabButtons[page].ButtonPressed = true;
+        }
+
         // ══════════════ 音量 ══════════════
+
+        private void RefreshVolumeSliders()
+        {
+            var settings = GameSettingsManager.Instance;
+            if (settings == null) return;
+            void Refresh(HSlider? slider, Label? label, AudioChannel channel)
+            {
+                float percent = settings.GetVolumePercent(channel);
+                slider?.SetValueNoSignal(percent);
+                if (label != null) label.Text = $"{percent:0}%";
+            }
+            Refresh(MasterVolumeSlider, MasterVolumeValue, AudioChannel.Master);
+            Refresh(MusicVolumeSlider, MusicVolumeValue, AudioChannel.Music);
+            Refresh(SFXVolumeSlider, SFXVolumeValue, AudioChannel.SFX);
+        }
 
         private void OnMasterVolumeChanged(double value)
         {
-            AudioServer.SetBusVolumeDb(AudioServer.GetBusIndex("Master"), (float)(value - 100) / 2.0f);
+            GameSettingsManager.Instance?.SetVolumePercent(AudioChannel.Master, (float)value);
             EmitSignal(SignalName.SettingsChanged);
         }
 
         private void OnMusicVolumeChanged(double value)
         {
+            GameSettingsManager.Instance?.SetVolumePercent(AudioChannel.Music, (float)value);
             EmitSignal(SignalName.SettingsChanged);
         }
 
         private void OnSFXVolumeChanged(double value)
         {
+            GameSettingsManager.Instance?.SetVolumePercent(AudioChannel.SFX, (float)value);
             EmitSignal(SignalName.SettingsChanged);
         }
 
         // ══════════════ 画面 ══════════════
 
-        private void SetupWindowModeOption()
+        private void RefreshDisplayOptions()
         {
-            if (WindowModeOption == null)
-            {
-                WindowModeOption = GetNodeOrNull<OptionButton>("MenuPanel/VBoxContainer/SettingsTabs/VideoTab/Margin/VBox/WindowModeOption");
-            }
-            if (WindowModeOption == null) return;
-
             var settings = GameSettingsManager.Instance;
             if (settings == null) return;
-
-            WindowModeOption.Clear();
-            var presets = settings.Presets;
-            for (int i = 0; i < presets.Length; i++)
-            {
-                WindowModeOption.AddItem(presets[i].DisplayName, i);
-            }
-            ConnectOptionButtonSignal(WindowModeOption, nameof(OnWindowModeSelected));
-
-            _suppressWindowSelection = true;
-            WindowModeOption.Selected = settings.GetPresetIndex(settings.CurrentPreset.Id);
-            _suppressWindowSelection = false;
+            var mode = settings.CurrentDisplayMode;
+            WindowModeOption.Select(WindowModeOption.GetItemIndex((int)mode));
+            bool fullscreen = mode == DisplayMode.Fullscreen;
+            ResolutionLabel.Text = fullscreen ? "渲染分辨率" : "窗口分辨率";
+            ResolutionOption.AccessibilityName = ResolutionLabel.Text;
+            ResolutionOption.TooltipText = fullscreen
+                ? "画面铺满显示器。降低分辨率可减轻绘制负担。"
+                : "调整游戏窗口的大小。只显示当前工作区能容纳的尺寸。";
+            ResolutionOption.Clear();
+            foreach (var size in settings.AvailableResolutions())
+                ResolutionOption.AddItem($"{size.X} × {size.Y}", size.Y);
+            ResolutionOption.Select(ResolutionOption.GetItemIndex(settings.CurrentResolution.Y));
         }
 
         private void OnWindowModeSelected(long index)
         {
-            if (_suppressWindowSelection || WindowModeOption == null) return;
+            if (index < 0 || index >= WindowModeOption.ItemCount) return;
+            GameSettingsManager.Instance.SetDisplayMode((DisplayMode)WindowModeOption.GetItemId((int)index));
+            EmitSignal(SignalName.SettingsChanged);
+        }
 
-            var settings = GameSettingsManager.Instance;
-            if (settings == null) return;
-
-            if (index < 0 || index >= settings.Presets.Length) return;
-
-            var preset = settings.GetPresetByIndex((int)index);
-            settings.SetPreset(preset.Id, applyImmediately: true);
+        private void OnResolutionSelected(long index)
+        {
+            if (index < 0 || index >= ResolutionOption.ItemCount) return;
+            GameSettingsManager.Instance.SetResolution(ResolutionOption.GetItemId((int)index));
             EmitSignal(SignalName.SettingsChanged);
         }
 
@@ -333,7 +396,6 @@ namespace Kuros.UI
 
         private void OnHoldThresholdChanged(double value)
         {
-            if (_suppressHoldThreshold) return;
             GameSettingsManager.Instance?.SetHoldThresholdSeconds((float)value);
             UpdateHoldThresholdLabel((float)value);
         }
@@ -348,8 +410,15 @@ namespace Kuros.UI
 
         private void OnCrtToggled(bool enabled)
         {
+            UpdateCrtState(enabled);
             GameSettingsManager.Instance?.SetCrtEnabled(enabled);
             EmitSignal(SignalName.SettingsChanged);
+        }
+
+        private void UpdateCrtState(bool enabled)
+        {
+            if (CrtStateLabel != null) CrtStateLabel.Text = enabled ? "开启" : "关闭";
+            if (CrtSwitchHandle != null) CrtSwitchHandle.FlipH = enabled;
         }
 
         // ══════════════ API 设置（内嵌 ApiTab） ══════════════
@@ -372,7 +441,7 @@ namespace Kuros.UI
             if (AIEndpointInput != null) AIEndpointInput.Text = settings.AiEndpoint;
             if (AIApiKeyInput != null) AIApiKeyInput.Text = settings.AiApiKey;
             if (AIModelInput != null) AIModelInput.Text = settings.AiModel;
-            if (AIEnableToggle != null) AIEnableToggle.ButtonPressed = settings.AiEnabled;
+            AIEnableToggle?.SetPressedNoSignal(settings.AiEnabled);
             SyncEndpointPresetDisplay();
             _suppressSave = false;
         }
@@ -578,7 +647,7 @@ namespace Kuros.UI
                 {
                     Text = displayName,
                     // 固定宽度（容器内锚点无效，用固定最小宽控制列宽，防弹性压缩）
-                    CustomMinimumSize = new Vector2(130, 28),
+                    CustomMinimumSize = new Vector2(BindingColumnWidths.X, 28),
                     SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
                     TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
                     VerticalAlignment = VerticalAlignment.Center
@@ -586,7 +655,7 @@ namespace Kuros.UI
                 var keyLabel = new Label
                 {
                     Text = GetActionDisplayKey(action),
-                    CustomMinimumSize = new Vector2(100, 28),
+                    CustomMinimumSize = new Vector2(BindingColumnWidths.Y, 28),
                     SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
                     TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
                     VerticalAlignment = VerticalAlignment.Center
@@ -594,7 +663,7 @@ namespace Kuros.UI
                 var button = new Button
                 {
                     Text = "改键",
-                    CustomMinimumSize = new Vector2(100, 28),
+                    CustomMinimumSize = new Vector2(BindingColumnWidths.Z, 28),
                     // 固定宽度：捕获时的长文本被裁剪为省略号，不挤占左右排布
                     TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
                 };
@@ -610,7 +679,7 @@ namespace Kuros.UI
                     ButtonPressed = GameSettingsManager.Instance?.IsActionLongPress(action) ?? action == "place",
                     Disabled = action == "place" || action == InputActions.CompanionCommand || action.StartsWith("quickbar_"),
                     // 固定紧凑宽度 + 不扩展：避免按文本展开挤占行内排布
-                    CustomMinimumSize = new Vector2(72, 28),
+                    CustomMinimumSize = new Vector2(BindingColumnWidths.W, 28),
                     SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
                     TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
                 };
@@ -643,6 +712,7 @@ namespace Kuros.UI
                 {
                     // 改键后同键关系可能变化：开关仅在与其他动作共享同一键时显示
                     row.longPressToggle.Visible = IsActionKeyShared(action);
+                    row.longPressToggle.SetPressedNoSignal(GameSettingsManager.Instance?.IsActionLongPress(action) ?? action == "place");
                 }
             }
         }
@@ -902,6 +972,11 @@ namespace Kuros.UI
                 }
                 return;
             }
+
+            // 项目的 ui_cancel 与文本提交共用按键，输入框编辑时优先让 LineEdit 处理确认。
+            if (@event.IsActionPressed("ui_text_submit")
+                && GetViewport().GuiGetFocusOwner() is LineEdit field && IsAncestorOf(field))
+                return;
 
             // 常规 ESC 关闭
             bool isEscKey = @event.IsActionPressed("ui_cancel")

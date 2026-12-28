@@ -8,6 +8,7 @@ namespace Kuros.Actors.Enemies
 {
 	public partial class EnemyB1Fat : SampleEnemy
 	{
+		public override bool SupportsCombatProfile => !IsBoss;
 	// [Export(PropertyHint.Range, "0.1,10,0.1")] public float HitWindowSeconds = 2f;
 	// [Export(PropertyHint.Range, "0.1,5,0.1")] public float FreezeOnHitDuration = 0.5f;
 	// [Export(PropertyHint.Range, "1,10,1")] public int HitsToFreeze = 2;

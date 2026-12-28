@@ -53,6 +53,13 @@ public partial class RailChaseMovement : EnemyChaseMovement
 	{
 		if (Engine.IsEditorHint() || Enemy == null) return;
 
+		// 独立部署不接管场景里的轨道。间距组件驱动炮台，本体沿原攻击区靠近。
+		if (Enemy.CombatProfile != null)
+		{
+			if (!ExternalDrive && Enemy.StateMachine?.CurrentState?.Name != "Attack")
+				base._PhysicsProcess(delta);
+			return;
+		}
 		ResolveRail();
 		// 外部接管（技能自己在 _PhysicsProcess 写 Velocity）时让位，但限位兜底照旧——冲刺也出不了滑槽
 		if (!ExternalDrive) base._PhysicsProcess(delta);
@@ -62,6 +69,9 @@ public partial class RailChaseMovement : EnemyChaseMovement
 	/// <summary>只沿机械轴向朝玩家推进；没有滑槽时退回基类的自由追击。</summary>
 	protected override Vector2 GetMoveDirection()
 	{
+		if (Enemy?.CombatProfile != null)
+			return Enemy.CombatTarget is { } target
+				? Enemy.GlobalPosition.DirectionTo(target.GlobalPosition) : Vector2.Zero;
 		if (_rail == null || Enemy?.PlayerTarget == null) return base.GetMoveDirection();
 
 		Vector2 playerPos = Enemy.PlayerTarget.GlobalPosition;
@@ -80,13 +90,13 @@ public partial class RailChaseMovement : EnemyChaseMovement
 	/// <summary>首物理帧解析滑槽（生成器是 AddChild 之后才摆位置，_Ready 时还没到位）。</summary>
 	private void ResolveRail()
 	{
-		if (_resolved) return;
+		if (_resolved || Enemy == null) return;
 		_resolved = true;
 
 		_rail = SlideRailMount.FindFor(Enemy);
 		if (_rail == null)
 		{
-			GD.PushWarning($"{Name}: {Enemy!.Name} 未挂在 SlideRailMount 下，滑槽追击退化为自由移动。");
+			GD.PushWarning($"{Name}: {Enemy.Name} 未挂在 SlideRailMount 下，滑槽追击退化为自由移动。");
 			return;
 		}
 

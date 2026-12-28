@@ -56,6 +56,7 @@ namespace Kuros.Fx
         // ── 运行时状态 ────────────────────────────────────────────
 
         private Vector2 _bounceOrigin;
+        private Vector2 _lastPosition;
         private float _initialBaselineY;
         private float _bounceDistance;
         private float _elapsed;
@@ -67,12 +68,17 @@ namespace Kuros.Fx
         private Node2D? _visual; // 视觉层（弹跳高度只作用于它；判定 AttackArea 留根固定判定层）
         private RectangleShape2D? _bounceShape; // 反弹检测形状（比 AttackArea 小）
         private GameActor? _attacker;
-        private readonly Dictionary<GameActor, float> _actorTimers = new();
+        private WorldAttackRoom _room;
+        // 冷却属于本次电核，在离开/重入之间保留。其他攻击和另一枚电核不共享。
+        private readonly Dictionary<ulong, float> _nextHit = new();
+        private readonly List<GameActor> _targets = new();
         private readonly Dictionary<GameActor, int> _actorRefs = new();
+        private readonly Dictionary<Area2D, GameActor> _areaOwners = new();
 
         public override void _Ready()
         {
-            _facingRight = ResolveFacingRight();
+            _room = new WorldAttackRoom(this, _attacker);
+            _facingRight = FacingRight;
             _travelDir = _facingRight ? Vector2.Right : Vector2.Left;
 
             _attackArea = GetNodeOrNull<Area2D>("AttackArea");
@@ -87,7 +93,6 @@ namespace Kuros.Fx
             _visual = GetNodeOrNull<Node2D>("Visual");
             _bounceShape = new RectangleShape2D { Size = BounceDetectSize };
 
-            ResolveAttacker();
         }
 
         public override void _ExitTree()
@@ -99,27 +104,11 @@ namespace Kuros.Fx
                 _attackArea.AreaEntered -= OnAreaEntered;
                 _attackArea.AreaExited -= OnAreaExited;
             }
-            _actorTimers.Clear();
+            _nextHit.Clear();
+            _targets.Clear();
             _actorRefs.Clear();
+            _areaOwners.Clear();
             base._ExitTree();
-        }
-
-        /// <summary>
-        /// 解析初始弹跳方向：优先从父节点查找 "player" 组 GameActor（生成方是玩家投掷物），
-        /// 使用其 FacingRight；找不到时回退 FacingRight 属性。
-        /// </summary>
-        private bool ResolveFacingRight()
-        {
-            var parent = GetParent();
-            if (parent != null)
-            {
-                foreach (var child in parent.GetChildren())
-                {
-                    if (child.IsInGroup("player") && child is GameActor ga)
-                        return ga.FacingRight;
-                }
-            }
-            return FacingRight;
         }
 
         public override void _PhysicsProcess(double delta)
@@ -136,6 +125,13 @@ namespace Kuros.Fx
                 DepenetrateFromWalls();
                 _bounceOrigin = GlobalPosition;
             }
+            else
+            {
+                // 承载先于电核运动。把外部位移同步到轨迹和反弹基准，避免回写旧坐标。
+                Vector2 carried = GlobalPosition - _lastPosition;
+                _bounceOrigin += carried;
+                _initialBaselineY += carried.Y;
+            }
 
             if (_elapsed >= Duration)
             {
@@ -151,8 +147,9 @@ namespace Kuros.Fx
                 RotateNode.Rotation += Mathf.DegToRad(RotationSpeed) * (float)delta * Mathf.Sign(_travelDir.X);
 
             TickBounce((float)delta);
+            _lastPosition = GlobalPosition;
 
-            TickDamage((float)delta);
+            TickDamage();
 
             if (ShowBounceDetectDebug)
                 QueueRedraw();
@@ -160,50 +157,32 @@ namespace Kuros.Fx
 
         // ── 区域计时伤害 ──────────────────────────────────────────
 
-        private void TickDamage(float dt)
+        private void TickDamage()
         {
-            if (_actorTimers.Count == 0) return;
-
-            var dead = new List<GameActor>();
-            foreach (var (actor, timer) in _actorTimers)
+            _targets.Clear();
+            _targets.AddRange(_actorRefs.Keys);
+            foreach (var actor in _targets)
             {
-                if (!GodotObject.IsInstanceValid(actor) || actor.IsDeadOrDying)
-                {
-                    dead.Add(actor);
-                    continue;
-                }
-
-                float accumulated = timer + dt;
-                if (accumulated >= DamageInterval)
-                {
-                    _actorTimers[actor] = 0f;
-                    DealDamageToActor(actor);
-                }
-                else
-                {
-                    _actorTimers[actor] = accumulated;
-                }
-            }
-
-            foreach (var a in dead)
-            {
-                _actorTimers.Remove(a);
-                _actorRefs.Remove(a);
+                if (!AttackContext.Live(actor)) _actorRefs.Remove(actor);
+                else DealDamageToActor(actor);
             }
         }
+
+        private bool CanReach(Node2D target)
+            => IsInstanceValid(_attacker) && _room.Allows(this, target);
 
         private void DealDamageToActor(GameActor actor)
         {
-            // 全局最小伤害间隔：目标刚受过伤（含快速进出区域、被其他来源命中）时跳过，
-            // 保证两次结算至少间隔 DamageInterval，堵住反复进出刷伤害的漏洞
-            if (actor.GetSecondsSinceLastDamageTaken() < DamageInterval) return;
+            if (!AttackContext.Live(actor) || !CanReach(actor)) return;
+            ulong id = actor.GetInstanceId();
+            if (_nextHit.TryGetValue(id, out float next) && _elapsed < next) return;
 
-            // 用 AreaEffect 而非 DirectAttack：电核跳伤害是持续区域伤害，若标记为直接攻击，
-            // 会触发玩家当前装备武器的全部 on-hit 效果（法棍/眩晕/击退等）——换装后电核残留的
-            // 每跳都会被误认成"当前武器的攻击"，导致跨武器串效果。
-            DamageDispatcher.DealDamage(actor, Damage, GlobalPosition, _attacker,
-                DamageSource.AreaEffect, TargetableFactions, AllowSelfDamage, null);
+            // 持续伤害不驱动当前武器的直接命中特效。
+            if (DamageDispatcher.DealDamage(actor, Damage, GlobalPosition, _attacker,
+                DamageSource.AreaEffect, TargetableFactions, AllowSelfDamage, requireAcceptedDamage: true))
+                _nextHit[id] = _elapsed + DamageInterval;
         }
+
 
         // ── 碰撞回调 ──────────────────────────────────────────────
 
@@ -213,7 +192,8 @@ namespace Kuros.Fx
             {
                 // WorldItem（DestructibleObject 等 TakeDamage 节点）：一次性结算（不计时）；
                 // 墙/障碍无 TakeDamage 接口时 DealDamage 返回 false，无副作用
-                if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(body, _attacker)) return;
+                if (body is not Node2D item || !CanReach(item)
+                    || !AllowSelfDamage && DamageDispatcher.BelongsToActor(body, _attacker)) return;
                 DamageDispatcher.DealDamage(body, Damage, GlobalPosition, _attacker,
                     DamageSource.AreaEffect, TargetableFactions, AllowSelfDamage, null);
                 return;
@@ -230,26 +210,18 @@ namespace Kuros.Fx
 
         private void OnAreaEntered(Area2D area)
         {
-            if ((string)area.Name != "HitArea") return;
-
-            var actor = area.Owner as GameActor
-                ?? area.GetParent() as GameActor
-                ?? area.GetParent()?.GetParent() as GameActor;
-            if (actor == null) return;
-            if (!AllowSelfDamage && DamageDispatcher.BelongsToActor(actor, _attacker)) return;
-            AddActorRef(actor);
+            if (DamageDispatcher.ResolveDamageReceiver(area, TargetableFactions) is GameActor actor
+                && actor.CombatHitArea == area && (AllowSelfDamage || actor != _attacker)
+                && _areaOwners.TryAdd(area, actor))
+                AddActorRef(actor);
         }
 
         private void OnAreaExited(Area2D area)
         {
-            if ((string)area.Name != "HitArea") return;
-
-            var actor = area.Owner as GameActor
-                ?? area.GetParent() as GameActor
-                ?? area.GetParent()?.GetParent() as GameActor;
-            if (actor != null)
-                RemoveActorRef(actor);
+            // 离开时可能已经隐身、改换阵营或关闭受击区，仍须撤销进入时的同一份引用。
+            if (_areaOwners.Remove(area, out var actor)) RemoveActorRef(actor);
         }
+
 
         private void AddActorRef(GameActor actor)
         {
@@ -260,7 +232,6 @@ namespace Kuros.Fx
             }
 
             _actorRefs[actor] = 1;
-            _actorTimers[actor] = 0f;
             DealDamageToActor(actor);
         }
 
@@ -274,12 +245,10 @@ namespace Kuros.Fx
             }
 
             _actorRefs.Remove(actor);
-            _actorTimers.Remove(actor);
         }
 
         /// <summary>
-        /// 显式攻击来源（由投掷方传入，同 IAttackerProvider 项目模式——投掷系统 RigidBodyWorldItemEntity 自动设置）。
-        /// 优先于父节点解析：父节点下第一个玩家不一定是投掷者。
+        /// 攻击来源由生成方注入，缺失时仅保留运动和表现。
         /// </summary>
         public GameActor? Attacker
         {
@@ -287,22 +256,8 @@ namespace Kuros.Fx
             set => _attacker = value;
         }
 
-        private void ResolveAttacker()
-        {
-            if (_attacker != null) return;
-            var parent = GetParent();
-            if (parent == null) return;
-            foreach (var child in parent.GetChildren())
-            {
-                if (child.IsInGroup("player") && child is GameActor ga)
-                {
-                    _attacker = ga;
-                    break;
-                }
-            }
-        }
-
         /// <summary>
+
         /// 沿 _travelDir 方向周期性弹跳：y = H·|sin(πx/L)|·decayⁿ。
         /// 前方检测到非角色物理体时：方向镜面反射，从接触点沿新方向继续弹跳。
         /// </summary>

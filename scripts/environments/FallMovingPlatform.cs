@@ -1,6 +1,4 @@
 using Godot;
-using Kuros.Actors.Heroes;
-using Kuros.Core;
 using System.Collections.Generic;
 using System;
 
@@ -11,13 +9,38 @@ namespace Kuros.Environments;
 /// 按 player / enemies / world_items 组筛选乘客，再验证身体碰撞或物件生命周期。
 /// 平台先承载，角色状态机随后处理主动移动；重叠平台每帧只承载同一对象一次。
 /// </summary>
-[GlobalClass]
+[Tool, GlobalClass]
 public partial class FallMovingPlatform : Node2D
 {
+    private Vector2 _travelOffset;
+    private float _phase;
+    private bool _parking;
+
+    /// <summary>沿原轨道驶向中点并保持承托，不改变起始相位。</summary>
+    public void ParkAtMidpoint() => _parking = true;
+    private bool _showPhasePreview = true;
+    private Node2D? _guide;
+
     /// <summary>终点相对起点的局部偏移，0 表示原地；可做水平、垂直或斜向移动。</summary>
-    [Export] public Vector2 TravelOffset { get; set; } = new(0, 0);
+    [Export] public Vector2 TravelOffset
+    {
+        get => _travelOffset;
+        set { _travelOffset = value; RefreshPreview(); }
+    }
     /// <summary>移动速度（px/秒）。0 = 原地不动；无加减速，到达端点立刻掉头。</summary>
     [Export(PropertyHint.Range, "1,2000,1,or_greater")] public float Speed { get; set; } = 200;
+    /// <summary>首次入树时在完整往返周期中的位置。0 和 1 从起点出发，0.5 从终点返回。</summary>
+    [Export(PropertyHint.Range, "0,1,0.01")] public float Phase
+    {
+        get => _phase;
+        set { _phase = value; RefreshPreview(); }
+    }
+    /// <summary>仅编辑器生效。关闭后显示原始摆放位置，便于调整起点及子节点。</summary>
+    [Export] public bool ShowPhasePreview
+    {
+        get => _showPhasePreview;
+        set { _showPhasePreview = value; RefreshPreview(); }
+    }
     /// <summary>承载判定区：合格乘客的脚底必须位于本 FallSupportArea，且 SupportEnabled。</summary>
     [Export] public NodePath SupportPath { get; set; } = new("SupportArea");
     [ExportGroup("Passengers")]
@@ -28,8 +51,9 @@ public partial class FallMovingPlatform : Node2D
     [Export] public string ExcludedGroup { get; set; } = "platform_carry_excluded";
     /// <summary>家具位移扫掠阻挡层，默认 Environment + Enemy + Player。</summary>
     [Export(PropertyHint.Layers2DPhysics)] public uint FurnitureObstacleMask { get; set; } = 7;
-    /// <summary>起点（_Ready 时的 Position）；每次往返都回到这里。</summary>
+    /// <summary>场景中摆放的局部起点，按相位定位前记录一次。</summary>
     private Vector2 _start;
+    private bool _started;
     /// <summary>当前方向：true = 驶向 TravelOffset 终点；false = 驶回起点。</summary>
     private bool _outward = true;
     private FallSupportArea? _support;
@@ -42,9 +66,77 @@ public partial class FallMovingPlatform : Node2D
     public bool CanAttachEffects => IsInsideTree() && !IsQueuedForDeletion() && CanProcess()
         && PlatformCarryPhysics.IsSupportEnabled(_support);
 
+    private Vector2 PhaseOffset => Phase is > 0 and < 1 ? TravelOffset * Mathf.PingPong(Phase * 2f, 1f) : Vector2.Zero;
+    private bool StartsOutward => !(Phase is >= .5f and < 1);
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationLocalTransformChanged) RefreshPreview();
+    }
+
+    private void RefreshPreview()
+    {
+        if (!Engine.IsEditorHint() || !IsInsideTree()) return;
+        // 只偏移渲染，不改写 Transform、子节点坐标或场景中序列化的轨道起点。
+        var visual = Transform;
+        if (ShowPhasePreview) visual.Origin += PhaseOffset;
+        RenderingServer.CanvasItemSetTransform(GetCanvasItem(), visual);
+        if (IsInstanceValid(_guide)) _guide!.QueueRedraw();
+    }
+
+    private void DrawPreview()
+    {
+        if (!ShowPhasePreview || TravelOffset.IsZeroApprox() || Mathf.IsZeroApprox(Transform.Determinant())) return;
+        // 行程是父级坐标。去掉平台自身的旋转、缩放，保留房间的变换。
+        var guide = _guide!;
+        var basis = Transform;
+        basis.Origin = Vector2.Zero;
+        guide.DrawSetTransformMatrix(basis.AffineInverse());
+        var start = -PhaseOffset;
+        var end = start + TravelOffset;
+        var color = new Color("31e5f2");
+        float unit = Mathf.Min(TravelOffset.Length() / 120f, 8f);
+        guide.DrawDashedLine(start, end, new Color(color, .75f), unit, unit * 5);
+        guide.DrawCircle(start, unit * 2, color);
+        guide.DrawCircle(end, unit * 2, color, false, unit * .8f, true);
+        var forward = TravelOffset.Normalized() * (StartsOutward ? unit : -unit);
+        var side = forward.Orthogonal() * 4;
+        var tip = forward * 7;
+        guide.DrawCircle(Vector2.Zero, unit * 8, new Color("102639ce"));
+        guide.DrawLine(-forward * 5, forward * 2, color, unit * 2, true);
+        guide.DrawColoredPolygon([tip, forward + side, forward - side], color);
+    }
+
+    public override void _EnterTree()
+    {
+        if (Engine.IsEditorHint())
+        {
+            SetPhysicsProcess(false);
+            SetNotifyLocalTransform(true);
+            RefreshPreview();
+            return;
+        }
+        // 先于承托区和附属机关入树定位。离树重入时保留原行程、当前位置和方向。
+        if (_started) return;
+        _started = true;
+        _start = Position;
+        _outward = StartsOutward;
+        Position = _start + PhaseOffset;
+    }
+
     public override void _Ready()
     {
-        _start = Position;
+        if (Engine.IsEditorHint())
+        {
+            if (!IsInstanceValid(_guide))
+            {
+                _guide = new Node2D { ZIndex = 20 };
+                _guide.Draw += DrawPreview;
+                AddChild(_guide, false, InternalMode.Back);
+            }
+            RefreshPreview();
+            return;
+        }
         _support = GetNodeOrNull<FallSupportArea>(SupportPath);
         // 比玩家（默认优先级 0）更早执行：先移动平台并带动乘客，再让玩家处理自己的移动/碰撞。
         ProcessPhysicsPriority = -100;
@@ -52,8 +144,10 @@ public partial class FallMovingPlatform : Node2D
 
     public override void _PhysicsProcess(double delta)
     {
+        if (Engine.IsEditorHint()) return;
         // 两端点之间直线插值，MoveToward 保证恒速且不会越过目标。
-        Vector2 target = _start + (_outward ? TravelOffset : Vector2.Zero);
+        Vector2 target = _start + (_parking ? TravelOffset * .5f : _outward ? TravelOffset : Vector2.Zero);
+        if (_parking && Position == target) return;
         Vector2 next = Position.MoveToward(target, Mathf.Max(0, Speed) * (float)delta);
 
         // 本节点 Position 是父级局部坐标；乘客在世界坐标移动，需要把位移换算到世界空间
@@ -88,7 +182,7 @@ public partial class FallMovingPlatform : Node2D
         if (!actualDisplacement.IsZeroApprox()) WorldDisplaced?.Invoke(actualDisplacement);
 
         // 到端点后掉头（MoveToward 保证不会越过，所以近似相等即可）。
-        if (Position.IsEqualApprox(target)) _outward = !_outward;
+        if (!_parking && Position.IsEqualApprox(target)) _outward = !_outward;
     }
 
     private void Collect(string group, List<Node> riders, HashSet<ulong> seen)
@@ -97,31 +191,11 @@ public partial class FallMovingPlatform : Node2D
         {
             if (!seen.Add(node.GetInstanceId()) || node.IsQueuedForDeletion() || !node.CanProcess()
                 || (!string.IsNullOrEmpty(ExcludedGroup) && node.IsInGroup(ExcludedGroup))) continue;
-            Vector2 foot;
             var sensor = GroundContactSensor.For(node);
-            if (node is IPlatformPassenger passenger)
-            {
-                if (!passenger.CanRidePlatform) continue;
-                var controller = sensor?.GetParent() as GroundObjectController;
-                if (controller == null || !controller.IsInsideTree() || controller.IsQueuedForDeletion()
-                    || !controller.FollowPlatformEnabled || !controller.Grounded || controller.IsFalling) continue;
-                foot = passenger.PlatformGroundPosition;
-            }
-            else if (node is GameActor actor)
-            {
-                if (actor.IsDead || !actor.Visible || actor is SamplePlayer player && player.IsFalling) continue;
-                if (actor.IsDeathSequenceActive)
-                {
-                    // Dying 禁用身体碰撞；仅原本可落坑的实体尸体继续承载，悬浮 Boss 不纳入。
-                    if (sensor?.GetParent() is not FallController fall || !fall.CanCarryCorpse) continue;
-                }
-                else if (!PlatformCarryPhysics.HasEnabledBodyShape(actor)) continue;
-                foot = PlatformCarryPhysics.CharacterGroundPosition(actor);
-            }
-            else continue; // 不对未知 Node2D / 正在自由模拟的刚体强行修改坐标。
-
+            if (!PlatformCarryPhysics.CanStand(node, sensor)) continue;
             bool supported = sensor != null ? sensor.SampleNow().Platform == this
-                : PlatformCarryPhysics.IsOnPlatform(GetWorld2D(), foot, this);
+                : node is Node2D actor && PlatformCarryPhysics.IsOnPlatform(GetWorld2D(),
+                    PlatformCarryPhysics.CharacterGroundPosition(actor), this);
             if (supported)
                 riders.Add(node);
         }
@@ -133,14 +207,6 @@ public partial class FallMovingPlatform : Node2D
             || !string.IsNullOrEmpty(ExcludedGroup) && target.IsInGroup(ExcludedGroup)
             || target.IsInGroup("world_items") && !CarryWorldItems
             || target.IsInGroup("player") && !CarryPlayers || target.IsInGroup("enemies") && !CarryEnemies) return;
-        if (passenger != null && !passenger.CanRidePlatform) return;
-        if (!PlatformCarryPhysics.TryClaim(target)) return;
-        if (passenger != null) passenger.ApplyPlatformDisplacement(motion, FurnitureObstacleMask);
-        else if (target is CharacterBody2D character)
-        {
-            if (target is GameActor actor && actor.IsDeathSequenceActive)
-                character.GlobalPosition += motion; // 尸体碰撞已停用，仍需保留相对平台位置。
-            else character.MoveAndCollide(motion);
-        }
+        PlatformCarryPhysics.ApplyMotion(passenger, target, motion, FurnitureObstacleMask);
     }
 }

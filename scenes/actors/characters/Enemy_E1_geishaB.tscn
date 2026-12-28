@@ -1,5 +1,6 @@
-[gd_scene load_steps=49 format=3 uid="uid://28osq0gr0m6n"]
+[gd_scene load_steps=50 format=3 uid="uid://28osq0gr0m6n"]
 
+[ext_resource type="PackedScene" uid="uid://g0iraap2g074" path="res://resources/effects/StunStars.tscn" id="stun_stars"]
 [ext_resource type="Script" uid="uid://cxy1oom885ypx" path="res://scripts/actors/enemies/EnemyE1GeishaB.cs" id="1_lawve"]
 [ext_resource type="Resource" uid="uid://biq1vqy017vmi" path="res://resources/loot/Enemy_NormalDrops.tres" id="2_dg2nw"]
 [ext_resource type="Shader" uid="uid://cpuiqtlgf6b67" path="res://shaders/materials/shadow.gdshader" id="3_btgbs"]
@@ -122,6 +123,7 @@ collision_layer = 2
 collision_mask = 15
 motion_mode = 1
 script = ExtResource("1_lawve")
+AllowDistraction = true
 SpiderSpeedMultiplier = 4.0
 SpiderShadowScale = Vector2(20, 6)
 DebugOverlayOffset = Vector2(-1200, 200)
@@ -170,6 +172,9 @@ position = Vector2(80, 660)
 
 [node name="Marker2D2" type="Marker2D" parent="VisualGroup/SpineSprite/SpineBoneNode"]
 position = Vector2(40, 75)
+
+[node name="StunStars" parent="VisualGroup/SpineSprite" instance=ExtResource("stun_stars")]
+position = Vector2(90, -1600)
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 modulate = Color(0.8, 0.6, 0.5, 1)
@@ -360,8 +365,9 @@ script = ExtResource("17_0qlue")
 [node name="Fall" type="Node" parent="StateMachine"]
 script = ExtResource("18_2rtta")
 
-[node name="Frozen" type="Node" parent="StateMachine"]
+[node name="Frozen" type="Node" parent="StateMachine" node_paths=PackedStringArray("StunEffect")]
 script = ExtResource("19_8j0io")
+StunEffect = NodePath("../../VisualGroup/SpineSprite/StunStars")
 
 [node name="CooldownFrozen" type="Node" parent="StateMachine"]
 script = ExtResource("20_cq8a8")

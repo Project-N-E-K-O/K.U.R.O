@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ItemDefinition" load_steps=12 format=3 uid="uid://ch74ri6rwmyfb"]
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=13 format=3 uid="uid://ch74ri6rwmyfb"]
 
 [ext_resource type="Script" uid="uid://b4tcdtjy6u7ee" path="res://scripts/items/attributes/ItemAttributeEntry.cs" id="1_6eoww"]
 [ext_resource type="Script" uid="uid://bv0es4osw3x0r" path="res://scripts/items/effects/ItemEffectEntry.cs" id="2_i58uq"]
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" uid="uid://cmh3bnabinwi0" path="res://resources/effects/CameraShakeEffect.tscn" id="5_t6tt6"]
 [ext_resource type="Texture2D" uid="uid://b1lk8aqi1r1l7" path="res://assets/furnitures/hotel_scene3/ChairB_fwd.png" id="6_6u2bd"]
 [ext_resource type="Script" uid="uid://dfgtff7mly02w" path="res://scripts/items/ItemDefinition.cs" id="7_plq4t"]
+[ext_resource type="Resource" path="res://resources/audio/materials/Wood.tres" id="material_audio"]
 
 [sub_resource type="Resource" id="Resource_6eoww"]
 script = ExtResource("1_6eoww")
@@ -51,4 +52,5 @@ ThrowParabolicPeakHeight = 100.0
 ThrowHorizontalDistance = 0.0
 ThrowParabolicLandingYOffset = 250.0
 ThrowTier = 1
+FurnitureAudio = ExtResource("material_audio")
 WorldScenePath = "uid://dnq70gu3rymcb"

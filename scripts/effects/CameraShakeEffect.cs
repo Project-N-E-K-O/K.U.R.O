@@ -34,10 +34,7 @@ namespace Kuros.Effects
         {
             _lifeTimer = CreateOneShotTimer(Mathf.Max(Duration, ShakeDelay + 0.1f), OnLifetimeTimeout);
 
-            // 无延迟的情况**不在这里震**：物品投掷时会预热 OnThrowDestroy 特效
-            //（RigidBodyWorldItemEntity.WarmUpThrowDestroyEffectShaders：隐藏 + ProcessMode.Disabled + 入树），
-            // _Ready 照跑 → 会把预热当成一次真触发、在"投掷瞬间"就震屏。改到首个可处理帧即可——
-            // 预热实例是 Disabled，永远不会走到 _Process。
+            // 无延迟的震屏留到首个可处理帧，避免禁用的实例在入树时触发。
             if (ShakeDelay <= 0f) return;
 
             _delayTimer = CreateOneShotTimer(ShakeDelay, OnDelayTimeout);

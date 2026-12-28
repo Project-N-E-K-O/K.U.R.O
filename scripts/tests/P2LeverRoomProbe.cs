@@ -8,6 +8,7 @@ using Kuros.Items.Pickups;
 using Kuros.Scenes;
 using Kuros.Systems.Stage;
 using Kuros.Systems.Rewards;
+using Kuros.Tests;
 
 public partial class P2TaskProbe
 {
@@ -15,26 +16,27 @@ public partial class P2TaskProbe
 
     private async Task CheckLeverPreview()
     {
-        var preview = GD.Load<PackedScene>("res://scenes/tests/LeverRoomPreview.tscn").Instantiate<Node2D>();
+        var preview = ChallengeRoomPreview.Create(ChallengeRoomPreview.Kind.SingleLever);
+        preview.PrepareTrial();
         var viewport = GetViewport();
         var canvas = viewport.CanvasTransform;
-        preview.GetNode<P2DialogueController>("World/P2/AI_Dialogue").EnableHints = false;
+        var world = preview.Trial;
+        var player = world.Player;
+        var p2 = world.Companion;
+        var dialogue = p2.GetNode<P2DialogueController>(p2.DialogueControllerPath);
+        dialogue.EnableHints = false;
         AddChild(preview);
-        var world = preview.GetNode<Node2D>("World");
-        var player = world.GetNode<SamplePlayer>("MainCharacter");
-        var p2 = world.GetNode<P2CompanionController>("P2");
         var commands = p2.GetNode<P2CommandController>("Commands");
         var cursor = viewport.GetVisibleRect().GetCenter();
         commands.VirtualCursor = cursor;
-        var lever = world.GetNode<ReboundLever>("Room/ReboundLever");
-        var chest = world.GetNode<RewardChest>("Room/RewardChest");
+        var chest = world.Chest;
+        var lever = ((TimedChestAccess)chest.AccessPolicy!).Lever!;
         await Frames(30);
-        Check(lever.CanInteract(player) && p2.Player == player, "F6 preview uses production player, room and partner");
+        Check(lever.CanInteract(player) && p2.Player == player, "single-lever fixture uses production player and partner");
         if (DisplayServer.GetName() != "headless")
         {
             SavePreview("preview-lever");
         }
-        var dialogue = p2.GetNode<P2DialogueController>("AI_Dialogue");
         dialogue.EnableHints = true;
         var target = chest.GetChildren().OfType<CompanionChestTarget>().Single();
         Check(!p2.Tasks!.TryCommand(P2TaskKind.OpenChest, target:target), "no delegation without cracking");
@@ -76,7 +78,7 @@ public partial class P2TaskProbe
         Input.ActionRelease(commands.ActionName);
         await Frames(3);
         Check(!p2.Tasks.Active, "neutral release keeps chest locked");
-        world.GetNode<Camera2D>("Camera2D").Enabled = false;
+        world.Camera.Enabled = false;
         commands.VirtualCursor = cursor;
         await Frames(2);
         var knob = lever.GlobalPosition + new Vector2(-88, -252);
@@ -89,7 +91,7 @@ public partial class P2TaskProbe
         p2.Tasks.TryCommand(P2TaskKind.Recall);
         await Frames(3);
         Check(!lever.Held && lever.Fraction < 1, "recall starts lever return");
-        p2.GetNode<P2DialogueController>("AI_Dialogue").CancelActiveHint();
+        dialogue.CancelActiveHint();
         preview.QueueFree();
         await Frames(10);
         viewport.CanvasTransform = canvas;
@@ -109,7 +111,8 @@ public partial class P2TaskProbe
         }
         Check(planned, "hotel C floor planner can select the two-cell lever room");
 
-        var scene = GD.Load<PackedScene>(LeverRoomPath);
+        // 直线步行和代开时序使用无坑的单杆测试房，正式 C04 的跨坑路线由 PitChallengeProbe 验证。
+        var scene = GD.Load<PackedScene>("res://scenes/tests/SingleLeverFixture.tscn");
         var tasks = p2.Tasks!;
         var speed = p2.FollowSpeed;
         p2.FollowSpeed = 1500;

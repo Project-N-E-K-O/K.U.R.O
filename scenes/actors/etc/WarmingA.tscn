@@ -76,10 +76,11 @@ animations = [{
 "speed": 30.0
 }]
 
-[node name="WarmingA" type="Node2D"]
+[node name="WarmingA" type="Node2D" node_paths=PackedStringArray("WarmupSprite")]
 z_index = 3
 z_as_relative = false
 script = ExtResource("1_follow")
+WarmupSprite = NodePath("AnimatedSprite2D")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
 scale = Vector2(0.33, 0.33)

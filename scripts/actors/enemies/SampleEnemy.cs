@@ -1,6 +1,8 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using Kuros.Core;
+using Kuros.Core.Events;
 using Kuros.Utils;
 using Kuros.Systems.Stage;
 using Kuros.Actors.Enemies.States;
@@ -23,6 +25,8 @@ public partial class SampleEnemy : GameActor
 
 	[ExportCategory("Behavior")]
 	[Export] public EnemyBehaviorConfig? BehaviorConfig { get; set; }
+	/// <summary>运行时生成的角色播放出场提示，召唤部件等可关闭。</summary>
+	[Export] public bool PlaySpawnSound { get; set; } = true;
 
 	[ExportCategory("Boss HUD")]
 	/// <summary>是否为 Boss（end 关卡高血精英）：BossHUD 为其显示屏幕血条。</summary>
@@ -55,12 +59,80 @@ public partial class SampleEnemy : GameActor
 	/// <summary>死亡时是否给玩家加分数。测试控制台（EnemySpawnConsole）生成的敌人置 false——清场/击杀不应获得分数。</summary>
 	public bool GrantsScore { get; set; } = true;
 
+	/// <summary>只有完成选敌、伤害和派生效果迁移的型号才允许作为独立部署使用。</summary>
+	public virtual bool SupportsCombatProfile => false;
+	public AttackProfile? CombatProfile { get; private set; }
+	internal const string ReplicaBodyGroup = "enemy_replica_bodies";
+	internal override bool CreditsPlayerKill => CombatProfile?.Beneficiary is SamplePlayer;
+	public override bool AcceptsAttackContact => CombatProfile == null;
+
+	/// <summary>致死击退结束、进入倒地状态时通知一次。扫描方只复制型号和位置，不持有尸体。</summary>
+	public static event Action<SampleEnemy>? DefeatedForScan;
+	private bool _scanClosed;
+
+	internal void NotifyDefeatedForScan()
+	{
+		if (_scanClosed || _fallDeath || !IsDeathSequenceActive || CurrentHealth > 0
+			|| !SupportsCombatProfile || CombatProfile != null || !IsInsideTree() || IsQueuedForDeletion()) return;
+		_scanClosed = true;
+		DefeatedForScan?.Invoke(this);
+	}
+
+	public void ConfigureCombat(AttackProfile profile)
+	{
+		ArgumentNullException.ThrowIfNull(profile);
+		if (!SupportsCombatProfile || CombatProfile != null || IsInsideTree() || IsNodeReady()
+			|| _stageScaled || IsQueuedForDeletion() || profile.IsCancelled
+			|| !IsInstanceValid(profile.Beneficiary) || profile.Beneficiary.IsQueuedForDeletion())
+			throw new InvalidOperationException("只有支持独立部署、尚未入树的新实例才能绑定一次有效战斗配置。");
+
+		profile.Bind(this);
+		CombatProfile = profile;
+		GrantsScore = false;
+		GrantsCompanionStar = false;
+		if (IsInGroup("enemies")) RemoveFromGroup("enemies");
+		// 两类友军都退出敌人身体层。落点检查早于入树，须在这里设置最终的脚底掩码。
+		if (profile.SolidReplica)
+		{
+			CollisionLayer = EnemyReplicaBodyLayer;
+			CollisionMask |= ReplicaBodyMask;
+			AddToGroup(ReplicaBodyGroup);
+		}
+		else
+		{
+			CollisionLayer = 0;
+			// 普通友军允许召唤者穿行，保留与玩家同层的 NPC 及其他实例的碰撞。
+			AddCollisionExceptionWith(profile.Beneficiary);
+		}
+		// 普通敌人的双向避让会让近战友军绕开它要靠近的目标，也会改变原敌人的路径。
+		// 仅退出本实例的动态避让，保留导航路径、地形与身体碰撞。
+		foreach (var child in GetChildren())
+			if (child is NavigationAgent2D agent) agent.AvoidanceEnabled = false;
+	}
+
+	// 状态与追踪组件统一通过此入口提交速度。普通敌人和控制台友军仍使用原版移动。
+	internal void MoveEnemy()
+	{
+		if (CombatProfile?.SolidReplica == true) MoveReplicaBody();
+		else MoveAndSlide();
+	}
+
 	/// <summary>终点自动清场只影响尚存活的实例；玩家已击杀/已进入死亡流程的收益保持原样。</summary>
 	public override void DefeatForRoomCompletion(bool dropLoot = false, bool grantExperience = false)
 	{
+		if (CombatProfile != null) return;
 		if (IsDeadOrDying || IsDead || IsQueuedForDeletion()) return;
+		_scanClosed = true;
 		GrantsScore &= grantExperience;
 		BeginScriptedDeath(dropLoot);
+	}
+
+	// 调试清场同样可能走完整受击和死亡动画，仅关闭这次强制击杀的扫描资格。
+	public override void KillForced()
+	{
+		if (!IsDeadOrDying) _scanClosed = true;
+		base.KillForced();
+		if (!IsDeadOrDying && !IsQueuedForDeletion()) _scanClosed = false;
 	}
 
 	/// <summary>是否具备移动能力：Speed≈0 视为站桩单位（如挑战里 Speed=0 的远程敌人），
@@ -72,6 +144,7 @@ public partial class SampleEnemy : GameActor
 	private string _debugOverlayText = string.Empty;
 	private EnemyStateDebugOverlay? _debugOverlay;
 	private EnemyAttackController? _cachedAttackController;
+	private readonly HashSet<EnemyAttackTemplate> _damageInterrupts = new();
 	public float KeepDistanceCooldownRemaining;
 		public float CloseInCooldownRemaining;
 
@@ -111,10 +184,11 @@ public partial class SampleEnemy : GameActor
 
 	public override void _Ready()
 	{
-		ApplyStageScaling();
+		if (CombatProfile == null) ApplyStageScaling();
 		base._Ready();
+		if (GetCollisionMaskValue(3)) CollisionMask |= ReplicaBodyMask;
 		FlightPassage.SetAllowed(this, AllowFlyOver);
-		if (!IsInGroup("enemies"))
+		if (CombatProfile == null && !IsInGroup("enemies"))
 		{
 			AddToGroup("enemies");
 		}
@@ -186,17 +260,38 @@ public partial class SampleEnemy : GameActor
 	private object? _attentionOwner;
 	private Node2D? _attentionTarget;
 	private Area2D? _attentionArea;
-	public bool Distracted => AllowDistraction && IsInstanceValid(_attentionTarget)
+	public bool CanBeDistracted => CombatProfile == null && AllowDistraction && !IsBoss && !GrantsCompanionStar;
+	public bool Distracted => CanBeDistracted && IsInstanceValid(_attentionTarget)
 		&& _attentionTarget!.IsInsideTree() && !_attentionTarget.IsQueuedForDeletion()
-		&& IsInstanceValid(_attentionArea) && _attentionArea!.IsInsideTree();
-	public Node2D? CombatTarget => Distracted ? _attentionTarget : _player;
+		&& IsInstanceValid(_attentionArea) && _attentionArea!.IsInsideTree() && !_attentionArea.IsQueuedForDeletion();
+	public Node2D? CombatTarget => CombatProfile is { } profile
+		? profile.ResolveTarget(this)
+		: Distracted ? _attentionTarget : _player;
 	public Vector2 AimPosition => CombatTarget?.GlobalPosition ?? GlobalPosition;
-	public bool TargetOverlaps(Area2D area) => Distracted
-		? area.OverlapsArea(_attentionArea!) || ShapesOverlap(area, _attentionArea!)
-		: _player != null && (area.OverlapsBody(_player) || _player.IsHitByArea(area));
+	public bool TargetOverlaps(Area2D area)
+	{
+		if (CombatProfile != null)
+		{
+			// 原检测区的掩码可能仅覆盖玩家身体。直接比较已授权目标的世界形状，
+			// 无需扩大监测层，也不会把另一个进入同一区域的实例当作当前目标。
+			if (CombatTarget is not GameActor target || !IsInstanceValid(area) || !area.IsInsideTree()
+				|| area.IsQueuedForDeletion() || area.GetWorld2D() != target.GetWorld2D()) return false;
+			if (ShapesOverlap(area, target)) return true;
+			return target.CombatHitArea is { } hitArea && IsInstanceValid(hitArea) && hitArea.IsInsideTree()
+				&& target.IsAncestorOf(hitArea) && !hitArea.IsQueuedForDeletion() && ShapesOverlap(area, hitArea);
+		}
+		return Distracted
+			? area.OverlapsArea(_attentionArea!) || ShapesOverlap(area, _attentionArea!)
+			: _player != null && (area.OverlapsBody(_player) || _player.IsHitByArea(area));
+	}
+
+	internal bool TargetBodyOverlaps(Area2D area) => CombatProfile != null || Distracted
+		? TargetOverlaps(area) : _player != null && area.OverlapsBody(_player);
 
 	// 选招检测区通常只检测玩家身体层。同伴没有实体碰撞，按受击区的实际形状判断。
-	private static bool ShapesOverlap(Area2D a, Area2D b)
+	internal bool TouchingDistraction => Distracted && ShapesOverlap(this, _attentionArea!);
+
+	private static bool ShapesOverlap(CollisionObject2D a, CollisionObject2D b)
 	{
 		foreach (uint left in a.GetShapeOwners())
 		foreach (uint right in b.GetShapeOwners())
@@ -214,7 +309,7 @@ public partial class SampleEnemy : GameActor
 	internal bool TryDistract(object owner, Node2D target, Area2D area)
 	{
 		RefreshPlayerReference();
-		if (!AllowDistraction || Distracted || IsDeadOrDying || _player == null || !target.IsAncestorOf(area)) return false;
+		if (!CanBeDistracted || Distracted || IsDeadOrDying || _player == null || !target.IsAncestorOf(area)) return false;
 		_attentionOwner = owner;
 		_attentionTarget = target;
 		_attentionArea = area;
@@ -235,6 +330,7 @@ public partial class SampleEnemy : GameActor
 	/// </summary>
 	public virtual bool IsPlayerWithinDetectionRange()
 	{
+		if (CombatProfile != null) return DetectionArea != null && TargetOverlaps(DetectionArea);
 		RefreshPlayerReference();
 		if (_player == null || DetectionArea == null) return false;
 		return Distracted || DetectionArea.OverlapsBody(_player);
@@ -245,6 +341,7 @@ public partial class SampleEnemy : GameActor
 	/// </summary>
 	public bool IsPlayerInAttackRange()
 	{
+		if (CombatProfile != null) return AttackArea != null && TargetOverlaps(AttackArea);
 		RefreshPlayerReference();
 		if (_player == null || AttackArea == null) return false;
 		return Distracted ? TargetOverlaps(AttackArea) : _player.IsHitByArea(AttackArea);
@@ -252,8 +349,8 @@ public partial class SampleEnemy : GameActor
 
 	public bool IsPlayerWithinStoppingRange()
 	{
-		RefreshPlayerReference();
-		if (_player == null || AttackArea == null) return false;
+		if (CombatProfile == null) RefreshPlayerReference();
+		if (CombatTarget == null || AttackArea == null) return false;
 
 		float stopDist = 48f;
 		var shapeNode = AttackArea.GetNodeOrNull<CollisionShape2D>("CollisionShape2D");
@@ -271,6 +368,8 @@ public partial class SampleEnemy : GameActor
 	/// </summary>
 	public bool IsPlayerAttacking()
 	{
+		if (CombatProfile != null)
+			return CombatTarget is GameActor target && target.StateMachine?.CurrentState?.Name == "Attack";
 		RefreshPlayerReference();
 		return _player?.StateMachine?.CurrentState?.Name == "Attack";
 	}
@@ -280,6 +379,8 @@ public partial class SampleEnemy : GameActor
 	/// </summary>
 	public bool IsEnemyInPlayerAttackRange()
 	{
+		if (CombatProfile != null)
+			return CombatTarget is { } target && GlobalPosition.DistanceTo(target.GlobalPosition) <= AttackRangeCheckDistance;
 		RefreshPlayerReference();
 		if (_player == null) return false;
 
@@ -308,6 +409,9 @@ public partial class SampleEnemy : GameActor
 	/// </summary>
 	public bool IsInsidePlayerAttackArea()
 	{
+		if (CombatProfile != null)
+			return CombatTarget is SampleEnemy { AttackArea: { } attack } && IsInstanceValid(attack)
+				&& attack.IsInsideTree() && ShapesOverlap(attack, GetSelfHitArea() as CollisionObject2D ?? this);
 		RefreshPlayerReference();
 		if (_player == null) return false;
 
@@ -324,10 +428,11 @@ public partial class SampleEnemy : GameActor
 
 	public Vector2 GetApproachTarget()
 	{
-		RefreshPlayerReference();
-		if (_player == null) return GlobalPosition;
+		if (CombatProfile == null) RefreshPlayerReference();
+		var target = CombatTarget;
+		if (target == null) return GlobalPosition;
 
-		float dx = GlobalPosition.X - AimPosition.X;
+		float dx = GlobalPosition.X - target.GlobalPosition.X;
 		float sideSign;
 		if (Mathf.Abs(dx) >= 1f)
 		{
@@ -342,8 +447,28 @@ public partial class SampleEnemy : GameActor
 			sideSign = _approachSideSign;
 		}
 
-		float offset = GetHitAreaHalfWidth();
-		return AimPosition + new Vector2(offset * sideSign, 0);
+		float offset = CombatProfile != null && target is GameActor actor
+			? GetTargetEdgeDistance(actor, sideSign) : GetHitAreaHalfWidth();
+		return target.GlobalPosition + new Vector2(offset * sideSign, 0);
+	}
+
+	// 友军会靠近不同体型的敌人。取靠近出手者那一侧的世界边界，包含父级缩放、翻转及偏移。
+	private static float GetTargetEdgeDistance(GameActor target, float sideSign)
+	{
+		var collider = (CollisionObject2D?)target.CombatHitArea ?? target;
+		float distance = 0;
+		foreach (uint owner in collider.GetShapeOwners())
+		{
+			if (collider.IsShapeOwnerDisabled(owner)) continue;
+			var transform = collider.GlobalTransform * collider.ShapeOwnerGetTransform(owner);
+			for (int i = 0; i < collider.ShapeOwnerGetShapeCount(owner); i++)
+			{
+				var bounds = transform * collider.ShapeOwnerGetShape(owner, i).GetRect();
+				float edge = sideSign > 0 ? bounds.End.X : bounds.Position.X;
+				distance = Mathf.Max(distance, (edge - target.GlobalPosition.X) * sideSign);
+			}
+		}
+		return distance;
 	}
 
 	private float GetHitAreaHalfWidth()
@@ -363,8 +488,7 @@ public partial class SampleEnemy : GameActor
 
 	public Vector2 GetDirectionToPlayer()
 	{
-		RefreshPlayerReference();
-		if (_player == null) return Vector2.Zero;
+		if (CombatProfile == null) RefreshPlayerReference();
 		Vector2 direction = (AimPosition - GlobalPosition);
 		return direction == Vector2.Zero ? Vector2.Zero : direction.Normalized();
 	}
@@ -391,6 +515,29 @@ public partial class SampleEnemy : GameActor
 		return IsPlayerInAttackRange();
 	}
 
+	// 只跟踪本实例正在运行且开启受伤打断的模板，兼容独立攻击和控制器下的子攻击。
+	internal void RegisterDamageInterrupt(EnemyAttackTemplate attack) => _damageInterrupts.Add(attack);
+	internal void UnregisterDamageInterrupt(EnemyAttackTemplate attack) => _damageInterrupts.Remove(attack);
+
+	/// <summary>查询当前招式是否允许该来源的伤害打断。是否造成伤害由实际命中结算决定。</summary>
+	public bool CanInterruptWith(DamageSource source) => FindInterruptibleAttack(source) != null;
+
+	private EnemyAttackTemplate? FindInterruptibleAttack(DamageSource source)
+	{
+		foreach (var attack in _damageInterrupts)
+			if (IsInstanceValid(attack) && !attack.IsQueuedForDeletion() && attack.CanInterruptWith(this, source))
+				return attack;
+		return null;
+	}
+
+	protected override bool TryInterruptAttack(GameActor attacker, DamageSource source)
+	{
+		var attack = FindInterruptibleAttack(source);
+		if (attack == null) return false;
+		attack.InterruptByDamage(attacker);
+		return true;
+	}
+
 	/// <summary>该敌人当前是否正在执行指定攻击（攻击控制器当前子攻击匹配；无控制器返回 false）。</summary>
 	public bool IsAttackRunning(string attackName)
 	{
@@ -412,19 +559,33 @@ public partial class SampleEnemy : GameActor
 
 	/// <summary>在指定区域结算攻击伤害（区域由攻击模板按 DamageAreaPath / AttackAreaPath 解析后传入）。
 	/// area 为空时不结算——不静默回退根节点 AttackArea，避免"所见非所伤"。</summary>
-	public void PerformAttack(Area2D? area, TargetableFactions targetableFactions = TargetableFactions.Player | TargetableFactions.WorldItem)
+	public void PerformAttack(Area2D? area, TargetableFactions targetableFactions = TargetableFactions.Player | TargetableFactions.WorldItem,
+		float passThroughStunSeconds = 0f, System.Func<Area2D, PassThroughImpact?>? passThroughImpact = null)
 	{
 		//AttackTimer = AttackCooldown;
 		GameLogger.Info(nameof(SampleEnemy), "Enemy PerformAttack");
+		if (CombatProfile != null)
+		{
+			if (area == null || AttackContext.Capture(this) is not { } context) return;
+			foreach (var target in context.TargetsInArea(area))
+				context.TryDamage(target, AttackDamage, area.GlobalPosition, Kuros.Core.Events.DamageSource.MeleeContact);
+			return;
+		}
 
 		RefreshPlayerReference();
 		if (area == null) return;
-		DamageDispatcher.DealDamageFromArea(area, AttackDamage, this, targetableFactions);
+		DamageDispatcher.DealDamageFromArea(area, AttackDamage, this, targetableFactions,
+			passThroughStunSeconds: passThroughStunSeconds, passThroughImpact: passThroughImpact);
 
 	}
 
+	// 部署由技能管理存续，不按敌人生命值结算。仍允许自身的转身冻结等角色效果。
+	public override bool CanBeAffected(Kuros.Core.Effects.ActorEffect? effect)
+		=> (CombatProfile == null || effect != null) && base.CanBeAffected(effect);
+
 	public override bool TakeDamage(int damage, Vector2? attackOrigin = null, GameActor? attacker = null, Kuros.Core.Events.DamageSource damageSource = Kuros.Core.Events.DamageSource.DirectAttack, bool bypassMergeWindow = false)
 	{
+		if (CombatProfile != null) return false;
 		bool dealt = base.TakeDamage(damage, attackOrigin, attacker, damageSource, bypassMergeWindow);
 		// If we want to play hit animation manually since base FSM logic might not cover enemy without state machine
 		if (_animationPlayer != null)
@@ -456,6 +617,11 @@ public partial class SampleEnemy : GameActor
 	public void FinalizeFallDeath(Vector2? lootPosition)
 	{
 		if (IsDeadOrDying || IsDead) return;
+		if (CombatProfile != null)
+		{
+			QueueFree();
+			return;
+		}
 		_fallDeath = true;
 		_fallLootPosition = lootPosition;
 		FinalizeEnvironmentalFallDeath();
@@ -463,6 +629,7 @@ public partial class SampleEnemy : GameActor
 
 	protected override void HandleLootDrops()
 	{
+		if (CombatProfile != null) return;
 		if (!_fallDeath) { base.HandleLootDrops(); return; }
 		if (!_fallLootPosition.HasValue) return;
 		Vector2 position = GlobalPosition;
@@ -487,6 +654,11 @@ public partial class SampleEnemy : GameActor
 		}
 	private void RefreshPlayerReference()
 	{
+		if (CombatProfile is { } profile)
+		{
+			_player = IsInstanceValid(profile.Beneficiary) ? profile.Beneficiary as SamplePlayer : null;
+			return;
+		}
 		if (_player != null && IsInstanceValid(_player)) return;
 		_player = GetTree().GetFirstNodeInGroup("player") as SamplePlayer;
 		if (_player == null)
